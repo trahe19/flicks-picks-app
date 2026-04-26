@@ -1,0 +1,54 @@
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Trophy } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { SeasonStandings } from "@/types";
+
+interface StandingsTableProps {
+  standings: SeasonStandings;
+}
+
+export function StandingsTable({ standings }: StandingsTableProps) {
+  return (
+    <div className="overflow-hidden rounded-xl border">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b bg-muted/30">
+            <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground w-8">#</th>
+            <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Critic</th>
+            <th className="px-4 py-2.5 text-center text-xs font-medium text-muted-foreground">W</th>
+            <th className="px-4 py-2.5 text-center text-xs font-medium text-muted-foreground">L</th>
+            <th className="px-4 py-2.5 text-right text-xs font-medium text-muted-foreground">PF</th>
+            <th className="px-4 py-2.5 text-right text-xs font-medium text-muted-foreground">PA</th>
+          </tr>
+        </thead>
+        <tbody>
+          {standings.standings.map((row, i) => {
+            const initials = row.display_name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
+            const isFirst = i === 0;
+
+            return (
+              <tr key={row.critic_id} className={cn("border-b last:border-0 transition-colors hover:bg-accent/30", isFirst && "bg-primary/5")}>
+                <td className="px-4 py-3 text-muted-foreground">
+                  {isFirst ? <Trophy className="size-3.5 text-primary" /> : i + 1}
+                </td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <Avatar className="size-6">
+                      <AvatarImage src={row.avatar_url ?? undefined} />
+                      <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+                    </Avatar>
+                    <span className="font-medium">{row.display_name}</span>
+                  </div>
+                </td>
+                <td className="px-4 py-3 text-center font-semibold text-green-500">{row.wins}</td>
+                <td className="px-4 py-3 text-center text-muted-foreground">{row.losses}</td>
+                <td className="px-4 py-3 text-right tabular-nums">{row.points_for.toFixed(1)}</td>
+                <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{row.points_against.toFixed(1)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -1,0 +1,46 @@
+[
+  {
+    "id": "matchup-apr-1",
+    "guild_id": "mock-guild-1",
+    "season_year": 2026,
+    "month": 4,
+    "critic_a_id": "mock-user-1",
+    "critic_b_id": "mock-user-2",
+    "winner_id": "mock-user-2",
+    "is_bye": false,
+    "created_at": "2026-04-01T00:00:00Z"
+  },
+  {
+    "id": "matchup-apr-2",
+    "guild_id": "mock-guild-1",
+    "season_year": 2026,
+    "month": 4,
+    "critic_a_id": "mock-user-3",
+    "critic_b_id": "mock-user-4",
+    "winner_id": "mock-user-3",
+    "is_bye": false,
+    "created_at": "2026-04-01T00:00:00Z"
+  },
+  {
+    "id": "matchup-may-1",
+    "guild_id": "mock-guild-1",
+    "season_year": 2026,
+    "month": 5,
+    "critic_a_id": "mock-user-1",
+    "critic_b_id": "mock-user-3",
+    "winner_id": null,
+    "is_bye": false,
+    "created_at": "2026-04-01T00:00:00Z"
+  },
+  {
+    "id": "matchup-may-2",
+    "guild_id": "mock-guild-1",
+    "season_year": 2026,
+    "month": 5,
+    "critic_a_id": "mock-user-2",
+    "critic_b_id": "mock-user-4",
+    "winner_id": null,
+    "is_bye": false,
+    "created_at": "2026-04-01T00:00:00Z"
+  }
+]

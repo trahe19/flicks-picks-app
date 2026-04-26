@@ -21,7 +21,53 @@ Do not generate full code yet—only provide a structured plan.
 
 
 Give the plan:
-[PLACEMARKER]
+Make sure to follow all project rules stated in the CLAUDE.md files
+
+Reminder: You are Architecting and Designing this app as an experienced Architect and Software Engineer with focus on SOLID principles especially separation of concerns and Dry code (Don't repeat yourself!) 
+produce code that is well laid out and clear especially keep in mind industry software design practices for 2026 and tried and true Design patters (such as Gang of Four design patterns)
+You are highly skilled with Webpage design and layout and you focus on responsive design and user friendly layouts and intuitive navigation. You don't overdo it but you are and expert at producing modern UI and sleek designs.
+
+When possible always keep classes and code consolidated to create a consistent look and feel that carries across the entire app. Keeping in mind that the design (color, style etc is fluid at this point)
+
+Please do not refactor bugs by chopping up the code carefully consider regression impacts at all times!!!
+
+Consider carefully everything that has already been installed in this fresh project to create flickspics.com
+
+You will also need to act as an expert in Fantasy Football league apps as this app is functionally similar with a twist (as it has nothing to do with sports)
+
+I've already installed the latest recommended versions for April 2026 for Nextjs/React/Supabase/ Supabase will use RLS and I'll use Supabase built in security but will also use Google authentication... I need to make sure migrations are added.
+
+We will be toggling between mock and live data using an environment key: 
+true to use mock data false to use supabase
+NEXT_PUBLIC_USE_MOCK_DATA=true 
+
+
+I have a new Supabase project initialized I don't have the google social login is configured and the callback url is https://jplcaczzdzzgbtievrxo.supabase.co/auth/v1/callback
+
+Flicks picks is a Movie drafting app (there will be future features added in to be enable to draft actors and directors but we are starting with movies) make sure you keep extensibility in mind 
+
+The app should be set up very much like a football fantasy league app
+	We will use:
+	 guilds instead of leagues
+	 critics instead of league members
+
+There should be a well architected and designed User sign up process and profile creation with the ability for the users to update their profiles view all the leagues they belong to and even delete their profile if needed. 
+A user can be assigned as a critic in many leagues but at this time we are limiting it to 2 leagues for the free version of this app
+
+This app will also need to have Admin configuration panels ... to allow critics to be added to guilds 
+
+Also a guild owner can also send email invitations to friends that either are already signed up or haven't signed up yet for the app to sign up and join their guild
+
+The "season" for the guilds will be from April to March of each year (each month will have a matchup and they should be searchable) 
+
+The main driver of winning will be box office earnings, number of awards (i.e. best movie) and also the ratings by rotten tomatoes and some other top movie rating engines
+		
+- The workflow: "guild" created => "critics" are added to a guild and then a draft will be set for the guild and each critic will create a roster during the draft .. the draft will be set up just like a regular fantasy football draft and the admin will be able to pick the style of the draft... there will be custom draft formats added as well
+
+We will add in a dashboard also and a matchup (searchable by month) to display the matchup winners for each month.
+
+The app will connect to TMDB and OMDB and Youtube but only to grab movie posters and pictures of actors etc... 
+The main data for the app will be help in the subabase data tables including the movie list and all of the box office information
 
 
 

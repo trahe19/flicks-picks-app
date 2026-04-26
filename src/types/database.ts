@@ -1,0 +1,247 @@
+// Auto-generated shape — replace with `supabase gen types typescript` once schema is stable.
+// This gives TypeScript type safety for all Supabase queries in the meantime.
+
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
+export interface Database {
+  public: {
+    Tables: {
+      profiles: {
+        Row: ProfileRow;
+        Insert: Omit<ProfileRow, "created_at" | "updated_at">;
+        Update: Partial<Omit<ProfileRow, "id" | "created_at">>;
+      };
+      guilds: {
+        Row: GuildRow;
+        Insert: Omit<GuildRow, "id" | "created_at" | "updated_at">;
+        Update: Partial<Omit<GuildRow, "id" | "created_at">>;
+      };
+      guild_critics: {
+        Row: GuildCriticRow;
+        Insert: Omit<GuildCriticRow, "joined_at">;
+        Update: Partial<Pick<GuildCriticRow, "role">>;
+      };
+      drafts: {
+        Row: DraftRow;
+        Insert: Omit<DraftRow, "id" | "created_at">;
+        Update: Partial<Omit<DraftRow, "id" | "guild_id" | "created_at">>;
+      };
+      draft_picks: {
+        Row: DraftPickRow;
+        Insert: Omit<DraftPickRow, "id" | "picked_at">;
+        Update: never;
+      };
+      rosters: {
+        Row: RosterRow;
+        Insert: Omit<RosterRow, "id" | "created_at">;
+        Update: Partial<Omit<RosterRow, "id" | "created_at">>;
+      };
+      roster_movies: {
+        Row: RosterMovieRow;
+        Insert: Omit<RosterMovieRow, "added_at">;
+        Update: never;
+      };
+      movies: {
+        Row: MovieRow;
+        Insert: Omit<MovieRow, "id" | "created_at" | "updated_at">;
+        Update: Partial<Omit<MovieRow, "id" | "created_at">>;
+      };
+      movie_stats: {
+        Row: MovieStatsRow;
+        Insert: Omit<MovieStatsRow, "updated_at">;
+        Update: Partial<Omit<MovieStatsRow, "movie_id">>;
+      };
+      matchups: {
+        Row: MatchupRow;
+        Insert: Omit<MatchupRow, "id" | "created_at">;
+        Update: Partial<Omit<MatchupRow, "id" | "created_at">>;
+      };
+      matchup_scores: {
+        Row: MatchupScoreRow;
+        Insert: Omit<MatchupScoreRow, "calculated_at">;
+        Update: Partial<Omit<MatchupScoreRow, "matchup_id" | "critic_id">>;
+      };
+      invitations: {
+        Row: InvitationRow;
+        Insert: Omit<InvitationRow, "id" | "created_at">;
+        Update: Partial<Pick<InvitationRow, "status">>;
+      };
+    };
+    Views: Record<string, never>;
+    Functions: Record<string, never>;
+    Enums: {
+      guild_critic_role: "owner" | "admin" | "critic";
+      draft_status: "pending" | "active" | "completed" | "cancelled";
+      draft_format: "snake" | "auction" | "linear" | "custom";
+      invitation_status: "pending" | "accepted" | "declined" | "expired";
+      draftable_type: "movie" | "actor" | "director";
+    };
+  };
+}
+
+// ── Row shapes ──────────────────────────────────────────────────────────────
+
+export interface ProfileRow {
+  id: string;               // references auth.users.id
+  display_name: string;
+  avatar_url: string | null;
+  bio: string | null;
+  favorite_genre: string | null;
+  guild_limit: number;      // default 2 (free tier)
+  is_admin: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GuildRow {
+  id: string;
+  name: string;
+  description: string | null;
+  owner_id: string;
+  season_year: number;
+  draft_format: Database["public"]["Enums"]["draft_format"];
+  max_roster_size: number;
+  scoring_config: ScoringConfig;
+  invite_code: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GuildCriticRow {
+  guild_id: string;
+  critic_id: string;
+  role: Database["public"]["Enums"]["guild_critic_role"];
+  joined_at: string;
+}
+
+export interface DraftRow {
+  id: string;
+  guild_id: string;
+  season_year: number;
+  format: Database["public"]["Enums"]["draft_format"];
+  status: Database["public"]["Enums"]["draft_status"];
+  scheduled_at: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  draft_order: string[];      // ordered array of critic_ids
+  rounds: number;
+  time_per_pick_seconds: number;
+  draftable_type: Database["public"]["Enums"]["draftable_type"];
+  created_at: string;
+}
+
+export interface DraftPickRow {
+  id: string;
+  draft_id: string;
+  round: number;
+  pick_number: number;        // overall pick number
+  critic_id: string;
+  movie_id: string;
+  picked_at: string;
+}
+
+export interface RosterRow {
+  id: string;
+  guild_id: string;
+  critic_id: string;
+  season_year: number;
+  created_at: string;
+}
+
+export interface RosterMovieRow {
+  roster_id: string;
+  movie_id: string;
+  acquired_via: "draft" | "waiver" | "trade";
+  added_at: string;
+}
+
+export interface MovieRow {
+  id: string;
+  title: string;
+  release_year: number | null;
+  release_date: string | null;
+  tmdb_id: number | null;
+  imdb_id: string | null;
+  poster_url: string | null;
+  backdrop_url: string | null;
+  trailer_url: string | null;
+  overview: string | null;
+  genres: string[];
+  runtime_minutes: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MovieStatsRow {
+  movie_id: string;
+  box_office_usd: number | null;
+  budget_usd: number | null;
+  award_wins: number;
+  award_nominations: number;
+  rt_score: number | null;       // Rotten Tomatoes % (0–100)
+  meta_score: number | null;     // Metacritic (0–100)
+  imdb_rating: number | null;    // IMDb (0–10)
+  audience_score: number | null; // RT audience score (0–100)
+  updated_at: string;
+}
+
+export interface MatchupRow {
+  id: string;
+  guild_id: string;
+  season_year: number;
+  month: number;              // 1–12
+  critic_a_id: string;
+  critic_b_id: string;
+  winner_id: string | null;
+  is_bye: boolean;
+  created_at: string;
+}
+
+export interface MatchupScoreRow {
+  matchup_id: string;
+  critic_id: string;
+  total_score: number;
+  box_office_score: number;
+  awards_score: number;
+  ratings_score: number;
+  breakdown: Json;            // per-movie breakdown
+  calculated_at: string;
+}
+
+export interface InvitationRow {
+  id: string;
+  guild_id: string;
+  invited_email: string;
+  invited_by: string;         // profile_id
+  token: string;              // unique uuid for the invite link
+  status: Database["public"]["Enums"]["invitation_status"];
+  expires_at: string;
+  created_at: string;
+}
+
+// ── Scoring config ───────────────────────────────────────────────────────────
+
+export interface ScoringConfig {
+  box_office_weight: number;  // 0–1, all weights should sum to 1
+  awards_weight: number;
+  ratings_weight: number;
+  box_office_scale: number;   // divisor to normalize box office into points
+  award_points_per_win: number;
+  award_points_per_nom: number;
+}
+
+export const DEFAULT_SCORING_CONFIG: ScoringConfig = {
+  box_office_weight: 0.5,
+  awards_weight: 0.25,
+  ratings_weight: 0.25,
+  box_office_scale: 10_000_000,
+  award_points_per_win: 10,
+  award_points_per_nom: 2,
+};

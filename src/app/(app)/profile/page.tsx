@@ -1,0 +1,118 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { Trash2 } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { ProfileForm } from "@/components/profile/ProfileForm";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { GuildCard } from "@/components/guild/GuildCard";
+import { getProfileById, updateProfile } from "@/services/auth.service";
+import { getGuildsForCritic } from "@/services/guild.service";
+import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "My Profile" };
+
+const MOCK_USER_ID = "mock-user-1";
+
+export default async function ProfilePage() {
+  const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
+
+  let userId = MOCK_USER_ID;
+  if (!isMock) {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) redirect("/login");
+    userId = user.id;
+  }
+
+  const [profile, guilds] = await Promise.all([
+    getProfileById(userId),
+    getGuildsForCritic(userId),
+  ]);
+
+  if (!profile) redirect("/login");
+
+  const initials = profile.display_name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
+
+  async function handleUpdate(values: { display_name?: string; bio?: string; favorite_genre?: string }) {
+    "use server";
+    await updateProfile(userId, values);
+    redirect("/profile");
+  }
+
+  return (
+    <div className="max-w-2xl mx-auto space-y-6">
+      <PageHeader title="My Profile" />
+
+      {/* Profile header */}
+      <Card>
+        <CardContent className="pt-6 flex items-start gap-4">
+          <Avatar className="size-16">
+            <AvatarImage src={profile.avatar_url ?? undefined} />
+            <AvatarFallback className="text-xl">{initials}</AvatarFallback>
+          </Avatar>
+          <div className="flex-1 min-w-0">
+            <p className="text-lg font-bold">{profile.display_name}</p>
+            {profile.bio && <p className="text-sm text-muted-foreground mt-0.5">{profile.bio}</p>}
+            <div className="flex items-center gap-2 mt-2">
+              {profile.favorite_genre && (
+                <Badge variant="secondary">{profile.favorite_genre}</Badge>
+              )}
+              {profile.is_admin && <Badge variant="gold">Admin</Badge>}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Edit form */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm">Edit Profile</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ProfileForm profile={profile} onSubmit={handleUpdate} />
+        </CardContent>
+      </Card>
+
+      <Separator />
+
+      {/* Guilds */}
+      <div>
+        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+          My Guilds ({guilds.length}/2)
+        </h2>
+        <div className="grid sm:grid-cols-2 gap-4">
+          {guilds.map((guild) => (
+            <GuildCard key={guild.id} guild={guild} />
+          ))}
+        </div>
+      </div>
+
+      <Separator />
+
+      {/* Danger zone */}
+      <Card className="border-destructive/30">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm text-destructive flex items-center gap-2">
+            <Trash2 className="size-4" />Danger Zone
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-xs text-muted-foreground mb-3">
+            Deleting your account is permanent and removes you from all guilds.
+          </p>
+          <form action="/api/profile/delete" method="POST">
+            <button
+              type="submit"
+              className="text-xs text-destructive underline underline-offset-2 hover:no-underline"
+            >
+              Delete my account
+            </button>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

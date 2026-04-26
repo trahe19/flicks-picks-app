@@ -1,0 +1,44 @@
+[
+  {
+    "id": "mock-guild-1",
+    "name": "The Reel Critics",
+    "description": "A guild for the serious box-office predictors. May the best picks win.",
+    "owner_id": "mock-user-1",
+    "season_year": 2026,
+    "draft_format": "snake",
+    "max_roster_size": 10,
+    "scoring_config": {
+      "box_office_weight": 0.5,
+      "awards_weight": 0.25,
+      "ratings_weight": 0.25,
+      "box_office_scale": 10000000,
+      "award_points_per_win": 10,
+      "award_points_per_nom": 2
+    },
+    "invite_code": "REEL-2026",
+    "is_active": true,
+    "created_at": "2026-03-20T12:00:00Z",
+    "updated_at": "2026-04-01T08:00:00Z"
+  },
+  {
+    "id": "mock-guild-2",
+    "name": "Popcorn Prophets",
+    "description": "Casual fun, serious competition. Popcorn required.",
+    "owner_id": "mock-user-2",
+    "season_year": 2026,
+    "draft_format": "snake",
+    "max_roster_size": 8,
+    "scoring_config": {
+      "box_office_weight": 0.6,
+      "awards_weight": 0.2,
+      "ratings_weight": 0.2,
+      "box_office_scale": 10000000,
+      "award_points_per_win": 8,
+      "award_points_per_nom": 1
+    },
+    "invite_code": "POPCORN-26",
+    "is_active": true,
+    "created_at": "2026-03-25T16:00:00Z",
+    "updated_at": "2026-03-25T16:00:00Z"
+  }
+]

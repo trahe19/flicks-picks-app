@@ -1,0 +1,47 @@
+[
+  {
+    "matchup_id": "matchup-apr-1",
+    "critic_id": "mock-user-1",
+    "total_score": 38.5,
+    "box_office_score": 29.0,
+    "awards_score": 2.5,
+    "ratings_score": 7.0,
+    "breakdown": [
+      { "movie_id": "mock-movie-3", "title": "Thunderstrike", "box_office_points": 29.0, "awards_points": 2.5, "ratings_points": 7.0, "total_points": 38.5 }
+    ],
+    "calculated_at": "2026-04-30T23:59:00Z"
+  },
+  {
+    "matchup_id": "matchup-apr-1",
+    "critic_id": "mock-user-2",
+    "total_score": 51.2,
+    "box_office_score": 16.0,
+    "awards_score": 20.0,
+    "ratings_score": 15.2,
+    "breakdown": [
+      { "movie_id": "mock-movie-1", "title": "Dune: Messiah", "box_office_points": 16.0, "awards_points": 10.5, "ratings_points": 8.7, "total_points": 35.2 },
+      { "movie_id": "mock-movie-4", "title": "Silent Hours", "box_office_points": 0.0, "awards_points": 9.5, "ratings_points": 6.5, "total_points": 16.0 }
+    ],
+    "calculated_at": "2026-04-30T23:59:00Z"
+  },
+  {
+    "matchup_id": "matchup-apr-2",
+    "critic_id": "mock-user-3",
+    "total_score": 44.8,
+    "box_office_score": 3.1,
+    "awards_score": 22.0,
+    "ratings_score": 19.7,
+    "breakdown": [],
+    "calculated_at": "2026-04-30T23:59:00Z"
+  },
+  {
+    "matchup_id": "matchup-apr-2",
+    "critic_id": "mock-user-4",
+    "total_score": 32.1,
+    "box_office_score": 4.75,
+    "awards_score": 14.5,
+    "ratings_score": 12.85,
+    "breakdown": [],
+    "calculated_at": "2026-04-30T23:59:00Z"
+  }
+]

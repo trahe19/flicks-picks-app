@@ -1,0 +1,54 @@
+// OMDB API — server-side only. Used for ratings and awards enrichment.
+
+import type { OmdbResult } from "@/types/movie";
+
+const BASE_URL = "https://www.omdbapi.com";
+
+async function omdbFetch(params: Record<string, string>): Promise<OmdbResult & { Response: string; Error?: string }> {
+  const url = new URL(BASE_URL);
+  url.searchParams.set("apikey", process.env.OMDB_API_KEY!);
+  Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+
+  const res = await fetch(url.toString(), { next: { revalidate: 3600 } });
+  if (!res.ok) {
+    throw new Error(`OMDB error ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function getMovieByImdbId(imdbId: string): Promise<OmdbResult | null> {
+  const data = await omdbFetch({ i: imdbId, plot: "short" });
+  if (data.Response === "False") return null;
+  return data;
+}
+
+export async function searchMovieByTitle(title: string, year?: number): Promise<OmdbResult | null> {
+  const params: Record<string, string> = { t: title, type: "movie" };
+  if (year) params["y"] = String(year);
+  const data = await omdbFetch(params);
+  if (data.Response === "False") return null;
+  return data;
+}
+
+/** Parses "$123,456,789" → 123456789 */
+export function parseBoxOffice(value: string | undefined): number | null {
+  if (!value || value === "N/A") return null;
+  const num = parseInt(value.replace(/[$,]/g, ""), 10);
+  return isNaN(num) ? null : num;
+}
+
+/** Parses "3 wins & 12 nominations" → { wins: 3, nominations: 12 } */
+export function parseAwards(awards: string | undefined): { wins: number; nominations: number } {
+  if (!awards || awards === "N/A") return { wins: 0, nominations: 0 };
+  const wins = parseInt(awards.match(/(\d+)\s+win/i)?.[1] ?? "0", 10);
+  const nominations = parseInt(awards.match(/(\d+)\s+nomination/i)?.[1] ?? "0", 10);
+  return { wins, nominations };
+}
+
+/** Extracts Rotten Tomatoes score from OMDB ratings array. */
+export function extractRtScore(ratings: OmdbResult["Ratings"]): number | null {
+  const rt = ratings.find((r) => r.Source === "Rotten Tomatoes");
+  if (!rt) return null;
+  const pct = parseInt(rt.Value, 10);
+  return isNaN(pct) ? null : pct;
+}

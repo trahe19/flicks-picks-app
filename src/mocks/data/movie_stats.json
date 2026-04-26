@@ -1,0 +1,98 @@
+[
+  {
+    "movie_id": "mock-movie-1",
+    "box_office_usd": 320000000,
+    "budget_usd": 180000000,
+    "award_wins": 3,
+    "award_nominations": 8,
+    "rt_score": 87,
+    "meta_score": 79,
+    "imdb_rating": 8.2,
+    "audience_score": 91,
+    "updated_at": "2026-04-20T00:00:00Z"
+  },
+  {
+    "movie_id": "mock-movie-2",
+    "box_office_usd": 95000000,
+    "budget_usd": 40000000,
+    "award_wins": 6,
+    "award_nominations": 12,
+    "rt_score": 96,
+    "meta_score": 88,
+    "imdb_rating": 8.6,
+    "audience_score": 84,
+    "updated_at": "2026-04-20T00:00:00Z"
+  },
+  {
+    "movie_id": "mock-movie-3",
+    "box_office_usd": 580000000,
+    "budget_usd": 220000000,
+    "award_wins": 1,
+    "award_nominations": 3,
+    "rt_score": 72,
+    "meta_score": 61,
+    "imdb_rating": 7.1,
+    "audience_score": 88,
+    "updated_at": "2026-04-20T00:00:00Z"
+  },
+  {
+    "movie_id": "mock-movie-4",
+    "box_office_usd": 28000000,
+    "budget_usd": 12000000,
+    "award_wins": 4,
+    "award_nominations": 9,
+    "rt_score": 93,
+    "meta_score": 91,
+    "imdb_rating": 7.8,
+    "audience_score": 76,
+    "updated_at": "2026-04-20T00:00:00Z"
+  },
+  {
+    "movie_id": "mock-movie-5",
+    "box_office_usd": 62000000,
+    "budget_usd": 35000000,
+    "award_wins": 2,
+    "award_nominations": 5,
+    "rt_score": 81,
+    "meta_score": 74,
+    "imdb_rating": 7.5,
+    "audience_score": 79,
+    "updated_at": "2026-04-20T00:00:00Z"
+  },
+  {
+    "movie_id": "mock-movie-6",
+    "box_office_usd": null,
+    "budget_usd": null,
+    "award_wins": 0,
+    "award_nominations": 0,
+    "rt_score": null,
+    "meta_score": null,
+    "imdb_rating": null,
+    "audience_score": null,
+    "updated_at": "2026-04-01T00:00:00Z"
+  },
+  {
+    "movie_id": "mock-movie-7",
+    "box_office_usd": null,
+    "budget_usd": null,
+    "award_wins": 0,
+    "award_nominations": 0,
+    "rt_score": null,
+    "meta_score": null,
+    "imdb_rating": null,
+    "audience_score": null,
+    "updated_at": "2026-04-01T00:00:00Z"
+  },
+  {
+    "movie_id": "mock-movie-8",
+    "box_office_usd": null,
+    "budget_usd": null,
+    "award_wins": 0,
+    "award_nominations": 0,
+    "rt_score": null,
+    "meta_score": null,
+    "imdb_rating": null,
+    "audience_score": null,
+    "updated_at": "2026-04-01T00:00:00Z"
+  }
+]

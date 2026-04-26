@@ -1,0 +1,6 @@
+[
+  { "id": "roster-1", "guild_id": "mock-guild-1", "critic_id": "mock-user-1", "season_year": 2026, "created_at": "2026-04-05T18:45:00Z" },
+  { "id": "roster-2", "guild_id": "mock-guild-1", "critic_id": "mock-user-2", "season_year": 2026, "created_at": "2026-04-05T18:45:00Z" },
+  { "id": "roster-3", "guild_id": "mock-guild-1", "critic_id": "mock-user-3", "season_year": 2026, "created_at": "2026-04-05T18:45:00Z" },
+  { "id": "roster-4", "guild_id": "mock-guild-1", "critic_id": "mock-user-4", "season_year": 2026, "created_at": "2026-04-05T18:45:00Z" }
+]
