@@ -1,0 +1,100 @@
+Initial:
+
+You are helping design and build a production-quality application.
+
+Before writing code:
+
+1. Propose a clear architecture and folder structure
+2. Identify components, services, and data flow
+3. Define how API interactions will be handled (including mock strategy if applicable)
+4. Call out any assumptions or missing requirements
+
+Constraints:
+
+* follow clean architecture and separation of concerns
+* no hardcoded data in UI components
+* styling must be reusable, consistent, and responsive
+* avoid large monolithic components
+* design for maintainability and scalability
+
+Do not generate full code yet—only provide a structured plan.
+
+
+Give the plan:
+[PLACEMARKER]
+
+
+
+Implementation after plan approved:
+
+Proceed with implementation based on the approved plan.
+
+Requirements:
+
+* keep components small and focused
+* separate UI, logic, and data access layers
+* implement API calls through a service layer
+* include mock data support where appropriate
+* avoid hardcoded values in UI
+* ensure styling is reusable and responsive
+
+Explain key decisions briefly as you go.
+
+
+Code Review:
+
+
+Review this code as a senior engineer.
+
+Focus on:
+
+* architectural issues and separation of concerns
+* duplication and maintainability risks
+* scalability concerns
+* improper API coupling
+* styling inconsistencies or poor reuse
+
+Do not rewrite everything—highlight issues and suggest targeted improvements.
+
+
+Mock Data Enforcement:
+
+Refactor this to:
+
+* move API calls into a proper service layer
+* introduce mock data using JSON files in a `/data` or `/mocks` folder
+* add a clear toggle between mock and live data
+* ensure UI components are not tightly coupled to API responses
+
+
+# 1. Create Next.js App (TypeScript, Tailwind, App Router, src/)
+npx create-next-app@latest flicks-picks --typescript --tailwind --app --src-dir
+
+or npx create-next-app@latest . --typescript --tailwind --app --src-dir (if folder exists)
+
+cd flicks-picks
+
+# 2. Install Supabase (JS client + SSR helpers)
+npm install @supabase/supabase-js @supabase/ssr
+
+# 3. Install Supabase Auth Helpers (Next.js)
+npm install @supabase/auth-helpers-nextjs
+
+# 4. Initialize shadcn/ui
+npx shadcn@latest init -t next
+
+# 5. Add common shadcn/ui components
+npx shadcn@latest add button card input dialog
+
+# 6. (Optional but recommended) Install supporting libraries
+npm install lucide-react
+npm install react-hook-form zod @hookform/resolvers
+npm install next-themes
+npm install @tanstack/react-query
+npm install @t3-oss/env-nextjs
+npm install next-secure-headers
+
+
+
+
+
