@@ -10,10 +10,14 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "The continuation of Paul Atreides's journey on Arrakis.",
-    "genres": ["Science Fiction", "Adventure"],
+    "genres": [
+      "Science Fiction",
+      "Adventure"
+    ],
     "runtime_minutes": 155,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-04-01T00:00:00Z"
+    "updated_at": "2026-04-01T00:00:00Z",
+    "popularity": 100
   },
   {
     "id": "mock-movie-2",
@@ -26,10 +30,14 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "Wes Anderson returns to the most whimsical hotel in cinema.",
-    "genres": ["Comedy", "Drama"],
+    "genres": [
+      "Comedy",
+      "Drama"
+    ],
     "runtime_minutes": 110,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-04-01T00:00:00Z"
+    "updated_at": "2026-04-01T00:00:00Z",
+    "popularity": 97
   },
   {
     "id": "mock-movie-3",
@@ -42,10 +50,14 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "A superhero blockbuster for the holiday weekend.",
-    "genres": ["Action", "Science Fiction"],
+    "genres": [
+      "Action",
+      "Science Fiction"
+    ],
     "runtime_minutes": 140,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-04-01T00:00:00Z"
+    "updated_at": "2026-04-01T00:00:00Z",
+    "popularity": 94
   },
   {
     "id": "mock-movie-4",
@@ -58,10 +70,13 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "An intimate drama about loss, time, and belonging.",
-    "genres": ["Drama"],
+    "genres": [
+      "Drama"
+    ],
     "runtime_minutes": 98,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-04-01T00:00:00Z"
+    "updated_at": "2026-04-01T00:00:00Z",
+    "popularity": 91
   },
   {
     "id": "mock-movie-5",
@@ -74,10 +89,14 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "A neo-noir thriller set in a rain-soaked future city.",
-    "genres": ["Thriller", "Science Fiction"],
+    "genres": [
+      "Thriller",
+      "Science Fiction"
+    ],
     "runtime_minutes": 122,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-04-01T00:00:00Z"
+    "updated_at": "2026-04-01T00:00:00Z",
+    "popularity": 88
   },
   {
     "id": "mock-movie-6",
@@ -90,10 +109,13 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "A haunted house horror with a devastating twist.",
-    "genres": ["Horror"],
+    "genres": [
+      "Horror"
+    ],
     "runtime_minutes": 105,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-04-01T00:00:00Z"
+    "updated_at": "2026-04-01T00:00:00Z",
+    "popularity": 85
   },
   {
     "id": "mock-movie-7",
@@ -106,10 +128,14 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "An animated fantasy epic from the studio behind the original.",
-    "genres": ["Animation", "Fantasy"],
+    "genres": [
+      "Animation",
+      "Fantasy"
+    ],
     "runtime_minutes": 118,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-04-01T00:00:00Z"
+    "updated_at": "2026-04-01T00:00:00Z",
+    "popularity": 82
   },
   {
     "id": "mock-movie-8",
@@ -122,10 +148,14 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "A prestige Christmas Day drama with Oscar ambitions.",
-    "genres": ["Drama", "Adventure"],
+    "genres": [
+      "Drama",
+      "Adventure"
+    ],
     "runtime_minutes": 165,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-04-01T00:00:00Z"
+    "updated_at": "2026-04-01T00:00:00Z",
+    "popularity": 79
   },
   {
     "id": "mock-movie-9",
@@ -138,10 +168,14 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "A lone astronaut races to prevent a cascading orbital disaster that threatens life on Earth.",
-    "genres": ["Science Fiction", "Thriller"],
+    "genres": [
+      "Science Fiction",
+      "Thriller"
+    ],
     "runtime_minutes": 138,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-01-01T00:00:00Z"
+    "updated_at": "2026-01-01T00:00:00Z",
+    "popularity": 76
   },
   {
     "id": "mock-movie-10",
@@ -154,10 +188,14 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "Two firefighters find love in the aftermath of a devastating wildfire season.",
-    "genres": ["Drama", "Romance"],
+    "genres": [
+      "Drama",
+      "Romance"
+    ],
     "runtime_minutes": 112,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-01-01T00:00:00Z"
+    "updated_at": "2026-01-01T00:00:00Z",
+    "popularity": 73
   },
   {
     "id": "mock-movie-11",
@@ -170,10 +208,14 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "An elite heist crew targets the world's most impenetrable vault beneath the Swiss Alps.",
-    "genres": ["Action", "Thriller"],
+    "genres": [
+      "Action",
+      "Thriller"
+    ],
     "runtime_minutes": 128,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-01-01T00:00:00Z"
+    "updated_at": "2026-01-01T00:00:00Z",
+    "popularity": 70
   },
   {
     "id": "mock-movie-12",
@@ -186,10 +228,14 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "A forensic psychologist begins to question her own sanity while profiling a master manipulator.",
-    "genres": ["Psychological Thriller", "Mystery"],
+    "genres": [
+      "Psychological Thriller",
+      "Mystery"
+    ],
     "runtime_minutes": 106,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-01-01T00:00:00Z"
+    "updated_at": "2026-01-01T00:00:00Z",
+    "popularity": 67
   },
   {
     "id": "mock-movie-13",
@@ -202,10 +248,15 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "A young river spirit embarks on an epic journey to save the ancient waterways of a dying land.",
-    "genres": ["Animation", "Adventure", "Fantasy"],
+    "genres": [
+      "Animation",
+      "Adventure",
+      "Fantasy"
+    ],
     "runtime_minutes": 94,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-01-01T00:00:00Z"
+    "updated_at": "2026-01-01T00:00:00Z",
+    "popularity": 64
   },
   {
     "id": "mock-movie-14",
@@ -218,10 +269,15 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "A quantum physicist accidentally makes contact with the version of herself who made different choices.",
-    "genres": ["Comedy", "Drama", "Science Fiction"],
+    "genres": [
+      "Comedy",
+      "Drama",
+      "Science Fiction"
+    ],
     "runtime_minutes": 105,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-01-01T00:00:00Z"
+    "updated_at": "2026-01-01T00:00:00Z",
+    "popularity": 61
   },
   {
     "id": "mock-movie-15",
@@ -234,10 +290,14 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "A retired gunslinger is drawn back into the lawless frontier to protect the only town that ever showed her mercy.",
-    "genres": ["Western", "Drama"],
+    "genres": [
+      "Western",
+      "Drama"
+    ],
     "runtime_minutes": 120,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-01-01T00:00:00Z"
+    "updated_at": "2026-01-01T00:00:00Z",
+    "popularity": 58
   },
   {
     "id": "mock-movie-16",
@@ -250,10 +310,14 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "A classical pianist discovers that the music she hears at night is being composed by something that shouldn't exist.",
-    "genres": ["Horror", "Mystery"],
+    "genres": [
+      "Horror",
+      "Mystery"
+    ],
     "runtime_minutes": 95,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-01-01T00:00:00Z"
+    "updated_at": "2026-01-01T00:00:00Z",
+    "popularity": 55
   },
   {
     "id": "mock-movie-17",
@@ -266,10 +330,14 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "A lighthouse keeper on a remote Scottish island uncovers the truth behind a century-old maritime disaster.",
-    "genres": ["Drama", "Mystery"],
+    "genres": [
+      "Drama",
+      "Mystery"
+    ],
     "runtime_minutes": 130,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-01-01T00:00:00Z"
+    "updated_at": "2026-01-01T00:00:00Z",
+    "popularity": 52
   },
   {
     "id": "mock-movie-18",
@@ -281,11 +349,15 @@
     "poster_url": null,
     "backdrop_url": null,
     "trailer_url": null,
-    "overview": "A burned MI6 operative must prevent a geopolitical assassination — without any backup.",
-    "genres": ["Spy Thriller", "Action"],
+    "overview": "A burned MI6 operative must prevent a geopolitical assassination \u2014 without any backup.",
+    "genres": [
+      "Spy Thriller",
+      "Action"
+    ],
     "runtime_minutes": 117,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-01-01T00:00:00Z"
+    "updated_at": "2026-01-01T00:00:00Z",
+    "popularity": 49
   },
   {
     "id": "mock-movie-19",
@@ -298,10 +370,14 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "The sweeping story of a California gold rush family across three generations.",
-    "genres": ["Drama", "History"],
+    "genres": [
+      "Drama",
+      "History"
+    ],
     "runtime_minutes": 168,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-01-01T00:00:00Z"
+    "updated_at": "2026-01-01T00:00:00Z",
+    "popularity": 46
   },
   {
     "id": "mock-movie-20",
@@ -313,11 +389,14 @@
     "poster_url": null,
     "backdrop_url": null,
     "trailer_url": null,
-    "overview": "A debut Sundance darling — a wordless film told entirely through gesture and light.",
-    "genres": ["Drama"],
+    "overview": "A debut Sundance darling \u2014 a wordless film told entirely through gesture and light.",
+    "genres": [
+      "Drama"
+    ],
     "runtime_minutes": 88,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-01-01T00:00:00Z"
+    "updated_at": "2026-01-01T00:00:00Z",
+    "popularity": 43
   },
   {
     "id": "mock-movie-21",
@@ -330,10 +409,14 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "Two scientists on opposite sides of a quantum experiment fall in love across parallel timelines.",
-    "genres": ["Science Fiction", "Romance"],
+    "genres": [
+      "Science Fiction",
+      "Romance"
+    ],
     "runtime_minutes": 114,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-01-01T00:00:00Z"
+    "updated_at": "2026-01-01T00:00:00Z",
+    "popularity": 40
   },
   {
     "id": "mock-movie-22",
@@ -346,10 +429,14 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "A Victorian-era keeper of secrets unravels a conspiracy that reaches the highest levels of the British Empire.",
-    "genres": ["Mystery", "Period Drama"],
+    "genres": [
+      "Mystery",
+      "Period Drama"
+    ],
     "runtime_minutes": 127,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-01-01T00:00:00Z"
+    "updated_at": "2026-01-01T00:00:00Z",
+    "popularity": 37
   },
   {
     "id": "mock-movie-23",
@@ -361,11 +448,14 @@
     "poster_url": null,
     "backdrop_url": null,
     "trailer_url": null,
-    "overview": "A glassblower discovers her creations absorb the memories — and the madness — of whoever touches them.",
-    "genres": ["Horror"],
+    "overview": "A glassblower discovers her creations absorb the memories \u2014 and the madness \u2014 of whoever touches them.",
+    "genres": [
+      "Horror"
+    ],
     "runtime_minutes": 99,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-04-01T00:00:00Z"
+    "updated_at": "2026-04-01T00:00:00Z",
+    "popularity": 34
   },
   {
     "id": "mock-movie-24",
@@ -378,10 +468,14 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "The true story of a wheelchair athlete who becomes the first to summit Everest without supplemental oxygen.",
-    "genres": ["Drama", "Sport"],
+    "genres": [
+      "Drama",
+      "Sport"
+    ],
     "runtime_minutes": 115,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-04-01T00:00:00Z"
+    "updated_at": "2026-04-01T00:00:00Z",
+    "popularity": 31
   },
   {
     "id": "mock-movie-25",
@@ -394,10 +488,15 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "Stranded on an uncharted island, a shipwrecked family must survive and unravel the island's haunted past.",
-    "genres": ["Adventure", "Drama", "Mystery"],
+    "genres": [
+      "Adventure",
+      "Drama",
+      "Mystery"
+    ],
     "runtime_minutes": 143,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-04-01T00:00:00Z"
+    "updated_at": "2026-04-01T00:00:00Z",
+    "popularity": 28
   },
   {
     "id": "mock-movie-26",
@@ -409,11 +508,15 @@
     "poster_url": null,
     "backdrop_url": null,
     "trailer_url": null,
-    "overview": "In a steampunk London, a grieving composer builds an automaton orchestra — and it begins to grieve too.",
-    "genres": ["Fantasy", "Drama"],
+    "overview": "In a steampunk London, a grieving composer builds an automaton orchestra \u2014 and it begins to grieve too.",
+    "genres": [
+      "Fantasy",
+      "Drama"
+    ],
     "runtime_minutes": 122,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-04-01T00:00:00Z"
+    "updated_at": "2026-04-01T00:00:00Z",
+    "popularity": 25
   },
   {
     "id": "mock-movie-27",
@@ -425,11 +528,14 @@
     "poster_url": null,
     "backdrop_url": null,
     "trailer_url": null,
-    "overview": "A marine biologist stumbles onto evidence of an illegal deep-sea operation — and becomes its next target.",
-    "genres": ["Thriller"],
+    "overview": "A marine biologist stumbles onto evidence of an illegal deep-sea operation \u2014 and becomes its next target.",
+    "genres": [
+      "Thriller"
+    ],
     "runtime_minutes": 108,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-04-01T00:00:00Z"
+    "updated_at": "2026-04-01T00:00:00Z",
+    "popularity": 22
   },
   {
     "id": "mock-movie-28",
@@ -442,9 +548,13 @@
     "backdrop_url": null,
     "trailer_url": null,
     "overview": "A jazz singer's reunion tour through the American South becomes an unexpected reckoning with the past.",
-    "genres": ["Drama", "Music"],
+    "genres": [
+      "Drama",
+      "Music"
+    ],
     "runtime_minutes": 104,
     "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-04-01T00:00:00Z"
+    "updated_at": "2026-04-01T00:00:00Z",
+    "popularity": 19
   }
 ]

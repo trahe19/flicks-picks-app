@@ -56,6 +56,10 @@ export default async function MarketingLayout({ children }: { children: React.Re
       <footer className="border-t border-white/8 py-6 text-center text-xs text-muted-foreground space-y-2">
         <p>© {new Date().getFullYear()} Flicks Picks. For entertainment purposes only.</p>
         <p><TmdbAttribution /></p>
+        <p className="space-x-3">
+          <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
+          <Link href="/terms" className="hover:text-foreground">Terms</Link>
+        </p>
       </footer>
 
     </div>

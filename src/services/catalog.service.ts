@@ -1,0 +1,232 @@
+/**
+ * Movie catalog + stats pipeline. SERVER-ONLY (service-role client).
+ *
+ * - syncSeasonCatalog: pulls the season's US theatrical releases from TMDB
+ *   into `movies` (the draft pool).
+ * - refreshMovieStats: refreshes box office / awards / ratings for movies
+ *   (TMDB for worldwide revenue, OMDB for RT / Metacritic / IMDb / awards).
+ * - ensureSnapshots: freezes stats at the start of each month so monthly
+ *   matchups only score what a movie earned during that month.
+ */
+import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  discoverTheatricalReleases,
+  getGenreMap,
+  getMovieDetails,
+  tmdbPosterUrl,
+} from "@/lib/tmdb/client";
+import {
+  getMovieByImdbId,
+  parseAwards,
+  parseBoxOffice,
+  extractRtScore,
+  extractMetaScore,
+  extractImdbRating,
+} from "@/lib/omdb/client";
+import { mapLimit } from "@/utils/async";
+import { seasonWindow } from "@/utils/season";
+import type { MovieStatsRow } from "@/types/database";
+
+const MAX_DISCOVER_PAGES = 10; // 20 movies per page → up to 200 per season
+const DETAILS_BATCH = 60;      // TMDB detail lookups per run (imdb ids, runtime)
+
+export interface CatalogSyncResult {
+  discovered: number;
+  upserted: number;
+  detailsFilled: number;
+  errors: string[];
+}
+
+export async function syncSeasonCatalog(seasonYear: number): Promise<CatalogSyncResult> {
+  const admin = createAdminClient();
+  const { from, to } = seasonWindow(seasonYear);
+  const genres = await getGenreMap();
+  const errors: string[] = [];
+
+  const rows: Array<Record<string, unknown>> = [];
+  for (let page = 1; page <= MAX_DISCOVER_PAGES; page++) {
+    const data = await discoverTheatricalReleases(from, to, page);
+    for (const m of data.results) {
+      if (!m.release_date || !m.title) continue;
+      rows.push({
+        tmdb_id: m.id,
+        title: m.title,
+        release_date: m.release_date,
+        release_year: Number(m.release_date.slice(0, 4)),
+        poster_url: m.poster_path ? tmdbPosterUrl(m.poster_path, "w342") : null,
+        backdrop_url: m.backdrop_path ? tmdbPosterUrl(m.backdrop_path, "w500") : null,
+        overview: m.overview || null,
+        genres: m.genre_ids.map((g) => genres.get(g)).filter(Boolean),
+        popularity: Math.round((m.popularity ?? 0) * 100) / 100,
+      });
+    }
+    if (page >= data.total_pages) break;
+  }
+
+  // Dedupe by tmdb_id (TMDB pages can overlap while popularity shifts)
+  const unique = [...new Map(rows.map((r) => [r.tmdb_id, r])).values()];
+
+  let upserted = 0;
+  for (let i = 0; i < unique.length; i += 100) {
+    const chunk = unique.slice(i, i + 100);
+    const { error, count } = await admin
+      .from("movies")
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      .upsert(chunk as any, { onConflict: "tmdb_id", count: "exact" });
+    if (error) errors.push(`upsert: ${error.message}`);
+    else upserted += count ?? chunk.length;
+  }
+
+  // Fill imdb_id / runtime for movies that don't have them yet (needed for OMDB)
+  const { data: missing } = await admin
+    .from("movies")
+    .select("id, tmdb_id")
+    .is("imdb_id", null)
+    .not("tmdb_id", "is", null)
+    .gte("release_date", from)
+    .lte("release_date", to)
+    .order("popularity", { ascending: false })
+    .limit(DETAILS_BATCH);
+
+  const { results, errors: detailErrors } = await mapLimit(missing ?? [], 6, async (m) => {
+    const d = await getMovieDetails(m.tmdb_id as number);
+    const { error } = await admin
+      .from("movies")
+      .update({ imdb_id: d.imdb_id || null, runtime_minutes: d.runtime ?? null })
+      .eq("id", m.id);
+    if (error) throw new Error(error.message);
+    return true;
+  });
+  detailErrors.forEach((e) => errors.push(`details ${e.item.tmdb_id}: ${e.error}`));
+
+  return { discovered: rows.length, upserted, detailsFilled: results.length, errors };
+}
+
+/** Distinct movie ids that are on any roster for the season. */
+export async function getRosteredMovieIds(seasonYear: number): Promise<string[]> {
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from("roster_movies")
+    .select("movie_id, rosters!inner(season_year)")
+    .eq("rosters.season_year", seasonYear);
+  return [...new Set((data ?? []).map((r) => r.movie_id))];
+}
+
+export async function refreshMovieStats(
+  movieIds: string[]
+): Promise<{ refreshed: number; errors: string[] }> {
+  if (movieIds.length === 0) return { refreshed: 0, errors: [] };
+  const admin = createAdminClient();
+  const { data: movies } = await admin
+    .from("movies")
+    .select("id, tmdb_id, imdb_id, release_date")
+    .in("id", movieIds);
+
+  const today = new Date().toISOString().slice(0, 10);
+
+  const { results, errors } = await mapLimit(movies ?? [], 5, async (m) => {
+    // Unreleased movies have no box office/reviews yet — skip the API calls
+    if (m.release_date && m.release_date > today) return false;
+
+    let imdbId = m.imdb_id;
+    let revenue: number | null = null;
+    let budget: number | null = null;
+    let popularity: number | null = null;
+
+    if (m.tmdb_id) {
+      const d = await getMovieDetails(m.tmdb_id, true);
+      revenue = d.revenue > 0 ? d.revenue : null;
+      budget = d.budget > 0 ? d.budget : null;
+      popularity = d.popularity ?? null;
+      imdbId = imdbId ?? d.imdb_id ?? null;
+    }
+
+    const stats: Omit<MovieStatsRow, "updated_at"> = {
+      movie_id: m.id,
+      box_office_usd: revenue,
+      budget_usd: budget,
+      award_wins: 0,
+      award_nominations: 0,
+      rt_score: null,
+      meta_score: null,
+      imdb_rating: null,
+      audience_score: null,
+    };
+
+    if (imdbId) {
+      const o = await getMovieByImdbId(imdbId, true);
+      if (o) {
+        const domestic = parseBoxOffice(o.BoxOffice);
+        // Worldwide (TMDB) when available, else domestic (OMDB)
+        stats.box_office_usd = Math.max(revenue ?? 0, domestic ?? 0) || null;
+        const awards = parseAwards(o.Awards);
+        stats.award_wins = awards.wins;
+        stats.award_nominations = awards.nominations;
+        stats.rt_score = extractRtScore(o.Ratings ?? []);
+        stats.meta_score = extractMetaScore(o);
+        stats.imdb_rating = extractImdbRating(o);
+      }
+    }
+
+    const { error } = await admin
+      .from("movie_stats")
+      .upsert({ ...stats, updated_at: new Date().toISOString() }, { onConflict: "movie_id" });
+    if (error) throw new Error(error.message);
+
+    const patch: Record<string, unknown> = {};
+    if (imdbId && imdbId !== m.imdb_id) patch.imdb_id = imdbId;
+    if (popularity !== null) patch.popularity = Math.round(popularity * 100) / 100;
+    if (Object.keys(patch).length) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await admin.from("movies").update(patch as any).eq("id", m.id);
+    }
+    return true;
+  });
+
+  return {
+    refreshed: results.filter(Boolean).length,
+    errors: errors.map((e) => `${e.item.id}: ${e.error}`),
+  };
+}
+
+/**
+ * Freezes current stats as the starting line for `periodStart` for any movie
+ * that doesn't have a snapshot for that month yet. Idempotent.
+ */
+export async function ensureSnapshots(periodStart: string, movieIds: string[]): Promise<number> {
+  if (movieIds.length === 0) return 0;
+  const admin = createAdminClient();
+
+  const { data: existing } = await admin
+    .from("movie_stats_snapshots")
+    .select("movie_id")
+    .eq("period_start", periodStart)
+    .in("movie_id", movieIds);
+  const have = new Set((existing ?? []).map((r) => r.movie_id));
+  const need = movieIds.filter((id) => !have.has(id));
+  if (need.length === 0) return 0;
+
+  const { data: stats } = await admin.from("movie_stats").select("*").in("movie_id", need);
+  const byId = new Map((stats ?? []).map((s) => [s.movie_id, s]));
+
+  const rows = need.map((id) => {
+    const s = byId.get(id);
+    return {
+      movie_id: id,
+      period_start: periodStart,
+      box_office_usd: s?.box_office_usd ?? null,
+      award_wins: s?.award_wins ?? 0,
+      award_nominations: s?.award_nominations ?? 0,
+      rt_score: s?.rt_score ?? null,
+      meta_score: s?.meta_score ?? null,
+      imdb_rating: s?.imdb_rating ?? null,
+      audience_score: s?.audience_score ?? null,
+    };
+  });
+
+  const { error } = await admin
+    .from("movie_stats_snapshots")
+    .upsert(rows, { onConflict: "movie_id,period_start", ignoreDuplicates: true });
+  if (error) throw new Error(`snapshots: ${error.message}`);
+  return rows.length;
+}

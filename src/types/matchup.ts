@@ -17,6 +17,7 @@ export interface MonthlyStanding {
   avatar_url: string | null;
   wins: number;
   losses: number;
+  ties?: number;
   points_for: number;
   points_against: number;
 }

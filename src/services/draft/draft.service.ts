@@ -109,15 +109,19 @@ export async function startDraft(draftId: string): Promise<Draft | null> {
 export async function recordPick(
   draftId: string,
   criticId: string,
-  movieId: string
+  movieId: string,
+  opts: { asSystem?: boolean } = {}
 ): Promise<DraftPick | null> {
   if (USE_MOCK) {
     const picks = await getMockPicks();
     return picks[0];
   }
-  const supabase = await createClient();
+  // asSystem: auto-pick on behalf of a critic whose clock ran out. RLS only lets
+  // critics insert their own picks, so the system path uses the service client.
+  // Turn order is still enforced below either way.
+  const supabase = opts.asSystem ? createAdminClient() : await createClient();
 
-  const draft = await getDraftById(draftId);
+  const draft = opts.asSystem ? await getDraftByIdAdmin(draftId) : await getDraftById(draftId);
   if (!draft) throw new Error("Draft not found");
   if (draft.status !== "active") throw new Error("This draft is not active");
 
@@ -165,6 +169,63 @@ export async function recordPick(
   }
 
   return data;
+}
+
+async function getDraftByIdAdmin(draftId: string): Promise<Draft | null> {
+  const { data } = await createAdminClient().from("drafts").select("*").eq("id", draftId).single();
+  return data;
+}
+
+/**
+ * If the current pick's clock has expired, auto-picks the most anticipated
+ * available movie for the critic on the clock. Safe to call from every client:
+ * the UNIQUE (draft_id, pick_number) constraint means only one call wins.
+ * Returns true if a pick was made.
+ */
+export async function autoPickIfExpired(draftId: string, seasonYear: number): Promise<boolean> {
+  if (USE_MOCK) return false;
+  const admin = createAdminClient();
+  const draft = await getDraftByIdAdmin(draftId);
+  if (!draft || draft.status !== "active") return false;
+
+  const { data: lastPick } = await admin
+    .from("draft_picks")
+    .select("pick_number, picked_at")
+    .eq("draft_id", draftId)
+    .order("pick_number", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const clockStart = lastPick?.picked_at ?? draft.started_at;
+  if (!clockStart) return false;
+  const elapsed = (Date.now() - new Date(clockStart).getTime()) / 1000;
+  if (elapsed < draft.time_per_pick_seconds) return false;
+
+  const pickIndex = lastPick?.pick_number ?? 0;
+  const strategy = getDraftStrategy(draft.format);
+  const criticId = strategy.getCriticForPick(pickIndex, draft.draft_order, draft.rounds);
+
+  // Best available = most popular upcoming season release not yet picked
+  const { data: picked } = await admin.from("draft_picks").select("movie_id").eq("draft_id", draftId);
+  const pickedIds = new Set((picked ?? []).map((p) => p.movie_id));
+  const now = new Date();
+  const from = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-01`;
+  const { data: candidates } = await admin
+    .from("movies")
+    .select("id")
+    .gte("release_date", from)
+    .lte("release_date", `${seasonYear + 1}-03-31`)
+    .order("popularity", { ascending: false })
+    .limit(pickedIds.size + 5);
+  const best = (candidates ?? []).find((m) => !pickedIds.has(m.id));
+  if (!best) return false;
+
+  try {
+    await recordPick(draftId, criticId, best.id, { asSystem: true });
+    return true;
+  } catch {
+    return false; // someone else's call (or a real pick) got there first
+  }
 }
 
 /** Puts a drafted movie on the critic's season roster (creating the roster if needed). */

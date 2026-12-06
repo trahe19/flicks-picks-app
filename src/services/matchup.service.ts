@@ -1,4 +1,4 @@
-import { seasonMonths } from "@/utils/season";
+import { seasonMonths, isSeasonMonthOver } from "@/utils/season";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Matchup, MatchupWithScores, MatchupScore, SeasonStandings, MonthlyStanding } from "@/types";
@@ -67,13 +67,23 @@ export async function getMatchupByMonth(
       *,
       critic_a:profiles!matchups_critic_a_id_fkey(id, display_name, avatar_url),
       critic_b:profiles!matchups_critic_b_id_fkey(id, display_name, avatar_url),
-      score_a:matchup_scores!inner(*)
+      matchup_scores(*)
     `)
     .eq("guild_id", guildId)
     .eq("season_year", seasonYear)
-    .eq("month", month);
+    .eq("month", month)
+    .order("is_bye");
 
-  return (data ?? []) as unknown as MatchupWithScores[];
+  type Raw = MatchupRow & {
+    critic_a: MatchupWithScores["critic_a"];
+    critic_b: MatchupWithScores["critic_b"];
+    matchup_scores: MatchupScoreRow[] | null;
+  };
+  return ((data ?? []) as unknown as Raw[]).map(({ matchup_scores, ...m }) => ({
+    ...m,
+    score_a: matchup_scores?.find((sc) => sc.critic_id === m.critic_a_id) ?? null,
+    score_b: m.is_bye ? null : matchup_scores?.find((sc) => sc.critic_id === m.critic_b_id) ?? null,
+  }));
 }
 
 export async function getSeasonStandings(
@@ -131,36 +141,50 @@ export async function getSeasonStandings(
   }
 
   const supabase = await createClient();
-  const { data: rawMatchups } = await supabase
-    .from("matchups")
-    .select("*, matchup_scores(*)")
-    .eq("guild_id", guildId)
-    .eq("season_year", seasonYear);
+  const [{ data: rawMatchups }, { data: members }] = await Promise.all([
+    supabase
+      .from("matchups")
+      .select("*, matchup_scores(*)")
+      .eq("guild_id", guildId)
+      .eq("season_year", seasonYear),
+    supabase
+      .from("guild_critics")
+      .select("critic_id, profiles(id, display_name, avatar_url)")
+      .eq("guild_id", guildId),
+  ]);
   const matchups = (rawMatchups ?? []) as unknown as MatchupWithScoresRaw[];
+  type MemberRow = { critic_id: string; profiles: { display_name: string; avatar_url: string | null } | null };
 
-  // Compute standings from raw data
+  // Every guild member appears in the table, even before any matchup is scored
   const criticMap = new Map<string, MonthlyStanding>();
+  for (const m of (members ?? []) as unknown as MemberRow[]) {
+    criticMap.set(m.critic_id, {
+      critic_id: m.critic_id,
+      display_name: m.profiles?.display_name ?? "Critic",
+      avatar_url: m.profiles?.avatar_url ?? null,
+      wins: 0,
+      losses: 0,
+      ties: 0,
+      points_for: 0,
+      points_against: 0,
+    });
+  }
+
   for (const matchup of matchups) {
     if (matchup.is_bye) continue; // byes don't count toward W/L
-    for (const criticId of [matchup.critic_a_id, matchup.critic_b_id]) {
-      if (!criticMap.has(criticId)) {
-        criticMap.set(criticId, {
-          critic_id: criticId,
-          display_name: "",
-          avatar_url: null,
-          wins: 0,
-          losses: 0,
-          points_for: 0,
-          points_against: 0,
-        });
-      }
-      const standing = criticMap.get(criticId)!;
-      const myScore = matchup.matchup_scores?.find(
-        (s) => s.critic_id === criticId
-      );
-      if (myScore) standing.points_for += myScore.total_score;
-      if (matchup.winner_id !== null) {
-        matchup.winner_id === criticId ? standing.wins++ : standing.losses++;
+    const pair = [matchup.critic_a_id, matchup.critic_b_id];
+    for (const criticId of pair) {
+      const standing = criticMap.get(criticId);
+      if (!standing) continue; // critic has since left the guild
+      const opponentId = pair.find((id) => id !== criticId);
+      const mine = matchup.matchup_scores?.find((sc) => sc.critic_id === criticId);
+      const theirs = matchup.matchup_scores?.find((sc) => sc.critic_id === opponentId);
+      if (mine) standing.points_for += Number(mine.total_score);
+      if (theirs) standing.points_against += Number(theirs.total_score);
+      if (matchup.is_final) {
+        if (matchup.winner_id === null) standing.ties = (standing.ties ?? 0) + 1;
+        else if (matchup.winner_id === criticId) standing.wins++;
+        else standing.losses++;
       }
     }
   }
@@ -168,7 +192,9 @@ export async function getSeasonStandings(
   return {
     season_year: seasonYear,
     guild_id: guildId,
-    standings: [...criticMap.values()].sort((a, b) => b.wins - a.wins),
+    standings: [...criticMap.values()].sort(
+      (a, b) => b.wins - a.wins || (a.losses - b.losses) || b.points_for - a.points_for
+    ),
     last_updated: new Date().toISOString(),
   };
 }
@@ -199,7 +225,12 @@ export async function generateMatchupSchedule(
     .eq("season_year", seasonYear);
   if ((count ?? 0) > 0) return;
 
-  const months = seasonMonths().map((m) => m.month); // April → March
+  // Only months that haven't ended yet — a guild that drafts in December
+  // plays December → March; earlier months can't be scored fairly.
+  const months = seasonMonths()
+    .map((m) => m.month)
+    .filter((month) => !isSeasonMonthOver(seasonYear, month));
+  if (months.length === 0) return;
   const BYE = "__bye__";
   const rotation = criticIds.length % 2 === 0 ? [...criticIds] : [...criticIds, BYE];
   const half = rotation.length / 2;
@@ -219,6 +250,7 @@ export async function generateMatchupSchedule(
         critic_b_id: isBye ? real : b,
         winner_id: null,
         is_bye: isBye,
+        is_final: false,
       });
     }
     // Circle-method rotation: keep the first slot fixed, rotate the rest

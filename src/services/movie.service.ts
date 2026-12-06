@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK, USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
+import { seasonWindow } from "@/utils/season";
 import type { Movie, MovieWithStats, MovieStats } from "@/types";
 
 async function getMockMovies(): Promise<Movie[]> {
@@ -42,7 +43,66 @@ export async function getMovieWithStats(id: string): Promise<MovieWithStats | nu
     .select("*, movie_stats(*)")
     .eq("id", id)
     .single();
-  return data as MovieWithStats | null;
+  return data ? withStats(data as unknown as MovieJoinRow) : null;
+}
+
+type MovieJoinRow = Movie & { movie_stats?: MovieStats | MovieStats[] | null };
+
+/** PostgREST returns the movie_stats join as an object or 1-item array; normalize to `stats`. */
+export function withStats(row: MovieJoinRow): MovieWithStats {
+  const { movie_stats, ...movie } = row;
+  const stats = Array.isArray(movie_stats) ? movie_stats[0] ?? null : movie_stats ?? null;
+  return { ...movie, stats };
+}
+
+/**
+ * Draftable movies for a draft: this season's releases from the start of the
+ * current month through season end, minus anything already picked in this
+ * draft, most anticipated (TMDB popularity) first.
+ */
+export async function getDraftPool(draftId: string, seasonYear: number): Promise<MovieWithStats[]> {
+  if (USE_MOCK_SUPPORTING_DATA) {
+    const [movies, stats] = await Promise.all([getMockMovies(), getMockStats()]);
+    return movies.map((m) => ({ ...m, stats: stats.find((st) => st.movie_id === m.id) ?? null }));
+  }
+  const supabase = await createClient();
+  const { to } = seasonWindow(seasonYear);
+  const now = new Date();
+  const from = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-01`;
+
+  const [{ data: picked }, { data: movies }] = await Promise.all([
+    supabase.from("draft_picks").select("movie_id").eq("draft_id", draftId),
+    supabase
+      .from("movies")
+      .select("*, movie_stats(*)")
+      .gte("release_date", from)
+      .lte("release_date", to)
+      .order("popularity", { ascending: false })
+      .limit(400),
+  ]);
+  const pickedIds = new Set((picked ?? []).map((p) => p.movie_id));
+  return ((movies ?? []) as unknown as MovieJoinRow[]).filter((m) => !pickedIds.has(m.id)).map(withStats);
+}
+
+/** Every movie on a set of rosters, with stats, keyed by roster id. */
+export async function getRosterMovies(rosterIds: string[]): Promise<Map<string, MovieWithStats[]>> {
+  const result = new Map<string, MovieWithStats[]>();
+  if (rosterIds.length === 0 || USE_MOCK_SUPPORTING_DATA) return result;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("roster_movies")
+    .select("roster_id, movies(*, movie_stats(*))")
+    .in("roster_id", rosterIds);
+  for (const row of (data ?? []) as unknown as Array<{ roster_id: string; movies: MovieJoinRow | null }>) {
+    if (!row.movies) continue;
+    const list = result.get(row.roster_id) ?? [];
+    list.push(withStats(row.movies));
+    result.set(row.roster_id, list);
+  }
+  for (const list of result.values()) {
+    list.sort((a, b) => (a.release_date ?? "").localeCompare(b.release_date ?? ""));
+  }
+  return result;
 }
 
 export async function searchMovies(query: string): Promise<Movie[]> {

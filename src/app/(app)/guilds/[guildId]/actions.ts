@@ -13,6 +13,7 @@ import {
 } from "@/services/guild.service";
 import { createDraft, startDraft, getDraftByGuild } from "@/services/draft/draft.service";
 import { currentSeasonYear } from "@/utils/season";
+import { getDraftPool } from "@/services/movie.service";
 import type { UpdateGuildFormValues, CreateDraftFormValues } from "@/lib/schemas/guild.schema";
 
 // ── Auth helper ───────────────────────────────────────────────────────────────
@@ -102,6 +103,7 @@ export async function createDraftAction(
 
   // Build draft order — use guild.critics order, randomised if requested
   const criticIds = guild.critics.map((c) => c.critic_id);
+  if (criticIds.length < 2) return { error: "You need at least 2 critics in the guild to draft. Share your invite code first." };
   const draftOrder = parsed.data.randomize_order
     ? [...criticIds].sort(() => Math.random() - 0.5)
     : criticIds;
@@ -130,6 +132,38 @@ export async function startDraftAction(
 
   const check = await assertOwner(guildId, userId);
   if (check.error) return { error: check.error };
+
+  // Make sure the pool can cover every pick before going live
+  const existingDraft = await getDraftByGuild(guildId, currentSeasonYear());
+  if (!existingDraft || existingDraft.id !== draftId) return { error: "Draft not found." };
+
+  // Sync the order with current membership: critics who joined after the draft
+  // was scheduled are added at the end; anyone who left is dropped.
+  const members = (await getGuildWithCritics(guildId))?.critics.map((c) => c.critic_id) ?? [];
+  const syncedOrder = [
+    ...existingDraft.draft_order.filter((id) => members.includes(id)),
+    ...members.filter((id) => !existingDraft.draft_order.includes(id)),
+  ];
+  if (syncedOrder.length < 2) return { error: "You need at least 2 critics in the guild to draft." };
+  let draft = existingDraft;
+  if (syncedOrder.join() !== existingDraft.draft_order.join()) {
+    const supabase = await createClient();
+    const { data: updated, error: orderErr } = await supabase
+      .from("drafts")
+      .update({ draft_order: syncedOrder })
+      .eq("id", draftId)
+      .select()
+      .single();
+    if (orderErr || !updated) return { error: "Couldn't update the draft order. Try again." };
+    draft = updated;
+  }
+  const pool = await getDraftPool(draftId, draft.season_year);
+  const picksNeeded = draft.rounds * draft.draft_order.length;
+  if (pool.length < picksNeeded) {
+    return {
+      error: `Only ${pool.length} draftable movies are loaded but this draft needs ${picksNeeded}. The movie list refreshes nightly — or ask an admin to load it now.`,
+    };
+  }
 
   const result = await startDraft(draftId);
   if (!result) return { error: "Failed to start draft. It may already be active or completed." };

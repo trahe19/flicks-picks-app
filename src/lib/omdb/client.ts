@@ -4,20 +4,23 @@ import type { OmdbResult } from "@/types/movie";
 
 const BASE_URL = "https://www.omdbapi.com";
 
-async function omdbFetch(params: Record<string, string>): Promise<OmdbResult & { Response: string; Error?: string }> {
+async function omdbFetch(
+  params: Record<string, string>,
+  fresh = false
+): Promise<OmdbResult & { Response: string; Error?: string }> {
   const url = new URL(BASE_URL);
   url.searchParams.set("apikey", process.env.OMDB_API_KEY!);
   Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
 
-  const res = await fetch(url.toString(), { next: { revalidate: 3600 } });
+  const res = await fetch(url.toString(), fresh ? { cache: "no-store" } : { next: { revalidate: 3600 } });
   if (!res.ok) {
     throw new Error(`OMDB error ${res.status}`);
   }
   return res.json();
 }
 
-export async function getMovieByImdbId(imdbId: string): Promise<OmdbResult | null> {
-  const data = await omdbFetch({ i: imdbId, plot: "short" });
+export async function getMovieByImdbId(imdbId: string, fresh = false): Promise<OmdbResult | null> {
+  const data = await omdbFetch({ i: imdbId, plot: "short" }, fresh);
   if (data.Response === "False") return null;
   return data;
 }
@@ -51,4 +54,16 @@ export function extractRtScore(ratings: OmdbResult["Ratings"]): number | null {
   if (!rt) return null;
   const pct = parseInt(rt.Value, 10);
   return isNaN(pct) ? null : pct;
+}
+
+/** Extracts the Metacritic score (0–100) from OMDB data. */
+export function extractMetaScore(movie: OmdbResult): number | null {
+  const n = parseInt(movie.Metascore ?? "", 10);
+  return isNaN(n) ? null : n;
+}
+
+/** Extracts the IMDb rating (0–10) from OMDB data. */
+export function extractImdbRating(movie: OmdbResult): number | null {
+  const n = parseFloat(movie.imdbRating ?? "");
+  return isNaN(n) ? null : n;
 }

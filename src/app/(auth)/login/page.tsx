@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -6,11 +7,11 @@ import { Separator } from "@/components/ui/separator";
 export const metadata: Metadata = { title: "Sign in" };
 
 interface Props {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; error?: string }>;
 }
 
 export default async function LoginPage({ searchParams }: Props) {
-  const { next } = await searchParams;
+  const { next, error } = await searchParams;
 
   return (
     <Card className="card-glow">
@@ -19,6 +20,11 @@ export default async function LoginPage({ searchParams }: Props) {
         <CardDescription>Sign in to your Flicks Picks account</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {error && (
+          <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-center text-sm text-destructive">
+            Sign-in didn&apos;t complete. Please try again — if it keeps happening, the account may not be on the invite list yet.
+          </p>
+        )}
         <GoogleButton redirectTo={next} />
         <div className="relative">
           <Separator />
@@ -27,7 +33,9 @@ export default async function LoginPage({ searchParams }: Props) {
           </span>
         </div>
         <p className="text-center text-xs text-muted-foreground">
-          By signing in you agree to our Terms of Service and Privacy Policy.
+          By signing in you agree to our{" "}
+          <Link href="/terms" className="underline underline-offset-2">Terms</Link> and{" "}
+          <Link href="/privacy" className="underline underline-offset-2">Privacy Policy</Link>.
         </p>
       </CardContent>
     </Card>

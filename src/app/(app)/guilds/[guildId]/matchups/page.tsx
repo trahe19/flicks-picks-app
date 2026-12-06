@@ -27,8 +27,16 @@ export default async function MatchupsPage({ params, searchParams }: Props) {
   if (!guild) notFound();
 
   const allMatchups = await getMatchupsForGuild(guildId, seasonYear);
-  const completedMonths = [...new Set(allMatchups.filter((m) => m.winner_id !== null).map((m) => m.month))];
-  const selectedMonth = monthParam ? parseInt(monthParam, 10) : (completedMonths[completedMonths.length - 1] ?? new Date().getMonth() + 1);
+  const completedMonths = [...new Set(allMatchups.filter((m) => m.is_final).map((m) => m.month))];
+  const scheduledMonths = new Set(allMatchups.map((m) => m.month));
+  const thisMonth = new Date().getMonth() + 1;
+  const parsed = monthParam ? parseInt(monthParam, 10) : NaN;
+  const selectedMonth =
+    parsed >= 1 && parsed <= 12
+      ? parsed
+      : scheduledMonths.has(thisMonth)
+      ? thisMonth
+      : (allMatchups[0]?.month ?? thisMonth);
 
   const [matchups, standings] = await Promise.all([
     getMatchupByMonth(guildId, seasonYear, selectedMonth),
@@ -54,7 +62,11 @@ export default async function MatchupsPage({ params, searchParams }: Props) {
             <EmptyState
               icon={Trophy}
               title="No matchups this month"
-              description="Matchups are generated at the start of each month."
+              description={
+                allMatchups.length === 0
+                  ? "The schedule is created automatically when your guild finishes its draft."
+                  : "Your guild's season doesn't include this month."
+              }
             />
           ) : (
             matchups.map((matchup) => (

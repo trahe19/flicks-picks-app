@@ -7,7 +7,7 @@ import { DraftRealtimeSync } from "@/components/draft/DraftRealtimeSync";
 import { Badge } from "@/components/ui/badge";
 import { getDraftByGuild, getPicksWithMovies } from "@/services/draft/draft.service";
 import { getGuildById } from "@/services/guild.service";
-import { getMoviesNotOnRoster } from "@/services/movie.service";
+import { getDraftPool } from "@/services/movie.service";
 import { getProfilesByIds } from "@/services/auth.service";
 import { createClient } from "@/lib/supabase/server";
 import { currentSeasonYear } from "@/utils/season";
@@ -77,7 +77,7 @@ export default async function DraftPage({ params }: Props) {
 
   const [picks, availableMovies] = await Promise.all([
     getPicksWithMovies(draft.id),
-    getMoviesNotOnRoster(guildId, seasonYear),
+    getDraftPool(draft.id, seasonYear),
   ]);
 
   const currentPickIndex = picks.length;
@@ -93,7 +93,7 @@ export default async function DraftPage({ params }: Props) {
     currentPickIndex,
     currentCriticId,
     timeRemainingSeconds: getPickSecondsRemaining(draft, picks),
-    availableMovies: availableMovies.map((m) => ({ ...m, stats: null })),
+    availableMovies,
     isMyTurn: currentCriticId === userId,
     participants,
   };

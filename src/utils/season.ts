@@ -53,3 +53,36 @@ export function isMatchupComplete(month: number, year: number): boolean {
   const matchupDate = new Date(year, month - 1, 1);
   return matchupDate <= now;
 }
+
+/** Calendar year a season month falls in (Apr–Dec = seasonYear, Jan–Mar = seasonYear + 1). */
+export function calendarYearForSeasonMonth(seasonYear: number, month: number): number {
+  return month >= SEASON_START_MONTH ? seasonYear : seasonYear + 1;
+}
+
+/** "YYYY-MM-01" for a season month. */
+export function periodStartFor(seasonYear: number, month: number): string {
+  const y = calendarYearForSeasonMonth(seasonYear, month);
+  return `${y}-${String(month).padStart(2, "0")}-01`;
+}
+
+/** "YYYY-MM-01" of the month after a season month. */
+export function nextPeriodStartFor(seasonYear: number, month: number): string {
+  const y = calendarYearForSeasonMonth(seasonYear, month);
+  const d = new Date(Date.UTC(y, month, 1)); // month is 1-based → this is the following month
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-01`;
+}
+
+/** "YYYY-MM-01" for the current month (UTC). */
+export function currentPeriodStart(now: Date = new Date()): string {
+  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-01`;
+}
+
+/** First and last release dates that belong to a season (April 1 → March 31). */
+export function seasonWindow(seasonYear: number): { from: string; to: string } {
+  return { from: `${seasonYear}-04-01`, to: `${seasonYear + 1}-03-31` };
+}
+
+/** True once a season month has fully ended. */
+export function isSeasonMonthOver(seasonYear: number, month: number, now: Date = new Date()): boolean {
+  return new Date(`${nextPeriodStartFor(seasonYear, month)}T00:00:00Z`) <= now;
+}

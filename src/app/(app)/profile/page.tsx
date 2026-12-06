@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Trash2, Mail } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -67,6 +68,11 @@ export default async function ProfilePage() {
                 <Badge variant="secondary">{profile.favorite_genre}</Badge>
               )}
               {profile.is_admin && <Badge variant="gold">Admin</Badge>}
+              {profile.is_admin && (
+                <Link href="/admin/movies" className="text-xs text-primary underline underline-offset-2">
+                  Admin tools
+                </Link>
+              )}
             </div>
           </div>
         </CardContent>

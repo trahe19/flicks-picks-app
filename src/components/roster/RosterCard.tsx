@@ -3,18 +3,32 @@ import { Award, TrendingUp, DollarSign } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { MovieWithStats } from "@/types";
+import { cn } from "@/lib/utils";
 
 interface RosterCardProps {
   movies: MovieWithStats[];
   criticName: string;
+  isMine?: boolean;
+  seasonPoints?: number;
 }
 
-export function RosterCard({ movies, criticName }: RosterCardProps) {
+export function RosterCard({ movies, criticName, isMine = false, seasonPoints }: RosterCardProps) {
+  const today = new Date().toISOString().slice(0, 10);
+  const released = movies.filter((m) => m.release_date && m.release_date <= today).length;
   return (
-    <Card>
+    <Card className={cn(isMine && "ring-1 ring-primary/60")}>
       <CardHeader className="pb-3">
-        <CardTitle className="text-sm">{criticName}&apos;s Roster</CardTitle>
-        <p className="text-xs text-muted-foreground">{movies.length} movies</p>
+        <div className="flex items-start justify-between gap-2">
+          <CardTitle className="text-sm">
+            {criticName === "Your" ? "Your Roster" : `${criticName}'s Roster`}
+          </CardTitle>
+          {seasonPoints !== undefined && (
+            <span className="text-sm font-bold tabular-nums text-primary">{seasonPoints.toFixed(1)} pts</span>
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {movies.length} movies · {released} released · {movies.length - released} upcoming
+        </p>
       </CardHeader>
       <CardContent className="space-y-2">
         {movies.map((movie) => (
@@ -43,7 +57,9 @@ function RosterMovieRow({ movie }: { movie: MovieWithStats }) {
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium truncate">{movie.title}</p>
         {movie.release_date && (
-          <p className="text-xs text-muted-foreground">{movie.release_date.slice(0, 7)}</p>
+          <p className="text-xs text-muted-foreground">
+            {new Date(`${movie.release_date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+          </p>
         )}
       </div>
       <div className="flex items-center gap-2 shrink-0">

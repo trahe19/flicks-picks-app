@@ -8,6 +8,14 @@ interface StandingsTableProps {
 }
 
 export function StandingsTable({ standings }: StandingsTableProps) {
+  const showTies = standings.standings.some((r) => (r.ties ?? 0) > 0);
+  if (standings.standings.length === 0) {
+    return (
+      <div className="rounded-xl border p-6 text-center text-sm text-muted-foreground">
+        Standings appear once critics join the guild.
+      </div>
+    );
+  }
   return (
     <div className="overflow-hidden rounded-xl border">
       <table className="w-full text-sm">
@@ -17,6 +25,7 @@ export function StandingsTable({ standings }: StandingsTableProps) {
             <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Critic</th>
             <th className="px-4 py-2.5 text-center text-xs font-medium text-muted-foreground">W</th>
             <th className="px-4 py-2.5 text-center text-xs font-medium text-muted-foreground">L</th>
+            {showTies && <th className="px-4 py-2.5 text-center text-xs font-medium text-muted-foreground">T</th>}
             <th className="px-4 py-2.5 text-right text-xs font-medium text-muted-foreground">PF</th>
             <th className="px-4 py-2.5 text-right text-xs font-medium text-muted-foreground">PA</th>
           </tr>
@@ -42,6 +51,7 @@ export function StandingsTable({ standings }: StandingsTableProps) {
                 </td>
                 <td className="px-4 py-3 text-center font-semibold text-green-500">{row.wins}</td>
                 <td className="px-4 py-3 text-center text-muted-foreground">{row.losses}</td>
+                {showTies && <td className="px-4 py-3 text-center text-muted-foreground">{row.ties ?? 0}</td>}
                 <td className="px-4 py-3 text-right tabular-nums">{row.points_for.toFixed(1)}</td>
                 <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{row.points_against.toFixed(1)}</td>
               </tr>

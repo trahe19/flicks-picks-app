@@ -13,14 +13,18 @@ function getHeaders() {
   };
 }
 
-async function tmdbFetch<T>(path: string, params?: Record<string, string>): Promise<T> {
+async function tmdbFetch<T>(
+  path: string,
+  params?: Record<string, string>,
+  opts: { fresh?: boolean } = {}
+): Promise<T> {
   const url = new URL(`${BASE_URL}${path}`);
   if (params) {
     Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
   }
   const res = await fetch(url.toString(), {
     headers: getHeaders(),
-    next: { revalidate: 3600 },
+    ...(opts.fresh ? { cache: "no-store" as const } : { next: { revalidate: 3600 } }),
   });
   if (!res.ok) {
     throw new Error(`TMDB error ${res.status}: ${await res.text()}`);
@@ -40,8 +44,45 @@ export async function searchMovies(query: string, year?: number): Promise<TmdbSe
   return data.results;
 }
 
-export async function getMovieDetails(tmdbId: number): Promise<TmdbMovieDetails> {
-  return tmdbFetch<TmdbMovieDetails>(`/movie/${tmdbId}`);
+export async function getMovieDetails(tmdbId: number, fresh = false): Promise<TmdbMovieDetails> {
+  return tmdbFetch<TmdbMovieDetails>(`/movie/${tmdbId}`, undefined, { fresh });
+}
+
+/**
+ * US theatrical releases (limited + wide) in a date window, most popular first.
+ * Used to build each season's draftable movie pool.
+ */
+export async function discoverTheatricalReleases(
+  fromDate: string,
+  toDate: string,
+  page: number
+): Promise<{ results: TmdbDiscoverResult[]; total_pages: number }> {
+  return tmdbFetch(
+    "/discover/movie",
+    {
+      region: "US",
+      "release_date.gte": fromDate,
+      "release_date.lte": toDate,
+      with_release_type: "2|3",
+      sort_by: "popularity.desc",
+      include_adult: "false",
+      include_video: "false",
+      language: "en-US",
+      page: String(page),
+    },
+    { fresh: true }
+  );
+}
+
+let genreCache: Map<number, string> | null = null;
+
+export async function getGenreMap(): Promise<Map<number, string>> {
+  if (genreCache) return genreCache;
+  const data = await tmdbFetch<{ genres: Array<{ id: number; name: string }> }>("/genre/movie/list", {
+    language: "en-US",
+  });
+  genreCache = new Map(data.genres.map((g) => [g.id, g.name]));
+  return genreCache;
 }
 
 export async function getMovieVideos(tmdbId: number): Promise<TmdbVideoResult[]> {
@@ -72,6 +113,20 @@ export interface TmdbMovieDetails {
   budget: number;
   revenue: number;
   imdb_id: string | null;
+  popularity?: number;
+  vote_average?: number;
+  vote_count?: number;
+}
+
+export interface TmdbDiscoverResult {
+  id: number;
+  title: string;
+  release_date: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  overview: string;
+  genre_ids: number[];
+  popularity: number;
 }
 
 export interface TmdbVideoResult {

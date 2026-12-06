@@ -56,8 +56,14 @@ export interface Database {
       };
       movies: {
         Row: MovieRow;
-        Insert: Omit<MovieRow, "id" | "created_at" | "updated_at">;
+        Insert: Omit<MovieRow, "id" | "created_at" | "updated_at" | "popularity"> & { popularity?: number };
         Update: Partial<Omit<MovieRow, "id" | "created_at">>;
+        Relationships: [];
+      };
+      movie_stats_snapshots: {
+        Row: MovieStatsSnapshotRow;
+        Insert: Omit<MovieStatsSnapshotRow, "captured_at"> & { captured_at?: string };
+        Update: Partial<Omit<MovieStatsSnapshotRow, "movie_id" | "period_start">>;
         Relationships: [];
       };
       movie_stats: {
@@ -86,7 +92,9 @@ export interface Database {
       };
     };
     Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
+    Functions: {
+      join_guild_by_code: { Args: { p_code: string }; Returns: string };
+    };
     Enums: {
       guild_critic_role: "owner" | "admin" | "critic";
       draft_status: "pending" | "active" | "completed" | "cancelled";
@@ -187,6 +195,7 @@ export type MovieRow = {
   overview: string | null;
   genres: string[];
   runtime_minutes: number | null;
+  popularity: number;            // TMDB popularity, used to order the draft pool
   created_at: string;
   updated_at: string;
 };
@@ -204,6 +213,20 @@ export type MovieStatsRow = {
   updated_at: string;
 };
 
+/** Stats frozen at the start of a month (period_start = YYYY-MM-01). */
+export type MovieStatsSnapshotRow = {
+  movie_id: string;
+  period_start: string;
+  box_office_usd: number | null;
+  award_wins: number;
+  award_nominations: number;
+  rt_score: number | null;
+  meta_score: number | null;
+  imdb_rating: number | null;
+  audience_score: number | null;
+  captured_at: string;
+};
+
 export type MatchupRow = {
   id: string;
   guild_id: string;
@@ -213,6 +236,7 @@ export type MatchupRow = {
   critic_b_id: string;
   winner_id: string | null;
   is_bye: boolean;
+  is_final: boolean;          // month scored and locked (a tie has is_final && winner_id null)
   created_at: string;
 };
 

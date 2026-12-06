@@ -5,7 +5,7 @@ import { RosterCard } from "@/components/roster/RosterCard";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { Film } from "lucide-react";
 import { getGuildWithCritics } from "@/services/guild.service";
-import { getMovieWithStats } from "@/services/movie.service";
+import { getMovieWithStats, getRosterMovies } from "@/services/movie.service";
 import { currentSeasonYear } from "@/utils/season";
 import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK } from "@/lib/flags";
@@ -71,27 +71,53 @@ export default async function RosterPage({ params }: Props) {
   }
 
   const supabase = await createClient();
-  const { data: rawData } = await supabase
-    .from("rosters")
-    .select("*, roster_movies(movie_id), profiles(display_name)")
-    .eq("guild_id", guildId)
-    .eq("season_year", seasonYear);
+  const { data: { user } } = await supabase.auth.getUser();
+  const [{ data: rawData }, { data: scoreRows }] = await Promise.all([
+    supabase
+      .from("rosters")
+      .select("id, critic_id, profiles(display_name)")
+      .eq("guild_id", guildId)
+      .eq("season_year", seasonYear),
+    supabase
+      .from("matchup_scores")
+      .select("critic_id, total_score, matchups!inner(guild_id, season_year)")
+      .eq("matchups.guild_id", guildId)
+      .eq("matchups.season_year", seasonYear),
+  ]);
 
-  // Without generated Supabase types the join infers as never[]; cast to the known shape.
-  const rostersData = (rawData ?? []) as unknown as RosterRow[];
+  type LiveRoster = { id: string; critic_id: string; profiles: { display_name: string } | null };
+  const rosters = (rawData ?? []) as unknown as LiveRoster[];
+  const moviesByRoster = await getRosterMovies(rosters.map((r) => r.id));
+
+  const seasonPoints = new Map<string, number>();
+  for (const row of (scoreRows ?? []) as Array<{ critic_id: string; total_score: number }>) {
+    seasonPoints.set(row.critic_id, (seasonPoints.get(row.critic_id) ?? 0) + Number(row.total_score));
+  }
+
+  const sorted = [...rosters].sort(
+    (a, b) =>
+      (seasonPoints.get(b.critic_id) ?? 0) - (seasonPoints.get(a.critic_id) ?? 0) ||
+      (a.critic_id === user?.id ? -1 : b.critic_id === user?.id ? 1 : 0)
+  );
 
   return (
     <div className="space-y-6">
       <PageHeader title="Rosters" description={`${guild.name} · Season ${seasonYear}`} />
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {rostersData.map((roster) => (
-          <RosterCard
-            key={roster.id}
-            criticName={roster.profiles?.display_name ?? "Critic"}
-            movies={[]}
-          />
-        ))}
-      </div>
+      {sorted.length === 0 ? (
+        <EmptyState icon={Film} title="No rosters yet" description="Rosters fill up during the draft." />
+      ) : (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {sorted.map((roster) => (
+            <RosterCard
+              key={roster.id}
+              criticName={roster.critic_id === user?.id ? "Your" : roster.profiles?.display_name ?? "Critic"}
+              isMine={roster.critic_id === user?.id}
+              seasonPoints={seasonPoints.get(roster.critic_id) ?? 0}
+              movies={moviesByRoster.get(roster.id) ?? []}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

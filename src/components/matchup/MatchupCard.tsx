@@ -48,23 +48,32 @@ export function MatchupCard({ matchup, className }: MatchupCardProps) {
   const monthLabel = MONTH_NAMES[matchup.month - 1];
   const aWins = matchup.winner_id === matchup.critic_a_id;
   const bWins = matchup.winner_id === matchup.critic_b_id;
-  const isPending = matchup.winner_id === null;
+  const isPending = !matchup.is_final;
+  const isTie = matchup.is_final && matchup.winner_id === null && !matchup.is_bye;
 
   return (
     <Card className={cn("overflow-hidden", className)}>
       <div className="px-4 py-2 border-b flex items-center justify-between">
         <span className="text-xs font-medium text-muted-foreground">{monthLabel}</span>
         <Badge variant={isPending ? "secondary" : "gold"}>
-          {isPending ? "In Progress" : "Final"}
+          {matchup.is_bye ? "Bye" : isPending ? "Live" : isTie ? "Final · Tie" : "Final"}
         </Badge>
       </div>
       <CardContent className="p-0">
         <div className="flex items-stretch gap-1 p-2">
           <CriticSide critic={matchup.critic_a} score={matchup.score_a} isWinner={aWins} />
-          <div className="flex items-center justify-center text-muted-foreground font-bold text-sm px-2">
-            VS
-          </div>
-          <CriticSide critic={matchup.critic_b} score={matchup.score_b} isWinner={bWins} />
+          {matchup.is_bye ? (
+            <div className="flex flex-1 items-center justify-center p-4 text-center text-sm text-muted-foreground">
+              Sits out this month — no win or loss
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-center text-muted-foreground font-bold text-sm px-2">
+                VS
+              </div>
+              <CriticSide critic={matchup.critic_b} score={matchup.score_b} isWinner={bWins} />
+            </>
+          )}
         </div>
       </CardContent>
     </Card>

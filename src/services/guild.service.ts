@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_SCORING_CONFIG } from "@/types/database";
-import { USE_MOCK, USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
+import { USE_MOCK } from "@/lib/flags";
 import type {
   Guild,
   GuildWithCritics,
@@ -200,22 +200,22 @@ export async function joinGuildByInviteCode(
     return { guild };
   }
 
-  const guild = await getGuildByInviteCode(code);
-  if (!guild) return { error: "Invalid invite code. Check with the guild owner." };
-
+  // Validated server-side by the join_guild_by_code() SECURITY DEFINER function:
+  // code must match an active guild, user not already a member, guild hasn't
+  // drafted yet, and the user's guild limit (trigger) isn't exceeded.
   const supabase = await createClient();
-  const { data: existing } = await supabase
-    .from("guild_critics")
-    .select("critic_id")
-    .eq("guild_id", guild.id)
-    .eq("critic_id", userId)
-    .single();
+  const { data: guildId, error } = await supabase.rpc("join_guild_by_code", { p_code: code });
+  if (error || !guildId) {
+    const msg = error?.message ?? "";
+    if (/invalid invite code/i.test(msg)) return { error: "Invalid invite code. Check with the guild owner." };
+    if (/already a member/i.test(msg)) return { error: "You're already a member of this guild." };
+    if (/already drafted/i.test(msg)) return { error: "This guild has already drafted for the season." };
+    if (/guild limit/i.test(msg)) return { error: "You've reached your guild limit (2 on the free plan)." };
+    return { error: "Couldn't join the guild. Please try again." };
+  }
 
-  if (existing) return { error: "You're already a member of this guild." };
-
-  const ok = await addCriticToGuild(guild.id, userId, "critic");
-  if (!ok) return { error: "Failed to join guild. Please try again." };
-
+  const guild = await getGuildById(guildId);
+  if (!guild) return { error: "Joined, but couldn't load the guild. Refresh the page." };
   return { guild };
 }
 
