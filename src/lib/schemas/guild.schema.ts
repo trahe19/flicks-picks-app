@@ -1,0 +1,42 @@
+import { z } from "zod";
+import { currentSeasonYear } from "@/utils/season";
+
+// Base schema — used by the client form; use z.number() (not coerce) so react-hook-form's
+// Resolver infers number input types, not unknown.
+export const createGuildSchema = z.object({
+  name: z.string().min(3, "Name must be at least 3 characters").max(60),
+  description: z.string().max(200).optional(),
+  season_year: z.number().int().min(2024).max(2030),
+  draft_format: z.enum(["snake", "linear", "auction"]),
+  max_roster_size: z.number().int().min(4).max(20),
+});
+
+// API schema — extends base with server-side defaults for optional fields.
+export const createGuildApiSchema = createGuildSchema.extend({
+  season_year: z.coerce.number().int().min(2024).max(2030).default(currentSeasonYear()),
+  draft_format: z.enum(["snake", "linear", "auction"]).default("snake"),
+  max_roster_size: z.coerce.number().int().min(4).max(20).default(10),
+});
+
+export type CreateGuildFormValues = z.infer<typeof createGuildSchema>;
+
+// ── Update guild ──────────────────────────────────────────────────────────────
+
+export const updateGuildSchema = z.object({
+  name: z.string().min(3, "Name must be at least 3 characters").max(60),
+  description: z.string().max(200).optional(),
+  draft_format: z.enum(["snake", "linear", "auction"]),
+  max_roster_size: z.number().int().min(4).max(20),
+});
+
+export type UpdateGuildFormValues = z.infer<typeof updateGuildSchema>;
+
+// ── Create draft ──────────────────────────────────────────────────────────────
+
+export const createDraftSchema = z.object({
+  rounds: z.number().int().min(1).max(30),
+  time_per_pick_seconds: z.number().int().min(30).max(300),
+  randomize_order: z.boolean(),
+});
+
+export type CreateDraftFormValues = z.infer<typeof createDraftSchema>;

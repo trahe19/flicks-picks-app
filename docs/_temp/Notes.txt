@@ -17,7 +17,7 @@ Constraints:
 * avoid large monolithic components
 * design for maintainability and scalability
 
-Do not generate full code yet—only provide a structured plan.
+Do not generate full code yet  —only provide a structured plan.
 
 
 Give the plan:
@@ -112,6 +112,9 @@ Refactor this to:
 * add a clear toggle between mock and live data
 * ensure UI components are not tightly coupled to API responses
 
+########################################################################################################
+
+For Documentation ONLY ... these are the installs I ran before initializing the prompts:
 
 # 1. Create Next.js App (TypeScript, Tailwind, App Router, src/)
 npx create-next-app@latest flicks-picks --typescript --tailwind --app --src-dir
@@ -123,12 +126,12 @@ cd flicks-picks
 # 2. Install Supabase (JS client + SSR helpers)
 npm install @supabase/supabase-js @supabase/ssr
 
-# 3. Install Supabase Auth Helpers (Next.js)
-npm install @supabase/auth-helpers-nextjs
+# 3. DON'T Install Supabase Auth Helpers (Next.js)
+# DO NOT INSTALL @supabase/auth-helpers-nextjs
 
 # 4. Initialize shadcn/ui
 npx shadcn@latest init -t next
-
+cd
 # 5. Add common shadcn/ui components
 npx shadcn@latest add button card input dialog
 
@@ -139,8 +142,7 @@ npm install next-themes
 npm install @tanstack/react-query
 npm install @t3-oss/env-nextjs
 npm install next-secure-headers
-
-
+###############################################################################################################
 
 Grant was here!
 

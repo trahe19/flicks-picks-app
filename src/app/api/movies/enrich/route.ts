@@ -12,6 +12,9 @@ import { z } from "zod";
 
 const schema = z.object({ tmdb_id: z.number().int() });
 
+// Without generated Supabase types the table shape infers as never; use local types.
+type MovieRecord = { id: string; title: string };
+
 export async function POST(request: Request) {
   if (process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true") {
     return NextResponse.json({ message: "Mock mode — enrichment skipped" });
@@ -41,7 +44,7 @@ export async function POST(request: Request) {
   }
 
   // Upsert movie row
-  const { data: movie, error: movieError } = await supabase
+  const { data: movie, error: movieError } = await (supabase
     .from("movies")
     .upsert({
       tmdb_id,
@@ -55,9 +58,9 @@ export async function POST(request: Request) {
       overview: details.overview,
       genres: details.genres.map((g) => g.name),
       runtime_minutes: details.runtime,
-    })
+    } as never)
     .select()
-    .single();
+    .single() as unknown as Promise<{ data: MovieRecord | null; error: { message: string } | null }>);
 
   if (movieError || !movie) {
     return NextResponse.json({ error: "Failed to upsert movie" }, { status: 500 });

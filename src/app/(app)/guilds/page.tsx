@@ -5,18 +5,16 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { GuildCard } from "@/components/guild/GuildCard";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { Button } from "@/components/ui/button";
+import { JoinGuildDialog } from "@/components/guild/JoinGuildDialog";
 import { getGuildsForCritic } from "@/services/guild.service";
 import { createClient } from "@/lib/supabase/server";
+import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
 
 export const metadata: Metadata = { title: "My Guilds" };
 
-const MOCK_USER_ID = "mock-user-1";
-
 export default async function GuildsPage() {
-  const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
-
   let userId = MOCK_USER_ID;
-  if (!isMock) {
+  if (!USE_MOCK) {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     userId = user?.id ?? MOCK_USER_ID;
@@ -25,16 +23,19 @@ export default async function GuildsPage() {
   const guilds = await getGuildsForCritic(userId);
 
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
         title="My Guilds"
         description="All guilds you belong to this season."
         actions={
-          <Button asChild size="sm" disabled={guilds.length >= 2}>
-            <Link href="/guilds/new">
-              <Users className="size-4 mr-1.5" />New Guild
-            </Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <JoinGuildDialog />
+            <Button asChild size="sm" disabled={guilds.length >= 2}>
+              <Link href="/guilds/new">
+                <Users className="size-4 mr-1.5" />New Guild
+              </Link>
+            </Button>
+          </div>
         }
       />
 
@@ -42,11 +43,14 @@ export default async function GuildsPage() {
         <EmptyState
           icon={Users}
           title="You haven't joined any guilds"
-          description="Create your own or use an invite code from a friend."
+          description="Create your own or enter an invite code from a friend."
           action={
-            <Button asChild size="sm">
-              <Link href="/guilds/new">Create Guild</Link>
-            </Button>
+            <div className="flex items-center gap-2">
+              <JoinGuildDialog />
+              <Button asChild size="sm">
+                <Link href="/guilds/new">Create Guild</Link>
+              </Button>
+            </div>
           }
         />
       ) : (

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createInvitation } from "@/services/invitation.service";
 import { z } from "zod";
+import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
 
 const schema = z.object({
   guild_id: z.string().min(1),
@@ -9,10 +10,8 @@ const schema = z.object({
 });
 
 export async function POST(request: Request) {
-  const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
-
-  let invitedBy = "mock-user-1";
-  if (!isMock) {
+  let invitedBy = MOCK_USER_ID;
+  if (!USE_MOCK) {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -27,8 +26,7 @@ export async function POST(request: Request) {
 
   const invitation = await createInvitation(invitedBy, result.data);
 
-  if (invitation && !isMock) {
-    // Send email via Resend (only when live data mode and key is configured)
+  if (invitation && !USE_MOCK) {
     const resendKey = process.env.RESEND_API_KEY;
     if (resendKey && resendKey !== "REPLACE_WITH_RESEND_API_KEY") {
       const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";

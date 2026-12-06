@@ -7,16 +7,13 @@ import { Button } from "@/components/ui/button";
 import { getAllGuilds } from "@/services/guild.service";
 import { getProfileById } from "@/services/auth.service";
 import { createClient } from "@/lib/supabase/server";
+import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
 
 export const metadata: Metadata = { title: "Admin — Guilds" };
 
-const MOCK_USER_ID = "mock-user-1";
-
 export default async function AdminGuildsPage() {
-  const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
-
   let userId = MOCK_USER_ID;
-  if (!isMock) {
+  if (!USE_MOCK) {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) redirect("/login");
@@ -24,12 +21,12 @@ export default async function AdminGuildsPage() {
   }
 
   const profile = await getProfileById(userId);
-  if (!profile?.is_admin && !isMock) redirect("/dashboard");
+  if (!profile?.is_admin && !USE_MOCK) redirect("/dashboard");
 
   const guilds = await getAllGuilds();
 
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader title="Admin — Guilds" description="All guilds on the platform." />
 
       <div className="overflow-hidden rounded-xl border">

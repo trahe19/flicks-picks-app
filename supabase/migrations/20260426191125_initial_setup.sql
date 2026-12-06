@@ -301,6 +301,15 @@ CREATE POLICY "guild_critics_insert" ON guild_critics
   FOR INSERT TO authenticated
   WITH CHECK (is_guild_owner_or_admin(guild_id) OR is_app_admin());
 
+-- Allows a guild's owner to add the first member (themselves) during guild
+-- creation. is_guild_owner_or_admin() cannot cover this bootstrap case because
+-- it queries guild_critics, which is empty at that moment.
+CREATE POLICY "guild_critics_insert_as_guild_owner" ON guild_critics
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    EXISTS (SELECT 1 FROM guilds WHERE id = guild_id AND owner_id = auth.uid())
+  );
+
 CREATE POLICY "guild_critics_delete" ON guild_critics
   FOR DELETE TO authenticated
   USING (is_guild_owner_or_admin(guild_id) OR is_app_admin());

@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Film, Clock } from "lucide-react";
+import { useState } from "react";
+import { Film, Clock, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { MovieSearch } from "@/components/movie/MovieSearch";
-import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { DraftBoardState, DraftPickWithMovie } from "@/types";
 
@@ -17,11 +16,24 @@ interface DraftBoardProps {
 }
 
 export function DraftBoard({ state, currentUserId, onPick }: DraftBoardProps) {
-  const { draft, picks, currentCriticId, timeRemainingSeconds, isMyTurn } = state;
+  const { draft, picks, currentPickIndex, currentCriticId, timeRemainingSeconds, isMyTurn, participants } = state;
   const [picking, setPicking] = useState(false);
 
+  const criticCount = draft.draft_order.length;
+  const totalPicks = draft.rounds * criticCount;
+  const progressPct = totalPicks > 0 ? Math.round((currentPickIndex / totalPicks) * 100) : 0;
+  const currentRound = Math.floor(currentPickIndex / criticCount) + 1;
+
+  const participantMap = Object.fromEntries(participants.map((p) => [p.id, p]));
+  const draftedIds = picks.map((p) => p.movie_id);
+
+  const onClockParticipant = participantMap[currentCriticId];
+  const onClockName = currentCriticId === currentUserId
+    ? "Your pick!"
+    : onClockParticipant?.display_name ?? "Waiting…";
+
   async function handlePick(movie: { id: string }) {
-    if (!isMyTurn) return;
+    if (!isMyTurn || picking) return;
     setPicking(true);
     try {
       await onPick(movie.id);
@@ -30,25 +42,57 @@ export function DraftBoard({ state, currentUserId, onPick }: DraftBoardProps) {
     }
   }
 
-  const draftedIds = picks.map((p) => p.movie_id);
-
   return (
-    <div className="space-y-4">
-      {/* Status bar */}
-      <div className="flex items-center justify-between rounded-xl border bg-card p-4">
-        <div>
-          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">On the Clock</p>
-          <p className="font-semibold mt-0.5">
-            {isMyTurn ? "Your pick!" : `Waiting for critic...`}
+    <div className="flex flex-col gap-4 lg:h-[calc(100vh-11rem)]">
+
+      {/* ── Status bar ─────────────────────────────────────────────────────── */}
+      <div className={cn(
+        "glass-card rounded-xl px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-4",
+        isMyTurn && draft.status === "active" && "neon-edge-cyan"
+      )}>
+        <div className="flex-1 min-w-0">
+          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-0.5">
+            {draft.status === "active" ? "On the Clock" : "Draft Status"}
           </p>
+          <p className={cn(
+            "font-bold text-lg leading-tight truncate",
+            isMyTurn && draft.status === "active" && "text-(--neon-cyan)"
+          )}>
+            {draft.status === "active" ? onClockName : (
+              draft.status === "completed" ? "Draft complete" : "Draft pending"
+            )}
+          </p>
+          {draft.status === "active" && (
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Round {currentRound} of {draft.rounds} · Pick {(currentPickIndex % criticCount) + 1} of {criticCount} · {totalPicks - currentPickIndex} remaining
+            </p>
+          )}
         </div>
-        <div className="flex items-center gap-2">
+
+        {/* Progress bar */}
+        <div className="flex-1 max-w-xs hidden sm:block">
+          <div className="flex justify-between text-xs text-muted-foreground mb-1">
+            <span>Progress</span>
+            <span>{currentPickIndex}/{totalPicks}</span>
+          </div>
+          <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+            <div
+              className="h-full rounded-full transition-all duration-500"
+              style={{
+                width: `${progressPct}%`,
+                background: "linear-gradient(90deg, var(--neon-blue), var(--neon-cyan))",
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
           {draft.status === "active" && (
             <div className={cn(
-              "flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold",
-              timeRemainingSeconds < 15 ? "bg-destructive/20 text-destructive" : "bg-muted"
+              "flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold tabular-nums",
+              timeRemainingSeconds < 20 ? "bg-destructive/20 text-destructive" : "bg-white/10"
             )}>
-              <Clock className="size-4" />
+              <Clock className="size-3.5" />
               {timeRemainingSeconds}s
             </div>
           )}
@@ -58,60 +102,105 @@ export function DraftBoard({ state, currentUserId, onPick }: DraftBoardProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Movie picker (left / main) */}
-        <div className="lg:col-span-2 space-y-3">
-          {isMyTurn && (
-            <div className="rounded-xl border bg-card p-4 space-y-3">
-              <p className="text-sm font-medium">Search and select your pick</p>
-              <MovieSearch
-                onSelect={handlePick}
-                excludeIds={draftedIds}
-                placeholder="Search for a movie to draft…"
-              />
-              {picking && <p className="text-xs text-muted-foreground">Submitting pick…</p>}
-            </div>
-          )}
+      {/* ── Body ───────────────────────────────────────────────────────────── */}
+      <div className="flex flex-col lg:flex-row gap-4 lg:flex-1 lg:min-h-0">
 
-          {/* Pick log */}
-          <div className="rounded-xl border bg-card overflow-hidden">
-            <div className="px-4 py-2 border-b bg-muted/20">
-              <p className="text-xs font-medium text-muted-foreground">Pick History</p>
-            </div>
-            <div className="divide-y max-h-96 overflow-y-auto">
-              {picks.length === 0 ? (
-                <p className="px-4 py-6 text-sm text-muted-foreground text-center">
-                  No picks yet. Draft is underway!
-                </p>
-              ) : (
-                [...picks].reverse().map((pick) => (
-                  <DraftPickRow key={pick.id} pick={pick} />
-                ))
-              )}
-            </div>
+        {/* Pick history — scrollable */}
+        <div className="glass-card rounded-xl overflow-hidden flex flex-col lg:flex-1 lg:min-h-0">
+          <div className="px-4 py-2.5 border-b border-white/8 shrink-0">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              Pick History
+            </p>
+          </div>
+          <div className="flex-1 overflow-y-auto divide-y divide-white/5">
+            {picks.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-2">
+                <Film className="size-8 opacity-30" />
+                <p className="text-sm">No picks yet — draft is live!</p>
+              </div>
+            ) : (
+              [...picks].reverse().map((pick) => (
+                <DraftPickRow
+                  key={pick.id}
+                  pick={pick}
+                  isMe={pick.critic_id === currentUserId}
+                />
+              ))
+            )}
           </div>
         </div>
 
-        {/* Draft order sidebar */}
-        <div className="rounded-xl border bg-card overflow-hidden self-start">
-          <div className="px-4 py-2 border-b bg-muted/20">
-            <p className="text-xs font-medium text-muted-foreground">Draft Order</p>
-          </div>
-          <div className="divide-y">
-            {draft.draft_order.map((criticId, i) => {
-              const isCurrent = criticId === currentCriticId && draft.status === "active";
-              const isMe = criticId === currentUserId;
-              return (
-                <div key={criticId} className={cn("flex items-center gap-3 px-4 py-2.5", isCurrent && "bg-primary/10")}>
-                  <span className="text-xs text-muted-foreground w-4">{i + 1}</span>
-                  <Avatar className="size-6">
-                    <AvatarFallback className="text-xs">{criticId.slice(-2).toUpperCase()}</AvatarFallback>
-                  </Avatar>
-                  <span className="text-sm flex-1 truncate">{isMe ? "You" : `Critic ${i + 1}`}</span>
-                  {isCurrent && <Film className="size-3.5 text-primary shrink-0" />}
-                </div>
-              );
-            })}
+        {/* Right sidebar */}
+        <div className="flex flex-col gap-4 w-full lg:w-72 shrink-0">
+
+          {/* Movie picker — only when it's your turn */}
+          {isMyTurn && draft.status === "active" && (
+            <div className="glass-card neon-edge-cyan rounded-xl p-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <Zap className="size-4 shrink-0" style={{ color: "var(--neon-cyan)" }} />
+                <p className="text-sm font-semibold" style={{ color: "var(--neon-cyan)" }}>
+                  Your pick
+                </p>
+              </div>
+              <MovieSearch
+                onSelect={handlePick}
+                excludeIds={draftedIds}
+                placeholder="Search for a movie…"
+              />
+              {picking && (
+                <p className="text-xs text-muted-foreground animate-pulse">Submitting pick…</p>
+              )}
+            </div>
+          )}
+
+          {/* Draft order */}
+          <div className="glass-card rounded-xl overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-white/8">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Draft Order
+              </p>
+            </div>
+            <div className="divide-y divide-white/5">
+              {draft.draft_order.map((criticId, i) => {
+                const isCurrent = criticId === currentCriticId && draft.status === "active";
+                const isMe = criticId === currentUserId;
+                const participant = participantMap[criticId];
+                const name = isMe
+                  ? "You"
+                  : participant?.display_name ?? `Critic ${i + 1}`;
+                const initials = (participant?.display_name ?? criticId)
+                  .split(" ")
+                  .map((w) => w[0])
+                  .join("")
+                  .slice(0, 2)
+                  .toUpperCase();
+                return (
+                  <div
+                    key={criticId}
+                    className={cn(
+                      "flex items-center gap-3 px-4 py-2.5 transition-colors",
+                      isCurrent && "bg-(--neon-cyan)/8"
+                    )}
+                  >
+                    <span className="text-xs text-muted-foreground w-4 tabular-nums">{i + 1}</span>
+                    <Avatar className="size-6 shrink-0">
+                      <AvatarImage src={participant?.avatar_url ?? undefined} />
+                      <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+                    </Avatar>
+                    <span className={cn(
+                      "text-sm flex-1 truncate",
+                      isCurrent ? "font-semibold text-foreground" : "text-muted-foreground",
+                      isMe && "font-semibold"
+                    )}>
+                      {name}
+                    </span>
+                    {isCurrent && (
+                      <Film className="size-3.5 shrink-0" style={{ color: "var(--neon-cyan)" }} />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>
@@ -119,20 +208,35 @@ export function DraftBoard({ state, currentUserId, onPick }: DraftBoardProps) {
   );
 }
 
-function DraftPickRow({ pick }: { pick: DraftPickWithMovie }) {
+function DraftPickRow({ pick, isMe }: { pick: DraftPickWithMovie; isMe: boolean }) {
+  const initials = pick.critic.display_name
+    .split(" ")
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
   return (
-    <div className="flex items-center gap-3 px-4 py-2.5">
-      <span className="text-xs text-muted-foreground tabular-nums w-8">
-        {pick.round}.{pick.pick_number}
+    <div className={cn(
+      "flex items-center gap-3 px-4 py-2.5 transition-colors",
+      isMe && "bg-(--neon-cyan)/5"
+    )}>
+      <span className="text-xs text-muted-foreground tabular-nums w-10 shrink-0">
+        R{pick.round}.{pick.pick_number}
       </span>
       <Avatar className="size-6 shrink-0">
         <AvatarImage src={pick.critic.avatar_url ?? undefined} />
-        <AvatarFallback className="text-xs">
-          {pick.critic.display_name.slice(0, 2).toUpperCase()}
-        </AvatarFallback>
+        <AvatarFallback className="text-xs">{initials}</AvatarFallback>
       </Avatar>
-      <span className="text-xs text-muted-foreground truncate">{pick.critic.display_name}</span>
-      <span className="text-sm font-medium ml-auto truncate">{pick.movie.title}</span>
+      <span className={cn(
+        "text-xs truncate w-20 shrink-0",
+        isMe ? "text-(--neon-cyan) font-medium" : "text-muted-foreground"
+      )}>
+        {pick.critic.display_name}
+      </span>
+      <span className="text-sm font-medium ml-auto truncate text-right">
+        {pick.movie.title}
+      </span>
     </div>
   );
 }

@@ -14,67 +14,79 @@ export interface Database {
     Tables: {
       profiles: {
         Row: ProfileRow;
-        Insert: Omit<ProfileRow, "created_at" | "updated_at">;
+        Insert: Omit<ProfileRow, "created_at" | "updated_at"> & { updated_at?: string };
         Update: Partial<Omit<ProfileRow, "id" | "created_at">>;
+        Relationships: [];
       };
       guilds: {
         Row: GuildRow;
         Insert: Omit<GuildRow, "id" | "created_at" | "updated_at">;
         Update: Partial<Omit<GuildRow, "id" | "created_at">>;
+        Relationships: [];
       };
       guild_critics: {
         Row: GuildCriticRow;
         Insert: Omit<GuildCriticRow, "joined_at">;
         Update: Partial<Pick<GuildCriticRow, "role">>;
+        Relationships: [];
       };
       drafts: {
         Row: DraftRow;
         Insert: Omit<DraftRow, "id" | "created_at">;
         Update: Partial<Omit<DraftRow, "id" | "guild_id" | "created_at">>;
+        Relationships: [];
       };
       draft_picks: {
         Row: DraftPickRow;
         Insert: Omit<DraftPickRow, "id" | "picked_at">;
-        Update: never;
+        Update: Record<string, never>;
+        Relationships: [];
       };
       rosters: {
         Row: RosterRow;
         Insert: Omit<RosterRow, "id" | "created_at">;
         Update: Partial<Omit<RosterRow, "id" | "created_at">>;
+        Relationships: [];
       };
       roster_movies: {
         Row: RosterMovieRow;
         Insert: Omit<RosterMovieRow, "added_at">;
-        Update: never;
+        Update: Record<string, never>;
+        Relationships: [];
       };
       movies: {
         Row: MovieRow;
         Insert: Omit<MovieRow, "id" | "created_at" | "updated_at">;
         Update: Partial<Omit<MovieRow, "id" | "created_at">>;
+        Relationships: [];
       };
       movie_stats: {
         Row: MovieStatsRow;
-        Insert: Omit<MovieStatsRow, "updated_at">;
+        Insert: Omit<MovieStatsRow, "updated_at"> & { updated_at?: string };
         Update: Partial<Omit<MovieStatsRow, "movie_id">>;
+        Relationships: [];
       };
       matchups: {
         Row: MatchupRow;
         Insert: Omit<MatchupRow, "id" | "created_at">;
         Update: Partial<Omit<MatchupRow, "id" | "created_at">>;
+        Relationships: [];
       };
       matchup_scores: {
         Row: MatchupScoreRow;
-        Insert: Omit<MatchupScoreRow, "calculated_at">;
+        Insert: Omit<MatchupScoreRow, "calculated_at"> & { calculated_at?: string };
         Update: Partial<Omit<MatchupScoreRow, "matchup_id" | "critic_id">>;
+        Relationships: [];
       };
       invitations: {
         Row: InvitationRow;
         Insert: Omit<InvitationRow, "id" | "created_at">;
         Update: Partial<Pick<InvitationRow, "status">>;
+        Relationships: [];
       };
     };
-    Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Views: { [_ in never]: never };
+    Functions: { [_ in never]: never };
     Enums: {
       guild_critic_role: "owner" | "admin" | "critic";
       draft_status: "pending" | "active" | "completed" | "cancelled";
@@ -85,9 +97,9 @@ export interface Database {
   };
 }
 
-// ── Row shapes ──────────────────────────────────────────────────────────────
+// ── Row shapes — using `type` (not `interface`) so they satisfy Record<string, unknown> ──
 
-export interface ProfileRow {
+export type ProfileRow = {
   id: string;               // references auth.users.id
   display_name: string;
   avatar_url: string | null;
@@ -97,9 +109,9 @@ export interface ProfileRow {
   is_admin: boolean;
   created_at: string;
   updated_at: string;
-}
+};
 
-export interface GuildRow {
+export type GuildRow = {
   id: string;
   name: string;
   description: string | null;
@@ -112,16 +124,16 @@ export interface GuildRow {
   is_active: boolean;
   created_at: string;
   updated_at: string;
-}
+};
 
-export interface GuildCriticRow {
+export type GuildCriticRow = {
   guild_id: string;
   critic_id: string;
   role: Database["public"]["Enums"]["guild_critic_role"];
   joined_at: string;
-}
+};
 
-export interface DraftRow {
+export type DraftRow = {
   id: string;
   guild_id: string;
   season_year: number;
@@ -135,9 +147,9 @@ export interface DraftRow {
   time_per_pick_seconds: number;
   draftable_type: Database["public"]["Enums"]["draftable_type"];
   created_at: string;
-}
+};
 
-export interface DraftPickRow {
+export type DraftPickRow = {
   id: string;
   draft_id: string;
   round: number;
@@ -145,24 +157,24 @@ export interface DraftPickRow {
   critic_id: string;
   movie_id: string;
   picked_at: string;
-}
+};
 
-export interface RosterRow {
+export type RosterRow = {
   id: string;
   guild_id: string;
   critic_id: string;
   season_year: number;
   created_at: string;
-}
+};
 
-export interface RosterMovieRow {
+export type RosterMovieRow = {
   roster_id: string;
   movie_id: string;
   acquired_via: "draft" | "waiver" | "trade";
   added_at: string;
-}
+};
 
-export interface MovieRow {
+export type MovieRow = {
   id: string;
   title: string;
   release_year: number | null;
@@ -177,9 +189,9 @@ export interface MovieRow {
   runtime_minutes: number | null;
   created_at: string;
   updated_at: string;
-}
+};
 
-export interface MovieStatsRow {
+export type MovieStatsRow = {
   movie_id: string;
   box_office_usd: number | null;
   budget_usd: number | null;
@@ -190,9 +202,9 @@ export interface MovieStatsRow {
   imdb_rating: number | null;    // IMDb (0–10)
   audience_score: number | null; // RT audience score (0–100)
   updated_at: string;
-}
+};
 
-export interface MatchupRow {
+export type MatchupRow = {
   id: string;
   guild_id: string;
   season_year: number;
@@ -202,9 +214,9 @@ export interface MatchupRow {
   winner_id: string | null;
   is_bye: boolean;
   created_at: string;
-}
+};
 
-export interface MatchupScoreRow {
+export type MatchupScoreRow = {
   matchup_id: string;
   critic_id: string;
   total_score: number;
@@ -213,29 +225,30 @@ export interface MatchupScoreRow {
   ratings_score: number;
   breakdown: Json;            // per-movie breakdown
   calculated_at: string;
-}
+};
 
-export interface InvitationRow {
+export type InvitationRow = {
   id: string;
   guild_id: string;
   invited_email: string;
   invited_by: string;         // profile_id
+  invited_name: string | null;
   token: string;              // unique uuid for the invite link
   status: Database["public"]["Enums"]["invitation_status"];
   expires_at: string;
   created_at: string;
-}
+};
 
 // ── Scoring config ───────────────────────────────────────────────────────────
 
-export interface ScoringConfig {
+export type ScoringConfig = {
   box_office_weight: number;  // 0–1, all weights should sum to 1
   awards_weight: number;
   ratings_weight: number;
   box_office_scale: number;   // divisor to normalize box office into points
   award_points_per_win: number;
   award_points_per_nom: number;
-}
+};
 
 export const DEFAULT_SCORING_CONFIG: ScoringConfig = {
   box_office_weight: 0.5,

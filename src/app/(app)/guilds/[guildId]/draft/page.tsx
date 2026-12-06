@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { DraftBoard } from "@/components/draft/DraftBoard";
+import { DraftBoardClient } from "./DraftBoardClient";
+import { DraftPendingScreen } from "@/components/draft/DraftPendingScreen";
+import { DraftRealtimeSync } from "@/components/draft/DraftRealtimeSync";
 import { Badge } from "@/components/ui/badge";
 import { getDraftByGuild, getPicksWithMovies } from "@/services/draft/draft.service";
 import { getGuildById } from "@/services/guild.service";
-import { getAllMovies, getMoviesNotOnRoster } from "@/services/movie.service";
+import { getMoviesNotOnRoster } from "@/services/movie.service";
+import { getProfilesByIds } from "@/services/auth.service";
 import { createClient } from "@/lib/supabase/server";
 import { currentSeasonYear } from "@/utils/season";
+import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
+import { getCriticForPickIndex, getPickSecondsRemaining } from "@/utils/draft-board.utils";
 import type { DraftBoardState } from "@/types";
 
 interface Props {
@@ -16,12 +21,10 @@ interface Props {
 
 export const metadata: Metadata = { title: "Draft" };
 
-const MOCK_USER_ID = "mock-user-1";
-
 export default async function DraftPage({ params }: Props) {
   const { guildId } = await params;
   const seasonYear = currentSeasonYear();
-  const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
+  const isMock = USE_MOCK;
 
   let userId = MOCK_USER_ID;
   if (!isMock) {
@@ -36,11 +39,38 @@ export default async function DraftPage({ params }: Props) {
   ]);
 
   if (!guild) notFound();
+
+  // No draft for this season yet
   if (!draft) {
     return (
-      <div>
+      <div className="space-y-4">
         <PageHeader title="Draft" description={guild.name} />
         <p className="text-muted-foreground text-sm">No draft scheduled yet for this season.</p>
+      </div>
+    );
+  }
+
+  const participants = await getProfilesByIds(draft.draft_order);
+
+  // Pending draft — show lobby/start screen
+  if (draft.status === "pending") {
+    const isOwner = guild.owner_id === userId;
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          title="Draft Room"
+          description={`${guild.name} · Season ${seasonYear}`}
+          actions={<Badge variant="secondary" className="capitalize text-sm">Pending</Badge>}
+        />
+        {/* Flip every critic into the live room as soon as the owner starts */}
+        <DraftRealtimeSync draftId={draft.id} />
+        <DraftPendingScreen
+          draft={draft}
+          guildId={guildId}
+          guildName={guild.name}
+          participants={participants}
+          isOwner={isOwner}
+        />
       </div>
     );
   }
@@ -51,10 +81,10 @@ export default async function DraftPage({ params }: Props) {
   ]);
 
   const currentPickIndex = picks.length;
-  const criticCount = draft.draft_order.length;
-  const totalPicks = draft.rounds * criticCount;
+
+  // Use the correct snake/linear strategy for whose turn it is
   const currentCriticId = draft.status === "active"
-    ? draft.draft_order[currentPickIndex % criticCount]
+    ? getCriticForPickIndex(currentPickIndex, draft)
     : "";
 
   const state: DraftBoardState = {
@@ -62,28 +92,33 @@ export default async function DraftPage({ params }: Props) {
     picks,
     currentPickIndex,
     currentCriticId,
-    timeRemainingSeconds: draft.time_per_pick_seconds,
+    timeRemainingSeconds: getPickSecondsRemaining(draft, picks),
     availableMovies: availableMovies.map((m) => ({ ...m, stats: null })),
     isMyTurn: currentCriticId === userId,
+    participants,
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
-        title="Draft Board"
+        title="Draft Room"
         description={`${guild.name} · Season ${seasonYear}`}
         actions={
-          <Badge variant={draft.status === "active" ? "gold" : "secondary"} className="capitalize text-sm">
+          <Badge
+            variant={draft.status === "active" ? "gold" : "secondary"}
+            className="capitalize text-sm"
+          >
             {draft.status}
           </Badge>
         }
       />
-      <div className="text-xs text-muted-foreground">
-        Round {Math.floor(currentPickIndex / criticCount) + 1} of {draft.rounds} ·{" "}
-        Pick {(currentPickIndex % criticCount) + 1} of {criticCount} ·{" "}
-        {totalPicks - currentPickIndex} picks remaining
-      </div>
-      <DraftBoard state={state} currentUserId={userId} onPick={async () => {}} />
+      <DraftBoardClient
+        state={state}
+        currentUserId={userId}
+        draftId={draft.id}
+        guildId={guildId}
+        guildName={guild.name}
+      />
     </div>
   );
 }

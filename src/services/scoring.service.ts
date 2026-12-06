@@ -1,5 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { DEFAULT_SCORING_CONFIG } from "@/types/database";
+import type { Json } from "@/types/database";
+import { USE_MOCK } from "@/lib/flags";
 import type {
   ScoringConfig,
   MovieScoreBreakdown,
@@ -7,6 +10,7 @@ import type {
   MovieWithStats,
   Guild,
 } from "@/types";
+import type { MovieStats } from "@/types/movie";
 
 // ── Core scoring logic ────────────────────────────────────────────────────────
 
@@ -53,22 +57,40 @@ export function scoreCritic(
 
 // ── Persist scores to Supabase ────────────────────────────────────────────────
 
+type ScoringClient = Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>;
+
+type RosterMovieJoin = {
+  movies: (MovieWithStats & { movie_stats?: MovieStats | MovieStats[] | null }) | null;
+};
+
+/** PostgREST returns the movie_stats join as `movie_stats` (object or 1-item array); scoring expects `stats`. */
+function toMovieWithStats(row: RosterMovieJoin): MovieWithStats | null {
+  if (!row.movies) return null;
+  const { movie_stats, ...movie } = row.movies;
+  const stats = Array.isArray(movie_stats) ? movie_stats[0] ?? null : movie_stats ?? null;
+  return { ...movie, stats };
+}
+
 export async function calculateAndSaveMatchupScores(
   matchupId: string,
-  guild: Guild
+  guild: Guild,
+  client?: ScoringClient
 ): Promise<void> {
-  if (process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true") return;
+  if (USE_MOCK) return;
 
-  const supabase = await createClient();
+  // matchup_scores writes are admin-only under RLS, so system jobs pass the service client.
+  const supabase = client ?? (await createClient());
   const config: ScoringConfig = { ...DEFAULT_SCORING_CONFIG, ...guild.scoring_config };
 
   const { data: matchup } = await supabase
     .from("matchups")
-    .select("critic_a_id, critic_b_id, season_year")
+    .select("critic_a_id, critic_b_id, season_year, is_bye")
     .eq("id", matchupId)
     .single();
 
-  if (!matchup) return;
+  if (!matchup || matchup.is_bye) return;
+
+  const totals: Array<{ criticId: string; total: number }> = [];
 
   for (const criticId of [matchup.critic_a_id, matchup.critic_b_id]) {
     const { data: roster } = await supabase
@@ -77,41 +99,79 @@ export async function calculateAndSaveMatchupScores(
       .eq("guild_id", guild.id)
       .eq("critic_id", criticId)
       .eq("season_year", matchup.season_year)
-      .single();
+      .maybeSingle();
 
-    if (!roster) continue;
+    let movies: MovieWithStats[] = [];
+    if (roster) {
+      const { data: rosterMovies } = await supabase
+        .from("roster_movies")
+        .select("movie_id, movies(*, movie_stats(*))")
+        .eq("roster_id", roster.id);
+      movies = ((rosterMovies ?? []) as unknown as RosterMovieJoin[])
+        .map(toMovieWithStats)
+        .filter((m): m is MovieWithStats => m !== null);
+    }
 
-    const { data: rosterMovies } = await supabase
-      .from("roster_movies")
-      .select("movie_id, movies(*, movie_stats(*))")
-      .eq("roster_id", roster.id);
-
-    const movies = (rosterMovies ?? []).map((rm) => rm.movies as MovieWithStats).filter(Boolean);
     const result = scoreCritic(criticId, movies, config);
+    totals.push({ criticId, total: result.total_score });
 
-    await supabase.from("matchup_scores").upsert({
+    const { error } = await supabase.from("matchup_scores").upsert({
       matchup_id: matchupId,
       critic_id: criticId,
       total_score: result.total_score,
       box_office_score: result.box_office_score,
       awards_score: result.awards_score,
       ratings_score: result.ratings_score,
-      breakdown: result.breakdown,
+      breakdown: result.breakdown as unknown as Json,
       calculated_at: new Date().toISOString(),
     });
+    if (error) throw new Error(`Saving score failed: ${error.message}`);
   }
 
-  // Determine winner
-  const { data: scores } = await supabase
-    .from("matchup_scores")
-    .select("critic_id, total_score")
-    .eq("matchup_id", matchupId);
+  // Determine winner (ties go to critic A)
+  const [a, b] = totals;
+  const winnerId = a.total >= b.total ? a.criticId : b.criticId;
+  await supabase.from("matchups").update({ winner_id: winnerId }).eq("id", matchupId);
+}
 
-  if (scores && scores.length === 2) {
-    const [a, b] = scores;
-    const winnerId = a.total_score >= b.total_score ? a.critic_id : b.critic_id;
-    await supabase.from("matchups").update({ winner_id: winnerId }).eq("id", matchupId);
+/**
+ * Scores every non-bye matchup for one season month across all guilds.
+ * Intended for the monthly cron job; uses the service-role client.
+ */
+export async function scoreMonth(
+  seasonYear: number,
+  month: number
+): Promise<{ scored: number; failed: Array<{ matchupId: string; error: string }> }> {
+  if (USE_MOCK) return { scored: 0, failed: [] };
+  const admin = createAdminClient();
+
+  const { data: matchups, error } = await admin
+    .from("matchups")
+    .select("id, guild_id")
+    .eq("season_year", seasonYear)
+    .eq("month", month)
+    .eq("is_bye", false);
+  if (error) throw new Error(error.message);
+
+  const guildCache = new Map<string, Guild | null>();
+  let scored = 0;
+  const failed: Array<{ matchupId: string; error: string }> = [];
+
+  for (const m of matchups ?? []) {
+    try {
+      if (!guildCache.has(m.guild_id)) {
+        const { data: g } = await admin.from("guilds").select("*").eq("id", m.guild_id).single();
+        guildCache.set(m.guild_id, (g as Guild) ?? null);
+      }
+      const guild = guildCache.get(m.guild_id);
+      if (!guild) throw new Error("Guild not found");
+      await calculateAndSaveMatchupScores(m.id, guild, admin);
+      scored++;
+    } catch (e) {
+      failed.push({ matchupId: m.id, error: e instanceof Error ? e.message : String(e) });
+    }
   }
+  return { scored, failed };
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

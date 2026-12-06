@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Trophy, Users, Film, Star } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { SectionLabel } from "@/components/layout/SectionLabel";
 import { StatsCard } from "@/components/dashboard/StatsCard";
 import { GuildCard } from "@/components/guild/GuildCard";
 import { EmptyState } from "@/components/layout/EmptyState";
@@ -10,16 +11,13 @@ import { getGuildsForCritic } from "@/services/guild.service";
 import { getSeasonStandings } from "@/services/matchup.service";
 import { createClient } from "@/lib/supabase/server";
 import { currentSeasonYear } from "@/utils/season";
+import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-const MOCK_USER_ID = "mock-user-1";
-
 export default async function DashboardPage() {
-  const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
-
   let userId = MOCK_USER_ID;
-  if (!isMock) {
+  if (!USE_MOCK) {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     userId = user?.id ?? MOCK_USER_ID;
@@ -28,7 +26,6 @@ export default async function DashboardPage() {
   const guilds = await getGuildsForCritic(userId);
   const seasonYear = currentSeasonYear();
 
-  // Aggregate a rough stats snapshot from first guild
   const firstGuildStandings = guilds[0]
     ? await getSeasonStandings(guilds[0].id, seasonYear)
     : null;
@@ -36,10 +33,10 @@ export default async function DashboardPage() {
   const myStanding = firstGuildStandings?.standings.find((s) => s.critic_id === userId);
 
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
         title="Dashboard"
-        description={`Season ${seasonYear} · ${isMock ? "Mock data mode" : "Live"}`}
+        description={`Season ${seasonYear} · ${USE_MOCK ? "Mock data mode" : "Live"}`}
         actions={
           <Button asChild size="sm">
             <Link href="/guilds/new">
@@ -54,7 +51,7 @@ export default async function DashboardPage() {
         <StatsCard
           label="My Guilds"
           value={guilds.length}
-          subValue={`of 2 max (free)`}
+          subValue="of 2 max (free)"
           icon={Users}
         />
         <StatsCard
@@ -77,16 +74,13 @@ export default async function DashboardPage() {
         />
       </div>
 
-      {/* Guilds */}
-      <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-4">
-        My Guilds
-      </h2>
+      <SectionLabel>My Guilds</SectionLabel>
 
       {guilds.length === 0 ? (
         <EmptyState
           icon={Users}
           title="No guilds yet"
-          description="Create a guild or ask a friend to send you an invite link."
+          description="Create a guild or ask a friend to send you an invite link to join a guild."
           action={
             <Button asChild size="sm">
               <Link href="/guilds/new">Create a Guild</Link>

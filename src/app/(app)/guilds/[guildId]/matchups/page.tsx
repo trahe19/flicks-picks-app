@@ -5,6 +5,7 @@ import { MonthPicker } from "@/components/matchup/MonthPicker";
 import { MatchupCard } from "@/components/matchup/MatchupCard";
 import { StandingsTable } from "@/components/matchup/StandingsTable";
 import { EmptyState } from "@/components/layout/EmptyState";
+import { SectionLabel } from "@/components/layout/SectionLabel";
 import { Trophy } from "lucide-react";
 import { getGuildById } from "@/services/guild.service";
 import { getMatchupByMonth, getMatchupsForGuild, getSeasonStandings } from "@/services/matchup.service";
@@ -63,9 +64,7 @@ export default async function MatchupsPage({ params, searchParams }: Props) {
         </div>
 
         <div>
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-            Season Standings
-          </h2>
+          <SectionLabel>Season Standings</SectionLabel>
           <StandingsTable standings={standings} />
         </div>
       </div>

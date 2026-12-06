@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 const NAV_LINKS = [
   { href: "/dashboard",  label: "Dashboard",  icon: LayoutDashboard },
   { href: "/guilds",     label: "My Guilds",  icon: Users },
-  { href: "/matchups",   label: "Matchups",   icon: Trophy },
+  // { href: "/matchups",   label: "Matchups",   icon: Trophy },
 ];
 
 export function Navbar() {
@@ -30,7 +30,7 @@ export function Navbar() {
     <header className="sticky top-0 z-40 w-full border-b border-border bg-background/80 backdrop-blur-sm">
       <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
         {/* Brand */}
-        <Link href="/dashboard" className="flex items-center gap-2 font-semibold text-foreground shrink-0">
+        <Link href="/" className="flex items-center gap-2 font-semibold text-foreground shrink-0">
           <Film className="size-5 text-primary" />
           <span className="hidden sm:inline">Flicks Picks</span>
         </Link>

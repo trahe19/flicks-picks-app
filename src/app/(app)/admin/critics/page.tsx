@@ -5,16 +5,13 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { getAllProfiles, getProfileById } from "@/services/auth.service";
 import { createClient } from "@/lib/supabase/server";
+import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
 
 export const metadata: Metadata = { title: "Admin — Critics" };
 
-const MOCK_USER_ID = "mock-user-1";
-
 export default async function AdminCriticsPage() {
-  const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
-
   let userId = MOCK_USER_ID;
-  if (!isMock) {
+  if (!USE_MOCK) {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) redirect("/login");
@@ -22,12 +19,12 @@ export default async function AdminCriticsPage() {
   }
 
   const profile = await getProfileById(userId);
-  if (!profile?.is_admin && !isMock) redirect("/dashboard");
+  if (!profile?.is_admin && !USE_MOCK) redirect("/dashboard");
 
   const critics = await getAllProfiles();
 
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
         title="Admin — Critics"
         description={`${critics.length} registered critics`}

@@ -1,7 +1,12 @@
+import { seasonMonths } from "@/utils/season";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { Matchup, MatchupWithScores, MatchupScore, SeasonStandings, MonthlyStanding } from "@/types";
+import type { MatchupRow, MatchupScoreRow } from "@/types/database";
+import { USE_MOCK } from "@/lib/flags";
 
-const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
+// Without generated Supabase types, join queries infer as never; use local shapes.
+type MatchupWithScoresRaw = MatchupRow & { matchup_scores: MatchupScoreRow[] };
 
 // ── Mock helpers ─────────────────────────────────────────────────────────────
 
@@ -126,15 +131,17 @@ export async function getSeasonStandings(
   }
 
   const supabase = await createClient();
-  const { data: matchups } = await supabase
+  const { data: rawMatchups } = await supabase
     .from("matchups")
     .select("*, matchup_scores(*)")
     .eq("guild_id", guildId)
     .eq("season_year", seasonYear);
+  const matchups = (rawMatchups ?? []) as unknown as MatchupWithScoresRaw[];
 
   // Compute standings from raw data
   const criticMap = new Map<string, MonthlyStanding>();
-  for (const matchup of matchups ?? []) {
+  for (const matchup of matchups) {
+    if (matchup.is_bye) continue; // byes don't count toward W/L
     for (const criticId of [matchup.critic_a_id, matchup.critic_b_id]) {
       if (!criticMap.has(criticId)) {
         criticMap.set(criticId, {
@@ -149,7 +156,7 @@ export async function getSeasonStandings(
       }
       const standing = criticMap.get(criticId)!;
       const myScore = matchup.matchup_scores?.find(
-        (s: MatchupScore) => s.critic_id === criticId
+        (s) => s.critic_id === criticId
       );
       if (myScore) standing.points_for += myScore.total_score;
       if (matchup.winner_id !== null) {
@@ -166,34 +173,58 @@ export async function getSeasonStandings(
   };
 }
 
+type SupabaseClientLike = Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>;
+
+/**
+ * Builds the April→March round-robin schedule for a guild's season.
+ * Idempotent: does nothing if the season already has matchups.
+ * With an odd number of critics, one critic gets a bye each month
+ * (stored as a matchup against themselves with is_bye = true).
+ */
 export async function generateMatchupSchedule(
   guildId: string,
   criticIds: string[],
-  seasonYear: number
+  seasonYear: number,
+  client?: SupabaseClientLike
 ): Promise<void> {
   if (USE_MOCK) return;
   if (criticIds.length < 2) return;
 
-  const supabase = await createClient();
-  const months = [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3]; // April → March
+  const supabase = client ?? (await createClient());
+
+  const { count } = await supabase
+    .from("matchups")
+    .select("id", { count: "exact", head: true })
+    .eq("guild_id", guildId)
+    .eq("season_year", seasonYear);
+  if ((count ?? 0) > 0) return;
+
+  const months = seasonMonths().map((m) => m.month); // April → March
+  const BYE = "__bye__";
+  const rotation = criticIds.length % 2 === 0 ? [...criticIds] : [...criticIds, BYE];
+  const half = rotation.length / 2;
 
   const matchups = [];
   for (const month of months) {
-    // Simple round-robin rotation
-    for (let i = 0; i < Math.floor(criticIds.length / 2); i++) {
+    for (let i = 0; i < half; i++) {
+      const a = rotation[i];
+      const b = rotation[rotation.length - 1 - i];
+      const isBye = a === BYE || b === BYE;
+      const real = a === BYE ? b : a;
       matchups.push({
         guild_id: guildId,
         season_year: seasonYear,
         month,
-        critic_a_id: criticIds[i],
-        critic_b_id: criticIds[criticIds.length - 1 - i],
+        critic_a_id: isBye ? real : a,
+        critic_b_id: isBye ? real : b,
         winner_id: null,
-        is_bye: false,
+        is_bye: isBye,
       });
     }
-    // Rotate array (keep first fixed)
-    criticIds.splice(1, 0, criticIds.pop()!);
+    // Circle-method rotation: keep the first slot fixed, rotate the rest
+    rotation.splice(1, 0, rotation.pop()!);
   }
 
-  await supabase.from("matchups").insert(matchups);
+  const { error } = await supabase.from("matchups").insert(matchups);
+  if (error) throw new Error(`Failed to create matchup schedule: ${error.message}`);
 }

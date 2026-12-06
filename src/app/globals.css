@@ -74,6 +74,13 @@
   --chart-4: oklch(0.55 0.1 10);
   --chart-5: oklch(0.5 0.08 350);
   --radius: 0.625rem;
+  /* ── Cinematic neon accents (muted for light) ─── */
+  --neon-cyan:    oklch(0.55 0.16 200);
+  --neon-blue:    oklch(0.40 0.20 252);
+  --neon-magenta: oklch(0.50 0.22 318);
+  --neon-gold:    oklch(0.72 0.18 68);
+  --card-lift-glow-rest: oklch(0.72 0.18 68 / 10%);  /* gold ring at rest  */
+  --card-lift-glow:      oklch(0.72 0.18 68 / 28%);  /* gold ring on hover */
   --sidebar: oklch(0.96 0 0);
   --sidebar-foreground: oklch(0.12 0 0);
   --sidebar-primary: oklch(0.72 0.18 68);
@@ -92,31 +99,38 @@
   --card-foreground: oklch(0.95 0 0);
   --popover: oklch(0.16 0 0);
   --popover-foreground: oklch(0.95 0 0);
-  --primary: oklch(0.72 0.18 68);         /* amber/gold — film award */
-  --primary-foreground: oklch(0.1 0 0);
+  --primary: oklch(0.82 0.18 200);         /* neon cyan — cinematic accent */
+  --primary-foreground: oklch(0.06 0 0);
   --secondary: oklch(0.22 0 0);
   --secondary-foreground: oklch(0.92 0 0);
   --muted: oklch(0.22 0 0);
   --muted-foreground: oklch(0.6 0 0);
-  --accent: oklch(0.25 0.05 68);          /* subtle amber tint */
+  --accent: oklch(0.22 0.04 200);          /* subtle cyan tint */
   --accent-foreground: oklch(0.95 0 0);
   --destructive: oklch(0.65 0.22 25);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.72 0.18 68);
+  --ring: oklch(0.82 0.18 200);
   --chart-1: oklch(0.72 0.18 68);
   --chart-2: oklch(0.62 0.14 50);
   --chart-3: oklch(0.55 0.12 30);
   --chart-4: oklch(0.48 0.1 10);
   --chart-5: oklch(0.42 0.08 350);
+  /* ── Cinematic neon accents (vivid for dark) ─── */
+  --neon-cyan:    oklch(0.82 0.18 200);
+  --neon-blue:    oklch(0.55 0.24 252);
+  --neon-magenta: oklch(0.65 0.28 318);
+  --neon-gold:    oklch(0.84 0.20 70);
+  --card-lift-glow-rest: oklch(0.82 0.18 200 / 10%);  /* cyan ring at rest  */
+  --card-lift-glow:      oklch(0.82 0.18 200 / 28%);  /* cyan ring on hover */
   --sidebar: oklch(0.13 0 0);
   --sidebar-foreground: oklch(0.92 0 0);
-  --sidebar-primary: oklch(0.72 0.18 68);
-  --sidebar-primary-foreground: oklch(0.1 0 0);
-  --sidebar-accent: oklch(0.22 0.04 68);
+  --sidebar-primary: oklch(0.82 0.18 200);
+  --sidebar-primary-foreground: oklch(0.06 0 0);
+  --sidebar-accent: oklch(0.22 0.04 200);
   --sidebar-accent-foreground: oklch(0.92 0 0);
   --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.72 0.18 68);
+  --sidebar-ring: oklch(0.82 0.18 200);
 }
 
 @layer base {
@@ -146,5 +160,79 @@
   .card-glow {
     box-shadow: 0 0 0 1px oklch(0.72 0.18 68 / 20%),
       0 4px 24px oklch(0 0 0 / 40%);
+  }
+
+  /* ── Glassmorphism ──────────────────────────────────────────────────────── */
+  .glass {
+    backdrop-filter: blur(20px) saturate(180%);
+    background: oklch(0.1 0 0 / 75%);
+    border-color: oklch(1 0 0 / 8%);
+  }
+
+  .glass-card {
+    backdrop-filter: blur(20px) saturate(160%);
+    background: oklch(0.12 0.015 252 / 65%);
+    border: 1px solid oklch(1 0 0 / 10%);
+  }
+
+  /* ── Neon bottom edges (card accent, inspired by cinema screen glow) ───── */
+  .neon-edge-cyan {
+    border-bottom: 2px solid var(--neon-cyan);
+    box-shadow: 0 6px 40px oklch(0.82 0.18 200 / 18%), 0 1px 12px oklch(0 0 0 / 30%);
+  }
+  .neon-edge-magenta {
+    border-bottom: 2px solid var(--neon-magenta);
+    box-shadow: 0 6px 40px oklch(0.65 0.28 318 / 18%), 0 1px 12px oklch(0 0 0 / 30%);
+  }
+  .neon-edge-gold {
+    border-bottom: 2px solid var(--neon-gold);
+    box-shadow: 0 6px 40px oklch(0.84 0.20 70 / 18%), 0 1px 12px oklch(0 0 0 / 30%);
+  }
+
+  /* ── CTA button glow — applied alongside Tailwind gradient classes ──────── */
+  .cinematic-glow {
+    box-shadow: 0 0 24px oklch(0.82 0.18 200 / 30%), 0 4px 16px oklch(0 0 0 / 40%);
+    transition: box-shadow 0.2s ease, filter 0.2s ease;
+  }
+  .cinematic-glow:hover {
+    box-shadow: 0 0 42px oklch(0.82 0.18 200 / 52%), 0 6px 24px oklch(0 0 0 / 50%);
+    filter: brightness(1.07);
+  }
+
+  /* ── Neon outline secondary button glow ─────────────────────────────────── */
+  .neon-outline-glow {
+    box-shadow: 0 0 12px oklch(0.82 0.18 200 / 12%);
+    transition: box-shadow 0.2s ease;
+  }
+  .neon-outline-glow:hover {
+    box-shadow: 0 0 26px oklch(0.82 0.18 200 / 28%);
+  }
+
+  /* ── Hero ambient light orbs ────────────────────────────────────────────── */
+  .hero-orb-blue    { background: oklch(0.55 0.24 252 / 10%); filter: blur(120px); }
+  .hero-orb-magenta { background: oklch(0.65 0.28 318 / 7%);  filter: blur(80px);  }
+  .hero-orb-gold    { background: oklch(0.84 0.20 70  / 7%);  filter: blur(80px);  }
+
+  /* ── Card lift — premium elevation effect ───────────────────────────────── */
+  /* Cards float at rest; hover amplifies lift, glow, and depth.              */
+  /* Add .card-lift to any Card to opt in. Themed automatically.              */
+  .card-lift {
+    /* Resting state: already elevated — card sits above the surface */
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 6%),          /* top-edge light catch   */
+      0 0 0 1px var(--card-lift-glow-rest),       /* faint neon ring        */
+      0 2px 6px  oklch(0 0 0 / 22%),             /* close tight shadow     */
+      0 8px 14px oklch(0 0 0 / 32%);             /* ambient float shadow   */
+    transition: transform 0.24s ease, box-shadow 0.24s ease;
+  }
+  .card-lift:hover {
+    /* Hover state: card rises, ring brightens, shadow deepens */
+    transform: translateY(-6px);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 10%),          /* brighter top edge      */
+      0 0 0 1px var(--card-lift-glow),             /* vivid neon ring        */
+      0 0 22px var(--card-lift-glow),              /* glow aura              */
+      0 8px 24px oklch(0 0 0 / 42%),              /* close shadow           */
+      0 22px 60px oklch(0 0 0 / 50%);             /* deep ambient           */
   }
 }

@@ -9,8 +9,26 @@ export async function GET(request: Request) {
 
   if (code) {
     const supabase = await createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) {
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    if (!error && data.user) {
+      const { user } = data;
+      // Upsert profile on every login — guards against users who authenticated
+      // before the on_auth_user_created trigger was applied to the database.
+      // Without generated Supabase types the table infers as never; cast to bypass.
+      await (supabase.from("profiles") as unknown as {
+        upsert: (row: Record<string, unknown>, opts: Record<string, unknown>) => Promise<void>;
+      }).upsert(
+        {
+          id: user.id,
+          display_name:
+            user.user_metadata?.full_name ??
+            user.user_metadata?.name ??
+            user.email?.split("@")[0] ??
+            "Critic",
+          avatar_url: user.user_metadata?.avatar_url ?? null,
+        },
+        { onConflict: "id", ignoreDuplicates: true }
+      );
       return NextResponse.redirect(`${origin}${next}`);
     }
   }

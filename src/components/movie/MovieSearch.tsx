@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,23 +16,40 @@ export function MovieSearch({ onSelect, excludeIds = [], placeholder = "Search m
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<MovieWithStats[]>([]);
   const [loading, setLoading] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const search = useCallback(async (q: string) => {
-    if (q.trim().length < 2) { setResults([]); return; }
+    if (q.trim().length < 2) {
+      setResults([]);
+      setLoading(false);
+      return;
+    }
+
+    // Cancel any in-flight request before starting a new one
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     try {
-      const res = await fetch(`/api/movies/search?q=${encodeURIComponent(q)}`);
+      const res = await fetch(`/api/movies/search?q=${encodeURIComponent(q)}`, {
+        signal: controller.signal,
+      });
       const data: MovieWithStats[] = await res.json();
       setResults(data.filter((m) => !excludeIds.includes(m.id)));
+    } catch (err) {
+      if ((err as Error).name !== "AbortError") setResults([]);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, [excludeIds]);
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const val = e.target.value;
     setQuery(val);
-    search(val);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => search(val), 300);
   }
 
   function handleSelect(movie: MovieWithStats) {
@@ -62,7 +79,7 @@ export function MovieSearch({ onSelect, excludeIds = [], placeholder = "Search m
               ))}
             </div>
           ) : (
-            <ul className="max-h-64 overflow-y-auto py-1">
+            <ul role="listbox" className="max-h-64 overflow-y-auto py-1">
               {results.map((movie) => (
                 <li
                   key={movie.id}

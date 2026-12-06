@@ -4,5 +4,6 @@
   { "guild_id": "mock-guild-1", "critic_id": "mock-user-3", "role": "critic", "joined_at": "2026-03-23T10:00:00Z" },
   { "guild_id": "mock-guild-1", "critic_id": "mock-user-4", "role": "critic", "joined_at": "2026-03-24T14:00:00Z" },
   { "guild_id": "mock-guild-2", "critic_id": "mock-user-2", "role": "owner",  "joined_at": "2026-03-25T16:00:00Z" },
-  { "guild_id": "mock-guild-2", "critic_id": "mock-user-3", "role": "critic", "joined_at": "2026-03-26T11:00:00Z" }
+  { "guild_id": "mock-guild-2", "critic_id": "mock-user-3", "role": "critic", "joined_at": "2026-03-26T11:00:00Z" },
+  { "guild_id": "mock-guild-2", "critic_id": "mock-user-1", "role": "critic", "joined_at": "2026-04-20T10:00:00Z" }
 ]

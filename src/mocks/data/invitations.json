@@ -3,6 +3,7 @@
     "id": "invite-1",
     "guild_id": "mock-guild-1",
     "invited_email": "newcritic@example.com",
+    "invited_name": "New Critic",
     "invited_by": "mock-user-1",
     "token": "abc123def456",
     "status": "pending",

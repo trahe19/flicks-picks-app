@@ -1,16 +1,11 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { USE_MOCK, USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
 import type { Profile, UpdateProfileInput } from "@/types";
-
-const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
-
-// ── Mock helpers ─────────────────────────────────────────────────────────────
 
 async function getMockProfiles(): Promise<Profile[]> {
   const data = await import("@/mocks/data/profiles.json");
   return data.default as Profile[];
 }
-
-// ── Public API ────────────────────────────────────────────────────────────────
 
 export async function getProfileById(id: string): Promise<Profile | null> {
   if (USE_MOCK) {
@@ -22,21 +17,15 @@ export async function getProfileById(id: string): Promise<Profile | null> {
   return data;
 }
 
-export async function upsertProfile(
-  id: string,
-  input: Partial<Profile>
-): Promise<Profile | null> {
-  if (USE_MOCK) {
+export async function getProfilesByIds(ids: string[]): Promise<Profile[]> {
+  if (!ids.length) return [];
+  if (USE_MOCK_SUPPORTING_DATA) {
     const profiles = await getMockProfiles();
-    return profiles.find((p) => p.id === id) ?? null;
+    return profiles.filter((p) => ids.includes(p.id));
   }
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("profiles")
-    .upsert({ id, ...input, updated_at: new Date().toISOString() })
-    .select()
-    .single();
-  return data;
+  const { data } = await supabase.from("profiles").select("*").in("id", ids);
+  return data ?? [];
 }
 
 export async function updateProfile(
@@ -63,8 +52,9 @@ export async function deleteProfile(id: string): Promise<boolean> {
   const supabase = await createClient();
   const { error } = await supabase.from("profiles").delete().eq("id", id);
   if (!error) {
-    // Deleting the profile cascades. Also delete the auth user.
-    await supabase.auth.admin.deleteUser(id);
+    // auth.admin requires the service role key — the regular client uses the publishable key
+    const serviceClient = await createServiceClient();
+    await serviceClient.auth.admin.deleteUser(id);
   }
   return !error;
 }

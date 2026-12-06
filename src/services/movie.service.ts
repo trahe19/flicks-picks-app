@@ -1,9 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
+import { USE_MOCK, USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
 import type { Movie, MovieWithStats, MovieStats } from "@/types";
-
-const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
-
-// ── Mock helpers ─────────────────────────────────────────────────────────────
 
 async function getMockMovies(): Promise<Movie[]> {
   const data = await import("@/mocks/data/movies.json");
@@ -15,17 +12,15 @@ async function getMockStats(): Promise<MovieStats[]> {
   return data.default as MovieStats[];
 }
 
-// ── Public API ────────────────────────────────────────────────────────────────
-
 export async function getAllMovies(): Promise<Movie[]> {
-  if (USE_MOCK) return getMockMovies();
+  if (USE_MOCK_SUPPORTING_DATA) return getMockMovies();
   const supabase = await createClient();
   const { data } = await supabase.from("movies").select("*").order("title");
   return data ?? [];
 }
 
 export async function getMovieById(id: string): Promise<Movie | null> {
-  if (USE_MOCK) {
+  if (USE_MOCK_SUPPORTING_DATA) {
     const movies = await getMockMovies();
     return movies.find((m) => m.id === id) ?? null;
   }
@@ -35,7 +30,7 @@ export async function getMovieById(id: string): Promise<Movie | null> {
 }
 
 export async function getMovieWithStats(id: string): Promise<MovieWithStats | null> {
-  if (USE_MOCK) {
+  if (USE_MOCK_SUPPORTING_DATA) {
     const [movies, stats] = await Promise.all([getMockMovies(), getMockStats()]);
     const movie = movies.find((m) => m.id === id);
     if (!movie) return null;
@@ -51,7 +46,7 @@ export async function getMovieWithStats(id: string): Promise<MovieWithStats | nu
 }
 
 export async function searchMovies(query: string): Promise<Movie[]> {
-  if (USE_MOCK) {
+  if (USE_MOCK_SUPPORTING_DATA) {
     const movies = await getMockMovies();
     const q = query.toLowerCase();
     return movies.filter((m) => m.title.toLowerCase().includes(q));
@@ -66,7 +61,7 @@ export async function searchMovies(query: string): Promise<Movie[]> {
 }
 
 export async function getMoviesNotOnRoster(guildId: string, seasonYear: number): Promise<Movie[]> {
-  if (USE_MOCK) {
+  if (USE_MOCK_SUPPORTING_DATA) {
     const rosterMoviesData = await import("@/mocks/data/roster_movies.json");
     const rostersData = await import("@/mocks/data/rosters.json");
     const movies = await getMockMovies();
@@ -81,8 +76,9 @@ export async function getMoviesNotOnRoster(guildId: string, seasonYear: number):
 
     return movies.filter((m) => !draftedMovieIds.includes(m.id));
   }
+
   const supabase = await createClient();
-  // Get all movie ids already on rosters in this guild/season
+
   const { data: drafted } = await supabase
     .from("roster_movies")
     .select("movie_id, rosters!inner(guild_id, season_year)")
@@ -90,6 +86,13 @@ export async function getMoviesNotOnRoster(guildId: string, seasonYear: number):
     .eq("rosters.season_year", seasonYear);
 
   const draftedIds = (drafted ?? []).map((d) => d.movie_id);
+
+  // Guard: if nothing is drafted yet, return all movies without a broken NOT IN ()
+  if (draftedIds.length === 0) {
+    const { data } = await supabase.from("movies").select("*").order("release_date");
+    return data ?? [];
+  }
+
   const { data } = await supabase
     .from("movies")
     .select("*")
@@ -101,7 +104,16 @@ export async function getMoviesNotOnRoster(guildId: string, seasonYear: number):
 export async function upsertMovieStats(movieId: string, stats: Partial<MovieStats>): Promise<void> {
   if (USE_MOCK) return;
   const supabase = await createClient();
-  await supabase
-    .from("movie_stats")
-    .upsert({ movie_id: movieId, ...stats, updated_at: new Date().toISOString() });
+  await supabase.from("movie_stats").upsert({
+    movie_id: movieId,
+    award_wins: stats.award_wins ?? 0,
+    award_nominations: stats.award_nominations ?? 0,
+    box_office_usd: stats.box_office_usd ?? null,
+    budget_usd: stats.budget_usd ?? null,
+    rt_score: stats.rt_score ?? null,
+    meta_score: stats.meta_score ?? null,
+    imdb_rating: stats.imdb_rating ?? null,
+    audience_score: stats.audience_score ?? null,
+    updated_at: new Date().toISOString(),
+  });
 }

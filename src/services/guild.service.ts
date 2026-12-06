@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_SCORING_CONFIG } from "@/types/database";
+import { USE_MOCK, USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
 import type {
   Guild,
   GuildWithCritics,
@@ -9,7 +10,6 @@ import type {
   GuildRole,
 } from "@/types";
 
-const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
 const FREE_TIER_GUILD_LIMIT = 2;
 
 // ── Mock helpers ─────────────────────────────────────────────────────────────
@@ -49,7 +49,9 @@ export async function getGuildWithCritics(id: string): Promise<GuildWithCritics 
     .select("*, guild_critics(*)")
     .eq("id", id)
     .single();
-  return data as GuildWithCritics | null;
+  if (!data) return null;
+  const { guild_critics, ...guild } = data as typeof data & { guild_critics: GuildCritic[] };
+  return { ...guild, critics: guild_critics ?? [] } as GuildWithCritics;
 }
 
 export async function getGuildsForCritic(criticId: string): Promise<Guild[]> {
@@ -59,11 +61,14 @@ export async function getGuildsForCritic(criticId: string): Promise<Guild[]> {
     return guilds.filter((g) => guildIds.includes(g.id));
   }
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data: memberships } = await supabase
     .from("guild_critics")
-    .select("guild_id, guilds(*)")
+    .select("guild_id")
     .eq("critic_id", criticId);
-  return (data ?? []).map((row: { guilds: Guild }) => row.guilds).filter(Boolean);
+  if (!memberships?.length) return [];
+  const guildIds = memberships.map((m) => m.guild_id);
+  const { data } = await supabase.from("guilds").select("*").in("id", guildIds);
+  return data ?? [];
 }
 
 export async function getAllGuilds(): Promise<Guild[]> {
@@ -83,18 +88,21 @@ export async function createGuild(ownerId: string, input: CreateGuildInput): Pro
 
   // Enforce free tier guild limit
   const existing = await getGuildsForCritic(ownerId);
-  const supabaseClient = await createClient();
-  const { data: profile } = await supabaseClient.from("profiles").select("guild_limit").eq("id", ownerId).single();
+  const { data: profile } = await supabase.from("profiles").select("guild_limit").eq("id", ownerId).single();
   const limit = profile?.guild_limit ?? FREE_TIER_GUILD_LIMIT;
   if (existing.length >= limit) {
     throw new Error(`Guild limit reached (max ${limit} guilds on free tier)`);
   }
 
   const inviteCode = generateInviteCode(input.name);
-  const { data: guild } = await supabase
+  const { data: guild, error: insertError } = await supabase
     .from("guilds")
     .insert({
-      ...input,
+      name: input.name,
+      description: input.description ?? null,
+      season_year: input.season_year,
+      draft_format: input.draft_format,
+      max_roster_size: input.max_roster_size,
       owner_id: ownerId,
       invite_code: inviteCode,
       is_active: true,
@@ -103,14 +111,15 @@ export async function createGuild(ownerId: string, input: CreateGuildInput): Pro
     .select()
     .single();
 
-  if (guild) {
-    // Add owner as guild_critic with owner role
-    await supabase.from("guild_critics").insert({
-      guild_id: guild.id,
-      critic_id: ownerId,
-      role: "owner" as GuildRole,
-    });
-  }
+  if (insertError) throw new Error(insertError.message);
+
+  // Add owner as guild_critic with owner role
+  const { error: memberError } = await supabase.from("guild_critics").insert({
+    guild_id: guild.id,
+    critic_id: ownerId,
+    role: "owner" as GuildRole,
+  });
+  if (memberError) throw new Error(memberError.message);
 
   return guild;
 }
@@ -121,9 +130,18 @@ export async function updateGuild(id: string, input: UpdateGuildInput): Promise<
     return guilds.find((g) => g.id === id) ?? null;
   }
   const supabase = await createClient();
+  const { name, description, draft_format, max_roster_size, is_active, scoring_config } = input;
+  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (name !== undefined) patch.name = name;
+  if (description !== undefined) patch.description = description ?? null;
+  if (draft_format !== undefined) patch.draft_format = draft_format;
+  if (max_roster_size !== undefined) patch.max_roster_size = max_roster_size;
+  if (is_active !== undefined) patch.is_active = is_active;
+  if (scoring_config !== undefined) patch.scoring_config = scoring_config;
   const { data } = await supabase
     .from("guilds")
-    .update({ ...input, updated_at: new Date().toISOString() })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    .update(patch as any)
     .eq("id", id)
     .select()
     .single();
@@ -154,6 +172,13 @@ export async function removeCriticFromGuild(guildId: string, criticId: string): 
   return !error;
 }
 
+export async function deleteGuild(id: string): Promise<boolean> {
+  if (USE_MOCK) return true;
+  const supabase = await createClient();
+  const { error } = await supabase.from("guilds").delete().eq("id", id);
+  return !error;
+}
+
 export async function getGuildByInviteCode(code: string): Promise<Guild | null> {
   if (USE_MOCK) {
     const guilds = await getMockGuilds();
@@ -162,6 +187,36 @@ export async function getGuildByInviteCode(code: string): Promise<Guild | null> 
   const supabase = await createClient();
   const { data } = await supabase.from("guilds").select("*").eq("invite_code", code).single();
   return data;
+}
+
+export async function joinGuildByInviteCode(
+  userId: string,
+  code: string
+): Promise<{ guild: Guild } | { error: string }> {
+  if (USE_MOCK) {
+    const guilds = await getMockGuilds();
+    const guild = guilds.find((g) => g.invite_code === code);
+    if (!guild) return { error: "Invalid invite code" };
+    return { guild };
+  }
+
+  const guild = await getGuildByInviteCode(code);
+  if (!guild) return { error: "Invalid invite code. Check with the guild owner." };
+
+  const supabase = await createClient();
+  const { data: existing } = await supabase
+    .from("guild_critics")
+    .select("critic_id")
+    .eq("guild_id", guild.id)
+    .eq("critic_id", userId)
+    .single();
+
+  if (existing) return { error: "You're already a member of this guild." };
+
+  const ok = await addCriticToGuild(guild.id, userId, "critic");
+  if (!ok) return { error: "Failed to join guild. Please try again." };
+
+  return { guild };
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

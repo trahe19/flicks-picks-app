@@ -13,7 +13,7 @@ interface GuildCardProps {
 
 export function GuildCard({ guild, memberCount, role }: GuildCardProps) {
   return (
-    <Card className="flex flex-col hover:card-glow transition-all">
+    <Card className="flex flex-col card-lift">
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-2">
           <CardTitle className="text-base line-clamp-1">{guild.name}</CardTitle>

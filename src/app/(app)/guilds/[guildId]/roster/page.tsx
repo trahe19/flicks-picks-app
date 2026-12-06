@@ -8,7 +8,15 @@ import { getGuildWithCritics } from "@/services/guild.service";
 import { getMovieWithStats } from "@/services/movie.service";
 import { currentSeasonYear } from "@/utils/season";
 import { createClient } from "@/lib/supabase/server";
+import { USE_MOCK } from "@/lib/flags";
 import type { MovieWithStats } from "@/types";
+
+type RosterRow = {
+  id: string;
+  critic_id: string;
+  profiles: { display_name: string } | null;
+  roster_movies: { movie_id: string }[];
+};
 
 interface Props {
   params: Promise<{ guildId: string }>;
@@ -18,13 +26,12 @@ export const metadata: Metadata = { title: "Rosters" };
 
 export default async function RosterPage({ params }: Props) {
   const { guildId } = await params;
-  const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
   const seasonYear = currentSeasonYear();
 
   const guild = await getGuildWithCritics(guildId);
   if (!guild) notFound();
 
-  if (isMock) {
+  if (USE_MOCK) {
     const { default: rosters } = await import("@/mocks/data/rosters.json");
     const { default: rosterMovies } = await import("@/mocks/data/roster_movies.json");
     const { default: profiles } = await import("@/mocks/data/profiles.json");
@@ -64,20 +71,23 @@ export default async function RosterPage({ params }: Props) {
   }
 
   const supabase = await createClient();
-  const { data: rostersData } = await supabase
+  const { data: rawData } = await supabase
     .from("rosters")
     .select("*, roster_movies(movie_id), profiles(display_name)")
     .eq("guild_id", guildId)
     .eq("season_year", seasonYear);
 
+  // Without generated Supabase types the join infers as never[]; cast to the known shape.
+  const rostersData = (rawData ?? []) as unknown as RosterRow[];
+
   return (
     <div className="space-y-6">
       <PageHeader title="Rosters" description={`${guild.name} · Season ${seasonYear}`} />
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {(rostersData ?? []).map((roster) => (
+        {rostersData.map((roster) => (
           <RosterCard
             key={roster.id}
-            criticName={(roster.profiles as { display_name: string })?.display_name ?? "Critic"}
+            criticName={roster.profiles?.display_name ?? "Critic"}
             movies={[]}
           />
         ))}

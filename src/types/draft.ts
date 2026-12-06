@@ -1,5 +1,5 @@
 import type { DraftRow, DraftPickRow } from "./database";
-import type { Movie } from "./movie";
+import type { Movie, MovieWithStats } from "./movie";
 import type { Profile } from "./critic";
 
 export type Draft = DraftRow;
@@ -22,8 +22,9 @@ export interface DraftBoardState {
   currentPickIndex: number;
   currentCriticId: string;
   timeRemainingSeconds: number;
-  availableMovies: Movie[];
+  availableMovies: MovieWithStats[];
   isMyTurn: boolean;
+  participants: Pick<Profile, "id" | "display_name" | "avatar_url">[];
 }
 
 export interface CreateDraftInput {

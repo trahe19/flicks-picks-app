@@ -3,15 +3,24 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Calendar, Film, Trophy, Users, Copy } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { SectionLabel } from "@/components/layout/SectionLabel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { InviteForm } from "@/components/guild/InviteForm";
+import { InviteSection } from "@/components/guild/InviteSection";
+import { EditGuildDialog } from "@/components/guild/EditGuildDialog";
+import { CreateDraftDialog } from "@/components/guild/CreateDraftDialog";
+import { StartDraftButton } from "@/components/guild/StartDraftButton";
+import { DeleteGuildDialog } from "@/components/guild/DeleteGuildDialog";
 import { StandingsTable } from "@/components/matchup/StandingsTable";
 import { getGuildWithCritics } from "@/services/guild.service";
 import { getDraftByGuild } from "@/services/draft/draft.service";
 import { getSeasonStandings } from "@/services/matchup.service";
+import { getInvitationsForGuild } from "@/services/invitation.service";
+import { getProfilesByIds } from "@/services/auth.service";
+import { createClient } from "@/lib/supabase/server";
+import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
 import { currentSeasonYear } from "@/utils/season";
 
 interface Props {
@@ -26,13 +35,33 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function GuildPage({ params }: Props) {
   const { guildId } = await params;
-  const [guild, draft, standings] = await Promise.all([
+  const seasonYear = currentSeasonYear();
+
+  // Resolve current user
+  let currentUserId: string | null = null;
+  if (USE_MOCK) {
+    currentUserId = MOCK_USER_ID;
+  } else {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    currentUserId = user?.id ?? null;
+  }
+
+  const [guild, draft, standings, invitations] = await Promise.all([
     getGuildWithCritics(guildId),
-    getDraftByGuild(guildId, currentSeasonYear()),
-    getSeasonStandings(guildId, currentSeasonYear()),
+    getDraftByGuild(guildId, seasonYear),
+    getSeasonStandings(guildId, seasonYear),
+    getInvitationsForGuild(guildId),
   ]);
 
   if (!guild) notFound();
+
+  const criticProfiles = await getProfilesByIds(guild.critics.map((c) => c.critic_id));
+  const profileMap = Object.fromEntries(criticProfiles.map((p) => [p.id, p]));
+
+  const isOwner = guild.critics.some(
+    (c) => c.critic_id === currentUserId && c.role === "owner"
+  );
 
   return (
     <div className="space-y-8">
@@ -41,19 +70,42 @@ export default async function GuildPage({ params }: Props) {
         description={guild.description ?? `Season ${guild.season_year}`}
         actions={
           <div className="flex items-center gap-2">
-            {draft && (
-              <Button asChild size="sm" variant="outline">
+            {/* Draft navigation / creation */}
+            {draft && draft.status === "active" && (
+              <Button asChild size="sm">
                 <Link href={`/guilds/${guildId}/draft`}>
                   <Film className="size-4 mr-1.5" />
-                  {draft.status === "active" ? "Join Draft" : "View Draft"}
+                  Join Draft
                 </Link>
               </Button>
             )}
-            <Button asChild size="sm">
-              <Link href={`/guilds/${guildId}/matchups`}>
-                <Trophy className="size-4 mr-1.5" />Matchups
-              </Link>
-            </Button>
+            {draft && draft.status === "pending" && (
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/guilds/${guildId}/draft`}>
+                  <Film className="size-4 mr-1.5" />
+                  View Draft
+                </Link>
+              </Button>
+            )}
+            {draft && draft.status === "completed" && (
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/guilds/${guildId}/draft`}>
+                  <Film className="size-4 mr-1.5" />
+                  Draft Results
+                </Link>
+              </Button>
+            )}
+            {/* Owner-only: create draft when none exists */}
+            {!draft && isOwner && (
+              <CreateDraftDialog guildId={guildId} />
+            )}
+            {/* Owner-only: start a pending draft */}
+            {draft && draft.status === "pending" && isOwner && (
+              <StartDraftButton guildId={guildId} draftId={draft.id} />
+            )}
+            {/* Owner-only: edit + delete guild */}
+            {isOwner && <EditGuildDialog guild={guild} />}
+            {isOwner && <DeleteGuildDialog guildId={guildId} guildName={guild.name} />}
           </div>
         }
       />
@@ -62,9 +114,7 @@ export default async function GuildPage({ params }: Props) {
         {/* Left: standings */}
         <div className="lg:col-span-2 space-y-6">
           <div>
-            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-              Season Standings
-            </h2>
+            <SectionLabel>Season Standings</SectionLabel>
             {standings.standings.length > 0 ? (
               <StandingsTable standings={standings} />
             ) : (
@@ -111,29 +161,34 @@ export default async function GuildPage({ params }: Props) {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              {guild.critics.map((c) => (
-                <div key={c.critic_id} className="flex items-center gap-2">
-                  <Avatar className="size-7">
-                    <AvatarFallback className="text-xs">{c.critic_id.slice(-2).toUpperCase()}</AvatarFallback>
-                  </Avatar>
-                  <span className="text-sm flex-1">Critic</span>
-                  <Badge variant={c.role === "owner" ? "gold" : "secondary"} className="text-xs capitalize">
-                    {c.role}
-                  </Badge>
-                </div>
-              ))}
+              {guild.critics.map((c) => {
+                const profile = profileMap[c.critic_id];
+                const name = profile?.display_name ?? "Critic";
+                const initials = name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
+                return (
+                  <div key={c.critic_id} className="flex items-center gap-2">
+                    <Avatar className="size-7">
+                      <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+                    </Avatar>
+                    <span className="text-sm flex-1">{name}</span>
+                    <Badge variant={c.role === "owner" ? "gold" : "secondary"} className="text-xs capitalize">
+                      {c.role}
+                    </Badge>
+                  </div>
+                );
+              })}
+              <Button asChild variant="ghost" size="sm" className="w-full mt-1 text-muted-foreground hover:text-foreground">
+                <Link href={`/guilds/${guildId}/critics`}>
+                  <Users className="size-3.5 mr-1.5" />View All Critics
+                </Link>
+              </Button>
             </CardContent>
           </Card>
 
           {/* Invite */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm">Invite a Critic</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <InviteForm guildId={guildId} />
-            </CardContent>
-          </Card>
+          {isOwner && (
+            <InviteSection guildId={guildId} initialInvitations={invitations} />
+          )}
         </div>
       </div>
     </div>

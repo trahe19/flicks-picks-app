@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Invitation, SendInvitationInput } from "@/types";
 import { randomUUID } from "crypto";
 
-const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
+import { USE_MOCK } from "@/lib/flags";
 const INVITE_EXPIRY_DAYS = 14;
 
 // ── Mock helpers ─────────────────────────────────────────────────────────────
@@ -33,6 +33,7 @@ export async function createInvitation(
       guild_id: input.guild_id,
       invited_email: input.invited_email.toLowerCase().trim(),
       invited_by: invitedBy,
+      invited_name: input.invited_name?.trim() ?? null,
       token: randomUUID(),
       status: "pending",
       expires_at: expiresAt.toISOString(),

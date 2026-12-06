@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Trash2 } from "lucide-react";
+import { Trash2, Mail } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { SectionLabel } from "@/components/layout/SectionLabel";
 import { ProfileForm } from "@/components/profile/ProfileForm";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -11,20 +12,19 @@ import { GuildCard } from "@/components/guild/GuildCard";
 import { getProfileById, updateProfile } from "@/services/auth.service";
 import { getGuildsForCritic } from "@/services/guild.service";
 import { createClient } from "@/lib/supabase/server";
+import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
 
 export const metadata: Metadata = { title: "My Profile" };
 
-const MOCK_USER_ID = "mock-user-1";
-
 export default async function ProfilePage() {
-  const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
-
   let userId = MOCK_USER_ID;
-  if (!isMock) {
+  let userEmail: string | null = null;
+  if (!USE_MOCK) {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) redirect("/login");
     userId = user.id;
+    userEmail = user.email ?? null;
   }
 
   const [profile, guilds] = await Promise.all([
@@ -55,6 +55,12 @@ export default async function ProfilePage() {
           </Avatar>
           <div className="flex-1 min-w-0">
             <p className="text-lg font-bold">{profile.display_name}</p>
+            {userEmail && (
+              <p className="flex items-center gap-1.5 text-sm text-muted-foreground mt-0.5">
+                <Mail className="size-3.5 shrink-0" />
+                {userEmail}
+              </p>
+            )}
             {profile.bio && <p className="text-sm text-muted-foreground mt-0.5">{profile.bio}</p>}
             <div className="flex items-center gap-2 mt-2">
               {profile.favorite_genre && (
@@ -80,9 +86,7 @@ export default async function ProfilePage() {
 
       {/* Guilds */}
       <div>
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-          My Guilds ({guilds.length}/2)
-        </h2>
+        <SectionLabel>My Guilds ({guilds.length}/2)</SectionLabel>
         <div className="grid sm:grid-cols-2 gap-4">
           {guilds.map((guild) => (
             <GuildCard key={guild.id} guild={guild} />

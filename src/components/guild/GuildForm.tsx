@@ -2,31 +2,21 @@
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { createGuildSchema, type CreateGuildFormValues } from "@/lib/schemas/guild.schema";
 import { currentSeasonYear } from "@/utils/season";
 
-const schema = z.object({
-  name: z.string().min(3, "Name must be at least 3 characters").max(60),
-  description: z.string().max(200).optional(),
-  season_year: z.coerce.number().int().min(2024).max(2030),
-  draft_format: z.enum(["snake", "linear", "auction"]),
-  max_roster_size: z.coerce.number().int().min(4).max(20),
-});
-
-type FormValues = z.infer<typeof schema>;
-
 interface GuildFormProps {
-  onSubmit: (values: FormValues) => Promise<void>;
+  onSubmit: (values: CreateGuildFormValues) => Promise<void>;
   loading?: boolean;
 }
 
 export function GuildForm({ onSubmit, loading }: GuildFormProps) {
-  const { register, handleSubmit, setValue, formState: { errors } } = useForm<FormValues>({
-    resolver: zodResolver(schema),
+  const { register, handleSubmit, setValue, formState: { errors } } = useForm<CreateGuildFormValues>({
+    resolver: zodResolver(createGuildSchema),
     defaultValues: {
       season_year: currentSeasonYear(),
       draft_format: "snake",
@@ -50,7 +40,7 @@ export function GuildForm({ onSubmit, loading }: GuildFormProps) {
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1.5">
           <Label>Draft Format</Label>
-          <Select defaultValue="snake" onValueChange={(v) => setValue("draft_format", v as FormValues["draft_format"])}>
+          <Select defaultValue="snake" onValueChange={(v) => setValue("draft_format", v as CreateGuildFormValues["draft_format"])}>
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
@@ -64,7 +54,7 @@ export function GuildForm({ onSubmit, loading }: GuildFormProps) {
 
         <div className="space-y-1.5">
           <Label htmlFor="max_roster_size">Roster Size</Label>
-          <Input id="max_roster_size" type="number" min={4} max={20} {...register("max_roster_size")} />
+          <Input id="max_roster_size" type="number" min={4} max={20} {...register("max_roster_size", { valueAsNumber: true })} />
           {errors.max_roster_size && <p className="text-xs text-destructive">{errors.max_roster_size.message}</p>}
         </div>
       </div>
