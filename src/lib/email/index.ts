@@ -13,7 +13,7 @@ export async function sendEmail({ to, subject, html }: SendEmailParams): Promise
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     console.warn("[email] RESEND_API_KEY not set — skipping send");
-    return { ok: true };
+    return { ok: false, error: "Email not configured" };
   }
 
   const from = process.env.RESEND_FROM_EMAIL ?? "Flicks Picks <noreply@flickspicks.com>";

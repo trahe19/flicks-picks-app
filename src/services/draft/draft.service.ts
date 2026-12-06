@@ -1,5 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
+import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { refreshMovieStats, ensureSnapshots } from "@/services/catalog.service";
+import { scoreMonth } from "@/services/scoring.service";
+import { currentPeriodStart } from "@/utils/season";
 import { getDraftStrategy } from "./strategies";
 import { generateMatchupSchedule } from "@/services/matchup.service";
 import type { Draft, DraftPick, DraftWithPicks, CreateDraftInput, DraftPickWithMovie } from "@/types";
@@ -267,6 +271,21 @@ async function completeDraft(draft: Draft): Promise<void> {
     .eq("id", draft.id);
 
   await generateMatchupSchedule(draft.guild_id, [...draft.draft_order], draft.season_year, admin);
+
+  // After the response is sent: load stats for the drafted movies, set this
+  // month's starting line, and post first live scores — no waiting for the
+  // nightly job.
+  after(async () => {
+    try {
+      const { data: picks } = await admin.from("draft_picks").select("movie_id").eq("draft_id", draft.id);
+      const movieIds = (picks ?? []).map((p) => p.movie_id);
+      await refreshMovieStats(movieIds);
+      await ensureSnapshots(currentPeriodStart(), movieIds);
+      await scoreMonth(draft.season_year, new Date().getUTCMonth() + 1, { final: false });
+    } catch (e) {
+      console.error("[draft] post-draft scoring failed", e);
+    }
+  });
 }
 
 export async function getCurrentPicker(draft: Draft): Promise<string | null> {

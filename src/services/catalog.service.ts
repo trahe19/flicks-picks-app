@@ -214,10 +214,22 @@ export async function ensureSnapshots(periodStart: string, movieIds: string[]): 
   const need = movieIds.filter((id) => !have.has(id));
   if (need.length === 0) return 0;
 
-  const { data: stats } = await admin.from("movie_stats").select("*").in("movie_id", need);
+  const [{ data: stats }, { data: movies }] = await Promise.all([
+    admin.from("movie_stats").select("*").in("movie_id", need),
+    admin.from("movies").select("id, release_date").in("id", need),
+  ]);
   const byId = new Map((stats ?? []).map((s) => [s.movie_id, s]));
+  const today = new Date().toISOString().slice(0, 10);
+  const released = new Set(
+    (movies ?? []).filter((m) => m.release_date && m.release_date <= today).map((m) => m.id)
+  );
 
-  const rows = need.map((id) => {
+  // A released movie with no stats yet can't get a starting line (zeros would
+  // make its lifetime totals count as this month's gain) — retry next run.
+  const ready = need.filter((id) => byId.has(id) || !released.has(id));
+  if (ready.length === 0) return 0;
+
+  const rows = ready.map((id) => {
     const s = byId.get(id);
     return {
       movie_id: id,

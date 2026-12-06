@@ -101,6 +101,8 @@ function StatusBadge({ status }: { status: Invitation["status"] }) {
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
+// The bot check only runs once a Turnstile site key is configured
+const CAPTCHA_ENABLED = TURNSTILE_SITE_KEY.length > 0;
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
@@ -131,6 +133,7 @@ export function InviteSection({ guildId, initialInvitations }: InviteSectionProp
 
   // Submission
   const [successEmail, setSuccessEmail] = useState<string | null>(null);
+  const [fallbackLink, setFallbackLink] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -140,7 +143,7 @@ export function InviteSection({ guildId, initialInvitations }: InviteSectionProp
   // ── Turnstile: load once on mount ───────────────────────────────────────────
 
   useEffect(() => {
-    if (isMock || turnstileMounted.current) return;
+    if (isMock || !CAPTCHA_ENABLED || turnstileMounted.current) return;
     turnstileMounted.current = true;
 
     function renderWidget() {
@@ -232,7 +235,7 @@ export function InviteSection({ guildId, initialInvitations }: InviteSectionProp
   }
 
   function onSubmit(values: EmailFormValues) {
-    const token = isMock ? "mock-captcha-token" : captchaToken;
+    const token = isMock || !CAPTCHA_ENABLED ? "captcha-disabled" : captchaToken;
     if (!token) { setServerError("Please complete the security verification below."); return; }
     setServerError(null);
 
@@ -270,6 +273,7 @@ export function InviteSection({ guildId, initialInvitations }: InviteSectionProp
       };
       setInvitations((prev) => [optimistic, ...prev]);
       setSuccessEmail(values.invited_email);
+      setFallbackLink(result.emailSent ? null : result.inviteUrl ?? null);
 
       resetForm();
       setNameQuery("");
@@ -278,7 +282,7 @@ export function InviteSection({ guildId, initialInvitations }: InviteSectionProp
       setTimeout(() => {
         setSuccessEmail(null);
         router.refresh();
-      }, 2000);
+      }, result.emailSent ? 2000 : 30000);
     });
   }
 
@@ -374,8 +378,8 @@ export function InviteSection({ guildId, initialInvitations }: InviteSectionProp
             )}
           </div>
 
-          {/* CAPTCHA */}
-          <div className="space-y-1.5">
+          {/* CAPTCHA (only when a Turnstile key is configured) */}
+          <div className={CAPTCHA_ENABLED || isMock ? "space-y-1.5" : "hidden"}>
             <Label className="text-xs text-muted-foreground">Security verification</Label>
             {isMock ? (
               <p className="text-xs text-muted-foreground rounded-md border border-dashed px-3 py-2">
@@ -396,7 +400,22 @@ export function InviteSection({ guildId, initialInvitations }: InviteSectionProp
           {successEmail && (
             <div className="flex items-center gap-2 rounded-lg bg-green-500/10 border border-green-500/20 px-3 py-2 text-sm text-green-500">
               <CheckCircle className="size-4 shrink-0" />
-              Invitation sent to <strong>{successEmail}</strong>
+              {fallbackLink ? (
+                <span>Invite created for <strong>{successEmail}</strong></span>
+              ) : (
+                <span>Invitation sent to <strong>{successEmail}</strong></span>
+              )}
+            </div>
+          )}
+          {successEmail && fallbackLink && (
+            <div className="rounded-lg border px-3 py-2 text-xs space-y-1">
+              <p className="text-muted-foreground">Email sending isn&apos;t set up yet — text or message them this link:</p>
+              <input
+                readOnly
+                value={fallbackLink}
+                onFocus={(e) => e.currentTarget.select()}
+                className="w-full rounded bg-muted px-2 py-1 font-mono"
+              />
             </div>
           )}
 

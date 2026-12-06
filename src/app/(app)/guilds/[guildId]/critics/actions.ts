@@ -12,7 +12,7 @@ import type { ProfileRow } from "@/types/database";
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export type InviteResult =
-  | { success: true }
+  | { success: true; emailSent: boolean; inviteUrl?: string }
   | { success: false; error: string };
 
 type ProfileSearchResult = Pick<ProfileRow, "id" | "display_name" | "avatar_url">;
@@ -137,9 +137,10 @@ export async function inviteCriticAction(raw: unknown): Promise<InviteResult> {
   }
 
   // Send email (non-blocking — invitation row is already committed)
+  let emailSent = false;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://flickspicks.com";
+  const inviteUrl = `${appUrl}/invite/${invitation.token}`;
   if (!USE_MOCK) {
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://flickspicks.com";
-    const inviteUrl = `${appUrl}/invite/${invitation.token}`;
 
     const { ok, error: emailError } = await sendEmail({
       to: invited_email,
@@ -151,6 +152,7 @@ export async function inviteCriticAction(raw: unknown): Promise<InviteResult> {
       }),
     });
 
+    emailSent = ok;
     if (!ok) {
       // Invitation created — don't surface email failure to the user,
       // but log it so ops can diagnose and resend manually if needed.
@@ -167,5 +169,5 @@ export async function inviteCriticAction(raw: unknown): Promise<InviteResult> {
     );
   }
 
-  return { success: true };
+  return { success: true, emailSent, inviteUrl };
 }

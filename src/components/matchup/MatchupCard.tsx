@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { MatchupWithScores } from "@/types";
+import type { MatchupWithScores, MovieScoreBreakdown } from "@/types";
 import { MONTH_NAMES } from "@/utils/season";
 
 interface MatchupCardProps {
@@ -31,16 +31,38 @@ function CriticSide({
       </Avatar>
       <span className="text-sm font-medium text-center line-clamp-1">{critic.display_name}</span>
       <span className={cn("text-xl font-bold tabular-nums", isWinner ? "text-primary" : "text-foreground")}>
-        {score ? score.total_score.toFixed(1) : "—"}
+        {score ? Number(score.total_score).toFixed(1) : "—"}
       </span>
       {score && (
-        <div className="text-xs text-muted-foreground space-y-0.5 text-center">
-          <p>BO: {score.box_office_score.toFixed(1)}</p>
-          <p>Awards: {score.awards_score.toFixed(1)}</p>
-          <p>Ratings: {score.ratings_score.toFixed(1)}</p>
+        <div className="w-full space-y-2">
+          <div className="flex justify-center gap-3 text-[11px] text-muted-foreground">
+            <span title="Box office">💵 {Number(score.box_office_score).toFixed(1)}</span>
+            <span title="Reviews">⭐ {Number(score.ratings_score).toFixed(1)}</span>
+            <span title="Awards">🏆 {Number(score.awards_score).toFixed(1)}</span>
+          </div>
+          <TopMovies breakdown={score.breakdown} />
         </div>
       )}
     </div>
+  );
+}
+
+function TopMovies({ breakdown }: { breakdown: unknown }) {
+  const rows = (Array.isArray(breakdown) ? (breakdown as MovieScoreBreakdown[]) : [])
+    .filter((b) => b.total_points > 0)
+    .slice(0, 3);
+  if (rows.length === 0) {
+    return <p className="text-center text-[11px] text-muted-foreground">No points yet this month</p>;
+  }
+  return (
+    <ul className="space-y-0.5 text-[11px]">
+      {rows.map((b) => (
+        <li key={b.movie_id} className="flex justify-between gap-2">
+          <span className="truncate text-muted-foreground">{b.title}</span>
+          <span className="tabular-nums">{b.total_points.toFixed(1)}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

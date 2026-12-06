@@ -8,7 +8,8 @@ import { GuildCard } from "@/components/guild/GuildCard";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { Button } from "@/components/ui/button";
 import { getGuildsForCritic } from "@/services/guild.service";
-import { getSeasonStandings } from "@/services/matchup.service";
+import { getSeasonStandings, getMatchupByMonth } from "@/services/matchup.service";
+import { MatchupCard } from "@/components/matchup/MatchupCard";
 import { createClient } from "@/lib/supabase/server";
 import { currentSeasonYear } from "@/utils/season";
 import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
@@ -51,6 +52,17 @@ export default async function DashboardPage() {
       }
     : null;
   const moviesDrafted = await countMyRosterMovies(userId, seasonYear);
+
+  // My live matchup in each guild this month
+  const thisMonth = new Date().getMonth() + 1;
+  const monthMatchups = await Promise.all(
+    guilds.map(async (g) => {
+      const list = await getMatchupByMonth(g.id, seasonYear, thisMonth);
+      const m = list.find((x) => x.critic_a_id === userId || x.critic_b_id === userId);
+      return m ? { guild: g, matchup: m } : null;
+    })
+  );
+  const myMatchups = monthMatchups.filter((x): x is NonNullable<typeof x> => x !== null);
 
   return (
     <div className="space-y-6">
@@ -96,6 +108,20 @@ export default async function DashboardPage() {
           icon={Film}
         />
       </div>
+
+      {myMatchups.length > 0 && (
+        <div className="space-y-3">
+          <SectionLabel>This Month&apos;s Matchups</SectionLabel>
+          <div className="grid gap-4 md:grid-cols-2">
+            {myMatchups.map(({ guild, matchup }) => (
+              <Link key={matchup.id} href={`/guilds/${guild.id}/matchups`} className="block space-y-1">
+                <p className="text-xs text-muted-foreground">{guild.name}</p>
+                <MatchupCard matchup={matchup} />
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       <SectionLabel>My Guilds</SectionLabel>
 
