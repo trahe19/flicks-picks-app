@@ -8,7 +8,7 @@ import type { MovieWithStats } from "@/types/movie";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-type SortKey = "title" | "year_desc" | "year_asc" | "runtime";
+type SortKey = "popular" | "release" | "title";
 
 interface MoviePlayerPoolProps {
   movies: MovieWithStats[];
@@ -59,9 +59,8 @@ function applyFilters(
 
   switch (sortKey) {
     case "title":      return [...result].sort((a, b) => a.title.localeCompare(b.title));
-    case "year_desc":  return [...result].sort((a, b) => (b.release_year ?? 0) - (a.release_year ?? 0));
-    case "year_asc":   return [...result].sort((a, b) => (a.release_year ?? 0) - (b.release_year ?? 0));
-    case "runtime":    return [...result].sort((a, b) => (b.runtime_minutes ?? 0) - (a.runtime_minutes ?? 0));
+    case "popular":    return [...result].sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
+    case "release":    return [...result].sort((a, b) => (a.release_date ?? "9999").localeCompare(b.release_date ?? "9999"));
     default:           return result;
   }
 }
@@ -123,8 +122,10 @@ function MovieRow({
           {movie.title}
         </p>
         <div className="flex items-center gap-1.5 mt-0.5">
-          {movie.release_year && (
-            <span className="text-[10px] text-muted-foreground">{movie.release_year}</span>
+          {movie.release_date && (
+            <span className="text-[10px] text-muted-foreground">
+              {new Date(`${movie.release_date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+            </span>
           )}
           {firstGenre && (
             <span
@@ -211,7 +212,7 @@ export function MoviePlayerPool({
 }: MoviePlayerPoolProps) {
   const [query, setQuery]         = useState("");
   const [genre, setGenre]         = useState("all");
-  const [sortKey, setSortKey]     = useState<SortKey>("year_desc");
+  const [sortKey, setSortKey]     = useState<SortKey>("popular");
   const [showDrafted, setShowDrafted] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
 
@@ -347,10 +348,9 @@ export function MoviePlayerPool({
               onChange={(e) => setSortKey(e.target.value as SortKey)}
               className="text-[10px] bg-white/8 border border-white/10 rounded px-2 py-1 text-muted-foreground focus:outline-none"
             >
-              <option value="year_desc">Year ↓</option>
-              <option value="year_asc">Year ↑</option>
+              <option value="popular">Most anticipated</option>
+              <option value="release">Release date</option>
               <option value="title">Title A–Z</option>
-              <option value="runtime">Runtime</option>
             </select>
           </div>
 

@@ -87,7 +87,6 @@ export function EditGuildDialog({ guild }: EditGuildDialogProps) {
                 <SelectContent>
                   <SelectItem value="snake">Snake</SelectItem>
                   <SelectItem value="linear">Linear</SelectItem>
-                  <SelectItem value="auction">Auction</SelectItem>
                 </SelectContent>
               </Select>
             </div>

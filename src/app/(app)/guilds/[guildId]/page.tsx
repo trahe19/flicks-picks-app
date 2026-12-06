@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Calendar, Film, Trophy, Users, Copy } from "lucide-react";
+import { Calendar, Film, Trophy, Users } from "lucide-react";
+import { ShareInvite } from "@/components/guild/ShareInvite";
+import { NextStepCard } from "@/components/guild/NextStepCard";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { SectionLabel } from "@/components/layout/SectionLabel";
 import { Button } from "@/components/ui/button";
@@ -113,13 +115,17 @@ export default async function GuildPage({ params }: Props) {
       <div className="grid lg:grid-cols-3 gap-6">
         {/* Left: standings */}
         <div className="lg:col-span-2 space-y-6">
+          <NextStepCard
+            guildId={guildId}
+            isOwner={isOwner}
+            criticCount={guild.critics.length}
+            inviteCode={guild.invite_code}
+            draft={draft}
+            currentUserId={currentUserId}
+          />
           <div>
             <SectionLabel>Season Standings</SectionLabel>
-            {standings.standings.length > 0 ? (
-              <StandingsTable standings={standings} />
-            ) : (
-              <p className="text-sm text-muted-foreground">No matchups played yet.</p>
-            )}
+            <StandingsTable standings={standings} />
           </div>
         </div>
 
@@ -137,18 +143,15 @@ export default async function GuildPage({ params }: Props) {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground flex items-center gap-1.5"><Trophy className="size-3.5" />Format</span>
-                <span className="capitalize">{guild.draft_format}</span>
+                <span className="capitalize">{guild.draft_format} draft</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground flex items-center gap-1.5"><Film className="size-3.5" />Roster size</span>
                 <span>{guild.max_roster_size} movies</span>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Invite code</span>
-                <Badge variant="outline" className="font-mono text-xs gap-1">
-                  {guild.invite_code}
-                  <Copy className="size-3" />
-                </Badge>
+              <div className="space-y-2 pt-1">
+                <span className="text-muted-foreground">Invite friends</span>
+                <ShareInvite inviteCode={guild.invite_code} />
               </div>
             </CardContent>
           </Card>

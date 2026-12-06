@@ -12,6 +12,18 @@ import { getSeasonStandings } from "@/services/matchup.service";
 import { createClient } from "@/lib/supabase/server";
 import { currentSeasonYear } from "@/utils/season";
 import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
+import { JoinCodeForm } from "@/components/hero/JoinCodeForm";
+
+async function countMyRosterMovies(userId: string, seasonYear: number): Promise<number> {
+  if (USE_MOCK) return 0;
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("roster_movies")
+    .select("movie_id, rosters!inner(critic_id, season_year)", { count: "exact", head: true })
+    .eq("rosters.critic_id", userId)
+    .eq("rosters.season_year", seasonYear);
+  return count ?? 0;
+}
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -26,11 +38,19 @@ export default async function DashboardPage() {
   const guilds = await getGuildsForCritic(userId);
   const seasonYear = currentSeasonYear();
 
-  const firstGuildStandings = guilds[0]
-    ? await getSeasonStandings(guilds[0].id, seasonYear)
+  // Totals across every guild this critic plays in
+  const allStandings = await Promise.all(guilds.map((g) => getSeasonStandings(g.id, seasonYear)));
+  const mine = allStandings
+    .map((st) => st.standings.find((row) => row.critic_id === userId))
+    .filter((row): row is NonNullable<typeof row> => Boolean(row));
+  const myStanding = mine.length
+    ? {
+        wins: mine.reduce((n, r) => n + r.wins, 0),
+        losses: mine.reduce((n, r) => n + r.losses, 0),
+        points_for: mine.reduce((n, r) => n + r.points_for, 0),
+      }
     : null;
-
-  const myStanding = firstGuildStandings?.standings.find((s) => s.critic_id === userId);
+  const moviesDrafted = await countMyRosterMovies(userId, seasonYear);
 
   return (
     <div className="space-y-6">
@@ -38,11 +58,14 @@ export default async function DashboardPage() {
         title="Dashboard"
         description={`Season ${seasonYear} · ${USE_MOCK ? "Mock data mode" : "Live"}`}
         actions={
-          <Button asChild size="sm">
-            <Link href="/guilds/new">
-              <Users className="size-4 mr-1.5" />New Guild
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <JoinCodeForm />
+            <Button asChild size="sm">
+              <Link href="/guilds/new">
+                <Users className="size-4 mr-1.5" />New Guild
+              </Link>
+            </Button>
+          </div>
         }
       />
 
@@ -68,7 +91,7 @@ export default async function DashboardPage() {
         />
         <StatsCard
           label="Movies Drafted"
-          value="—"
+          value={moviesDrafted}
           subValue="Across all guilds"
           icon={Film}
         />
@@ -80,7 +103,7 @@ export default async function DashboardPage() {
         <EmptyState
           icon={Users}
           title="No guilds yet"
-          description="Create a guild or ask a friend to send you an invite link to join a guild."
+          description="Create a guild and invite friends — or enter a friend's invite code above to join theirs."
           action={
             <Button asChild size="sm">
               <Link href="/guilds/new">Create a Guild</Link>

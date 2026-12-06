@@ -1,0 +1,94 @@
+import Link from "next/link";
+import { ArrowRight, CheckCircle2, Circle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { ShareInvite } from "@/components/guild/ShareInvite";
+import { cn } from "@/lib/utils";
+import type { Draft } from "@/types";
+
+interface NextStepCardProps {
+  guildId: string;
+  isOwner: boolean;
+  criticCount: number;
+  inviteCode: string;
+  draft: Draft | null;
+  currentUserId: string | null;
+}
+
+/** Season checklist: tells every critic exactly what happens next. */
+export function NextStepCard({ guildId, isOwner, criticCount, inviteCode, draft }: NextStepCardProps) {
+  const steps = [
+    { label: "Invite at least one friend", done: criticCount >= 2 },
+    { label: "Schedule the draft", done: !!draft },
+    { label: "Draft your movies", done: draft?.status === "completed" },
+    { label: "Play monthly matchups", done: false },
+  ];
+  const current = steps.findIndex((s) => !s.done);
+
+  let headline: string;
+  let body: React.ReactNode;
+  let action: React.ReactNode = null;
+
+  if (draft?.status === "active") {
+    headline = "The draft is live!";
+    body = "Head to the draft room — picks are on the clock.";
+    action = (
+      <Button asChild>
+        <Link href={`/guilds/${guildId}/draft`}>Enter draft room <ArrowRight className="size-4 ml-1" /></Link>
+      </Button>
+    );
+  } else if (draft?.status === "completed") {
+    headline = "Season in progress";
+    body = "Your roster is set. Scores update daily — check this month's matchup.";
+    action = (
+      <Button asChild>
+        <Link href={`/guilds/${guildId}/matchups`}>This month&apos;s matchup <ArrowRight className="size-4 ml-1" /></Link>
+      </Button>
+    );
+  } else if (criticCount < 2) {
+    headline = "Invite your friends";
+    body = "A guild needs at least 2 critics to draft. Send them your invite link — they sign in with Google and they're in.";
+    action = <ShareInvite inviteCode={inviteCode} />;
+  } else if (!draft) {
+    headline = isOwner ? "Schedule your draft" : "Waiting on the draft";
+    body = isOwner
+      ? "Pick the number of rounds and how long each pick lasts using “Create Draft” above. Friends can keep joining until you start it."
+      : "The guild owner will schedule the draft soon.";
+  } else {
+    headline = isOwner ? "Ready when you are" : "Draft scheduled";
+    body = isOwner
+      ? "Tell everyone to open the draft room, then press “Start Draft” above."
+      : "Open the draft room and wait for the owner to start.";
+    action = (
+      <Button asChild variant={isOwner ? "outline" : "default"}>
+        <Link href={`/guilds/${guildId}/draft`}>Open draft room <ArrowRight className="size-4 ml-1" /></Link>
+      </Button>
+    );
+  }
+
+  return (
+    <Card className="card-glow">
+      <CardContent className="p-5 space-y-4">
+        <ol className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
+          {steps.map((s, i) => (
+            <li
+              key={s.label}
+              className={cn(
+                "flex items-center gap-1",
+                s.done ? "text-primary" : i === current ? "text-foreground font-medium" : "text-muted-foreground"
+              )}
+            >
+              {s.done ? <CheckCircle2 className="size-3.5" /> : <Circle className="size-3.5" />}
+              {s.label}
+            </li>
+          ))}
+        </ol>
+        <div>
+          <h2 className="text-lg font-semibold">{headline}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{body}</p>
+        </div>
+        {action}
+      </CardContent>
+    </Card>
+  );
+}

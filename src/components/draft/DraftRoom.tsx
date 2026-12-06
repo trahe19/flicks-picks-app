@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { AlertCircle, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DraftStatusBar }         from "./DraftStatusBar";
@@ -41,6 +41,22 @@ export function DraftRoom({ state, currentUserId, guildName, onPick }: DraftRoom
 
   // ── Derived data ─────────────────────────────────────────────────────────
   const draftedIds = picks.map((p) => p.movie_id);
+
+  // ── Queue auto-pick: if my clock is about to expire, take my top queued movie
+  const queueRef = useRef(queue);
+  useEffect(() => {
+    queueRef.current = queue;
+  }, [queue]);
+  useEffect(() => {
+    if (!isMyTurn || draft.status !== "active") return;
+    const id = setTimeout(async () => {
+      const drafted = new Set(draftedIds);
+      const next = [...queueRef.current].find((movieId) => !drafted.has(movieId));
+      if (next) await onPick(next);
+    }, Math.max(0, (timeRemainingSeconds - 2) * 1000));
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMyTurn, currentPickIndex, draft.status]);
 
   // ── Handlers ─────────────────────────────────────────────────────────────
   const handleSelectMovie = useCallback((movie: MovieWithStats) => {

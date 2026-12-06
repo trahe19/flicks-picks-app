@@ -24,11 +24,11 @@ import {
   extractImdbRating,
 } from "@/lib/omdb/client";
 import { mapLimit } from "@/utils/async";
-import { seasonWindow } from "@/utils/season";
+import { seasonWindow, currentPeriodStart } from "@/utils/season";
 import type { MovieStatsRow } from "@/types/database";
 
 const MAX_DISCOVER_PAGES = 10; // 20 movies per page → up to 200 per season
-const DETAILS_BATCH = 60;      // TMDB detail lookups per run (imdb ids, runtime)
+const DETAILS_BATCH = 120;     // TMDB detail lookups per run (imdb ids, runtime)
 
 export interface CatalogSyncResult {
   discovered: number;
@@ -43,9 +43,17 @@ export async function syncSeasonCatalog(seasonYear: number): Promise<CatalogSync
   const genres = await getGenreMap();
   const errors: string[] = [];
 
+  // Pass 1: the whole season's biggest movies. Pass 2: everything still to come
+  // this season (from the start of this month), so mid-season drafts have a
+  // deep pool of upcoming releases rather than mostly already-released hits.
+  const monthStart = currentPeriodStart();
+  const windows: Array<[string, string]> = [[from, to]];
+  if (monthStart > from && monthStart <= to) windows.push([monthStart, to]);
+
   const rows: Array<Record<string, unknown>> = [];
+  for (const [winFrom, winTo] of windows)
   for (let page = 1; page <= MAX_DISCOVER_PAGES; page++) {
-    const data = await discoverTheatricalReleases(from, to, page);
+    const data = await discoverTheatricalReleases(winFrom, winTo, page);
     for (const m of data.results) {
       if (!m.release_date || !m.title) continue;
       rows.push({
