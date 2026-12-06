@@ -274,11 +274,13 @@ export type ScoringConfig = {
   award_points_per_nom: number;
 };
 
+// Simple, round-number rules (see /how-to-play):
+//   box office: 1 pt per $10M · reviews: avg score out of 10 (once) · awards: ½ pt per win
 export const DEFAULT_SCORING_CONFIG: ScoringConfig = {
-  box_office_weight: 0.5,
-  awards_weight: 0.25,
-  ratings_weight: 0.25,
+  box_office_weight: 1,
+  awards_weight: 1,
+  ratings_weight: 1,
   box_office_scale: 10_000_000,
-  award_points_per_win: 10,
-  award_points_per_nom: 2,
+  award_points_per_win: 0.5,
+  award_points_per_nom: 0,
 };

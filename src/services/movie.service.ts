@@ -177,3 +177,18 @@ export async function upsertMovieStats(movieId: string, stats: Partial<MovieStat
     updated_at: new Date().toISOString(),
   });
 }
+
+/** Most anticipated upcoming releases that have posters (public — used on the landing page). */
+export async function getUpcomingPosterMovies(limit: number): Promise<Movie[]> {
+  if (USE_MOCK_SUPPORTING_DATA) return [];
+  const supabase = await createClient();
+  const today = new Date().toISOString().slice(0, 10);
+  const { data } = await supabase
+    .from("movies")
+    .select("*")
+    .gte("release_date", today)
+    .not("poster_url", "is", null)
+    .order("popularity", { ascending: false })
+    .limit(limit);
+  return data ?? [];
+}

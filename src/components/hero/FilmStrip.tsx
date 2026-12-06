@@ -1,12 +1,34 @@
-import { heroMovies } from "@/lib/hero-movies";
+import { heroMovies, type HeroMovie } from "@/lib/hero-movies";
 import { HeroMovieCard } from "./HeroMovieCard";
+import { getUpcomingPosterMovies } from "@/services/movie.service";
 
-export function FilmStrip() {
-  const aurora = heroMovies.find((movie) => movie.id === "aurora");
-  const neo = heroMovies.find((movie) => movie.id === "neo-shadows");
-  const ember = heroMovies.find((movie) => movie.id === "ember-fall");
-  const silent = heroMovies.find((movie) => movie.id === "silent-reverie");
-  const rift = heroMovies.find((movie) => movie.id === "rift-of-maridian");
+/** Five posters: the season's most anticipated upcoming releases (falls back to artwork). */
+async function getStripMovies(): Promise<HeroMovie[]> {
+  try {
+    const live = await getUpcomingPosterMovies(5);
+    if (live.length === 5) {
+      return live.map((m) => ({
+        id: m.id,
+        title: m.title,
+        genre: m.genres[0] ?? "",
+        rating: 0,
+        status: "Draft" as const,
+        posterSrc: m.poster_url!,
+      }));
+    }
+  } catch {
+    // fall through to the bundled artwork
+  }
+  return ["neo-shadows", "ember-fall", "aurora", "silent-reverie", "rift-of-maridian"]
+    .map((id) => heroMovies.find((m) => m.id === id))
+    .filter((m): m is HeroMovie => Boolean(m));
+}
+
+export async function FilmStrip() {
+  const strip = await getStripMovies();
+  // Most anticipated sits in the featured middle slot
+  const [aurora, neo, silent, ember, rift] =
+    strip[0]?.posterSrc.startsWith("/hero-posters") ? [strip[2], strip[0], strip[3], strip[1], strip[4]] : strip;
 
   if (!aurora || !neo || !ember || !silent || !rift) return null;
 

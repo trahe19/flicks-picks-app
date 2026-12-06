@@ -13,11 +13,14 @@ export default async function MarketingLayout({ children }: { children: React.Re
 
       <header className="sticky top-0 z-40 w-full border-b glass">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-2 font-bold text-lg">
+          <Link href="/" className="flex items-center gap-2 font-bold text-lg">
             <Film className="size-5" style={{ color: "var(--neon-cyan)" }} />
             Flicks Picks
-          </div>
+          </Link>
           <div className="flex items-center gap-2">
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/how-to-play">How to play</Link>
+            </Button>
             {user ? (
               <>
                 <Button variant="ghost" size="icon" asChild>

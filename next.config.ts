@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   images: {
+    // TMDB already serves pre-sized posters (w342/w500); skipping Vercel's
+    // optimizer keeps us well inside the free-tier image quota.
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: "https",

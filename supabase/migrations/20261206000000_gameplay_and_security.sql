@@ -97,3 +97,23 @@ CREATE POLICY "movie_stats_snapshots_select" ON movie_stats_snapshots
 
 -- ── 4. Matchups: explicit "final" flag (ties have no winner) ─────────────────
 ALTER TABLE matchups ADD COLUMN IF NOT EXISTS is_final BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- ── 5. Simpler scoring defaults ──────────────────────────────────────────────
+-- 1 pt per $10M box office · reviews worth their average score out of 10 ·
+-- ½ pt per award win. (Old defaults made reviews nearly worthless.)
+ALTER TABLE guilds ALTER COLUMN scoring_config SET DEFAULT '{
+  "box_office_weight": 1,
+  "awards_weight": 1,
+  "ratings_weight": 1,
+  "box_office_scale": 10000000,
+  "award_points_per_win": 0.5,
+  "award_points_per_nom": 0
+}'::jsonb;
+UPDATE guilds SET scoring_config = '{
+  "box_office_weight": 1,
+  "awards_weight": 1,
+  "ratings_weight": 1,
+  "box_office_scale": 10000000,
+  "award_points_per_win": 0.5,
+  "award_points_per_nom": 0
+}'::jsonb;

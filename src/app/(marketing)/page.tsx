@@ -3,14 +3,17 @@ import { Film, Trophy, Users, TrendingUp, Star, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FilmStrip } from "@/components/hero/FilmStrip";
 import { JoinCodeForm } from "@/components/hero/JoinCodeForm";
+import { currentSeasonYear } from "@/utils/season";
+
+export const revalidate = 3600; // refresh the poster strip hourly
 
 const FEATURES = [
-  { icon: Film,       title: "Draft Movies",       desc: "Pick from the season's upcoming releases before anyone else." },
-  { icon: Trophy,     title: "Monthly Matchups",    desc: "Head-to-head showdowns every month. Box office decides the winner." },
-  { icon: Users,      title: "Guilds",              desc: "Form your inner circle of critics. Invite friends, build rivalries." },
-  { icon: TrendingUp, title: "Live Scoring",        desc: "Track box office, awards, and ratings in real time." },
-  { icon: Star,       title: "Awards Count",        desc: "Oscars, Golden Globes — every win is points." },
-  { icon: Calendar,   title: "April–March Season",  desc: "Twelve months of matchups. One champion standing." },
+  { icon: Users,      title: "1. Start a guild",     desc: "Create a private league and share your invite code with friends." },
+  { icon: Film,       title: "2. Draft movies",      desc: "Take turns picking upcoming releases in a live snake draft." },
+  { icon: Trophy,     title: "3. Monthly matchups",  desc: "Each month you face one guild-mate head to head. Most points wins." },
+  { icon: TrendingUp, title: "Box office",           desc: "1 point for every $10M your movies earn that month." },
+  { icon: Star,       title: "Reviews & awards",     desc: "Up to 10 points when reviews land, plus ½ point per award win." },
+  { icon: Calendar,   title: "April–March season",   desc: "Best record at the end of March is crowned champion." },
 ];
 
 const NEON_CONFIG = [
@@ -109,7 +112,7 @@ export default function LandingPage() {
             }}
           >
             <Star className="size-3" />
-            Season 2026 — Now drafting
+            Season {currentSeasonYear()}–{String(currentSeasonYear() + 1).slice(2)} · Now drafting
           </div>
 
           <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-foreground leading-tight">
@@ -160,7 +163,7 @@ export default function LandingPage() {
       <section id="how-it-works" className="bg-background py-20 px-4 sm:px-6">
         <div className="mx-auto max-w-7xl">
           <h2 className="text-2xl font-bold text-center mb-12">
-            Everything a fantasy league needs — for film fans
+            Fantasy football rules — for movie fans
           </h2>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {FEATURES.map(({ icon: Icon, title, desc }, i) => {
@@ -181,6 +184,9 @@ export default function LandingPage() {
               );
             })}
           </div>
+          <p className="mt-8 text-center text-sm">
+            <Link href="/how-to-play" className="text-primary underline underline-offset-4">Read the full rules →</Link>
+          </p>
         </div>
       </section>
 

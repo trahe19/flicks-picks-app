@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Film, Trophy, Users, LayoutDashboard, User } from "lucide-react";
+import { Film, Users, LayoutDashboard, User, BookOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 const NAV_LINKS = [
   { href: "/dashboard",  label: "Dashboard",  icon: LayoutDashboard },
   { href: "/guilds",     label: "My Guilds",  icon: Users },
+  { href: "/how-to-play", label: "Rules",     icon: BookOpen },
   // { href: "/matchups",   label: "Matchups",   icon: Trophy },
 ];
 
