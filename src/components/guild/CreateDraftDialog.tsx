@@ -33,7 +33,7 @@ export function CreateDraftDialog({ guildId }: CreateDraftDialogProps) {
       defaultValues: {
         rounds: 10,
         time_per_pick_seconds: 90,
-        randomize_order: false,
+        randomize_order: true,
       },
     });
 

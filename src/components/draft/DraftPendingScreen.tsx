@@ -93,6 +93,15 @@ export function DraftPendingScreen({
         </div>
       </div>
 
+      {/* Quick rules */}
+      <div className="glass-card rounded-xl w-full max-w-sm px-4 py-3 text-xs text-muted-foreground space-y-1.5">
+        <p className="font-semibold text-foreground text-sm">How the draft works</p>
+        <p>• Take turns picking movies from this season&apos;s upcoming releases. Once a movie is taken, it&apos;s gone.</p>
+        {draft.format === "snake" && <p>• Snake order: the pick order reverses every round, so last pick gets back-to-back picks.</p>}
+        <p>• Bookmark movies to your queue — if your {draft.time_per_pick_seconds}s clock runs out, you get your top queued movie (or the most anticipated one left).</p>
+        <p>• Anyone who joins the guild before the draft starts is added to the end of the order.</p>
+      </div>
+
       {/* Owner CTA */}
       {isOwner ? (
         <div className="flex flex-col items-center gap-2">
