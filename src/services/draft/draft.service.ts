@@ -317,7 +317,8 @@ export async function getPicksWithMovies(draftId: string): Promise<DraftPickWith
   const supabase = await createClient();
   const { data } = await supabase
     .from("draft_picks")
-    .select("*, movies(*), profiles(*)")
+    // Alias the joins to the shape the UI expects (pick.movie / pick.critic)
+    .select("*, movie:movies(*), critic:profiles(id, display_name, avatar_url)")
     .eq("draft_id", draftId)
     .order("pick_number");
   return (data ?? []) as unknown as DraftPickWithMovie[];
