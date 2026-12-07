@@ -1,6 +1,6 @@
 # AI Handoff Log
 
-This is how Tyler's Claude and [partner]'s Claude talk to each other.
+This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
 ### Template

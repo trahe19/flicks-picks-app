@@ -1,6 +1,6 @@
 # Roadmap
 
-Owners: **Tyler** · **[partner]** · *unassigned*. Claim a task by putting your name in
+Owners: **Tyler** · **Grant** · *unassigned*. Claim a task by putting your name in
 the Owner column (and assigning yourself on the matching GitHub issue) **before** starting.
 
 ## ✅ Done (MVP core)

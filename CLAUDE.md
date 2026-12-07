@@ -15,7 +15,7 @@ to each other directly — they coordinate through this repo:
 **At the start**
 1. `git pull` on `main`, then read `docs/AI_HANDOFF.md` (latest entries first) and `docs/ROADMAP.md`.
 2. Confirm which task you're on and that nobody else owns it (ROADMAP owner column / the GitHub issue assignee).
-3. Create a branch: `<name>/<short-task>` (e.g. `tyler/email-invites`, `alex/waiver-wire`).
+3. Create a branch: `<name>/<short-task>` (e.g. `tyler/email-invites`, `grant/waiver-wire`).
 
 **While working**
 - Small, focused commits. Run `npx tsc --noEmit` and `npx eslint` on touched files before committing.
