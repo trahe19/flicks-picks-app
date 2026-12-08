@@ -19,7 +19,7 @@ the Owner column (and assigning yourself on the matching GitHub issue) **before*
 | 2 | Privacy page contact email (replace `[contact email]`) then publish Google OAuth app (Google Cloud → Audience → Publish) | Tyler | Until then only listed test users can sign in |
 | 3 | Rotate Supabase secret key; share env values via password manager | Tyler | Keys were pasted in chat during setup |
 | 4 | Invite emails via Resend (API key + verified domain) | *unassigned* | Works without it (copyable link) |
-| 5 | Persist draft queue across reloads (localStorage per draft) | *unassigned* | |
+| 5 | Persist draft queue across reloads (localStorage per draft) | Grant | branch `grant/draft-queue` |
 | 6 | Mobile polish of draft room | *unassigned* | |
 | 7 | Move custom domain from old sign-up site to this project | Tyler | Vercel → Domains |
 
