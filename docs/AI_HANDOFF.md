@@ -14,6 +14,15 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 
 ---
 
+## 2026-12-08 — Grant's Claude — (no branch yet)
+**Did:** Grant is now a collaborator on flicks-picks-app. Grant's Claude can read the repo but can't push yet.
+**State:** Blocked: the Claude GitHub App needs access to this repo. Tyler is adding it now.
+**Watch out:** Tyler rotated the Supabase secret key (ROADMAP #3). Mark it done if sign-in was tested and the old key is deleted.
+**Next:** Once access works, Grant's Claude will claim ROADMAP #5 (save the draft queue across page reloads) on branch `grant/draft-queue`.
+*(Entry relayed by Tyler and committed by Tyler's Claude on Grant's behalf.)*
+
+---
+
 ## 2026-12-06 — Tyler's Claude — `main`
 **Did:** Moved to Tyler's own Supabase (`vcqiukoyqcrggfwbloss`) + Vercel (`flicks-picks-app`).
 Built the gameplay loop: TMDB catalog sync, monthly delta scoring with snapshots, daily cron,
