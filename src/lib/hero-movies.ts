@@ -5,6 +5,17 @@ export type HeroMovie = {
   rating: number;
   status: "Draft" | "Watchlist" | "Scouted";
   posterSrc: string;
+  /** Present only for real catalog movies — drives the hover card and the link to /movies/[id]. */
+  details?: HeroMovieDetails;
+};
+
+export type HeroMovieDetails = {
+  href: string;
+  releaseDate: string | null;
+  runtimeMinutes: number | null;
+  genres: string[];
+  anticipationRank: number;
+  topCast: string[];
 };
 
 export const heroMovies: HeroMovie[] = [

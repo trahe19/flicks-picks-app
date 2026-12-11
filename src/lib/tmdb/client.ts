@@ -90,6 +90,18 @@ export async function getMovieVideos(tmdbId: number): Promise<TmdbVideoResult[]>
   return data.results;
 }
 
+/** Cast + crew. Cached for a day: credits rarely change and this runs on public pages. */
+export async function getMovieCredits(tmdbId: number): Promise<TmdbCredits> {
+  const url = `${BASE_URL}/movie/${tmdbId}/credits?language=en-US`;
+  const res = await fetch(url, { headers: getHeaders(), next: { revalidate: 86400 } });
+  if (!res.ok) throw new Error(`TMDB error ${res.status}`);
+  return res.json() as Promise<TmdbCredits>;
+}
+
+export function tmdbProfileUrl(profilePath: string, size: "w185" | "h632" = "w185"): string {
+  return `${IMAGE_BASE}/${size}${profilePath}`;
+}
+
 export function findTrailerUrl(videos: TmdbVideoResult[]): string | null {
   const trailer = videos.find(
     (v) => v.site === "YouTube" && v.type === "Trailer" && v.official
@@ -127,6 +139,22 @@ export interface TmdbDiscoverResult {
   overview: string;
   genre_ids: number[];
   popularity: number;
+}
+
+export interface TmdbCredits {
+  cast: Array<{
+    id: number;
+    name: string;
+    character: string;
+    profile_path: string | null;
+    order: number;
+  }>;
+  crew: Array<{
+    id: number;
+    name: string;
+    job: string;
+    profile_path: string | null;
+  }>;
 }
 
 export interface TmdbVideoResult {

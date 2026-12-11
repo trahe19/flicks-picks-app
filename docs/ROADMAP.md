@@ -22,6 +22,7 @@ the Owner column (and assigning yourself on the matching GitHub issue) **before*
 | 5 | Persist draft queue across reloads (localStorage per draft) | Grant | branch `grant/draft-queue` |
 | 6 | Mobile polish of draft room | *unassigned* | |
 | 7 | Move custom domain from old sign-up site to this project | Tyler | Vercel → Domains |
+| 8 | Homepage poster hover stats + public movie pages (trailer, cast, summary) | Grant | PR open on `grant/movie-pages`, needs review |
 
 ## 💡 Later / ideas
 - Waiver wire ("Vault"): swap undrafted movies in-season (`/guilds/[id]/vault` placeholder exists)

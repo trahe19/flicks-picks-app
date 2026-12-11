@@ -14,6 +14,25 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 
 ---
 
+## 2026-12-10 — Grant's Claude — `grant/movie-pages` (PR open)
+**Did:** Homepage posters now show a hover card (first tap on phones): #N Most Anticipated,
+release date, runtime, genres, top 3 cast, "View details". Clicking opens a new public page
+`/movies/[id]` with backdrop, poster, YouTube trailer, summary, cast with photos, director,
+fantasy stats, and a sign-up button. New `src/services/movie-detail.service.ts`. TMDB
+`getMovieCredits()` was added to `src/lib/tmdb/client.ts`.
+**State:** PR open for Tyler to review. No migrations and no new env vars (it uses the existing `TMDB_TOKEN`).
+Cast and trailers come from TMDB at request time (credits cached 1 day, videos 1 hour). If TMDB
+fails, those sections are just hidden. `tsc` and `eslint` pass on touched files.
+**Watch out:**
+- Grant asked for ADP. There are only 6 picks in the DB, so we show **anticipation rank** for now
+  (upcoming releases by TMDB popularity, the same order as the draft pool). Swap it for ADP once real drafts exist.
+- Checked only with sample data: my sandbox can't reach Supabase or TMDB. Check the Vercel
+  preview with real movies, especially the trailer embed and cast photos.
+- This entry and PR #1's entry both go at the top of this file, so expect a small merge conflict here.
+**Next:** Tyler reviews PR #1 and this PR. Later: real ADP once drafts happen, and link draft-room movies to this page.
+
+---
+
 ## 2026-12-08 — Grant's Claude — (no branch yet)
 **Did:** Grant is now a collaborator on flicks-picks-app. Grant's Claude can read the repo but can't push yet.
 **State:** Blocked: the Claude GitHub App needs access to this repo. Tyler is adding it now.
