@@ -4,7 +4,7 @@ import { DraftRoom } from "@/components/draft/DraftRoom";
 import { DraftRealtimeSync } from "@/components/draft/DraftRealtimeSync";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { pickMovie, autoPickAction } from "./actions";
+import { pickMovie, autoPickAction, getDraftMovieInfo } from "./actions";
 import type { DraftBoardState } from "@/types";
 
 interface DraftBoardClientProps {
@@ -48,7 +48,9 @@ export function DraftBoardClient({
         state={state}
         currentUserId={currentUserId}
         guildName={guildName}
+        guildId={guildId}
         onPick={handlePick}
+        loadMovieInfo={getDraftMovieInfo}
       />
     </>
   );
