@@ -70,13 +70,14 @@ export async function FilmStrip() {
         {[0, 1].map((copy) => (
           <ul
             key={copy}
+            // The 2nd copy must stay clickable (it's what's on screen half the time),
+            // so it's only hidden from screen readers and skipped by Tab.
             aria-hidden={copy === 1 ? true : undefined}
-            inert={copy === 1}
             className="flex shrink-0 gap-4 pr-4 md:gap-6 md:pr-6"
           >
             {strip.map((movie) => (
               <li key={`${copy}-${movie.id}`} className="shrink-0">
-                <HeroMovieCard movie={movie} />
+                <HeroMovieCard movie={movie} focusable={copy === 0} />
               </li>
             ))}
           </ul>

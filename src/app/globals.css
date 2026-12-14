@@ -250,7 +250,8 @@
     animation: poster-marquee var(--marquee-duration, 80s) linear infinite;
   }
   .poster-marquee:hover .poster-marquee-track,
-  .poster-marquee:focus-within .poster-marquee-track {
+  .poster-marquee:focus-within .poster-marquee-track,
+  .poster-marquee:has([data-active]) .poster-marquee-track {
     animation-play-state: paused;
   }
   @media (prefers-reduced-motion: reduce) {
