@@ -1,0 +1,88 @@
+import Image from "next/image";
+import { Calendar, Clock, Clapperboard, Flame } from "lucide-react";
+import type { MovieWithStats } from "@/types";
+
+interface MovieDetailHeroProps {
+  movie: MovieWithStats;
+  anticipationRank: number | null;
+  directors: string[];
+}
+
+function formatDate(iso: string | null) {
+  if (!iso) return "Release date TBA";
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function formatRuntime(minutes: number | null) {
+  if (!minutes) return null;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h ? `${h}h ${m}m` : `${m}m`;
+}
+
+/** Larger TMDB backdrop than the stored w500 one, for a full-width banner. */
+function wideBackdrop(url: string | null) {
+  return url?.replace("/t/p/w500/", "/t/p/w1280/") ?? null;
+}
+
+export function MovieDetailHero({ movie, anticipationRank, directors }: MovieDetailHeroProps) {
+  const backdrop = wideBackdrop(movie.backdrop_url);
+  const runtime = formatRuntime(movie.runtime_minutes);
+
+  return (
+    <section className="relative overflow-hidden">
+      {backdrop && (
+        <Image src={backdrop} alt="" fill priority className="object-cover opacity-40" sizes="100vw" />
+      )}
+      <div className="absolute inset-0 bg-linear-to-t from-background via-background/80 to-background/30" />
+
+      <div className="relative mx-auto flex max-w-5xl flex-col gap-8 px-4 py-12 sm:flex-row sm:items-end sm:py-16">
+        {movie.poster_url && (
+          <div className="relative aspect-2/3 w-44 shrink-0 overflow-hidden rounded-lg border border-cyan-100/40 shadow-[0_0_40px_rgba(34,211,238,0.3)] sm:w-56">
+            <Image src={movie.poster_url} alt={`${movie.title} poster`} fill priority sizes="224px" className="object-cover" />
+          </div>
+        )}
+
+        <div className="space-y-4">
+          {anticipationRank && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/60 bg-cyan-300/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-cyan-200">
+              <Flame className="size-3.5" />
+              #{anticipationRank} Most Anticipated
+            </span>
+          )}
+          <h1 className="text-3xl font-bold leading-tight sm:text-5xl">{movie.title}</h1>
+
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+            <span className="flex items-center gap-1.5">
+              <Calendar className="size-4" /> {formatDate(movie.release_date)}
+            </span>
+            {runtime && (
+              <span className="flex items-center gap-1.5">
+                <Clock className="size-4" /> {runtime}
+              </span>
+            )}
+            {directors.length > 0 && (
+              <span className="flex items-center gap-1.5">
+                <Clapperboard className="size-4" /> Directed by {directors.join(" & ")}
+              </span>
+            )}
+          </div>
+
+          {movie.genres.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {movie.genres.map((g) => (
+                <span key={g} className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-xs">
+                  {g}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

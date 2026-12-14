@@ -1,19 +1,30 @@
 import { heroMovies, type HeroMovie } from "@/lib/hero-movies";
 import { HeroMovieCard } from "./HeroMovieCard";
 import { getUpcomingPosterMovies } from "@/services/movie.service";
+import { getCredits } from "@/services/movie-detail.service";
 
 /** Five posters: the season's most anticipated upcoming releases (falls back to artwork). */
 async function getStripMovies(): Promise<HeroMovie[]> {
   try {
     const live = await getUpcomingPosterMovies(5);
     if (live.length === 5) {
-      return live.map((m) => ({
+      // The strip is already the top 5 by anticipation, so rank = position.
+      const credits = await Promise.all(live.map((m) => getCredits(m.tmdb_id, 3)));
+      return live.map((m, i) => ({
         id: m.id,
         title: m.title,
         genre: m.genres[0] ?? "",
         rating: 0,
         status: "Draft" as const,
         posterSrc: m.poster_url!,
+        details: {
+          href: `/movies/${m.id}`,
+          releaseDate: m.release_date,
+          runtimeMinutes: m.runtime_minutes,
+          genres: m.genres.slice(0, 2),
+          anticipationRank: i + 1,
+          topCast: credits[i].cast.map((c) => c.name),
+        },
       }));
     }
   } catch {
