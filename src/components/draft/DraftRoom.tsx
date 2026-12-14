@@ -10,6 +10,7 @@ import { DraftOrderPanel }         from "./DraftOrderPanel";
 import { MyDraftRoster }           from "./MyDraftRoster";
 import { MoviePlayerPool }         from "./MoviePlayerPool";
 import { PickConfirmationDialog }  from "./PickConfirmationDialog";
+import { useDraftQueue }           from "@/hooks/useDraftQueue";
 import type { DraftBoardState } from "@/types";
 import type { MovieWithStats } from "@/types/movie";
 
@@ -37,7 +38,12 @@ export function DraftRoom({ state, currentUserId, guildName, onPick }: DraftRoom
   const [confirmOpen,   setConfirmOpen]     = useState(false);
   const [submitting,    setSubmitting]      = useState(false);
   const [pickError,     setPickError]       = useState<string | null>(null);
-  const [queue,         setQueue]           = useState<Set<string>>(new Set());
+  // Queue is saved per draft + user, so it survives page reloads.
+  const { queue, toggle: handleToggleQueue, remove: removeFromQueue } = useDraftQueue({
+    draftId: draft.id,
+    userId: currentUserId,
+    isDraftOver: draft.status === "completed" || draft.status === "cancelled",
+  });
 
   // ── Derived data ─────────────────────────────────────────────────────────
   const draftedIds = picks.map((p) => p.movie_id);
@@ -67,15 +73,6 @@ export function DraftRoom({ state, currentUserId, guildName, onPick }: DraftRoom
     setConfirmOpen(true);
   }, [isMyTurn, submitting, draftedIds]);
 
-  const handleToggleQueue = useCallback((movieId: string) => {
-    setQueue((prev) => {
-      const next = new Set(prev);
-      if (next.has(movieId)) next.delete(movieId);
-      else next.add(movieId);
-      return next;
-    });
-  }, []);
-
   const handleConfirmPick = useCallback(async () => {
     if (!selectedMovie || !isMyTurn || submitting) return;
     setSubmitting(true);
@@ -88,11 +85,7 @@ export function DraftRoom({ state, currentUserId, guildName, onPick }: DraftRoom
         return;
       }
       // Remove drafted movie from queue
-      setQueue((prev) => {
-        const next = new Set(prev);
-        next.delete(selectedMovie.id);
-        return next;
-      });
+      removeFromQueue(selectedMovie.id);
       setConfirmOpen(false);
       setSelectedMovie(null);
     } catch (err) {
@@ -100,7 +93,7 @@ export function DraftRoom({ state, currentUserId, guildName, onPick }: DraftRoom
     } finally {
       setSubmitting(false);
     }
-  }, [selectedMovie, isMyTurn, submitting, onPick]);
+  }, [selectedMovie, isMyTurn, submitting, onPick, removeFromQueue]);
 
   const handleCancelPick = useCallback(() => {
     if (submitting) return;
