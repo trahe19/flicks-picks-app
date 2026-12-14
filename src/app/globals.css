@@ -236,3 +236,27 @@
       0 22px 60px oklch(0 0 0 / 50%);             /* deep ambient           */
   }
 }
+
+/* ── Homepage poster marquee ───────────────────────────────────────────────
+   The track holds the poster list twice; sliding it from -50% to 0 moves
+   posters left → right and loops seamlessly. Pauses while a poster is
+   hovered or focused so the hover card can be read. */
+@keyframes poster-marquee {
+  from { transform: translateX(-50%); }
+  to   { transform: translateX(0); }
+}
+@layer components {
+  .poster-marquee-track {
+    animation: poster-marquee var(--marquee-duration, 80s) linear infinite;
+  }
+  .poster-marquee:hover .poster-marquee-track,
+  .poster-marquee:focus-within .poster-marquee-track {
+    animation-play-state: paused;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* No auto-motion: show one copy and let people scroll it themselves. */
+    .poster-marquee { overflow-x: auto; }
+    .poster-marquee-track { animation: none; }
+    .poster-marquee-track > [aria-hidden="true"] { display: none; }
+  }
+}
