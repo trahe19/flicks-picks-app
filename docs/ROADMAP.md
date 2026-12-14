@@ -25,6 +25,7 @@ the Owner column (and assigning yourself on the matching GitHub issue) **before*
 | 4 | Invite emails via Resend (API key + verified domain) | *unassigned* | Works without it (copyable link) |
 | 6 | Mobile polish of draft room | *unassigned* | |
 | 7 | Move custom domain from old sign-up site to this project | Tyler | Vercel → Domains |
+| 9 | Scrolling homepage poster strip, top 16 upcoming | Grant | PR open on `grant/poster-marquee`, needs review |
 
 ## 💡 Later / ideas
 - Waiver wire ("Vault"): swap undrafted movies in-season (`/guilds/[id]/vault` placeholder exists)
