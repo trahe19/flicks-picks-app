@@ -1,11 +1,12 @@
 import Image from "next/image";
-import { Calendar, Clock, Clapperboard, Flame } from "lucide-react";
+import { Building2, Calendar, Clock, Clapperboard, Flame } from "lucide-react";
 import type { MovieWithStats } from "@/types";
 
 interface MovieDetailHeroProps {
   movie: MovieWithStats;
   anticipationRank: number | null;
   directors: string[];
+  studios?: string[];
 }
 
 function formatDate(iso: string | null) {
@@ -29,7 +30,7 @@ function wideBackdrop(url: string | null) {
   return url?.replace("/t/p/w500/", "/t/p/w1280/") ?? null;
 }
 
-export function MovieDetailHero({ movie, anticipationRank, directors }: MovieDetailHeroProps) {
+export function MovieDetailHero({ movie, anticipationRank, directors, studios = [] }: MovieDetailHeroProps) {
   const backdrop = wideBackdrop(movie.backdrop_url);
   const runtime = formatRuntime(movie.runtime_minutes);
 
@@ -63,6 +64,11 @@ export function MovieDetailHero({ movie, anticipationRank, directors }: MovieDet
             {runtime && (
               <span className="flex items-center gap-1.5">
                 <Clock className="size-4" /> {runtime}
+              </span>
+            )}
+            {studios.length > 0 && (
+              <span className="flex items-center gap-1.5">
+                <Building2 className="size-4" /> {studios.join(", ")}
               </span>
             )}
             {directors.length > 0 && (

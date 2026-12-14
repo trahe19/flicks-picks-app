@@ -197,6 +197,8 @@ export type MovieRow = {
   genres: string[];
   runtime_minutes: number | null;
   popularity: number;            // TMDB popularity, used to order the draft pool
+  original_language?: string | null; // ISO 639-1 from TMDB; pool keeps "en" (null until next catalog sync)
+  studio?: string | null;        // lead production company from TMDB (null until next catalog sync)
   created_at: string;
   updated_at: string;
 };
