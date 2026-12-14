@@ -13,13 +13,15 @@ the Owner column (and assigning yourself on the matching GitHub issue) **before*
 - How to Play, Privacy, Terms pages; admin tools (catalog load / run job)
 - Draft queue saved across reloads (Grant, PR #1)
 - Homepage poster hover stats + public `/movies/[id]` pages with trailer, cast, summary (Grant, PR #2)
+- Practice bots: guild owners can add bot critics (pre-draft) that draft instantly — run full drafts/seasons solo
+- Vercel preview links are public (Deployment Protection off) so both of us can check PR previews
 
 ## 🔜 Next up
 | # | Task | Owner | Notes |
 |---|---|---|---|
 | 1 | Finish practice-draft test in "Claude Test Guild"; delete test critic `tester@flickspicks.test` + test guild | Tyler (Claude) | Draft room crash fixed in `Fix draft room crash…` commit |
 | 2 | Privacy page contact email (replace `[contact email]`) then publish Google OAuth app (Google Cloud → Audience → Publish) | Tyler | Until then only listed test users can sign in |
-| 3 | Rotate Supabase secret key; share env values via password manager | Tyler | Keys were pasted in chat during setup |
+| 3 | Rotate Supabase secret key; share env values via password manager | Tyler | **Not done yet** (checked 12/14: only the original `sb_secret_Qc6sO…` key exists). Create new key → update `SUPABASE_SERVICE_ROLE_KEY` in Vercel + `.env.local` → redeploy → delete old key |
 | 4 | Invite emails via Resend (API key + verified domain) | *unassigned* | Works without it (copyable link) |
 | 6 | Mobile polish of draft room | *unassigned* | |
 | 7 | Move custom domain from old sign-up site to this project | Tyler | Vercel → Domains |

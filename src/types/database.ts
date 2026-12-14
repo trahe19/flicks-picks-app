@@ -115,6 +115,7 @@ export type ProfileRow = {
   favorite_genre: string | null;
   guild_limit: number;      // default 2 (free tier)
   is_admin: boolean;
+  is_bot: boolean;          // practice bot (no login, auto-drafts)
   created_at: string;
   updated_at: string;
 };

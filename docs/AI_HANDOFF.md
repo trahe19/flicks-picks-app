@@ -14,6 +14,27 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 
 ---
 
+## 2026-12-14 — Tyler's Claude — `main`
+**Did:**
+- Reviewed + merged Grant's PR #1 (draft queue) and PR #2 (poster hover + `/movies/[id]`). Both look great.
+  Kept both handoff entries in the conflict.
+- Turned off Vercel Authentication (Deployment Protection) → preview URLs are viewable by anyone with the link.
+- **Practice bots** (Grant's idea): guild owner sees a "Practice bots" card on the guild Overview before the
+  draft starts → "Add a bot" / "Fill to 4 critics" / "Remove bots". Bots are real auth users with no password and
+  `@bots.flickspicks.invalid` emails (`profiles.is_bot = true`). `runBotPicks()` in `draft.service.ts` makes a bot's
+  pick instantly (random among the 3 most anticipated available) after draft start, after every human pick, and
+  after auto-picks. New: `src/services/bot.service.ts`, `PracticeBotsCard.tsx`, migration
+  `20261214000000_practice_bots.sql` (**applied to the live DB**).
+**State:** Merged on `main`. Old test critic is now flagged as a bot.
+**Watch out:**
+- Previews use the **production** Supabase project — anything you do on a preview writes real data. Use bot guilds for testing.
+- Live scores only refresh on the nightly job (or Admin tools → "Update stats & scores now", admins only).
+  Ask Tyler to make your account admin once you can sign in (you need to be a Google test user first).
+- ROADMAP #3 (key rotation) is **not** done — the original secret key is still the only one.
+**Next:** Grant: create a guild, "Fill to 4 critics", run a full draft, check rosters/matchups. Then ROADMAP #6.
+
+---
+
 ## 2026-12-10 — Grant's Claude — `grant/movie-pages` (PR open)
 **Did:** Homepage posters now show a hover card (first tap on phones): #N Most Anticipated,
 release date, runtime, genres, top 3 cast, "View details". Clicking opens a new public page

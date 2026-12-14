@@ -47,7 +47,9 @@ export function NextStepCard({ guildId, isOwner, criticCount, inviteCode, draft 
     );
   } else if (criticCount < 2) {
     headline = "Invite your friends";
-    body = "A guild needs at least 2 critics to draft. Send them your invite link — they sign in with Google and they're in.";
+    body = isOwner
+      ? "A guild needs at least 2 critics to draft. Send friends your invite link — or add practice bots (right) to try a draft right now."
+      : "A guild needs at least 2 critics to draft. Send friends the invite link — they sign in with Google and they're in.";
     action = <ShareInvite inviteCode={inviteCode} />;
   } else if (!draft) {
     headline = isOwner ? "Schedule your draft" : "Waiting on the draft";

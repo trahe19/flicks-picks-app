@@ -11,9 +11,10 @@ import {
   updateGuild,
   deleteGuild,
 } from "@/services/guild.service";
-import { createDraft, startDraft, getDraftByGuild } from "@/services/draft/draft.service";
+import { createDraft, startDraft, getDraftByGuild, runBotPicks } from "@/services/draft/draft.service";
 import { currentSeasonYear } from "@/utils/season";
 import { getDraftPool } from "@/services/movie.service";
+import { addBotsToGuild, removeBotsFromGuild } from "@/services/bot.service";
 import type { UpdateGuildFormValues, CreateDraftFormValues } from "@/lib/schemas/guild.schema";
 
 // ── Auth helper ───────────────────────────────────────────────────────────────
@@ -167,8 +168,32 @@ export async function startDraftAction(
 
   const result = await startDraft(draftId);
   if (!result) return { error: "Failed to start draft. It may already be active or completed." };
+  await runBotPicks(draftId, result.season_year); // if a bot has the first pick(s)
 
   revalidatePath(`/guilds/${guildId}`);
   revalidatePath(`/guilds/${guildId}/draft`);
   return {};
+}
+
+// ── Practice bots ─────────────────────────────────────────────────────────────
+
+export async function addBotsAction(guildId: string, count: number): Promise<{ error?: string; added?: number }> {
+  const userId = await getCurrentUserId();
+  if (!userId) return { error: "Not authenticated" };
+  const check = await assertOwner(guildId, userId);
+  if (check.error) return { error: check.error };
+  const n = Math.max(1, Math.min(11, Math.floor(count)));
+  const res = await addBotsToGuild(guildId, n);
+  revalidatePath(`/guilds/${guildId}`);
+  return res.error ? { error: res.error, added: res.added } : { added: res.added };
+}
+
+export async function removeBotsAction(guildId: string): Promise<{ error?: string; removed?: number }> {
+  const userId = await getCurrentUserId();
+  if (!userId) return { error: "Not authenticated" };
+  const check = await assertOwner(guildId, userId);
+  if (check.error) return { error: check.error };
+  const res = await removeBotsFromGuild(guildId);
+  revalidatePath(`/guilds/${guildId}`);
+  return res.error ? { error: res.error } : { removed: res.removed };
 }

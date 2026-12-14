@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { recordPick, autoPickIfExpired } from "@/services/draft/draft.service";
+import { recordPick, autoPickIfExpired, runBotPicks } from "@/services/draft/draft.service";
 import { currentSeasonYear } from "@/utils/season";
 import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
@@ -21,6 +21,7 @@ export async function pickMovie(
     }
 
     await recordPick(draftId, userId, movieId);
+    await runBotPicks(draftId, currentSeasonYear()); // bots answer instantly
     revalidatePath(`/guilds/${guildId}/draft`);
     return {};
   } catch (err) {
@@ -39,7 +40,8 @@ export async function autoPickAction(draftId: string, guildId: string): Promise<
   const { data: draft } = await supabase.from("drafts").select("id").eq("id", draftId).maybeSingle();
   if (!draft) return { picked: false };
 
-  const picked = await autoPickIfExpired(draftId, currentSeasonYear());
+  let picked = await autoPickIfExpired(draftId, currentSeasonYear());
+  if ((await runBotPicks(draftId, currentSeasonYear())) > 0) picked = true;
   if (picked) revalidatePath(`/guilds/${guildId}/draft`);
   return { picked };
 }

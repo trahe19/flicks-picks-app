@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { refreshMovieStats, ensureSnapshots } from "@/services/catalog.service";
 import { scoreMonth } from "@/services/scoring.service";
+import { getBotIds } from "@/services/bot.service";
 import { currentPeriodStart } from "@/utils/season";
 import { getDraftStrategy } from "./strategies";
 import { generateMatchupSchedule } from "@/services/matchup.service";
@@ -230,6 +231,57 @@ export async function autoPickIfExpired(draftId: string, seasonYear: number): Pr
   } catch {
     return false; // someone else's call (or a real pick) got there first
   }
+}
+
+/**
+ * While a practice bot is on the clock, make its pick right away. Bots choose
+ * at random among the 3 most anticipated movies still available, so practice
+ * drafts don't all play out the same. Stops at the first human pick.
+ * Returns how many bot picks were made.
+ */
+export async function runBotPicks(draftId: string, seasonYear: number): Promise<number> {
+  if (USE_MOCK) return 0;
+  const admin = createAdminClient();
+  let made = 0;
+
+  for (let guard = 0; guard < 500; guard++) {
+    const draft = await getDraftByIdAdmin(draftId);
+    if (!draft || draft.status !== "active") break;
+
+    const { count } = await admin
+      .from("draft_picks")
+      .select("*", { count: "exact", head: true })
+      .eq("draft_id", draftId);
+    const pickIndex = count ?? 0;
+    if (pickIndex >= draft.rounds * draft.draft_order.length) break;
+
+    const criticId = getDraftStrategy(draft.format).getCriticForPick(pickIndex, draft.draft_order, draft.rounds);
+    const bots = await getBotIds([criticId]);
+    if (!bots.has(criticId)) break; // a human is up
+
+    const { data: picked } = await admin.from("draft_picks").select("movie_id").eq("draft_id", draftId);
+    const pickedIds = new Set((picked ?? []).map((p) => p.movie_id));
+    const now = new Date();
+    const from = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-01`;
+    const { data: candidates } = await admin
+      .from("movies")
+      .select("id")
+      .gte("release_date", from)
+      .lte("release_date", `${seasonYear + 1}-03-31`)
+      .order("popularity", { ascending: false })
+      .limit(pickedIds.size + 3);
+    const available = (candidates ?? []).filter((m) => !pickedIds.has(m.id)).slice(0, 3);
+    if (available.length === 0) break;
+    const choice = available[Math.floor(Math.random() * available.length)];
+
+    try {
+      await recordPick(draftId, criticId, choice.id, { asSystem: true });
+      made++;
+    } catch {
+      break; // someone else's call got there first; they'll continue the chain
+    }
+  }
+  return made;
 }
 
 /** Puts a drafted movie on the critic's season roster (creating the roster if needed). */

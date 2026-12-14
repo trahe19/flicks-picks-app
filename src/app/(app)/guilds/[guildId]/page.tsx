@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Calendar, Film, Trophy, Users } from "lucide-react";
 import { ShareInvite } from "@/components/guild/ShareInvite";
 import { NextStepCard } from "@/components/guild/NextStepCard";
+import { PracticeBotsCard } from "@/components/guild/PracticeBotsCard";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { SectionLabel } from "@/components/layout/SectionLabel";
 import { Button } from "@/components/ui/button";
@@ -64,6 +65,8 @@ export default async function GuildPage({ params }: Props) {
   const isOwner = guild.critics.some(
     (c) => c.critic_id === currentUserId && c.role === "owner"
   );
+  const botCount = criticProfiles.filter((p) => p.is_bot).length;
+  const draftStarted = draft?.status === "active" || draft?.status === "completed";
 
   return (
     <div className="space-y-8">
@@ -174,6 +177,9 @@ export default async function GuildPage({ params }: Props) {
                       <AvatarFallback className="text-xs">{initials}</AvatarFallback>
                     </Avatar>
                     <span className="text-sm flex-1">{name}</span>
+                    {profile?.is_bot && (
+                      <Badge variant="outline" className="text-[10px] px-1.5 py-0">Bot</Badge>
+                    )}
                     <Badge variant={c.role === "owner" ? "gold" : "secondary"} className="text-xs capitalize">
                       {c.role}
                     </Badge>
@@ -187,6 +193,11 @@ export default async function GuildPage({ params }: Props) {
               </Button>
             </CardContent>
           </Card>
+
+          {/* Practice bots (owner, before the draft starts) */}
+          {isOwner && !draftStarted && (
+            <PracticeBotsCard guildId={guildId} botCount={botCount} criticCount={guild.critics.length} />
+          )}
 
           {/* Invite */}
           {isOwner && (
