@@ -22,7 +22,7 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
   the page is `/guilds/[id]/lineup` (`LineupBoard`).
 - **Scoring (`scoreMonth` rewritten):** starters' box office + reviews over the first **28 days** (frozen in the new
   `movie_window_stats` table when the window closes), credited to the release month. Awards = wins during the
-  month for **any** rostered movie (snapshot delta). A month finalizes 28 days after it ends (`isMonthFinal`).
+  month (snapshot delta), **only for movies that started in their release month** (Tyler decided). Movies acquired by Vault/trade after release come in with is_starter=false. A month finalizes 28 days after it ends (`isMonthFinal`).
 - **Roster size** = months left + `guilds.bench_size` (3). Draft rounds are auto-set at create AND re-set at
   start; `guilds.max_roster_size` is updated at start. The rounds input is gone from `CreateDraftDialog`.
 - **Vault** (`vault.service.ts`, `/vault`): instant free-agent adds/drops. A drop goes to `guild_waivers` until the
