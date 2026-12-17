@@ -1,14 +1,20 @@
+import type { CSSProperties } from "react";
 import { heroMovies, type HeroMovie } from "@/lib/hero-movies";
 import { HeroMovieCard } from "./HeroMovieCard";
 import { getUpcomingPosterMovies } from "@/services/movie.service";
 import { getCredits } from "@/services/movie-detail.service";
 
-/** Five posters: the season's most anticipated upcoming releases (falls back to artwork). */
+/** How many upcoming releases scroll by on the homepage. */
+const STRIP_SIZE = 16;
+/** Seconds each poster takes to pass one slot — keeps the speed the same whatever the count. */
+const SECONDS_PER_POSTER = 5;
+
+/** The season's most anticipated upcoming releases, in rank order (falls back to artwork). */
 async function getStripMovies(): Promise<HeroMovie[]> {
   try {
-    const live = await getUpcomingPosterMovies(5);
-    if (live.length === 5) {
-      // The strip is already the top 5 by anticipation, so rank = position.
+    const live = await getUpcomingPosterMovies(STRIP_SIZE);
+    if (live.length >= 6) {
+      // Already sorted by anticipation, so rank = position.
       const credits = await Promise.all(live.map((m) => getCredits(m.tmdb_id, 3)));
       return live.map((m, i) => ({
         id: m.id,
@@ -30,59 +36,55 @@ async function getStripMovies(): Promise<HeroMovie[]> {
   } catch {
     // fall through to the bundled artwork
   }
-  return ["neo-shadows", "ember-fall", "aurora", "silent-reverie", "rift-of-maridian"]
+  return ["aurora", "neo-shadows", "ember-fall", "silent-reverie", "rift-of-maridian"]
     .map((id) => heroMovies.find((m) => m.id === id))
     .filter((m): m is HeroMovie => Boolean(m));
 }
 
-export async function FilmStrip() {
-  const strip = await getStripMovies();
-  // Most anticipated sits in the featured middle slot
-  const [aurora, neo, silent, ember, rift] =
-    strip[0]?.posterSrc.startsWith("/hero-posters") ? [strip[2], strip[0], strip[3], strip[1], strip[4]] : strip;
+/** One copy of the list must be wider than the widest screen, or a gap shows mid-loop. */
+const MIN_POSTERS_PER_COPY = 12;
 
-  if (!aurora || !neo || !ember || !silent || !rift) return null;
+function fillToMinimum(movies: HeroMovie[]): HeroMovie[] {
+  if (movies.length === 0) return movies;
+  const out: HeroMovie[] = [];
+  for (let i = 0; out.length < Math.max(MIN_POSTERS_PER_COPY, movies.length); i++) {
+    const m = movies[i % movies.length];
+    out.push(i < movies.length ? m : { ...m, id: `${m.id}-repeat-${i}` });
+  }
+  return out;
+}
+
+export async function FilmStrip() {
+  const strip = fillToMinimum(await getStripMovies());
+  if (strip.length === 0) return null;
+
+  // The list is rendered twice so the loop has no gap; see .poster-marquee in globals.css.
+  const style = { "--marquee-duration": `${strip.length * SECONDS_PER_POSTER}s` } as CSSProperties;
 
   return (
-    <section className="relative mx-auto mt-16 flex w-full max-w-5xl items-center justify-center px-4">
-      {/* <div className="absolute left-1/2 top-1/2 h-80 w-[42rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-300/20 blur-2xl" />
-      <div className="absolute left-1/2 top-1/2 h-56 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/15 blur-xl" />
-
-      <div className="absolute left-1/2 top-1/2 hidden h-52 w-[46rem] -translate-x-1/2 -translate-y-1/2 rounded-[2rem] border border-cyan-100/30 bg-cyan-300/[0.03] shadow-[0_0_45px_rgba(34,211,238,0.28),inset_0_0_28px_rgba(255,255,255,0.08)] md:block" />
-
-      <div className="absolute left-1/2 top-[calc(50%-7rem)] hidden w-[46rem] -translate-x-1/2 items-center justify-between px-4 md:flex">
-        {Array.from({ length: 18 }).map((_, index) => (
-          <span
-            key={`top-${index}`}
-            className="h-4 w-5 rounded-sm border border-cyan-100/45 bg-white/10 shadow-[0_0_10px_rgba(255,255,255,0.25)]"
-          />
+    <section
+      aria-label="Most anticipated upcoming movies"
+      className="poster-marquee relative mt-12 w-full overflow-hidden py-10 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
+    >
+      <div className="poster-marquee-track flex w-max" style={style}>
+        {[0, 1].map((copy) => (
+          <ul
+            key={copy}
+            // The 2nd copy must stay clickable (it's what's on screen half the time),
+            // so it's only hidden from screen readers and skipped by Tab.
+            aria-hidden={copy === 1 ? true : undefined}
+            className="flex shrink-0 gap-4 pr-4 md:gap-6 md:pr-6"
+          >
+            {strip.map((movie) => (
+              <li key={`${copy}-${movie.id}`} className="shrink-0">
+                <HeroMovieCard movie={movie} focusable={copy === 0} />
+              </li>
+            ))}
+          </ul>
         ))}
       </div>
 
-      <div className="absolute left-1/2 top-[calc(50%+6rem)] hidden w-[46rem] -translate-x-1/2 items-center justify-between px-4 md:flex">
-        {Array.from({ length: 18 }).map((_, index) => (
-          <span
-            key={`bottom-${index}`}
-            className="h-4 w-5 rounded-sm border border-cyan-100/45 bg-white/10 shadow-[0_0_10px_rgba(255,255,255,0.25)]"
-          />
-        ))}
-      </div> */}
-
-      <div className="relative flex items-center justify-center gap-3 md:gap-6">
-        <HeroMovieCard movie={neo} position="left" />
-        <HeroMovieCard movie={ember} position="left" />
-
-        <div className="relative z-30">
-          <div className="absolute -inset-10 rounded-full bg-white/20 blur-3xl" />
-          <div className="absolute -inset-8 rounded-full bg-cyan-300/30 blur-3xl" />
-          <HeroMovieCard movie={aurora} featured />
-        </div>
-
-        <HeroMovieCard movie={silent} position="right" />
-        <HeroMovieCard movie={rift} position="right" />
-      </div>
-
-      <div className="pointer-events-none absolute -bottom-16 h-24 w-3/4 rounded-full bg-cyan-300/10 blur-3xl" />
+      <div className="pointer-events-none absolute inset-x-0 -bottom-6 mx-auto h-24 w-3/4 rounded-full bg-cyan-300/10 blur-3xl" />
     </section>
   );
 }

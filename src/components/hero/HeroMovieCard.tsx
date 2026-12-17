@@ -9,6 +9,8 @@ type HeroMovieCardProps = {
   movie: HeroMovie;
   featured?: boolean;
   position?: "left" | "right" | "center";
+  /** false for the duplicate copy in the scrolling strip: clickable, but skipped by Tab. */
+  focusable?: boolean;
 };
 
 const CARD_CLASSES = (featured: boolean, active: boolean) =>
@@ -22,7 +24,7 @@ const CARD_CLASSES = (featured: boolean, active: boolean) =>
     active ? "z-40 -translate-y-3 scale-110 opacity-100 brightness-100" : "",
   ].join(" ");
 
-export function HeroMovieCard({ movie, featured = false }: HeroMovieCardProps) {
+export function HeroMovieCard({ movie, featured = false, focusable = true }: HeroMovieCardProps) {
   // Touch screens can't hover: first tap shows the stats, second tap opens the page.
   const [active, setActive] = useState(false);
 
@@ -50,6 +52,8 @@ export function HeroMovieCard({ movie, featured = false }: HeroMovieCardProps) {
     <Link
       href={movie.details.href}
       aria-label={`${movie.title}: view movie details`}
+      tabIndex={focusable ? undefined : -1}
+      data-active={active || undefined}
       className={CARD_CLASSES(featured, active)}
       onClick={(e) => {
         const noHover = window.matchMedia("(hover: none)").matches;

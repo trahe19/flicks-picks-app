@@ -14,6 +14,18 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 
 ---
 
+## 2026-12-14 — Grant's Claude — `grant/poster-marquee` (PR open)
+**Did:** The homepage poster strip now scrolls slowly left → right in a seamless loop and shows the
+**16** most anticipated upcoming releases instead of 5. The hover card and movie-page link still work on every poster.
+The strip pauses on hover/focus so the card can be read. It's pure CSS (`.poster-marquee` in `globals.css`):
+the list renders twice and the 2nd copy is `aria-hidden` + `inert`. Speed scales with count (5s/poster).
+Reduced-motion users get a swipeable row with no auto-scroll. The fallback artwork repeats to fill the row.
+**State:** PR open. No migrations or env changes. `tsc` and `eslint` pass. Checked locally (it moves right and pauses on hover).
+**Watch out:** 16 posters means 16 TMDB credit lookups for the hover cast (cached 1 day), up from 5.
+**Next:** Grant runs a bot draft (thanks for practice bots!). Grant needs to be added as a Google test user + admin.
+
+---
+
 ## 2026-12-14 — Tyler's Claude — `main`
 **Did:**
 - Reviewed + merged Grant's PR #1 (draft queue) and PR #2 (poster hover + `/movies/[id]`). Both look great.
