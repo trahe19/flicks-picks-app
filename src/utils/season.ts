@@ -1,31 +1,29 @@
-// Season runs April (month 4) through March (month 3) of the following year.
-// e.g., Season 2025 = April 2025 – March 2026
+// Season 2026 = movies released April–December 2026 (the regular season, one
+// matchup per month). January–March 2027 is awards season: the playoffs
+// (Golden Globes + Oscar nominations, then Oscar night).
 
-export const SEASON_START_MONTH = 4; // April
-export const SEASON_END_MONTH = 3;   // March
+export const SEASON_START_MONTH = 4;  // April
+export const REGULAR_SEASON_END_MONTH = 12; // December
 
 export const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
 
-/** Returns the season year for a given date. April 2025 = season 2025; January 2026 = season 2025. */
+/** Season a release date belongs to (its calendar year). Also the season a new guild drafts for. */
 export function getSeasonYear(date: Date = new Date()): number {
-  const month = date.getMonth() + 1; // 1-based
-  const year = date.getFullYear();
-  return month < SEASON_START_MONTH ? year - 1 : year;
+  return date.getUTCFullYear();
 }
 
-/** Returns the current active season year. */
+/** The season you'd start or draft for today. In Jan–Mar that's the upcoming season. */
 export function currentSeasonYear(): number {
   return getSeasonYear(new Date());
 }
 
-/** Returns ordered months for a season (April → March). */
+/** Regular-season months in order (April → December). */
 export function seasonMonths(): Array<{ month: number; label: string }> {
   const months = [];
-  for (let i = 0; i < 12; i++) {
-    const month = ((SEASON_START_MONTH - 1 + i) % 12) + 1;
+  for (let month = SEASON_START_MONTH; month <= REGULAR_SEASON_END_MONTH; month++) {
     months.push({ month, label: MONTH_NAMES[month - 1] });
   }
   return months;
@@ -77,9 +75,16 @@ export function currentPeriodStart(now: Date = new Date()): string {
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-01`;
 }
 
-/** First and last release dates that belong to a season (April 1 → March 31). */
+/** First and last release dates that belong to a season (April 1 → December 31). */
 export function seasonWindow(seasonYear: number): { from: string; to: string } {
-  return { from: `${seasonYear}-04-01`, to: `${seasonYear + 1}-03-31` };
+  return { from: `${seasonYear}-04-01`, to: `${seasonYear}-12-31` };
+}
+
+/** First day the draft pool should include: this month, but never before the season starts. */
+export function draftPoolStart(seasonYear: number, now: Date = new Date()): string {
+  const thisMonth = currentPeriodStart(now);
+  const start = `${seasonYear}-04-01`;
+  return thisMonth > start ? thisMonth : start;
 }
 
 /** True once a season month has fully ended. */

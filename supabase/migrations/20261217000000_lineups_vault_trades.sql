@@ -1,14 +1,15 @@
 -- ════════════════════════════════════════════════════════════════════════════
--- Monthly lineups, Vault (free agency + waivers) and trades — December 2026
+-- Season 2.0 — December 2026: monthly lineups, Vault Bucks, trades, Oscar playoffs
 --
--- Rules (see /how-to-play):
---   • Roster = months left in the season + bench (default 3).
---   • A movie counts for the month it releases. Up to 3 of your movies that
---     release in a month can START and score; the rest ride the bench.
---   • A movie's box office + reviews score over its first 28 days in theaters
---     and count toward its release month. Awards count in the month they're won.
---   • A movie locks at release (no lineup change, drop or trade) and unlocks
---     once its month is final.
+-- Rules (see /how-to-play and src/utils/scoring-rules.ts):
+--   • Regular season = April–December releases, one matchup a month.
+--   • Roster = regular-season months left + bench (default 3).
+--   • A movie plays in its release month. Up to 3 of your movies from a month
+--     START; starters score box office + profit + critics + audience over
+--     their first 4 weeks (numbers frozen 7 days later for data lag).
+--   • A movie locks at release and unlocks once its month is final.
+--   • Playoffs (Jan–Mar): top 4; Globes + Oscar nominations, then Oscar night.
+--     Only movies that started in their release month count.
 -- ════════════════════════════════════════════════════════════════════════════
 
 -- ── Guild settings ───────────────────────────────────────────────────────────
@@ -54,6 +55,7 @@ CREATE TRIGGER trg_roster_movie_unique_in_guild
 CREATE TABLE IF NOT EXISTS movie_window_stats (
   movie_id          UUID        PRIMARY KEY REFERENCES movies(id) ON DELETE CASCADE,
   box_office_usd    BIGINT,
+  budget_usd        BIGINT,
   rt_score          INTEGER,
   meta_score        INTEGER,
   imdb_rating       NUMERIC(3,1),
@@ -64,40 +66,75 @@ ALTER TABLE movie_window_stats ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "movie_window_stats_select" ON movie_window_stats;
 CREATE POLICY "movie_window_stats_select" ON movie_window_stats FOR SELECT USING (TRUE);
 
--- ── Vault: recently dropped movies + waiver claims ───────────────────────────
--- A dropped movie sits on waivers (claim-only) until the next weekly run.
-CREATE TABLE IF NOT EXISTS guild_waivers (
-  guild_id     UUID        NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,
-  season_year  INTEGER     NOT NULL,
-  movie_id     UUID        NOT NULL REFERENCES movies(id) ON DELETE CASCADE,
-  dropped_by   UUID        REFERENCES profiles(id) ON DELETE SET NULL,
-  dropped_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  PRIMARY KEY (guild_id, season_year, movie_id)
-);
-ALTER TABLE guild_waivers ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "guild_waivers_select" ON guild_waivers;
-CREATE POLICY "guild_waivers_select" ON guild_waivers
-  FOR SELECT TO authenticated USING (is_guild_member(guild_id));
+-- ── Vault: blind bids with Vault Bucks ───────────────────────────────────────
+-- Every Vault add is a blind bid ($0+), settled weekly (Wednesday): highest bid
+-- wins, ties go to the critic lower in the standings. Each critic gets
+-- guilds.vault_budget Vault Bucks per season; spent = sum of won bids.
+ALTER TABLE guilds ADD COLUMN IF NOT EXISTS vault_budget INTEGER NOT NULL DEFAULT 100
+  CHECK (vault_budget BETWEEN 0 AND 10000);
 
-CREATE TABLE IF NOT EXISTS waiver_claims (
+CREATE TABLE IF NOT EXISTS vault_bids (
   id             UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   guild_id       UUID        NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,
   season_year    INTEGER     NOT NULL,
   critic_id      UUID        NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   add_movie_id   UUID        NOT NULL REFERENCES movies(id) ON DELETE CASCADE,
   drop_movie_id  UUID        REFERENCES movies(id) ON DELETE CASCADE,
+  amount         INTEGER     NOT NULL DEFAULT 0 CHECK (amount >= 0),
   status         TEXT        NOT NULL DEFAULT 'pending'
                  CHECK (status IN ('pending', 'won', 'lost', 'cancelled', 'invalid')),
   created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   processed_at   TIMESTAMPTZ
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uq_waiver_claims_pending
-  ON waiver_claims(guild_id, critic_id, add_movie_id) WHERE status = 'pending';
-CREATE INDEX IF NOT EXISTS idx_waiver_claims_pending ON waiver_claims(guild_id, status);
-ALTER TABLE waiver_claims ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "waiver_claims_select_own" ON waiver_claims;
-CREATE POLICY "waiver_claims_select_own" ON waiver_claims
+CREATE UNIQUE INDEX IF NOT EXISTS uq_vault_bids_pending
+  ON vault_bids(guild_id, critic_id, add_movie_id) WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS idx_vault_bids_guild ON vault_bids(guild_id, season_year, status);
+ALTER TABLE vault_bids ENABLE ROW LEVEL SECURITY;
+-- Bids are blind: critics only see their own (results are shown via server code).
+DROP POLICY IF EXISTS "vault_bids_select_own" ON vault_bids;
+CREATE POLICY "vault_bids_select_own" ON vault_bids
   FOR SELECT TO authenticated USING (critic_id = auth.uid());
+
+-- ── Awards (playoffs) ────────────────────────────────────────────────────────
+-- Auto-filled from OMDB's awards line; admins can correct on /admin/awards
+-- (manual = true rows are never overwritten by the sync).
+CREATE TABLE IF NOT EXISTS movie_awards (
+  movie_id           UUID        PRIMARY KEY REFERENCES movies(id) ON DELETE CASCADE,
+  globe_wins         INTEGER     NOT NULL DEFAULT 0 CHECK (globe_wins >= 0),
+  oscar_nominations  INTEGER     NOT NULL DEFAULT 0 CHECK (oscar_nominations >= 0),
+  oscar_wins         INTEGER     NOT NULL DEFAULT 0 CHECK (oscar_wins >= 0),
+  best_picture_win   BOOLEAN     NOT NULL DEFAULT FALSE,
+  manual             BOOLEAN     NOT NULL DEFAULT FALSE,
+  updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE movie_awards ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "movie_awards_select" ON movie_awards;
+CREATE POLICY "movie_awards_select" ON movie_awards FOR SELECT USING (TRUE);
+
+-- ── Playoffs: top 4 after December ──────────────────────────────────────────
+-- Semifinal "Globes & Noms" (1 v 4, 2 v 3), Final "Oscar Night". Small guilds
+-- (fewer than 6 critics) send the top 2 straight to the final.
+CREATE TABLE IF NOT EXISTS playoff_matchups (
+  id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  guild_id     UUID        NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,
+  season_year  INTEGER     NOT NULL,
+  round        TEXT        NOT NULL CHECK (round IN ('semifinal', 'final')),
+  slot         INTEGER     NOT NULL DEFAULT 1,
+  critic_a_id  UUID        NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  critic_b_id  UUID        NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  seed_a       INTEGER     NOT NULL,
+  seed_b       INTEGER     NOT NULL,
+  score_a      NUMERIC(10,2),
+  score_b      NUMERIC(10,2),
+  winner_id    UUID        REFERENCES profiles(id) ON DELETE SET NULL,
+  is_final     BOOLEAN     NOT NULL DEFAULT FALSE,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (guild_id, season_year, round, slot)
+);
+ALTER TABLE playoff_matchups ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "playoff_matchups_select" ON playoff_matchups;
+CREATE POLICY "playoff_matchups_select" ON playoff_matchups
+  FOR SELECT TO authenticated USING (is_guild_member(guild_id));
 
 -- ── Trades ───────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS trades (
@@ -132,5 +169,5 @@ DROP POLICY IF EXISTS "trade_items_select_members" ON trade_items;
 CREATE POLICY "trade_items_select_members" ON trade_items
   FOR SELECT TO authenticated
   USING (EXISTS (SELECT 1 FROM trades t WHERE t.id = trade_items.trade_id AND is_guild_member(t.guild_id)));
--- All trade / waiver writes happen in server code with the service role after
+-- All trade / Vault writes happen in server code with the service role after
 -- validating the acting user, so no INSERT/UPDATE policies are granted here.

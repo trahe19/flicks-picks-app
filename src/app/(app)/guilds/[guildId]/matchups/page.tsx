@@ -9,7 +9,6 @@ import { SectionLabel } from "@/components/layout/SectionLabel";
 import { Trophy } from "lucide-react";
 import { getGuildById } from "@/services/guild.service";
 import { getMatchupByMonth, getMatchupsForGuild, getSeasonStandings } from "@/services/matchup.service";
-import { currentSeasonYear } from "@/utils/season";
 
 interface Props {
   params: Promise<{ guildId: string }>;
@@ -21,10 +20,9 @@ export const metadata: Metadata = { title: "Matchups" };
 export default async function MatchupsPage({ params, searchParams }: Props) {
   const { guildId } = await params;
   const { month: monthParam } = await searchParams;
-  const seasonYear = currentSeasonYear();
-
   const guild = await getGuildById(guildId);
   if (!guild) notFound();
+  const seasonYear = guild.season_year;
 
   const allMatchups = await getMatchupsForGuild(guildId, seasonYear);
   const completedMonths = [...new Set(allMatchups.filter((m) => m.is_final).map((m) => m.month))];

@@ -86,7 +86,7 @@ export function LineupBoard({ guildId, view, currentMonth, pastMonths }: Props) 
                     busy={pending && busyId === e.movie.id}
                     onToggle={() => act(e.movie.id, () => setStarterAction(guildId, e.movie.id, !e.starting))}
                     onDrop={() => {
-                      if (confirm(`Drop ${e.movie.title}? It goes on waivers until the next waiver run.`)) {
+                      if (confirm(`Drop ${e.movie.title}? It goes back into the Vault for anyone to bid on.`)) {
                         act(e.movie.id, () => dropMovieAction(guildId, e.movie.id));
                       }
                     }}

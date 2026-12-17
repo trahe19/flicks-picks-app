@@ -15,30 +15,32 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 ---
 
 ## 2026-12-17 — Tyler's Claude — `tyler/monthly-lineups` (not pushed yet, ⚠️ migration)
-**Did:** Built the new gameplay system Tyler designed:
-- **Monthly lineups:** a movie plays in its release month. Up to 3 starters per month score
-  (`guilds.max_starters_per_month`). `roster_movies.is_starter`: null = auto (highest popularity fills open
-  spots), frozen to true/false at release by the daily job. Rules live in `src/utils/lineup.ts`;
-  the page is `/guilds/[id]/lineup` (`LineupBoard`).
-- **Scoring (`scoreMonth` rewritten):** starters' box office + reviews over the first **28 days** (frozen in the new
-  `movie_window_stats` table when the window closes), credited to the release month. Awards = wins during the
-  month (snapshot delta), **only for movies that started in their release month** (Tyler decided). Movies acquired by Vault/trade after release come in with is_starter=false. A month finalizes 28 days after it ends (`isMonthFinal`).
-- **Roster size** = months left + `guilds.bench_size` (3). Draft rounds are auto-set at create AND re-set at
-  start; `guilds.max_roster_size` is updated at start. The rounds input is gone from `CreateDraftDialog`.
-- **Vault** (`vault.service.ts`, `/vault`): instant free-agent adds/drops. A drop goes to `guild_waivers` until the
-  weekly run (Wednesday UTC, in the daily job). Claims go in reverse-standings order; a winner moves to the back.
-- **Trades** (`trade.service.ts`, `/trades`): equal-count swaps of 1–3 movies. Accept → 24h review → the owner
-  can veto → executes in the daily job or on trades page load. Everything is re-validated at execution.
-- **Locking:** a movie released and its month not final can't be benched, dropped, traded or added.
-- **Security:** dropped the old `roster_movies_insert` RLS policy. All roster writes go through server code
-  (service role). A trigger keeps a movie on one roster per guild season.
-- Updated How to Play, GuildTabs (My Lineup / Vault / Trades) and the admin run-results text.
-**State:** tsc clean. eslint: no new errors (the older errors in DraftPortalCard/Invite* remain).
-**Not yet tested against the live DB.**
-Migration `20261217000000_lineups_vault_trades.sql` must be applied BEFORE this branch deploys.
-**Watch out:** Mock mode isn't wired for the new pages.
-**Next:** apply the migration → push the branch → test on a Vercel preview with a bot guild (draft, set lineup,
-drop/claim, trade, run "Update stats & scores now") → merge.
+**Season 2.0. Tyler's design. Rules live in `src/utils/scoring-rules.ts` + `src/utils/lineup.ts`.**
+- **Season = April–December releases** (season_year = calendar year, `seasonWindow` Apr 1–Dec 31). Jan–Mar = playoffs.
+  Guild pages use `guild.season_year`, not `currentSeasonYear()`. Draft pool starts at `draftPoolStart()`.
+- **Roster** = regular-season months left + 3 bench (`rosterSizeFor`). Rounds are auto-set at draft create/start.
+- **Lineups:** a movie plays in its release month. ≤3 starters/month. `roster_movies.is_starter` null = auto
+  (popularity), frozen at release. Movies acquired after release join with is_starter=false. Locked from release
+  until the month is final.
+- **Scoring (starters, first 4 weeks, US numbers):** Gross (1/$2M to $100M, then 1/$10M) + Profit
+  (15×log2(gross/budget), floor −45, no budget → 0) + Critics ((avg RT+Meta − 50)/2, +10 at 90+) +
+  Audience ((IMDb−6)×5). Box office = OMDB domestic only (TMDB worldwide no longer used). Numbers freeze at
+  release+35 days (`movie_window_stats`). A month finalizes 35 days after it ends.
+- **Vault Bucks:** $100/season (`guilds.vault_budget`). Every add is a blind bid (`vault_bids`), settled Wednesdays
+  in the daily job (highest bid, then lower standing, then earlier). Drops are instant. No waivers.
+- **Trades:** equal 1–3 swaps → accept → 24h → owner can veto → executes (daily job or trades page load).
+- **Playoffs** (`playoff.service.ts`, `/playoffs`): when all Apr–Dec matchups are final → top 4 (top 2 if <6 critics).
+  Semi = Globe wins×3 + Oscar noms×2. Final = Oscar wins×5 + Best Picture +15. Only movies that started in their
+  release month count. Ties → higher seed. Locks 2 days after noms/Oscars (`AWARDS_DATES`, 2026 set).
+  `movie_awards` auto-fills from the OMDB awards line. Admins fix it at **/admin/awards** (manual rows aren't overwritten).
+- Theatrical only (no streaming-only). Security: dropped the `roster_movies_insert` policy + one-roster-per-movie trigger.
+**State:** tsc clean. No new eslint errors. **Not yet run against the live DB.** Apply the migration
+`20261217000000_lineups_vault_trades.sql` BEFORE deploying this branch.
+**Watch out:** existing guilds' `max_roster_size`/rounds were set under the old rules. The Claude Test Guild draft
+should be cancelled/reset. The December window → playoff bracket appears ~Feb 4, so the semifinal is already decided
+when it's revealed (known trade-off). Mock mode isn't wired for the new pages.
+**Next:** apply the migration → push the branch → Vercel preview → full bot-league test (draft, lineup, bid, trade,
+"Update stats & scores now") → merge. Later: notifications, matchup page showing starters, guild season rollover.
 
 ## 2026-12-14 — Grant's Claude — `grant/draft-room-upgrades` (PR open, ⚠️ migration)
 **Did:** Grant's draft-room notes:

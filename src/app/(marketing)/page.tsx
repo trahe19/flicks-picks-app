@@ -112,7 +112,7 @@ export default function LandingPage() {
             }}
           >
             <Star className="size-3" />
-            Season {currentSeasonYear()}–{String(currentSeasonYear() + 1).slice(2)} · Now drafting
+            Season {currentSeasonYear()} · Now drafting
           </div>
 
           <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-foreground leading-tight">

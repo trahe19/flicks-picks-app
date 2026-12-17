@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { setStarter } from "@/services/lineup.service";
-import { addFreeAgent, claimWaiver, cancelClaim, dropMovie } from "@/services/vault.service";
+import { placeBid, cancelBid, dropMovie } from "@/services/vault.service";
 import { proposeTrade, respondToTrade, cancelTrade, vetoTrade } from "@/services/trade.service";
 
 type Result = { error?: string };
@@ -32,16 +32,12 @@ export async function setStarterAction(guildId: string, movieId: string, start: 
   return run(guildId, (uid) => setStarter(guildId, uid, movieId, start), ["/lineup"]);
 }
 
-export async function addFreeAgentAction(guildId: string, addId: string, dropId: string | null) {
-  return run(guildId, (uid) => addFreeAgent(guildId, uid, addId, dropId), ROSTER_PATHS);
+export async function placeBidAction(guildId: string, addId: string, amount: number, dropId: string | null) {
+  return run(guildId, (uid) => placeBid(guildId, uid, addId, amount, dropId), ["/vault"]);
 }
 
-export async function claimWaiverAction(guildId: string, addId: string, dropId: string | null) {
-  return run(guildId, (uid) => claimWaiver(guildId, uid, addId, dropId), ["/vault"]);
-}
-
-export async function cancelClaimAction(guildId: string, claimId: string) {
-  return run(guildId, (uid) => cancelClaim(guildId, uid, claimId), ["/vault"]);
+export async function cancelBidAction(guildId: string, bidId: string) {
+  return run(guildId, (uid) => cancelBid(guildId, uid, bidId), ["/vault"]);
 }
 
 export async function dropMovieAction(guildId: string, movieId: string) {

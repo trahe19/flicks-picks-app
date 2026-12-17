@@ -6,17 +6,9 @@ import { EmptyState } from "@/components/layout/EmptyState";
 import { Film } from "lucide-react";
 import { getGuildWithCritics } from "@/services/guild.service";
 import { getMovieWithStats, getRosterMovies } from "@/services/movie.service";
-import { currentSeasonYear } from "@/utils/season";
 import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK } from "@/lib/flags";
 import type { MovieWithStats } from "@/types";
-
-type RosterRow = {
-  id: string;
-  critic_id: string;
-  profiles: { display_name: string } | null;
-  roster_movies: { movie_id: string }[];
-};
 
 interface Props {
   params: Promise<{ guildId: string }>;
@@ -26,10 +18,9 @@ export const metadata: Metadata = { title: "Rosters" };
 
 export default async function RosterPage({ params }: Props) {
   const { guildId } = await params;
-  const seasonYear = currentSeasonYear();
-
   const guild = await getGuildWithCritics(guildId);
   if (!guild) notFound();
+  const seasonYear = guild.season_year;
 
   if (USE_MOCK) {
     const { default: rosters } = await import("@/mocks/data/rosters.json");

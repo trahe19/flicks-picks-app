@@ -40,7 +40,7 @@ export default async function DashboardPage() {
   const seasonYear = currentSeasonYear();
 
   // Totals across every guild this critic plays in
-  const allStandings = await Promise.all(guilds.map((g) => getSeasonStandings(g.id, seasonYear)));
+  const allStandings = await Promise.all(guilds.map((g) => getSeasonStandings(g.id, g.season_year)));
   const mine = allStandings
     .map((st) => st.standings.find((row) => row.critic_id === userId))
     .filter((row): row is NonNullable<typeof row> => Boolean(row));

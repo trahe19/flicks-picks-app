@@ -7,9 +7,10 @@
  *  3. Capture this month's starting snapshot for rostered movies, lock
  *     lineups for movies that released, save 28-day stats for movies whose
  *     window closed
- *  4. Run trades whose 24h review passed; weekly waivers on Wednesdays
+ *  4. Run trades whose 24h review passed; settle Vault bids on Wednesdays
  *  5. Score every month that has started and isn't final; finalize months
- *     whose scoring windows have all closed (28 days after month end)
+ *     whose numbers are all frozen (35 days after month end)
+ *  6. Playoffs: brackets, Globes + Oscar scoring, advancing winners
  */
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -21,8 +22,9 @@ import {
 } from "@/services/catalog.service";
 import { scoreMonth } from "@/services/scoring.service";
 import { freezeReleasedLineups, captureWindowStats } from "@/services/lineup.service";
-import { processAllWaivers, WAIVER_DAY_UTC } from "@/services/vault.service";
+import { processAllBids, BID_DAY_UTC } from "@/services/vault.service";
 import { processDueTrades } from "@/services/trade.service";
+import { runPlayoffs } from "@/services/playoff.service";
 import { currentSeasonYear, currentPeriodStart, periodStartFor, seasonWindow } from "@/utils/season";
 import { isMonthFinal } from "@/utils/lineup";
 
@@ -34,7 +36,8 @@ export interface DailyJobResult {
   lineupsFrozen: number;
   windowsCaptured: number;
   tradesExecuted: number;
-  waivers?: { guilds: number; awarded: number };
+  vaultBids?: { guilds: number; awarded: number };
+  playoffs?: { created: number; scored: number };
   live: Array<{ season: number; month: number; scored: number }>;
   finalized: Array<{ season: number; month: number; scored: number }>;
   errors: string[];
@@ -42,12 +45,12 @@ export interface DailyJobResult {
 
 const MIN_CATALOG_SIZE = 60;
 
-export async function runDailyJob(opts: { forceCatalog?: boolean; forceWaivers?: boolean } = {}): Promise<DailyJobResult> {
+export async function runDailyJob(opts: { forceCatalog?: boolean; forceBids?: boolean } = {}): Promise<DailyJobResult> {
   const admin = createAdminClient();
   const now = new Date();
   const season = currentSeasonYear();
-  // In April and May, last season's March movies are still inside their 28-day window.
-  const activeSeasons = [4, 5].includes(now.getUTCMonth() + 1) ? [season, season - 1] : [season];
+  // January–March: last season's movies still need stats (December windows) and awards (playoffs).
+  const activeSeasons = now.getUTCMonth() + 1 <= 3 ? [season, season - 1] : [season];
   const result: DailyJobResult = {
     season,
     statsRefreshed: 0,
@@ -100,11 +103,11 @@ export async function runDailyJob(opts: { forceCatalog?: boolean; forceWaivers?:
   } catch (e) {
     result.errors.push(`trades: ${msg(e)}`);
   }
-  if (opts.forceWaivers || now.getUTCDay() === WAIVER_DAY_UTC) {
+  if (opts.forceBids || now.getUTCDay() === BID_DAY_UTC) {
     try {
-      result.waivers = await processAllWaivers(now);
+      result.vaultBids = await processAllBids(now);
     } catch (e) {
-      result.errors.push(`waivers: ${msg(e)}`);
+      result.errors.push(`vault bids: ${msg(e)}`);
     }
   }
 
@@ -123,6 +126,13 @@ export async function runDailyJob(opts: { forceCatalog?: boolean; forceWaivers?:
     }
   } catch (e) {
     result.errors.push(`scoring: ${msg(e)}`);
+  }
+
+  // 6. Playoffs (awards season): create brackets, score Globes/Oscars, advance winners
+  try {
+    result.playoffs = await runPlayoffs(now);
+  } catch (e) {
+    result.errors.push(`playoffs: ${msg(e)}`);
   }
 
   return result;

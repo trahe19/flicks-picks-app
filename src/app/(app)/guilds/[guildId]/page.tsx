@@ -24,7 +24,6 @@ import { getInvitationsForGuild } from "@/services/invitation.service";
 import { getProfilesByIds } from "@/services/auth.service";
 import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
-import { currentSeasonYear } from "@/utils/season";
 
 interface Props {
   params: Promise<{ guildId: string }>;
@@ -38,7 +37,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function GuildPage({ params }: Props) {
   const { guildId } = await params;
-  const seasonYear = currentSeasonYear();
 
   // Resolve current user
   let currentUserId: string | null = null;
@@ -50,14 +48,14 @@ export default async function GuildPage({ params }: Props) {
     currentUserId = user?.id ?? null;
   }
 
-  const [guild, draft, standings, invitations] = await Promise.all([
-    getGuildWithCritics(guildId),
+  const guild = await getGuildWithCritics(guildId);
+  if (!guild) notFound();
+  const seasonYear = guild.season_year;
+  const [draft, standings, invitations] = await Promise.all([
     getDraftByGuild(guildId, seasonYear),
     getSeasonStandings(guildId, seasonYear),
     getInvitationsForGuild(guildId),
   ]);
-
-  if (!guild) notFound();
 
   const criticProfiles = await getProfilesByIds(guild.critics.map((c) => c.critic_id));
   const profileMap = Object.fromEntries(criticProfiles.map((p) => [p.id, p]));
@@ -102,7 +100,7 @@ export default async function GuildPage({ params }: Props) {
             )}
             {/* Owner-only: create draft when none exists */}
             {!draft && isOwner && (
-              <CreateDraftDialog guildId={guildId} />
+              <CreateDraftDialog guildId={guildId} seasonYear={guild.season_year} />
             )}
             {/* Owner-only: start a pending draft */}
             {draft && draft.status === "pending" && isOwner && (

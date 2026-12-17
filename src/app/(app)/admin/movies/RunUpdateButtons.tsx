@@ -42,7 +42,7 @@ export function RunUpdateButtons() {
           <p>
             Lineups locked: {result.lineupsFrozen} · 28-day stats saved: {result.windowsCaptured} · Trades done:{" "}
             {result.tradesExecuted}
-            {result.waivers && ` · Waiver claims won: ${result.waivers.awarded}`}
+            {result.vaultBids && ` · Vault bids won: ${result.vaultBids.awarded}`}
           </p>
           {result.live.length > 0 && (
             <p>Live scores: {result.live.map((l) => `${l.month}/${l.season} (${l.scored})`).join(", ")}</p>

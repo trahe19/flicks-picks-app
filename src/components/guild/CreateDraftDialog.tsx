@@ -21,11 +21,12 @@ import { rosterSizeFor, DEFAULT_BENCH_SIZE } from "@/utils/lineup";
 
 interface CreateDraftDialogProps {
   guildId: string;
+  seasonYear: number;
   benchSize?: number;
 }
 
-export function CreateDraftDialog({ guildId, benchSize = DEFAULT_BENCH_SIZE }: CreateDraftDialogProps) {
-  const rounds = rosterSizeFor(new Date(), benchSize);
+export function CreateDraftDialog({ guildId, seasonYear, benchSize = DEFAULT_BENCH_SIZE }: CreateDraftDialogProps) {
+  const rounds = rosterSizeFor(seasonYear, new Date(), benchSize);
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -68,7 +69,7 @@ export function CreateDraftDialog({ guildId, benchSize = DEFAULT_BENCH_SIZE }: C
           <div className="rounded-lg border bg-muted/40 p-3 text-sm">
             <p className="font-medium">{rounds} rounds</p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              One movie for each month left in the season ({rounds - benchSize}) plus {benchSize} bench spots.
+              One movie for each regular-season month left ({rounds - benchSize}, April–December) plus {benchSize} bench spots.
             </p>
           </div>
 

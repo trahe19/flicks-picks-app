@@ -11,30 +11,38 @@ const STEPS = [
   },
   {
     title: "2. Draft your movies",
-    body: "The guild owner runs a live snake draft from this season's upcoming theatrical releases. Once a movie is taken, it's gone. You draft one movie for every month left in the season, plus 3 bench spots (15 picks if you start in April, 7 in December). If your pick clock runs out, you get the most anticipated movie left.",
+    body: "A season covers movies released in theaters April through December. The guild owner runs a live snake draft. You draft one movie for each month left plus 3 bench spots (12 picks for a full season). If your pick clock runs out, you get the most anticipated movie left.",
   },
   {
     title: "3. Set your monthly lineup",
-    body: "A movie plays in the month it releases. Each month, up to 3 of your movies from that month start and score. The rest sit on your bench. Stack a big month if you like, but a month with none of your movies scores zero. Choose your starters any time before a movie hits theaters. If you don't choose, your most anticipated movies start for you.",
+    body: "A movie plays in the month it releases. Each month, up to 3 of your movies from that month start and score. The rest sit on your bench. A month with none of your movies scores zero. Pick your starters before a movie hits theaters. If you don't, your most anticipated movies start.",
   },
   {
-    title: "4. Play monthly matchups",
-    body: "Every month you go head to head against one guild-mate, and the higher score wins. With an odd number of players, one person sits out each month (no win or loss).",
+    title: "4. Win your monthly matchups",
+    body: "Every month, April–December, you go head to head with one guild-mate, and the higher score wins. Release dates move, so roll with the punches like injuries in fantasy football.",
   },
   {
     title: "5. Work the Vault and make trades",
-    body: "The Vault holds every season movie nobody owns. Add one any time, dropping a movie if your roster is full. A dropped movie goes on waivers until Wednesday: anyone can put in a claim, and the critic lowest in the standings wins it. After that, it's first come, first served. You can also trade movies with other critics. Once a trade is accepted, it goes through after 24 hours unless the guild owner vetoes it.",
+    body: "The Vault holds every movie nobody owns. Everyone gets $100 Vault Bucks a season to bid blind. Bids settle every Wednesday: the highest bid wins, ties go to the critic lower in the standings, and you only pay if you win. Trades: once both sides agree, a trade goes through after 24 hours unless the guild owner vetoes it.",
   },
   {
-    title: "6. Win the season",
-    body: "Seasons run April through March. Join late and you play the months that are left. The best win–loss record at the end is champion, and total points break ties.",
+    title: "6. Playoffs: awards season",
+    body: "The top 4 records after December make the playoffs. Semifinal, Globes & Noms (1 vs 4, 2 vs 3): Golden Globe wins and Oscar nominations. Final, Oscar Night: Oscar wins and Best Picture. Only movies that started in their release month count, so your lineup choices all season matter.",
   },
 ];
 
 const SCORING = [
-  { label: "Box office", points: "1 pt per $10M", detail: "What a starter earns in its first 4 weeks in theaters. A $250M run = 25 pts." },
-  { label: "Reviews", points: "Up to 10 pts", detail: "A starter's average review score out of 10 (Rotten Tomatoes, Metacritic, IMDb)." },
-  { label: "Awards", points: "½ pt per win", detail: "Every award win in a month, for any of your movies that started in its release month. That includes festivals, guilds, the Golden Globes, and the Oscars. Movies picked up after release join your bench." },
+  { label: "Gross", points: "1 pt per $2M", detail: "US box office in a starter's first 4 weeks. 1 pt per $2M up to $100M, then 1 pt per $10M after that." },
+  { label: "Profit", points: "+15 per double", detail: "Box office vs. reported budget. Earn the budget back = 0, double it = +15, earn half of it = −15." },
+  { label: "Critics", points: "−25 to +35", detail: "Average of Rotten Tomatoes and Metacritic: (score − 50) ÷ 2, plus a +10 Critics' Pick bonus at 90 or higher." },
+  { label: "Audience", points: "(IMDb − 6) × 5", detail: "An 8.0 on IMDb = +10. A 5.0 = −5." },
+];
+
+const PLAYOFF_SCORING = [
+  { label: "Golden Globe win", points: "3 pts", detail: "Semifinal" },
+  { label: "Oscar nomination", points: "2 pts", detail: "Semifinal" },
+  { label: "Oscar win", points: "5 pts", detail: "Final" },
+  { label: "Best Picture win", points: "+15 pts", detail: "Final" },
 ];
 
 export default function HowToPlayPage() {
@@ -58,7 +66,8 @@ export default function HowToPlayPage() {
         <h2 className="text-xl font-semibold">Scoring</h2>
         <p className="text-sm text-muted-foreground">
           Your starters score in the month they <strong className="text-foreground">release</strong>, using their first
-          4 weeks in theaters. Blockbusters rack up box office, and critics&apos; darlings cash in on reviews and awards season.
+          4 weeks in theaters. There are no caps. A cheap horror breakout can rival a superhero movie, and a big-budget bomb
+          can score negative.
         </p>
         <div className="overflow-hidden rounded-xl border">
           <table className="w-full text-sm">
@@ -74,8 +83,26 @@ export default function HowToPlayPage() {
           </table>
         </div>
         <p className="text-xs text-muted-foreground">
-          Scores update every day, so you can watch your matchup live. A movie locks when it hits theaters: it can&apos;t be
-          benched, dropped, or traded until its month is final, 4 weeks after the month ends.
+          Scores update every day. Box office is reported late, so a movie&apos;s numbers lock a week after its 4 weeks end. A
+          movie locks when it hits theaters: it can&apos;t be benched, dropped, or traded until its month is final, about 5
+          weeks after the month ends.
+        </p>
+        <h3 className="pt-2 font-semibold">Playoff scoring</h3>
+        <div className="overflow-hidden rounded-xl border">
+          <table className="w-full text-sm">
+            <tbody>
+              {PLAYOFF_SCORING.map((row) => (
+                <tr key={row.label} className="border-b last:border-0">
+                  <td className="px-4 py-3 font-medium">{row.label}</td>
+                  <td className="px-4 py-3 font-semibold text-primary whitespace-nowrap">{row.points}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{row.detail}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Ties go to the higher seed. Streaming-only releases aren&apos;t part of the game.
         </p>
       </section>
 
@@ -83,9 +110,9 @@ export default function HowToPlayPage() {
         <h2 className="text-xl font-semibold">Draft strategy tips</h2>
         <ul className="list-disc pl-5 text-sm text-muted-foreground space-y-1">
           <li>Cover every month. An empty month is an automatic zero.</li>
-          <li>Use your 3 bench spots to back up the months you&apos;re most worried about.</li>
-          <li>Summer and holiday tentpoles win box office months. Fall prestige films pay off again in awards season (Jan–Mar).</li>
-          <li>Check the Vault after big release weekends. Other critics drop movies all season.</li>
+          <li>Cheap movies that overperform (horror especially) are profit gold.</li>
+          <li>Start a few fall prestige movies. They&apos;re your playoff ammo.</li>
+          <li>Save some Vault Bucks for when release dates shuffle.</li>
         </ul>
       </section>
 

@@ -48,6 +48,24 @@ export function parseAwards(awards: string | undefined): { wins: number; nominat
   return { wins, nominations };
 }
 
+/**
+ * Oscar / Golden Globe counts from OMDB's awards line, e.g.
+ * "Won 2 Oscars. 45 wins & 120 nominations total" or "Nominated for 3 Oscars."
+ * OMDB never lists Oscar nominations for a movie that won, so admins can
+ * correct counts on /admin/awards (manual rows are never overwritten).
+ */
+export function parseMajorAwards(awards: string | undefined): {
+  oscar_wins: number;
+  oscar_nominations: number;
+  globe_wins: number;
+} {
+  if (!awards || awards === "N/A") return { oscar_wins: 0, oscar_nominations: 0, globe_wins: 0 };
+  const oscarWins = parseInt(awards.match(/Won\s+(\d+)\s+Oscars?/i)?.[1] ?? "0", 10);
+  const oscarNoms = parseInt(awards.match(/Nominated for\s+(\d+)\s+Oscars?/i)?.[1] ?? "0", 10);
+  const globeWins = parseInt(awards.match(/Won\s+(\d+)\s+Golden Globes?/i)?.[1] ?? "0", 10);
+  return { oscar_wins: oscarWins, oscar_nominations: Math.max(oscarNoms, oscarWins), globe_wins: globeWins };
+}
+
 /** Extracts Rotten Tomatoes score from OMDB ratings array. */
 export function extractRtScore(ratings: OmdbResult["Ratings"]): number | null {
   const rt = ratings.find((r) => r.Source === "Rotten Tomatoes");

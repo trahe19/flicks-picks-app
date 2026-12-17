@@ -12,7 +12,7 @@ import {
   isReleased,
   isWindowClosed,
   releaseMonth,
-  monthsRemaining,
+  rosterSizeFor,
   DEFAULT_BENCH_SIZE,
   DEFAULT_MAX_STARTERS,
   type LineupMovie,
@@ -49,7 +49,7 @@ export interface LineupView {
 export async function getGuildSettings(admin: Admin, guildId: string) {
   const { data } = await admin
     .from("guilds")
-    .select("id, owner_id, season_year, max_roster_size, bench_size, max_starters_per_month")
+    .select("id, owner_id, season_year, max_roster_size, bench_size, max_starters_per_month, vault_budget")
     .eq("id", guildId)
     .single();
   if (!data) throw new Error("Guild not found");
@@ -57,6 +57,7 @@ export async function getGuildSettings(admin: Admin, guildId: string) {
     ...data,
     bench_size: data.bench_size ?? DEFAULT_BENCH_SIZE,
     max_starters_per_month: data.max_starters_per_month ?? DEFAULT_MAX_STARTERS,
+    vault_budget: data.vault_budget ?? 100,
   };
 }
 
@@ -220,6 +221,7 @@ export async function captureWindowStats(movieIds: string[]): Promise<number> {
   const rows = (stats ?? []).map((s) => ({
     movie_id: s.movie_id,
     box_office_usd: s.box_office_usd,
+    budget_usd: s.budget_usd,
     rt_score: s.rt_score,
     meta_score: s.meta_score,
     imdb_rating: s.imdb_rating,
@@ -232,6 +234,6 @@ export async function captureWindowStats(movieIds: string[]): Promise<number> {
 }
 
 /** Roster size for a new draft in this guild: months left + bench. */
-export function draftRoundsFor(benchSize: number, now: Date = new Date()): number {
-  return monthsRemaining(now.getUTCMonth() + 1).length + benchSize;
+export function draftRoundsFor(seasonYear: number, benchSize: number, now: Date = new Date()): number {
+  return rosterSizeFor(seasonYear, now, benchSize);
 }

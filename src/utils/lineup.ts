@@ -9,9 +9,11 @@
  *  • A movie LOCKS on release day (no lineup change, drop or trade) and
  *    unlocks once its month is final (28 days after the month ends).
  */
-import { nextPeriodStartFor, getSeasonYear, SEASON_START_MONTH } from "@/utils/season";
+import { nextPeriodStartFor, getSeasonYear, seasonMonths } from "@/utils/season";
 
 export const SCORING_WINDOW_DAYS = 28;
+/** Box office sources report late, so a movie's 28-day numbers are frozen 7 days after its window closes. */
+export const DATA_GRACE_DAYS = 7;
 export const DEFAULT_BENCH_SIZE = 3;
 export const DEFAULT_MAX_STARTERS = 3;
 
@@ -47,13 +49,21 @@ export function windowCloseDate(releaseDate: string): string {
   return new Date(utcDate(releaseDate).getTime() + SCORING_WINDOW_DAYS * DAY_MS).toISOString().slice(0, 10);
 }
 
-export function isWindowClosed(releaseDate: string | null, now: Date = new Date()): boolean {
-  return releaseDate !== null && windowCloseDate(releaseDate) <= todayUtc(now);
+/** "YYYY-MM-DD" when a movie's 28-day numbers are frozen (window close + data grace). */
+export function statsFreezeDate(releaseDate: string): string {
+  return new Date(utcDate(releaseDate).getTime() + (SCORING_WINDOW_DAYS + DATA_GRACE_DAYS) * DAY_MS)
+    .toISOString()
+    .slice(0, 10);
 }
 
-/** "YYYY-MM-DD" when a season month's results become final (every window from that month has closed). */
+/** True once a movie's scoring numbers are frozen. */
+export function isWindowClosed(releaseDate: string | null, now: Date = new Date()): boolean {
+  return releaseDate !== null && statsFreezeDate(releaseDate) <= todayUtc(now);
+}
+
+/** "YYYY-MM-DD" when a season month's results become final (every movie from that month is frozen). */
 export function monthFinalDate(seasonYear: number, month: number): string {
-  return windowCloseDate(nextPeriodStartFor(seasonYear, month));
+  return statsFreezeDate(nextPeriodStartFor(seasonYear, month));
 }
 
 export function isMonthFinal(seasonYear: number, month: number, now: Date = new Date()): boolean {
@@ -77,14 +87,18 @@ export function effectiveStarters(movies: LineupMovie[], month: number, maxStart
   return new Set([...chosen, ...auto].slice(0, maxStarters).map((m) => m.movie_id));
 }
 
-/** Season months (in season order) from `fromMonth` through March. */
-export function monthsRemaining(fromMonth: number): number[] {
-  const order = Array.from({ length: 12 }, (_, i) => ((SEASON_START_MONTH - 1 + i) % 12) + 1);
-  const idx = order.indexOf(fromMonth);
-  return idx < 0 ? order : order.slice(idx);
+/** Regular-season months still to play for a season (including the current month). */
+export function monthsRemaining(seasonYear: number, now: Date = new Date()): number[] {
+  const all = seasonMonths().map((m) => m.month);
+  const year = now.getUTCFullYear();
+  if (year < seasonYear) return all;
+  if (year > seasonYear) return [];
+  const month = now.getUTCMonth() + 1;
+  return all.filter((m) => m >= month);
 }
 
 /** Roster size for a draft held now: one per month left (including this one) + bench. */
-export function rosterSizeFor(now: Date = new Date(), benchSize: number = DEFAULT_BENCH_SIZE): number {
-  return monthsRemaining(now.getUTCMonth() + 1).length + benchSize;
+export function rosterSizeFor(seasonYear: number, now: Date = new Date(), benchSize: number = DEFAULT_BENCH_SIZE): number {
+  const months = monthsRemaining(seasonYear, now).length;
+  return months === 0 ? 0 : months + benchSize;
 }

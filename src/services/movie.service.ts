@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK, USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
-import { seasonWindow } from "@/utils/season";
+import { seasonWindow, draftPoolStart } from "@/utils/season";
 import type { Movie, MovieWithStats, MovieStats } from "@/types";
 
 async function getMockMovies(): Promise<Movie[]> {
@@ -77,8 +77,7 @@ export async function getDraftPool(draftId: string, seasonYear: number): Promise
   }
   const supabase = await createClient();
   const { to } = seasonWindow(seasonYear);
-  const now = new Date();
-  const from = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-01`;
+  const from = draftPoolStart(seasonYear);
 
   const [{ data: picked }, { data: movies }] = await Promise.all([
     supabase.from("draft_picks").select("movie_id").eq("draft_id", draftId),

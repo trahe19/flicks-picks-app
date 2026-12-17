@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Lock, Plus, Hand, X, Search } from "lucide-react";
+import { Lock, Gavel, X, Search, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { MiniPoster, formatRelease } from "@/components/gameplay/MiniPoster";
-import { addFreeAgentAction, claimWaiverAction, cancelClaimAction } from "@/app/(app)/guilds/[guildId]/gameplay-actions";
+import { placeBidAction, cancelBidAction } from "@/app/(app)/guilds/[guildId]/gameplay-actions";
 import type { VaultView, VaultMovie } from "@/services/vault.service";
 import type { MovieWithStats } from "@/types";
 
@@ -24,118 +25,97 @@ interface Props {
 export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = "" }: Props) {
   const router = useRouter();
   const [q, setQ] = useState(initialQuery);
-  const [tab, setTab] = useState<"free" | "waivers">("free");
-  const [target, setTarget] = useState<{ vm: VaultMovie; mode: "add" | "claim" } | null>(null);
+  const [target, setTarget] = useState<VaultMovie | null>(null);
+  const [amount, setAmount] = useState("0");
+  const [dropId, setDropId] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
+  const left = view.budget - view.spent;
   const full = view.rosterCount >= view.rosterLimit;
   const droppable = myMovies.filter((m) => !m.locked);
-  const waiverDate = new Date(`${view.nextWaiverRun}T00:00:00Z`).toLocaleDateString("en-US", {
+  const runDate = new Date(`${view.nextBidRun}T00:00:00Z`).toLocaleDateString("en-US", {
     weekday: "long", month: "short", day: "numeric", timeZone: "UTC",
   });
 
-  function submit(dropId: string | null) {
+  function open(vm: VaultMovie) {
+    setError(null);
+    setTarget(vm);
+    setAmount(String(vm.myBid ?? 0));
+    setDropId("");
+  }
+
+  function submit() {
     if (!target) return;
     setError(null);
     startTransition(async () => {
-      const fn = target.mode === "add" ? addFreeAgentAction : claimWaiverAction;
-      const r = await fn(guildId, target.vm.movie.id, dropId);
+      const r = await placeBidAction(guildId, target.movie.id, Number(amount), dropId || null);
       if (r.error) setError(r.error);
       else setTarget(null);
     });
   }
 
-  function start(vm: VaultMovie, mode: "add" | "claim") {
-    setError(null);
-    if (!full && mode === "add") {
-      // Room on the roster: add straight away.
-      startTransition(async () => {
-        const r = await addFreeAgentAction(guildId, vm.movie.id, null);
-        if (r.error) setError(r.error);
-      });
-      return;
-    }
-    setTarget({ vm, mode });
-  }
-
-  const list = tab === "free" ? view.freeAgents : view.waivers;
-
   return (
     <div className="space-y-5">
-      {!draftDone && (
-        <div className="rounded-lg border bg-muted/40 p-3 text-sm">The Vault opens after your guild&apos;s draft.</div>
-      )}
+      {!draftDone && <div className="rounded-lg border bg-muted/40 p-3 text-sm">The Vault opens after your guild&apos;s draft.</div>}
+
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <Badge variant="secondary">
-          Your roster: {view.rosterCount}/{view.rosterLimit}
+        <Badge className="gap-1">
+          <Wallet className="size-3.5" /> ${left} of ${view.budget} Vault Bucks left
         </Badge>
-        <span className="text-muted-foreground">Next waiver run: {waiverDate}</span>
+        <Badge variant="secondary">
+          Roster {view.rosterCount}/{view.rosterLimit}
+        </Badge>
+        <span className="text-muted-foreground">Bids settle {runDate}</span>
       </div>
 
-      {view.myClaims.length > 0 && (
+      {view.myBids.length > 0 && (
         <section className="rounded-xl border p-4">
-          <h3 className="mb-2 font-semibold">Your waiver claims</h3>
+          <h3 className="mb-2 font-semibold">Your bids (only you can see these)</h3>
           <ul className="space-y-2">
-            {view.myClaims.map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-2 text-sm">
+            {view.myBids.map((b) => (
+              <li key={b.id} className="flex items-center justify-between gap-2 text-sm">
                 <span>
-                  Add <strong>{c.add?.title ?? "movie"}</strong>
-                  {c.drop && (
-                    <>
-                      {" "}· drop <strong>{c.drop.title}</strong>
-                    </>
-                  )}
+                  <strong>${b.amount}</strong> on <strong>{b.add?.title ?? "movie"}</strong>
+                  {b.drop && <> · drop {b.drop.title}</>}
                 </span>
                 <Button
                   size="sm"
                   variant="ghost"
                   disabled={pending}
-                  onClick={() => startTransition(async () => { await cancelClaimAction(guildId, c.id); })}
+                  onClick={() => startTransition(async () => { await cancelBidAction(guildId, b.id); })}
                 >
                   <X className="mr-1 size-3.5" /> Cancel
                 </Button>
               </li>
             ))}
           </ul>
+          {view.pendingTotal > left && (
+            <p className="mt-2 text-xs text-amber-500">
+              Your bids add up to more than you have. Bids are settled highest first, and any you can&apos;t afford by then are skipped.
+            </p>
+          )}
         </section>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-lg border p-0.5">
-          {(["free", "waivers"] as const).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium ${tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
-            >
-              {t === "free" ? `Free agents (${view.freeAgents.length})` : `On waivers (${view.waivers.length})`}
-            </button>
-          ))}
-        </div>
-        <form
-          className="flex flex-1 items-center gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            router.push(`/guilds/${guildId}/vault${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`);
-          }}
-        >
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search movies" className="max-w-xs" />
-          <Button type="submit" size="icon" variant="outline" aria-label="Search">
-            <Search className="size-4" />
-          </Button>
-        </form>
-      </div>
+      <form
+        className="flex items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          router.push(`/guilds/${guildId}/vault${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`);
+        }}
+      >
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search movies" className="max-w-xs" />
+        <Button type="submit" size="icon" variant="outline" aria-label="Search">
+          <Search className="size-4" />
+        </Button>
+      </form>
 
-      {error && !target && <p className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
-
-      {list.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">
-          {tab === "free" ? "No free agents match." : "Nothing on waivers right now. Dropped movies show up here until the next waiver run."}
-        </p>
+      {view.movies.length === 0 ? (
+        <p className="py-8 text-center text-sm text-muted-foreground">No movies match.</p>
       ) : (
         <ul className="grid gap-2 md:grid-cols-2">
-          {list.map((vm) => (
+          {view.movies.map((vm) => (
             <li key={vm.movie.id} className="flex items-center gap-3 rounded-lg border p-2">
               <MiniPoster src={vm.movie.poster_url} title={vm.movie.title} />
               <div className="min-w-0 flex-1">
@@ -148,13 +128,9 @@ export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = 
                 <span className="flex items-center gap-1 text-xs text-muted-foreground" title="In theaters — unlocks once its month is final">
                   <Lock className="size-3.5" /> Locked
                 </span>
-              ) : vm.onWaivers ? (
-                <Button size="sm" variant="outline" disabled={!draftDone || pending || vm.myClaim} onClick={() => start(vm, "claim")}>
-                  <Hand className="mr-1 size-3.5" /> {vm.myClaim ? "Claimed" : "Claim"}
-                </Button>
               ) : (
-                <Button size="sm" disabled={!draftDone || pending} onClick={() => start(vm, "add")}>
-                  <Plus className="mr-1 size-3.5" /> Add
+                <Button size="sm" variant={vm.myBid !== null ? "outline" : "default"} disabled={!draftDone || pending} onClick={() => open(vm)}>
+                  <Gavel className="mr-1 size-3.5" /> {vm.myBid !== null ? `Bid $${vm.myBid}` : "Bid"}
                 </Button>
               )}
             </li>
@@ -162,43 +138,59 @@ export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = 
         </ul>
       )}
 
+      {view.recent.length > 0 && (
+        <details className="rounded-xl border p-4">
+          <summary className="cursor-pointer font-semibold">Recent Vault wins</summary>
+          <ul className="mt-2 space-y-1 text-sm">
+            {view.recent.map((r, i) => (
+              <li key={i}>
+                <strong>{r.critic}</strong> won {r.title} for ${r.amount}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
       <Dialog open={!!target} onOpenChange={(o) => !o && setTarget(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>
-              {target?.mode === "claim" ? "Claim" : "Add"} {target?.vm.movie.title}
-            </DialogTitle>
+            <DialogTitle>Bid on {target?.movie.title}</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            {target?.mode === "claim"
-              ? `Claims are decided on ${waiverDate}. The critic lowest in the standings gets first pick.`
-              : "Your roster is full — pick a movie to drop."}
+            Blind bid, settled {runDate}. Highest bid wins; ties go to the critic lower in the standings. You only pay if you win.
           </p>
-          {error && <p className="rounded-md bg-destructive/10 p-2 text-sm text-destructive">{error}</p>}
-          <div className="max-h-72 space-y-1 overflow-y-auto">
-            {target?.mode === "claim" && !full && (
-              <button
-                onClick={() => submit(null)}
-                disabled={pending}
-                className="w-full rounded-md border p-2 text-left text-sm font-medium hover:bg-accent"
-              >
-                Don&apos;t drop anyone (I have room)
-              </button>
-            )}
-            {droppable.map(({ movie }) => (
-              <button
-                key={movie.id}
-                onClick={() => submit(movie.id)}
-                disabled={pending}
-                className="flex w-full items-center gap-3 rounded-md p-2 text-left text-sm hover:bg-accent"
-              >
-                <MiniPoster src={movie.poster_url} title={movie.title} className="h-10 w-7" />
-                <span className="flex-1 truncate">Drop {movie.title}</span>
-                <span className="text-xs text-muted-foreground">{formatRelease(movie.release_date)}</span>
-              </button>
-            ))}
-            {droppable.length === 0 && <p className="text-sm text-muted-foreground">All your movies are locked right now.</p>}
+          <div className="space-y-1.5">
+            <Label htmlFor="bid-amount">Your bid (you have ${left})</Label>
+            <Input id="bid-amount" type="number" min={0} max={left} value={amount} onChange={(e) => setAmount(e.target.value)} />
           </div>
+          <div className="space-y-1.5">
+            <Label>{full ? "Drop if you win (required — your roster is full)" : "Drop if you win (optional)"}</Label>
+            <div className="max-h-56 space-y-1 overflow-y-auto rounded-md border p-1">
+              {!full && (
+                <button
+                  onClick={() => setDropId("")}
+                  className={`w-full rounded-md p-2 text-left text-sm ${dropId === "" ? "bg-primary/15 ring-1 ring-primary" : "hover:bg-accent"}`}
+                >
+                  Don&apos;t drop anyone
+                </button>
+              )}
+              {droppable.map(({ movie }) => (
+                <button
+                  key={movie.id}
+                  onClick={() => setDropId(movie.id)}
+                  className={`flex w-full items-center gap-3 rounded-md p-2 text-left text-sm ${dropId === movie.id ? "bg-primary/15 ring-1 ring-primary" : "hover:bg-accent"}`}
+                >
+                  <MiniPoster src={movie.poster_url} title={movie.title} className="h-10 w-7" />
+                  <span className="flex-1 truncate">{movie.title}</span>
+                  <span className="text-xs text-muted-foreground">{formatRelease(movie.release_date)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          {error && <p className="rounded-md bg-destructive/10 p-2 text-sm text-destructive">{error}</p>}
+          <Button disabled={pending || (full && !dropId)} onClick={submit}>
+            Place bid
+          </Button>
         </DialogContent>
       </Dialog>
     </div>

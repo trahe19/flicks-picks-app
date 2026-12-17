@@ -1,13 +1,13 @@
 /**
- * The Vault: free agency and waivers.
+ * The Vault: every season movie nobody owns.
  *
- *  • Free agents: any season movie not on a roster in the guild and not on
- *    waivers. Add instantly (drop one first if your roster is full).
- *  • Waivers: a dropped movie can only be CLAIMED until the next weekly
- *    waiver run (Wednesdays). Claims go to the critic lowest in the
- *    standings; each winner drops to the back of the line. Then everything
- *    left on waivers becomes a free agent.
- *  • Locked movies (in theaters, month not final) can't be added or dropped.
+ *  • Every add is a BLIND BID in Vault Bucks ($0 is fine). Each critic gets
+ *    guilds.vault_budget (100) per season.
+ *  • Bids settle once a week (Wednesday, in the daily job): highest bid wins;
+ *    ties go to the critic lower in the standings, then the earlier bid.
+ *    Losing bids cost nothing.
+ *  • Dropping a movie is instant; it goes back into the Vault.
+ *  • Locked movies (in theaters, month not final) can't be bid on or dropped.
  * SERVER-ONLY.
  */
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -20,22 +20,25 @@ import { seasonWindow } from "@/utils/season";
 type Admin = ReturnType<typeof createAdminClient>;
 type MovieJoin = Movie & { movie_stats?: MovieStats | MovieStats[] | null };
 
-export const WAIVER_DAY_UTC = 3; // Wednesday
+export const BID_DAY_UTC = 3; // Wednesday
+export const DEFAULT_VAULT_BUDGET = 100;
 
 export interface VaultMovie {
   movie: MovieWithStats;
   locked: boolean;
-  onWaivers: boolean;
-  myClaim: boolean;
+  myBid: number | null;
 }
 
 export interface VaultView {
-  freeAgents: VaultMovie[];
-  waivers: VaultMovie[];
-  myClaims: Array<{ id: string; add: MovieWithStats | null; drop: MovieWithStats | null }>;
+  movies: VaultMovie[];
+  myBids: Array<{ id: string; amount: number; add: MovieWithStats | null; drop: MovieWithStats | null }>;
+  recent: Array<{ critic: string; title: string; amount: number; at: string }>;
+  budget: number;
+  spent: number;
+  pendingTotal: number;
   rosterCount: number;
   rosterLimit: number;
-  nextWaiverRun: string;
+  nextBidRun: string;
 }
 
 async function rosteredInGuild(admin: Admin, guildId: string, seasonYear: number): Promise<Set<string>> {
@@ -51,16 +54,22 @@ async function rosteredInGuild(admin: Admin, guildId: string, seasonYear: number
   );
 }
 
-async function waiverIds(admin: Admin, guildId: string, seasonYear: number): Promise<Set<string>> {
-  const { data } = await admin.from("guild_waivers").select("movie_id").eq("guild_id", guildId).eq("season_year", seasonYear);
-  return new Set((data ?? []).map((w) => w.movie_id));
-}
-
-export function nextWaiverRun(now: Date = new Date()): string {
+export function nextBidRun(now: Date = new Date()): string {
   const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  const add = (WAIVER_DAY_UTC - d.getUTCDay() + 7) % 7 || 7;
+  const add = (BID_DAY_UTC - d.getUTCDay() + 7) % 7 || 7;
   d.setUTCDate(d.getUTCDate() + add);
   return d.toISOString().slice(0, 10);
+}
+
+async function spentBy(admin: Admin, guildId: string, season: number, criticId: string): Promise<number> {
+  const { data } = await admin
+    .from("vault_bids")
+    .select("amount")
+    .eq("guild_id", guildId)
+    .eq("season_year", season)
+    .eq("critic_id", criticId)
+    .eq("status", "won");
+  return (data ?? []).reduce((n, b) => n + b.amount, 0);
 }
 
 export async function getVault(guildId: string, criticId: string, search?: string): Promise<VaultView> {
@@ -80,60 +89,60 @@ export async function getVault(guildId: string, criticId: string, search?: strin
     .limit(search ? 60 : 150);
   if (search?.trim()) query = query.ilike("title", `%${search.trim()}%`);
 
-  const [{ data: movies }, rostered, onWaivers, roster, { data: claims }] = await Promise.all([
+  const [{ data: movies }, rostered, roster, { data: bids }, spent, { data: won }] = await Promise.all([
     query,
     rosteredInGuild(admin, guildId, season),
-    waiverIds(admin, guildId, season),
     loadRoster(admin, guildId, criticId, season),
     admin
-      .from("waiver_claims")
-      .select("id, add_movie_id, drop_movie_id")
+      .from("vault_bids")
+      .select("id, add_movie_id, drop_movie_id, amount")
       .eq("guild_id", guildId)
       .eq("critic_id", criticId)
       .eq("status", "pending"),
+    spentBy(admin, guildId, season, criticId),
+    admin
+      .from("vault_bids")
+      .select("critic_id, amount, processed_at, profiles(display_name), add_movie:movies!add_movie_id(title)")
+      .eq("guild_id", guildId)
+      .eq("season_year", season)
+      .eq("status", "won")
+      .order("processed_at", { ascending: false })
+      .limit(10),
   ]);
 
-  const claimed = new Set((claims ?? []).map((c) => c.add_movie_id));
+  const bidBy = new Map((bids ?? []).map((b) => [b.add_movie_id, b.amount]));
   const list = ((movies ?? []) as unknown as MovieJoin[]).filter((m) => !rostered.has(m.id)).map(withStats);
-  const toVault = (m: MovieWithStats): VaultMovie => ({
-    movie: m,
-    locked: isMovieLocked(m.release_date),
-    onWaivers: onWaivers.has(m.id),
-    myClaim: claimed.has(m.id),
-  });
 
-  // Waiver movies may fall outside the popularity filter — load any missing ones.
-  const missing = [...onWaivers].filter((id) => !list.some((m) => m.id === id));
+  const needed = [...new Set((bids ?? []).flatMap((b) => [b.add_movie_id, b.drop_movie_id]).filter(Boolean) as string[])];
   let extra: MovieWithStats[] = [];
-  const claimMovieIds = (claims ?? []).flatMap((c) => [c.add_movie_id, c.drop_movie_id]).filter(Boolean) as string[];
-  const needed = [...new Set([...missing, ...claimMovieIds])];
   if (needed.length) {
     const { data } = await admin.from("movies").select("*, movie_stats(*)").in("id", needed);
     extra = ((data ?? []) as unknown as MovieJoin[]).map(withStats);
   }
   const byId = new Map([...list, ...extra].map((m) => [m.id, m]));
 
+  type WonRaw = { critic_id: string; amount: number; processed_at: string | null; profiles: { display_name: string } | null; add_movie: { title: string } | null };
   return {
-    freeAgents: list.filter((m) => !onWaivers.has(m.id)).map(toVault),
-    waivers: [...onWaivers].map((id) => byId.get(id)).filter((m): m is MovieWithStats => !!m).map(toVault),
-    myClaims: (claims ?? []).map((c) => ({
-      id: c.id,
-      add: byId.get(c.add_movie_id) ?? null,
-      drop: c.drop_movie_id ? byId.get(c.drop_movie_id) ?? null : null,
+    movies: list.map((m) => ({ movie: m, locked: isMovieLocked(m.release_date), myBid: bidBy.get(m.id) ?? null })),
+    myBids: (bids ?? []).map((b) => ({
+      id: b.id,
+      amount: b.amount,
+      add: byId.get(b.add_movie_id) ?? null,
+      drop: b.drop_movie_id ? byId.get(b.drop_movie_id) ?? null : null,
     })),
+    recent: ((won ?? []) as unknown as WonRaw[]).map((w) => ({
+      critic: w.critic_id === criticId ? "You" : w.profiles?.display_name ?? "Critic",
+      title: w.add_movie?.title ?? "Movie",
+      amount: w.amount,
+      at: w.processed_at ?? "",
+    })),
+    budget: guild.vault_budget,
+    spent,
+    pendingTotal: (bids ?? []).reduce((n, b) => n + b.amount, 0),
     rosterCount: roster.movies.length,
     rosterLimit: guild.max_roster_size,
-    nextWaiverRun: nextWaiverRun(),
+    nextBidRun: nextBidRun(),
   };
-}
-
-async function assertSeasonMovie(admin: Admin, movieId: string, seasonYear: number): Promise<{ release_date: string | null }> {
-  const { data } = await admin.from("movies").select("id, release_date").eq("id", movieId).single();
-  const { from, to } = seasonWindow(seasonYear);
-  if (!data || !data.release_date || data.release_date < from || data.release_date > to) {
-    throw new Error("That movie isn't part of this season.");
-  }
-  return data;
 }
 
 async function assertDraftDone(admin: Admin, guildId: string): Promise<void> {
@@ -141,7 +150,6 @@ async function assertDraftDone(admin: Admin, guildId: string): Promise<void> {
   if (data?.[0]?.status !== "completed") throw new Error("The Vault opens after your guild's draft.");
 }
 
-/** Validates a drop and returns its roster id. */
 function checkDrop(roster: Awaited<ReturnType<typeof loadRoster>>, dropId: string | null | undefined) {
   if (!dropId) return;
   const rm = roster.movies.find((m) => m.movie_id === dropId);
@@ -149,93 +157,96 @@ function checkDrop(roster: Awaited<ReturnType<typeof loadRoster>>, dropId: strin
   if (isMovieLocked(rm.movies!.release_date)) throw new Error("You can't drop a movie while it's in theaters and its month is still scoring.");
 }
 
-/** Add a free agent now (optionally dropping one of yours). */
-export async function addFreeAgent(guildId: string, criticId: string, addId: string, dropId?: string | null): Promise<void> {
+/** Place (or replace) a blind bid on a Vault movie. */
+export async function placeBid(
+  guildId: string,
+  criticId: string,
+  addId: string,
+  amount: number,
+  dropId?: string | null
+): Promise<void> {
   const admin = createAdminClient();
   await assertMember(admin, guildId, criticId);
   await assertDraftDone(admin, guildId);
   const guild = await getGuildSettings(admin, guildId);
   const season = guild.season_year;
-  const movie = await assertSeasonMovie(admin, addId, season);
+  const bid = Math.floor(Number(amount));
+  if (!Number.isFinite(bid) || bid < 0) throw new Error("Bids are whole Vault Bucks, $0 or more.");
+
+  const { data: movie } = await admin.from("movies").select("id, release_date").eq("id", addId).single();
+  const { from, to } = seasonWindow(season);
+  if (!movie?.release_date || movie.release_date < from || movie.release_date > to) throw new Error("That movie isn't part of this season.");
   if (isMovieLocked(movie.release_date)) throw new Error("That movie is in theaters right now — it unlocks once its month is final.");
 
-  const [rostered, onWaivers, roster] = await Promise.all([
+  const [rostered, roster, spent] = await Promise.all([
     rosteredInGuild(admin, guildId, season),
-    waiverIds(admin, guildId, season),
     loadRoster(admin, guildId, criticId, season),
+    spentBy(admin, guildId, season, criticId),
   ]);
   if (rostered.has(addId)) throw new Error("Someone already has that movie.");
-  if (onWaivers.has(addId)) throw new Error("That movie is on waivers — put in a claim instead.");
-  checkDrop(roster, dropId);
   if (!roster.rosterId) throw new Error("You don't have a roster yet.");
-  if (roster.movies.length - (dropId ? 1 : 0) >= guild.max_roster_size) {
-    throw new Error("Your roster is full. Pick a movie to drop.");
-  }
+  checkDrop(roster, dropId);
+  if (!dropId && roster.movies.length >= guild.max_roster_size) throw new Error("Your roster is full. Pick a movie to drop if you win.");
+  if (bid > guild.vault_budget - spent) throw new Error(`You only have $${guild.vault_budget - spent} Vault Bucks left.`);
 
-  if (dropId) await dropToWaivers(admin, guildId, season, roster.rosterId, criticId, dropId);
-  const { error } = await admin
-    .from("roster_movies")
-    .insert({ roster_id: roster.rosterId, movie_id: addId, acquired_via: "waiver", is_starter: isReleased(movie.release_date) ? false : null });
-  if (error) throw new Error(error.message.includes("another roster") ? "Someone just grabbed that movie." : error.message);
+  // One pending bid per movie: replace any earlier bid.
+  await admin
+    .from("vault_bids")
+    .update({ status: "cancelled", processed_at: new Date().toISOString() })
+    .eq("guild_id", guildId)
+    .eq("critic_id", criticId)
+    .eq("add_movie_id", addId)
+    .eq("status", "pending");
+  const { error } = await admin.from("vault_bids").insert({
+    guild_id: guildId,
+    season_year: season,
+    critic_id: criticId,
+    add_movie_id: addId,
+    drop_movie_id: dropId ?? null,
+    amount: bid,
+  });
+  if (error) throw new Error(error.message);
 }
 
-/** Drop a movie (it goes on waivers until the next weekly run). */
+export async function cancelBid(guildId: string, criticId: string, bidId: string): Promise<void> {
+  const admin = createAdminClient();
+  await admin
+    .from("vault_bids")
+    .update({ status: "cancelled", processed_at: new Date().toISOString() })
+    .eq("id", bidId)
+    .eq("guild_id", guildId)
+    .eq("critic_id", criticId)
+    .eq("status", "pending");
+}
+
+/** Drop a movie now; it goes back into the Vault. */
 export async function dropMovie(guildId: string, criticId: string, dropId: string): Promise<void> {
   const admin = createAdminClient();
   await assertMember(admin, guildId, criticId);
   const guild = await getGuildSettings(admin, guildId);
   const roster = await loadRoster(admin, guildId, criticId, guild.season_year);
   checkDrop(roster, dropId);
-  await dropToWaivers(admin, guildId, guild.season_year, roster.rosterId!, criticId, dropId);
-}
-
-async function dropToWaivers(admin: Admin, guildId: string, season: number, rosterId: string, criticId: string, movieId: string) {
-  const { error } = await admin.from("roster_movies").delete().eq("roster_id", rosterId).eq("movie_id", movieId);
+  const { error } = await admin.from("roster_movies").delete().eq("roster_id", roster.rosterId!).eq("movie_id", dropId);
   if (error) throw new Error(error.message);
+  // Bids that planned to drop this movie no longer make sense.
   await admin
-    .from("guild_waivers")
-    .upsert({ guild_id: guildId, season_year: season, movie_id: movieId, dropped_by: criticId }, { onConflict: "guild_id,season_year,movie_id" });
-  // Any claims that planned to drop this movie no longer make sense.
-  await admin.from("waiver_claims").update({ status: "invalid", processed_at: new Date().toISOString() })
-    .eq("guild_id", guildId).eq("critic_id", criticId).eq("drop_movie_id", movieId).eq("status", "pending");
-}
-
-export async function claimWaiver(guildId: string, criticId: string, addId: string, dropId?: string | null): Promise<void> {
-  const admin = createAdminClient();
-  await assertMember(admin, guildId, criticId);
-  const guild = await getGuildSettings(admin, guildId);
-  const season = guild.season_year;
-  const [onWaivers, roster] = await Promise.all([waiverIds(admin, guildId, season), loadRoster(admin, guildId, criticId, season)]);
-  if (!onWaivers.has(addId)) throw new Error("That movie isn't on waivers anymore.");
-  checkDrop(roster, dropId);
-  if (!dropId && roster.movies.length >= guild.max_roster_size) throw new Error("Your roster is full. Pick a movie to drop.");
-  const { error } = await admin.from("waiver_claims").insert({
-    guild_id: guildId,
-    season_year: season,
-    critic_id: criticId,
-    add_movie_id: addId,
-    drop_movie_id: dropId ?? null,
-  });
-  if (error) throw new Error(error.code === "23505" ? "You already claimed that movie." : error.message);
-}
-
-export async function cancelClaim(guildId: string, criticId: string, claimId: string): Promise<void> {
-  const admin = createAdminClient();
-  await admin
-    .from("waiver_claims")
-    .update({ status: "cancelled", processed_at: new Date().toISOString() })
-    .eq("id", claimId)
+    .from("vault_bids")
+    .update({ status: "invalid", processed_at: new Date().toISOString() })
     .eq("guild_id", guildId)
     .eq("critic_id", criticId)
+    .eq("drop_movie_id", dropId)
     .eq("status", "pending");
 }
 
-/** Worst record first (fewest wins, then fewest points). */
-async function waiverOrder(admin: Admin, guildId: string, season: number): Promise<string[]> {
+/** Worst record first (fewest wins, then fewest points) — used to break bid ties. */
+async function priorityOrder(admin: Admin, guildId: string, season: number): Promise<string[]> {
   const [{ data: members }, { data: matchups }] = await Promise.all([
     admin.from("guild_critics").select("critic_id").eq("guild_id", guildId),
-    admin.from("matchups").select("critic_a_id, critic_b_id, winner_id, is_final, is_bye, matchup_scores(critic_id, total_score)")
-      .eq("guild_id", guildId).eq("season_year", season),
+    admin
+      .from("matchups")
+      .select("winner_id, is_final, is_bye, matchup_scores(critic_id, total_score)")
+      .eq("guild_id", guildId)
+      .eq("season_year", season),
   ]);
   const rec = new Map((members ?? []).map((m) => [m.critic_id, { wins: 0, pts: 0 }]));
   type M = { winner_id: string | null; is_final: boolean; is_bye: boolean; matchup_scores: Array<{ critic_id: string; total_score: number }> };
@@ -253,92 +264,69 @@ async function waiverOrder(admin: Admin, guildId: string, season: number): Promi
   return [...rec.entries()].sort((a, b) => a[1].wins - b[1].wins || a[1].pts - b[1].pts).map(([id]) => id);
 }
 
-/** Weekly waiver run for every guild (call from the daily job on WAIVER_DAY_UTC). */
-export async function processAllWaivers(now: Date = new Date()): Promise<{ guilds: number; awarded: number }> {
+/** Weekly bid settlement for every guild with pending bids. */
+export async function processAllBids(now: Date = new Date()): Promise<{ guilds: number; awarded: number }> {
   const admin = createAdminClient();
-  const [{ data: claimGuilds }, { data: waiverGuilds }] = await Promise.all([
-    admin.from("waiver_claims").select("guild_id, season_year").eq("status", "pending"),
-    admin.from("guild_waivers").select("guild_id, season_year"),
-  ]);
-  const keys = [...new Set([...(claimGuilds ?? []), ...(waiverGuilds ?? [])].map((g) => `${g.guild_id}|${g.season_year}`))];
+  const { data } = await admin.from("vault_bids").select("guild_id, season_year").eq("status", "pending");
+  const keys = [...new Set((data ?? []).map((g) => `${g.guild_id}|${g.season_year}`))];
   let awarded = 0;
   for (const k of keys) {
     const [guildId, s] = k.split("|");
-    awarded += await processGuildWaivers(admin, guildId, Number(s), now);
+    awarded += await processGuildBids(admin, guildId, Number(s), now);
   }
   return { guilds: keys.length, awarded };
 }
 
-async function processGuildWaivers(admin: Admin, guildId: string, season: number, now: Date): Promise<number> {
+async function processGuildBids(admin: Admin, guildId: string, season: number, now: Date): Promise<number> {
   const guild = await getGuildSettings(admin, guildId);
-  const { data: claims } = await admin
-    .from("waiver_claims")
+  const { data } = await admin
+    .from("vault_bids")
     .select("*")
     .eq("guild_id", guildId)
     .eq("season_year", season)
-    .eq("status", "pending")
-    .order("created_at", { ascending: true });
-  const pending = [...(claims ?? [])];
-  const order = await waiverOrder(admin, guildId, season);
+    .eq("status", "pending");
+  const order = await priorityOrder(admin, guildId, season);
+  const rank = (id: string) => {
+    const i = order.indexOf(id);
+    return i < 0 ? order.length : i;
+  };
+  const pending = [...(data ?? [])].sort(
+    (a, b) => b.amount - a.amount || rank(a.critic_id) - rank(b.critic_id) || a.created_at.localeCompare(b.created_at)
+  );
   const stamp = now.toISOString();
   let awarded = 0;
 
-  // Rounds: in priority order, each critic gets their oldest still-valid claim; winners go to the back.
-  let progress = true;
-  while (pending.length && progress) {
-    progress = false;
-    for (const criticId of [...order]) {
-      const mine = pending.filter((c) => c.critic_id === criticId);
-      for (const claim of mine) {
-        pending.splice(pending.indexOf(claim), 1);
-        const ok = await tryAward(admin, guild, season, claim);
-        await admin.from("waiver_claims").update({ status: ok ? "won" : "lost", processed_at: stamp }).eq("id", claim.id);
-        if (ok) {
-          awarded++;
-          order.splice(order.indexOf(criticId), 1);
-          order.push(criticId);
-          progress = true;
-          break;
-        }
-      }
+  for (const bid of pending) {
+    const [rostered, roster, spent] = await Promise.all([
+      rosteredInGuild(admin, guildId, season),
+      loadRoster(admin, guildId, bid.critic_id, season),
+      spentBy(admin, guildId, season, bid.critic_id),
+    ]);
+    const { data: movie } = await admin.from("movies").select("release_date").eq("id", bid.add_movie_id).single();
+    let ok = !rostered.has(bid.add_movie_id) && !!roster.rosterId && bid.amount <= guild.vault_budget - spent;
+    ok = ok && !isMovieLocked(movie?.release_date ?? null);
+    try {
+      checkDrop(roster, bid.drop_movie_id);
+    } catch {
+      ok = false;
     }
-  }
-  for (const c of pending) await admin.from("waiver_claims").update({ status: "lost", processed_at: stamp }).eq("id", c.id);
-  // Whatever is left on waivers becomes a free agent.
-  await admin.from("guild_waivers").delete().eq("guild_id", guildId).eq("season_year", season);
-  return awarded;
-}
+    if (ok && roster.movies.length - (bid.drop_movie_id ? 1 : 0) >= guild.max_roster_size) ok = false;
 
-async function tryAward(
-  admin: Admin,
-  guild: Awaited<ReturnType<typeof getGuildSettings>>,
-  season: number,
-  claim: { critic_id: string; add_movie_id: string; drop_movie_id: string | null }
-): Promise<boolean> {
-  const [onWaivers, rostered, roster] = await Promise.all([
-    waiverIds(admin, guild.id, season),
-    rosteredInGuild(admin, guild.id, season),
-    loadRoster(admin, guild.id, claim.critic_id, season),
-  ]);
-  if (!onWaivers.has(claim.add_movie_id) || rostered.has(claim.add_movie_id) || !roster.rosterId) return false;
-  try {
-    checkDrop(roster, claim.drop_movie_id);
-  } catch {
-    return false;
+    if (ok) {
+      if (bid.drop_movie_id) {
+        await admin.from("roster_movies").delete().eq("roster_id", roster.rosterId!).eq("movie_id", bid.drop_movie_id);
+      }
+      const { error } = await admin.from("roster_movies").insert({
+        roster_id: roster.rosterId!,
+        movie_id: bid.add_movie_id,
+        acquired_via: "waiver",
+        // Lineups lock at release: a movie picked up after it opened joins the bench.
+        is_starter: isReleased(movie?.release_date ?? null) ? false : null,
+      });
+      ok = !error;
+    }
+    await admin.from("vault_bids").update({ status: ok ? "won" : "lost", processed_at: stamp }).eq("id", bid.id);
+    if (ok) awarded++;
   }
-  if (roster.movies.length - (claim.drop_movie_id ? 1 : 0) >= guild.max_roster_size) return false;
-  if (claim.drop_movie_id) {
-    await admin.from("roster_movies").delete().eq("roster_id", roster.rosterId).eq("movie_id", claim.drop_movie_id);
-    // The dropped movie becomes a free agent right away (this run clears waivers).
-  }
-  const { data: added } = await admin.from("movies").select("release_date").eq("id", claim.add_movie_id).single();
-  const { error } = await admin.from("roster_movies").insert({
-    roster_id: roster.rosterId,
-    movie_id: claim.add_movie_id,
-    acquired_via: "waiver",
-    is_starter: isReleased(added?.release_date ?? null) ? false : null,
-  });
-  if (error) return false;
-  await admin.from("guild_waivers").delete().eq("guild_id", guild.id).eq("season_year", season).eq("movie_id", claim.add_movie_id);
-  return true;
+  return awarded;
 }

@@ -12,7 +12,6 @@ import {
   deleteGuild,
 } from "@/services/guild.service";
 import { createDraft, startDraft, getDraftByGuild, runBotPicks } from "@/services/draft/draft.service";
-import { currentSeasonYear } from "@/utils/season";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { draftRoundsFor } from "@/services/lineup.service";
 import { DEFAULT_BENCH_SIZE } from "@/utils/lineup";
@@ -95,7 +94,7 @@ export async function createDraftAction(
   // The drafts table has UNIQUE (guild_id, season_year), so only one draft
   // can ever exist per guild per season. Guard all statuses explicitly so we
   // surface a clear message instead of a silent DB unique-constraint failure.
-  const seasonYear = currentSeasonYear();
+  const seasonYear = guild.season_year;
   const existing = await getDraftByGuild(guildId, seasonYear);
   if (existing) {
     if (existing.status === "pending")   return { error: "A draft is already scheduled for this season. Start or cancel it first." };
@@ -112,7 +111,8 @@ export async function createDraftAction(
     ? [...criticIds].sort(() => Math.random() - 0.5)
     : criticIds;
 
-  const rounds = draftRoundsFor(guild.bench_size ?? DEFAULT_BENCH_SIZE);
+  const rounds = draftRoundsFor(seasonYear, guild.bench_size ?? DEFAULT_BENCH_SIZE);
+  if (rounds === 0) return { error: `The ${seasonYear} regular season is over. Start a new guild for the next season.` };
   const draft = await createDraft({
     guild_id: guildId,
     season_year: seasonYear,
@@ -139,7 +139,7 @@ export async function startDraftAction(
   if (check.error) return { error: check.error };
 
   // Make sure the pool can cover every pick before going live
-  const existingDraft = await getDraftByGuild(guildId, currentSeasonYear());
+  const existingDraft = await getDraftByGuild(guildId, check.guild!.season_year);
   if (!existingDraft || existingDraft.id !== draftId) return { error: "Draft not found." };
 
   // Sync the order with current membership: critics who joined after the draft
@@ -152,7 +152,8 @@ export async function startDraftAction(
   if (syncedOrder.length < 2) return { error: "You need at least 2 critics in the guild to draft." };
   // Roster size depends on how many months are left when the draft starts.
   const guildRow = await getGuildById(guildId);
-  const rounds = draftRoundsFor(guildRow?.bench_size ?? DEFAULT_BENCH_SIZE);
+  const rounds = draftRoundsFor(check.guild!.season_year, guildRow?.bench_size ?? DEFAULT_BENCH_SIZE);
+  if (rounds === 0) return { error: "This season's regular season is over." };
   let draft = existingDraft;
   if (syncedOrder.join() !== existingDraft.draft_order.join() || rounds !== existingDraft.rounds) {
     const supabase = await createClient();

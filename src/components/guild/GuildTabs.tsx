@@ -15,6 +15,7 @@ const TABS = [
   { href: "/matchups", label: "Matchups" },
   { href: "/vault", label: "Vault" },
   { href: "/trades", label: "Trades" },
+  { href: "/playoffs", label: "Playoffs" },
   { href: "/roster", label: "Rosters" },
   { href: "/critics", label: "Critics" },
 ];

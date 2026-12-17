@@ -8,7 +8,7 @@ import { LineupBoard } from "@/components/gameplay/LineupBoard";
 import { getGuildWithCritics } from "@/services/guild.service";
 import { getLineup } from "@/services/lineup.service";
 import { createClient } from "@/lib/supabase/server";
-import { seasonMonths, currentSeasonYear } from "@/utils/season";
+import { seasonMonths } from "@/utils/season";
 
 export const metadata: Metadata = { title: "My Lineup" };
 
@@ -28,7 +28,9 @@ export default async function LineupPage({ params }: Props) {
   const now = new Date();
   const currentMonth = now.getUTCMonth() + 1;
   const order = seasonMonths().map((m) => m.month);
-  const pastMonths = guild.season_year < currentSeasonYear() ? order : order.slice(0, order.indexOf(currentMonth));
+  const thisYear = now.getUTCFullYear();
+  const pastMonths =
+    guild.season_year < thisYear ? order : guild.season_year > thisYear ? [] : order.filter((m) => m < currentMonth);
 
   return (
     <div className="space-y-6">

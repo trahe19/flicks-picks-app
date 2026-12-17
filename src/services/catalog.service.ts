@@ -4,7 +4,8 @@
  * - syncSeasonCatalog: pulls the season's US theatrical releases from TMDB
  *   into `movies` (the draft pool).
  * - refreshMovieStats: refreshes box office / awards / ratings for movies
- *   (TMDB for worldwide revenue, OMDB for RT / Metacritic / IMDb / awards).
+ *   (TMDB for budget + popularity, OMDB for domestic box office, RT / Metacritic /
+ *   IMDb and Oscar / Golden Globe counts).
  * - ensureSnapshots: freezes stats at the start of each month so monthly
  *   matchups only score what a movie earned during that month.
  */
@@ -18,6 +19,7 @@ import {
 import {
   getMovieByImdbId,
   parseAwards,
+  parseMajorAwards,
   parseBoxOffice,
   extractRtScore,
   extractMetaScore,
@@ -142,13 +144,11 @@ export async function refreshMovieStats(
     if (m.release_date && m.release_date > today) return false;
 
     let imdbId = m.imdb_id;
-    let revenue: number | null = null;
     let budget: number | null = null;
     let popularity: number | null = null;
 
     if (m.tmdb_id) {
       const d = await getMovieDetails(m.tmdb_id, true);
-      revenue = d.revenue > 0 ? d.revenue : null;
       budget = d.budget > 0 ? d.budget : null;
       popularity = d.popularity ?? null;
       imdbId = imdbId ?? d.imdb_id ?? null;
@@ -156,7 +156,7 @@ export async function refreshMovieStats(
 
     const stats: Omit<MovieStatsRow, "updated_at"> = {
       movie_id: m.id,
-      box_office_usd: revenue,
+      box_office_usd: null,
       budget_usd: budget,
       award_wins: 0,
       award_nominations: 0,
@@ -169,12 +169,21 @@ export async function refreshMovieStats(
     if (imdbId) {
       const o = await getMovieByImdbId(imdbId, true);
       if (o) {
-        const domestic = parseBoxOffice(o.BoxOffice);
-        // Worldwide (TMDB) when available, else domestic (OMDB)
-        stats.box_office_usd = Math.max(revenue ?? 0, domestic ?? 0) || null;
+        // Scoring uses US (domestic) box office from OMDB — consistent and free.
+        // TMDB's worldwide revenue is crowd-edited and lags, so it isn't used for points.
+        stats.box_office_usd = parseBoxOffice(o.BoxOffice) ?? null;
         const awards = parseAwards(o.Awards);
         stats.award_wins = awards.wins;
         stats.award_nominations = awards.nominations;
+        const major = parseMajorAwards(o.Awards);
+        // Auto-fill Oscars/Globes unless an admin has entered them by hand.
+        const { data: existing } = await admin.from("movie_awards").select("manual").eq("movie_id", m.id).maybeSingle();
+        if (!existing?.manual) {
+          await admin.from("movie_awards").upsert(
+            { movie_id: m.id, ...major, updated_at: new Date().toISOString() },
+            { onConflict: "movie_id" }
+          );
+        }
         stats.rt_score = extractRtScore(o.Ratings ?? []);
         stats.meta_score = extractMetaScore(o);
         stats.imdb_rating = extractImdbRating(o);

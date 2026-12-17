@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { refreshMovieStats, ensureSnapshots } from "@/services/catalog.service";
 import { scoreMonth } from "@/services/scoring.service";
+import { draftPoolStart, seasonWindow } from "@/utils/season";
 import { getBotIds } from "@/services/bot.service";
 import { POOL_MIN_POPULARITY, POOL_LANGUAGE_FILTER } from "@/services/movie.service";
 import { currentPeriodStart } from "@/utils/season";
@@ -214,13 +215,12 @@ export async function autoPickIfExpired(draftId: string, seasonYear: number): Pr
   // Best available = most popular upcoming season release not yet picked
   const { data: picked } = await admin.from("draft_picks").select("movie_id").eq("draft_id", draftId);
   const pickedIds = new Set((picked ?? []).map((p) => p.movie_id));
-  const now = new Date();
-  const from = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-01`;
+  const from = draftPoolStart(seasonYear);
   const { data: candidates } = await admin
     .from("movies")
     .select("id")
     .gte("release_date", from)
-    .lte("release_date", `${seasonYear + 1}-03-31`)
+    .lte("release_date", seasonWindow(seasonYear).to)
     // Same filters as the draft pool so auto-picks never take a hidden movie
     .gte("popularity", POOL_MIN_POPULARITY)
     .or(POOL_LANGUAGE_FILTER)
@@ -265,13 +265,12 @@ export async function runBotPicks(draftId: string, seasonYear: number): Promise<
 
     const { data: picked } = await admin.from("draft_picks").select("movie_id").eq("draft_id", draftId);
     const pickedIds = new Set((picked ?? []).map((p) => p.movie_id));
-    const now = new Date();
-    const from = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-01`;
+    const from = draftPoolStart(seasonYear);
     const { data: candidates } = await admin
       .from("movies")
       .select("id")
       .gte("release_date", from)
-      .lte("release_date", `${seasonYear + 1}-03-31`)
+      .lte("release_date", seasonWindow(seasonYear).to)
       .gte("popularity", POOL_MIN_POPULARITY)
       .or(POOL_LANGUAGE_FILTER)
       .order("popularity", { ascending: false })

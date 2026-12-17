@@ -66,16 +66,23 @@ export interface Database {
         Update: Partial<MovieWindowStatsRow>;
         Relationships: [];
       };
-      guild_waivers: {
-        Row: GuildWaiverRow;
-        Insert: Omit<GuildWaiverRow, "dropped_at"> & { dropped_at?: string };
-        Update: Partial<GuildWaiverRow>;
+      movie_awards: {
+        Row: MovieAwardsRow;
+        Insert: Partial<Omit<MovieAwardsRow, "movie_id">> & { movie_id: string };
+        Update: Partial<MovieAwardsRow>;
         Relationships: [];
       };
-      waiver_claims: {
-        Row: WaiverClaimRow;
-        Insert: Omit<WaiverClaimRow, "id" | "created_at" | "processed_at" | "status"> & { status?: WaiverClaimRow["status"] };
-        Update: Partial<WaiverClaimRow>;
+      vault_bids: {
+        Row: VaultBidRow;
+        Insert: Omit<VaultBidRow, "id" | "created_at" | "processed_at" | "status"> & { status?: VaultBidRow["status"] };
+        Update: Partial<VaultBidRow>;
+        Relationships: [];
+      };
+      playoff_matchups: {
+        Row: PlayoffMatchupRow;
+        Insert: Omit<PlayoffMatchupRow, "id" | "created_at" | "score_a" | "score_b" | "winner_id" | "is_final"> &
+          Partial<Pick<PlayoffMatchupRow, "score_a" | "score_b" | "winner_id" | "is_final">>;
+        Update: Partial<PlayoffMatchupRow>;
         Relationships: [];
       };
       trades: {
@@ -163,6 +170,7 @@ export type GuildRow = {
   max_roster_size: number;
   scoring_config: ScoringConfig;
   bench_size?: number;              // roster = months left in season + bench_size (default 3)
+  vault_budget?: number;            // Vault Bucks per critic per season (default 100)
   max_starters_per_month?: number;  // default 3
   invite_code: string;
   is_active: boolean;
@@ -222,6 +230,7 @@ export type RosterMovieRow = {
 export type MovieWindowStatsRow = {
   movie_id: string;
   box_office_usd: number | null;
+  budget_usd: number | null;
   rt_score: number | null;
   meta_score: number | null;
   imdb_rating: number | null;
@@ -229,24 +238,44 @@ export type MovieWindowStatsRow = {
   captured_at: string;
 };
 
-export type GuildWaiverRow = {
-  guild_id: string;
-  season_year: number;
+export type MovieAwardsRow = {
   movie_id: string;
-  dropped_by: string | null;
-  dropped_at: string;
+  globe_wins: number;
+  oscar_nominations: number;
+  oscar_wins: number;
+  best_picture_win: boolean;
+  manual: boolean;
+  updated_at: string;
 };
 
-export type WaiverClaimRow = {
+export type VaultBidRow = {
   id: string;
   guild_id: string;
   season_year: number;
   critic_id: string;
   add_movie_id: string;
   drop_movie_id: string | null;
+  amount: number;
   status: "pending" | "won" | "lost" | "cancelled" | "invalid";
   created_at: string;
   processed_at: string | null;
+};
+
+export type PlayoffMatchupRow = {
+  id: string;
+  guild_id: string;
+  season_year: number;
+  round: "semifinal" | "final";
+  slot: number;
+  critic_a_id: string;
+  critic_b_id: string;
+  seed_a: number;
+  seed_b: number;
+  score_a: number | null;
+  score_b: number | null;
+  winner_id: string | null;
+  is_final: boolean;
+  created_at: string;
 };
 
 export type TradeRow = {

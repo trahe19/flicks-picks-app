@@ -10,7 +10,6 @@ import { getGuildById } from "@/services/guild.service";
 import { getDraftPool } from "@/services/movie.service";
 import { getProfilesByIds } from "@/services/auth.service";
 import { createClient } from "@/lib/supabase/server";
-import { currentSeasonYear } from "@/utils/season";
 import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
 import { getCriticForPickIndex, getPickSecondsRemaining } from "@/utils/draft-board.utils";
 import type { DraftBoardState } from "@/types";
@@ -23,7 +22,6 @@ export const metadata: Metadata = { title: "Draft" };
 
 export default async function DraftPage({ params }: Props) {
   const { guildId } = await params;
-  const seasonYear = currentSeasonYear();
   const isMock = USE_MOCK;
 
   let userId = MOCK_USER_ID;
@@ -33,12 +31,10 @@ export default async function DraftPage({ params }: Props) {
     userId = user?.id ?? MOCK_USER_ID;
   }
 
-  const [guild, draft] = await Promise.all([
-    getGuildById(guildId),
-    getDraftByGuild(guildId, seasonYear),
-  ]);
-
+  const guild = await getGuildById(guildId);
   if (!guild) notFound();
+  const seasonYear = guild.season_year;
+  const draft = await getDraftByGuild(guildId, seasonYear);
 
   // No draft for this season yet
   if (!draft) {
