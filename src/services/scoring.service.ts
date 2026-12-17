@@ -4,7 +4,8 @@
  * Gameplay model: every month is a head-to-head matchup. Your score for a
  * month comes from your STARTERS that release that month (up to 3): their box
  * office and reviews over their first 28 days in theaters. Awards won during
- * the month by any movie on your roster are added on top.
+ * the month by any of your movies that STARTED in their release month are
+ * added on top. Movies picked up after release join on the bench.
  */
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DEFAULT_SCORING_CONFIG } from "@/types/database";
@@ -111,7 +112,8 @@ function summarize(criticId: string, breakdown: MovieScoreBreakdown[]): CriticSc
  * A critic's month score =
  *   • box office + reviews of their STARTERS that released this month,
  *     measured over each movie's first 28 days in theaters, plus
- *   • awards won during this month by ANY movie on their roster.
+ *   • awards won during this month by their movies that started in their
+ *     release month.
  *
  * final=false → live/provisional scores (no winner yet).
  * final=true  → every window from this month has closed: lock scores and set
@@ -186,16 +188,16 @@ export async function scoreMonth(
       for (const criticId of [m.critic_a_id, m.critic_b_id]) {
         const roster = rosterMap.get(rosterKey(m.guild_id, criticId));
         const rows = (roster?.roster_movies ?? []).filter((rm) => rm.movies);
-        const starters = effectiveStarters(
-          rows.map((rm) => ({
-            movie_id: rm.movie_id,
-            release_date: rm.movies!.release_date,
-            popularity: rm.movies!.popularity,
-            is_starter: rm.is_starter,
-          })),
-          month,
-          maxStarters
-        );
+        const lineup = rows.map((rm) => ({
+          movie_id: rm.movie_id,
+          release_date: rm.movies!.release_date,
+          popularity: rm.movies!.popularity,
+          is_starter: rm.is_starter,
+        }));
+        const starters = effectiveStarters(lineup, month, maxStarters);
+        // Movies that started in their own release month (any month) — only these earn awards.
+        const everStarted = new Set<string>();
+        for (let mo = 1; mo <= 12; mo++) effectiveStarters(lineup, mo, maxStarters).forEach((id) => everStarted.add(id));
 
         const breakdown: MovieScoreBreakdown[] = [];
         for (const rm of rows) {
@@ -209,10 +211,13 @@ export async function scoreMonth(
             box = p.box;
             ratings = p.ratings;
           }
-          // Awards: any rostered movie, counted in the month they're won.
-          const end = (monthOver ? endSnaps.get(movie.id) : undefined) ?? current.get(movie.id) ?? null;
-          const start = startSnaps.get(movie.id) ?? (movie.release_date && movie.release_date < periodStart ? end : null);
-          const awards = Math.max(0, pointsFromStats(end, config).awards - pointsFromStats(start, config).awards);
+          // Awards: movies that started in their release month, counted in the month they're won.
+          let awards = 0;
+          if (everStarted.has(movie.id)) {
+            const end = (monthOver ? endSnaps.get(movie.id) : undefined) ?? current.get(movie.id) ?? null;
+            const start = startSnaps.get(movie.id) ?? (movie.release_date && movie.release_date < periodStart ? end : null);
+            awards = Math.max(0, pointsFromStats(end, config).awards - pointsFromStats(start, config).awards);
+          }
 
           if (!starters.has(movie.id) && awards === 0) continue;
           breakdown.push({

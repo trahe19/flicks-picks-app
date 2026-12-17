@@ -10,7 +10,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { assertMember, getGuildSettings, loadRoster } from "@/services/lineup.service";
 import type { TradeRow } from "@/types/database";
-import { isMovieLocked } from "@/utils/lineup";
+import { isMovieLocked, isReleased } from "@/utils/lineup";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -145,11 +145,13 @@ export async function processDueTrades(guildId?: string, now: Date = new Date())
         .eq("id", trade.id).eq("status", "accepted").select("id");
       if (!claimed?.length) continue;
       // Delete then re-insert so the one-roster-per-movie trigger never sees a duplicate.
+      const { data: rel } = await admin.from("movies").select("id, release_date").in("id", [...give, ...get]);
+      const startFlag = (id: string) => (isReleased(rel?.find((m) => m.id === id)?.release_date ?? null) ? false : null);
       await admin.from("roster_movies").delete().eq("roster_id", aRoster).in("movie_id", give);
       await admin.from("roster_movies").delete().eq("roster_id", bRoster).in("movie_id", get);
       const { error } = await admin.from("roster_movies").insert([
-        ...give.map((movie_id) => ({ roster_id: bRoster, movie_id, acquired_via: "trade" as const, is_starter: null })),
-        ...get.map((movie_id) => ({ roster_id: aRoster, movie_id, acquired_via: "trade" as const, is_starter: null })),
+        ...give.map((movie_id) => ({ roster_id: bRoster, movie_id, acquired_via: "trade" as const, is_starter: startFlag(movie_id) })),
+        ...get.map((movie_id) => ({ roster_id: aRoster, movie_id, acquired_via: "trade" as const, is_starter: startFlag(movie_id) })),
       ]);
       if (error) throw new Error(error.message);
       done++;

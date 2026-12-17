@@ -36,7 +36,7 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 **State:** tsc clean. eslint: no new errors (the older errors in DraftPortalCard/Invite* remain).
 **Not yet tested against the live DB.**
 Migration `20261217000000_lineups_vault_trades.sql` must be applied BEFORE this branch deploys.
-**Watch out:** awards-in-any-month was my call; confirm with Tyler. Mock mode isn't wired for the new pages.
+**Watch out:** Mock mode isn't wired for the new pages.
 **Next:** apply the migration → push the branch → test on a Vercel preview with a bot guild (draft, set lineup,
 drop/claim, trade, run "Update stats & scores now") → merge.
 

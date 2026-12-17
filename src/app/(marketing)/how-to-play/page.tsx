@@ -34,7 +34,7 @@ const STEPS = [
 const SCORING = [
   { label: "Box office", points: "1 pt per $10M", detail: "What a starter earns in its first 4 weeks in theaters. A $250M run = 25 pts." },
   { label: "Reviews", points: "Up to 10 pts", detail: "A starter's average review score out of 10 (Rotten Tomatoes, Metacritic, IMDb)." },
-  { label: "Awards", points: "½ pt per win", detail: "Every award win in a month, for any movie on your roster, starting or not. That includes festivals, guilds, the Golden Globes, and the Oscars." },
+  { label: "Awards", points: "½ pt per win", detail: "Every award win in a month, for any of your movies that started in its release month. That includes festivals, guilds, the Golden Globes, and the Oscars. Movies picked up after release join your bench." },
 ];
 
 export default function HowToPlayPage() {

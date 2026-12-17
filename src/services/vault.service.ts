@@ -14,7 +14,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { withStats, POOL_LANGUAGE_FILTER, POOL_MIN_POPULARITY } from "@/services/movie.service";
 import { assertMember, getGuildSettings, loadRoster } from "@/services/lineup.service";
 import type { Movie, MovieStats, MovieWithStats } from "@/types";
-import { isMovieLocked } from "@/utils/lineup";
+import { isMovieLocked, isReleased } from "@/utils/lineup";
 import { seasonWindow } from "@/utils/season";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -175,7 +175,7 @@ export async function addFreeAgent(guildId: string, criticId: string, addId: str
   if (dropId) await dropToWaivers(admin, guildId, season, roster.rosterId, criticId, dropId);
   const { error } = await admin
     .from("roster_movies")
-    .insert({ roster_id: roster.rosterId, movie_id: addId, acquired_via: "waiver", is_starter: null });
+    .insert({ roster_id: roster.rosterId, movie_id: addId, acquired_via: "waiver", is_starter: isReleased(movie.release_date) ? false : null });
   if (error) throw new Error(error.message.includes("another roster") ? "Someone just grabbed that movie." : error.message);
 }
 
@@ -331,9 +331,13 @@ async function tryAward(
     await admin.from("roster_movies").delete().eq("roster_id", roster.rosterId).eq("movie_id", claim.drop_movie_id);
     // The dropped movie becomes a free agent right away (this run clears waivers).
   }
-  const { error } = await admin
-    .from("roster_movies")
-    .insert({ roster_id: roster.rosterId, movie_id: claim.add_movie_id, acquired_via: "waiver", is_starter: null });
+  const { data: added } = await admin.from("movies").select("release_date").eq("id", claim.add_movie_id).single();
+  const { error } = await admin.from("roster_movies").insert({
+    roster_id: roster.rosterId,
+    movie_id: claim.add_movie_id,
+    acquired_via: "waiver",
+    is_starter: isReleased(added?.release_date ?? null) ? false : null,
+  });
   if (error) return false;
   await admin.from("guild_waivers").delete().eq("guild_id", guild.id).eq("season_year", season).eq("movie_id", claim.add_movie_id);
   return true;
