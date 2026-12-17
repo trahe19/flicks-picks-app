@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { refreshMovieStats, ensureSnapshots } from "@/services/catalog.service";
 import { scoreMonth } from "@/services/scoring.service";
 import { getBotIds } from "@/services/bot.service";
+import { POOL_MIN_POPULARITY, POOL_LANGUAGE_FILTER } from "@/services/movie.service";
 import { currentPeriodStart } from "@/utils/season";
 import { getDraftStrategy } from "./strategies";
 import { generateMatchupSchedule } from "@/services/matchup.service";
@@ -220,6 +221,9 @@ export async function autoPickIfExpired(draftId: string, seasonYear: number): Pr
     .select("id")
     .gte("release_date", from)
     .lte("release_date", `${seasonYear + 1}-03-31`)
+    // Same filters as the draft pool so auto-picks never take a hidden movie
+    .gte("popularity", POOL_MIN_POPULARITY)
+    .or(POOL_LANGUAGE_FILTER)
     .order("popularity", { ascending: false })
     .limit(pickedIds.size + 5);
   const best = (candidates ?? []).find((m) => !pickedIds.has(m.id));
@@ -268,6 +272,8 @@ export async function runBotPicks(draftId: string, seasonYear: number): Promise<
       .select("id")
       .gte("release_date", from)
       .lte("release_date", `${seasonYear + 1}-03-31`)
+      .gte("popularity", POOL_MIN_POPULARITY)
+      .or(POOL_LANGUAGE_FILTER)
       .order("popularity", { ascending: false })
       .limit(pickedIds.size + 3);
     const available = (candidates ?? []).filter((m) => !pickedIds.has(m.id)).slice(0, 3);
