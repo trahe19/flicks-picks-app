@@ -76,6 +76,15 @@ export async function runDailyJob(opts: { forceCatalog?: boolean; forceBids?: bo
       result.catalog = await syncSeasonCatalog(season);
       result.errors.push(...result.catalog.errors.slice(0, 10));
     }
+    // From October on, also load next season so guilds can draft it early.
+    if (now.getUTCMonth() + 1 >= 10 && (due || opts.forceCatalog)) {
+      const next = await syncSeasonCatalog(season + 1);
+      result.errors.push(...next.errors.slice(0, 10));
+      if (result.catalog) {
+        result.catalog.upserted += next.upserted;
+        result.catalog.detailsFilled += next.detailsFilled;
+      }
+    }
   } catch (e) {
     result.errors.push(`catalog: ${msg(e)}`);
   }
