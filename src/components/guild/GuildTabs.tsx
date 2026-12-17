@@ -11,8 +11,11 @@ interface GuildTabsProps {
 const TABS = [
   { href: "", label: "Overview" },
   { href: "/draft", label: "Draft" },
-  { href: "/roster", label: "Rosters" },
+  { href: "/lineup", label: "My Lineup" },
   { href: "/matchups", label: "Matchups" },
+  { href: "/vault", label: "Vault" },
+  { href: "/trades", label: "Trades" },
+  { href: "/roster", label: "Rosters" },
   { href: "/critics", label: "Critics" },
 ];
 

@@ -54,7 +54,7 @@ export function NextStepCard({ guildId, isOwner, criticCount, inviteCode, draft 
   } else if (!draft) {
     headline = isOwner ? "Schedule your draft" : "Waiting on the draft";
     body = isOwner
-      ? "Pick the number of rounds and how long each pick lasts using “Create Draft” above. Friends can keep joining until you start it."
+      ? "Set how long each pick lasts using “Create Draft” above — rounds are set for you (one per month left, plus 3 bench). Friends can keep joining until you start it."
       : "The guild owner will schedule the draft soon.";
   } else {
     headline = isOwner ? "Ready when you are" : "Draft scheduled";

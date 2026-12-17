@@ -14,6 +14,32 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 
 ---
 
+## 2026-12-17 — Tyler's Claude — `tyler/monthly-lineups` (not pushed yet, ⚠️ migration)
+**Did:** Built the new gameplay system Tyler designed:
+- **Monthly lineups:** a movie plays in its release month. Up to 3 starters per month score
+  (`guilds.max_starters_per_month`). `roster_movies.is_starter`: null = auto (highest popularity fills open
+  spots), frozen to true/false at release by the daily job. Rules live in `src/utils/lineup.ts`;
+  the page is `/guilds/[id]/lineup` (`LineupBoard`).
+- **Scoring (`scoreMonth` rewritten):** starters' box office + reviews over the first **28 days** (frozen in the new
+  `movie_window_stats` table when the window closes), credited to the release month. Awards = wins during the
+  month for **any** rostered movie (snapshot delta). A month finalizes 28 days after it ends (`isMonthFinal`).
+- **Roster size** = months left + `guilds.bench_size` (3). Draft rounds are auto-set at create AND re-set at
+  start; `guilds.max_roster_size` is updated at start. The rounds input is gone from `CreateDraftDialog`.
+- **Vault** (`vault.service.ts`, `/vault`): instant free-agent adds/drops. A drop goes to `guild_waivers` until the
+  weekly run (Wednesday UTC, in the daily job). Claims go in reverse-standings order; a winner moves to the back.
+- **Trades** (`trade.service.ts`, `/trades`): equal-count swaps of 1–3 movies. Accept → 24h review → the owner
+  can veto → executes in the daily job or on trades page load. Everything is re-validated at execution.
+- **Locking:** a movie released and its month not final can't be benched, dropped, traded or added.
+- **Security:** dropped the old `roster_movies_insert` RLS policy. All roster writes go through server code
+  (service role). A trigger keeps a movie on one roster per guild season.
+- Updated How to Play, GuildTabs (My Lineup / Vault / Trades) and the admin run-results text.
+**State:** tsc clean. eslint: no new errors (the older errors in DraftPortalCard/Invite* remain).
+**Not yet tested against the live DB.**
+Migration `20261217000000_lineups_vault_trades.sql` must be applied BEFORE this branch deploys.
+**Watch out:** awards-in-any-month was my call; confirm with Tyler. Mock mode isn't wired for the new pages.
+**Next:** apply the migration → push the branch → test on a Vercel preview with a bot guild (draft, set lineup,
+drop/claim, trade, run "Update stats & scores now") → merge.
+
 ## 2026-12-14 — Grant's Claude — `grant/draft-room-upgrades` (PR open, ⚠️ migration)
 **Did:** Grant's draft-room notes:
 - **Scouting card:** click any movie (pool row, Players row, or a drafted slot) to open a dialog with

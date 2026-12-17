@@ -50,14 +50,47 @@ export interface Database {
       };
       roster_movies: {
         Row: RosterMovieRow;
-        Insert: Omit<RosterMovieRow, "added_at">;
-        Update: Record<string, never>;
+        Insert: Omit<RosterMovieRow, "added_at"> & { added_at?: string };
+        Update: Partial<Pick<RosterMovieRow, "is_starter" | "roster_id">>;
         Relationships: [];
       };
       movies: {
         Row: MovieRow;
         Insert: Omit<MovieRow, "id" | "created_at" | "updated_at" | "popularity"> & { popularity?: number };
         Update: Partial<Omit<MovieRow, "id" | "created_at">>;
+        Relationships: [];
+      };
+      movie_window_stats: {
+        Row: MovieWindowStatsRow;
+        Insert: Omit<MovieWindowStatsRow, "captured_at"> & { captured_at?: string };
+        Update: Partial<MovieWindowStatsRow>;
+        Relationships: [];
+      };
+      guild_waivers: {
+        Row: GuildWaiverRow;
+        Insert: Omit<GuildWaiverRow, "dropped_at"> & { dropped_at?: string };
+        Update: Partial<GuildWaiverRow>;
+        Relationships: [];
+      };
+      waiver_claims: {
+        Row: WaiverClaimRow;
+        Insert: Omit<WaiverClaimRow, "id" | "created_at" | "processed_at" | "status"> & { status?: WaiverClaimRow["status"] };
+        Update: Partial<WaiverClaimRow>;
+        Relationships: [];
+      };
+      trades: {
+        Row: TradeRow;
+        Insert: Omit<TradeRow, "id" | "created_at" | "accepted_at" | "resolved_at" | "fail_reason" | "status" | "note"> & {
+          status?: TradeRow["status"];
+          note?: string | null;
+        };
+        Update: Partial<TradeRow>;
+        Relationships: [];
+      };
+      trade_items: {
+        Row: TradeItemRow;
+        Insert: TradeItemRow;
+        Update: Partial<TradeItemRow>;
         Relationships: [];
       };
       movie_stats_snapshots: {
@@ -129,6 +162,8 @@ export type GuildRow = {
   draft_format: Database["public"]["Enums"]["draft_format"];
   max_roster_size: number;
   scoring_config: ScoringConfig;
+  bench_size?: number;              // roster = months left in season + bench_size (default 3)
+  max_starters_per_month?: number;  // default 3
   invite_code: string;
   is_active: boolean;
   created_at: string;
@@ -181,6 +216,57 @@ export type RosterMovieRow = {
   movie_id: string;
   acquired_via: "draft" | "waiver" | "trade";
   added_at: string;
+  is_starter?: boolean | null;   // null = automatic; frozen at release
+};
+
+export type MovieWindowStatsRow = {
+  movie_id: string;
+  box_office_usd: number | null;
+  rt_score: number | null;
+  meta_score: number | null;
+  imdb_rating: number | null;
+  audience_score: number | null;
+  captured_at: string;
+};
+
+export type GuildWaiverRow = {
+  guild_id: string;
+  season_year: number;
+  movie_id: string;
+  dropped_by: string | null;
+  dropped_at: string;
+};
+
+export type WaiverClaimRow = {
+  id: string;
+  guild_id: string;
+  season_year: number;
+  critic_id: string;
+  add_movie_id: string;
+  drop_movie_id: string | null;
+  status: "pending" | "won" | "lost" | "cancelled" | "invalid";
+  created_at: string;
+  processed_at: string | null;
+};
+
+export type TradeRow = {
+  id: string;
+  guild_id: string;
+  season_year: number;
+  proposer_id: string;
+  recipient_id: string;
+  status: "proposed" | "accepted" | "declined" | "cancelled" | "vetoed" | "completed" | "failed";
+  note: string | null;
+  created_at: string;
+  accepted_at: string | null;
+  resolved_at: string | null;
+  fail_reason: string | null;
+};
+
+export type TradeItemRow = {
+  trade_id: string;
+  movie_id: string;
+  from_critic_id: string;
 };
 
 export type MovieRow = {

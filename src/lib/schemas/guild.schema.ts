@@ -34,7 +34,7 @@ export type UpdateGuildFormValues = z.infer<typeof updateGuildSchema>;
 // ── Create draft ──────────────────────────────────────────────────────────────
 
 export const createDraftSchema = z.object({
-  rounds: z.number().int().min(1).max(30),
+  // Rounds are set automatically: months left in the season + bench spots.
   time_per_pick_seconds: z.number().int().min(30).max(300),
   randomize_order: z.boolean(),
 });

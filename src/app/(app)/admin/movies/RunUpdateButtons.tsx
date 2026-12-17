@@ -39,7 +39,14 @@ export function RunUpdateButtons() {
             </p>
           )}
           <p>Stats refreshed: {result.statsRefreshed} · Snapshots: {result.snapshotsCreated}</p>
-          {result.live && <p>Live scores updated: {result.live.scored} matchups</p>}
+          <p>
+            Lineups locked: {result.lineupsFrozen} · 28-day stats saved: {result.windowsCaptured} · Trades done:{" "}
+            {result.tradesExecuted}
+            {result.waivers && ` · Waiver claims won: ${result.waivers.awarded}`}
+          </p>
+          {result.live.length > 0 && (
+            <p>Live scores: {result.live.map((l) => `${l.month}/${l.season} (${l.scored})`).join(", ")}</p>
+          )}
           {result.finalized.length > 0 && (
             <p>Finalized: {result.finalized.map((f) => `${f.month}/${f.season} (${f.scored})`).join(", ")}</p>
           )}

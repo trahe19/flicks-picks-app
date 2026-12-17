@@ -1,19 +1,15 @@
 /**
  * Scoring.
  *
- * Gameplay model: every month is a head-to-head matchup. A critic's score for
- * the month is what their roster EARNED during that month:
- *   - box office gained this month   (box_office_weight per box_office_scale $)
- *   - awards won / nominations gained this month
- *   - reviews that landed this month (a movie's ratings count once, in the
- *     month its scores first appear — usually its release month)
- *
- * Implementation: points(stats at end of month) − points(stats at start of
- * month), using the monthly snapshots captured by the daily job.
+ * Gameplay model: every month is a head-to-head matchup. Your score for a
+ * month comes from your STARTERS that release that month (up to 3): their box
+ * office and reviews over their first 28 days in theaters. Awards won during
+ * the month by any movie on your roster are added on top.
  */
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DEFAULT_SCORING_CONFIG } from "@/types/database";
-import type { Json, MovieStatsRow, MovieStatsSnapshotRow } from "@/types/database";
+import type { Json, MovieStatsRow, MovieStatsSnapshotRow, MovieWindowStatsRow } from "@/types/database";
+import { effectiveStarters, DEFAULT_MAX_STARTERS } from "@/utils/lineup";
 import { USE_MOCK } from "@/lib/flags";
 import { periodStartFor, nextPeriodStartFor } from "@/utils/season";
 import type {
@@ -111,8 +107,15 @@ function summarize(criticId: string, breakdown: MovieScoreBreakdown[]): CriticSc
 
 /**
  * Scores every matchup for one season month across all guilds.
+ *
+ * A critic's month score =
+ *   • box office + reviews of their STARTERS that released this month,
+ *     measured over each movie's first 28 days in theaters, plus
+ *   • awards won during this month by ANY movie on their roster.
+ *
  * final=false → live/provisional scores (no winner yet).
- * final=true  → month is over: lock scores, set winner (tie → no winner).
+ * final=true  → every window from this month has closed: lock scores and set
+ *               the winner (tie → no winner).
  * Uses the service-role client; call only from server jobs/admin actions.
  */
 export async function scoreMonth(
@@ -124,6 +127,7 @@ export async function scoreMonth(
   const admin = createAdminClient();
   const periodStart = periodStartFor(seasonYear, month);
   const nextStart = nextPeriodStartFor(seasonYear, month);
+  const monthOver = new Date(`${nextStart}T00:00:00Z`) <= new Date();
 
   const { data: matchups, error } = await admin
     .from("matchups")
@@ -136,10 +140,10 @@ export async function scoreMonth(
 
   const guildIds = [...new Set(matchups.map((m) => m.guild_id))];
   const [{ data: guilds }, { data: rosters }] = await Promise.all([
-    admin.from("guilds").select("id, scoring_config").in("id", guildIds),
+    admin.from("guilds").select("id, scoring_config, max_starters_per_month").in("id", guildIds),
     admin
       .from("rosters")
-      .select("guild_id, critic_id, roster_movies(movie_id, movies(id, title, release_date))")
+      .select("guild_id, critic_id, roster_movies(movie_id, is_starter, movies(id, title, release_date, popularity))")
       .in("guild_id", guildIds)
       .eq("season_year", seasonYear),
   ]);
@@ -147,17 +151,22 @@ export async function scoreMonth(
   type RosterRaw = {
     guild_id: string;
     critic_id: string;
-    roster_movies: Array<{ movie_id: string; movies: { id: string; title: string; release_date: string | null } | null }>;
+    roster_movies: Array<{
+      movie_id: string;
+      is_starter: boolean | null;
+      movies: { id: string; title: string; release_date: string | null; popularity: number | null } | null;
+    }>;
   };
   const rosterRows = (rosters ?? []) as unknown as RosterRaw[];
   const rosterKey = (g: string, c: string) => `${g}:${c}`;
   const rosterMap = new Map(rosterRows.map((r) => [rosterKey(r.guild_id, r.critic_id), r]));
 
   const movieIds = [...new Set(rosterRows.flatMap((r) => r.roster_movies.map((rm) => rm.movie_id)))];
-  const [startSnaps, endSnaps, current] = await Promise.all([
+  const [startSnaps, endSnaps, current, windowStats] = await Promise.all([
     fetchSnapshots(admin, periodStart, movieIds),
-    opts.final ? fetchSnapshots(admin, nextStart, movieIds) : Promise.resolve(new Map<string, StatLike>()),
+    monthOver ? fetchSnapshots(admin, nextStart, movieIds) : Promise.resolve(new Map<string, StatLike>()),
     fetchCurrentStats(admin, movieIds),
+    fetchWindowStats(admin, movieIds),
   ]);
 
   let scored = 0;
@@ -171,24 +180,50 @@ export async function scoreMonth(
       }
       const guild = guilds?.find((g) => g.id === m.guild_id);
       const config: ScoringConfig = { ...DEFAULT_SCORING_CONFIG, ...(guild?.scoring_config ?? {}) };
+      const maxStarters = guild?.max_starters_per_month ?? DEFAULT_MAX_STARTERS;
 
       const results: CriticScoreResult[] = [];
       for (const criticId of [m.critic_a_id, m.critic_b_id]) {
         const roster = rosterMap.get(rosterKey(m.guild_id, criticId));
-        const breakdown = (roster?.roster_movies ?? [])
-          .filter((rm) => rm.movies)
-          .map((rm) => {
-            const movie = rm.movies!;
-            const end = (opts.final ? endSnaps.get(movie.id) : undefined) ?? current.get(movie.id) ?? null;
-            let start = startSnaps.get(movie.id) ?? null;
-            if (!start) {
-              // No starting line captured: unreleased-at-month-start movies start
-              // from zero; anything older earns nothing we can't account for.
-              const releasedBefore = movie.release_date !== null && movie.release_date < periodStart;
-              start = releasedBefore ? end : ZERO_STATS;
-            }
-            return scoreMovieDelta(movie, start, end, config);
+        const rows = (roster?.roster_movies ?? []).filter((rm) => rm.movies);
+        const starters = effectiveStarters(
+          rows.map((rm) => ({
+            movie_id: rm.movie_id,
+            release_date: rm.movies!.release_date,
+            popularity: rm.movies!.popularity,
+            is_starter: rm.is_starter,
+          })),
+          month,
+          maxStarters
+        );
+
+        const breakdown: MovieScoreBreakdown[] = [];
+        for (const rm of rows) {
+          const movie = rm.movies!;
+          // Box office + reviews: starters from this month, first 28 days.
+          let box = 0;
+          let ratings = 0;
+          if (starters.has(movie.id)) {
+            const stats = windowStats.get(movie.id) ?? current.get(movie.id) ?? null;
+            const p = pointsFromStats(stats, config);
+            box = p.box;
+            ratings = p.ratings;
+          }
+          // Awards: any rostered movie, counted in the month they're won.
+          const end = (monthOver ? endSnaps.get(movie.id) : undefined) ?? current.get(movie.id) ?? null;
+          const start = startSnaps.get(movie.id) ?? (movie.release_date && movie.release_date < periodStart ? end : null);
+          const awards = Math.max(0, pointsFromStats(end, config).awards - pointsFromStats(start, config).awards);
+
+          if (!starters.has(movie.id) && awards === 0) continue;
+          breakdown.push({
+            movie_id: movie.id,
+            title: movie.title,
+            box_office_points: round2(box),
+            awards_points: round2(awards),
+            ratings_points: round2(ratings),
+            total_points: round2(box + ratings + awards),
           });
+        }
         results.push(summarize(criticId, breakdown));
       }
 
@@ -234,6 +269,14 @@ async function fetchSnapshots(admin: Admin, periodStart: string, movieIds: strin
     .eq("period_start", periodStart)
     .in("movie_id", movieIds);
   return new Map(((data ?? []) as MovieStatsSnapshotRow[]).map((r) => [r.movie_id, r]));
+}
+
+async function fetchWindowStats(admin: Admin, movieIds: string[]): Promise<Map<string, StatLike>> {
+  if (movieIds.length === 0) return new Map();
+  const { data } = await admin.from("movie_window_stats").select("*").in("movie_id", movieIds);
+  return new Map(
+    ((data ?? []) as MovieWindowStatsRow[]).map((r) => [r.movie_id, { ...r, award_wins: 0, award_nominations: 0 }])
+  );
 }
 
 async function fetchCurrentStats(admin: Admin, movieIds: string[]): Promise<Map<string, StatLike>> {

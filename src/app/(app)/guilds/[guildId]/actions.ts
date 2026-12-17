@@ -13,6 +13,9 @@ import {
 } from "@/services/guild.service";
 import { createDraft, startDraft, getDraftByGuild, runBotPicks } from "@/services/draft/draft.service";
 import { currentSeasonYear } from "@/utils/season";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { draftRoundsFor } from "@/services/lineup.service";
+import { DEFAULT_BENCH_SIZE } from "@/utils/lineup";
 import { getDraftPool } from "@/services/movie.service";
 import { addBotsToGuild, removeBotsFromGuild } from "@/services/bot.service";
 import type { UpdateGuildFormValues, CreateDraftFormValues } from "@/lib/schemas/guild.schema";
@@ -109,12 +112,13 @@ export async function createDraftAction(
     ? [...criticIds].sort(() => Math.random() - 0.5)
     : criticIds;
 
+  const rounds = draftRoundsFor(guild.bench_size ?? DEFAULT_BENCH_SIZE);
   const draft = await createDraft({
     guild_id: guildId,
     season_year: seasonYear,
     format: guild.draft_format,
     draft_order: draftOrder,
-    rounds: parsed.data.rounds,
+    rounds,
     time_per_pick_seconds: parsed.data.time_per_pick_seconds,
   });
 
@@ -146,12 +150,15 @@ export async function startDraftAction(
     ...members.filter((id) => !existingDraft.draft_order.includes(id)),
   ];
   if (syncedOrder.length < 2) return { error: "You need at least 2 critics in the guild to draft." };
+  // Roster size depends on how many months are left when the draft starts.
+  const guildRow = await getGuildById(guildId);
+  const rounds = draftRoundsFor(guildRow?.bench_size ?? DEFAULT_BENCH_SIZE);
   let draft = existingDraft;
-  if (syncedOrder.join() !== existingDraft.draft_order.join()) {
+  if (syncedOrder.join() !== existingDraft.draft_order.join() || rounds !== existingDraft.rounds) {
     const supabase = await createClient();
     const { data: updated, error: orderErr } = await supabase
       .from("drafts")
-      .update({ draft_order: syncedOrder })
+      .update({ draft_order: syncedOrder, rounds })
       .eq("id", draftId)
       .select()
       .single();
@@ -166,6 +173,7 @@ export async function startDraftAction(
     };
   }
 
+  await createAdminClient().from("guilds").update({ max_roster_size: rounds }).eq("id", guildId);
   const result = await startDraft(draftId);
   if (!result) return { error: "Failed to start draft. It may already be active or completed." };
   await runBotPicks(draftId, result.season_year); // if a bot has the first pick(s)

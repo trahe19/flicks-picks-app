@@ -17,12 +17,15 @@ import {
 } from "@/components/ui/dialog";
 import { createDraftSchema, type CreateDraftFormValues } from "@/lib/schemas/guild.schema";
 import { createDraftAction } from "@/app/(app)/guilds/[guildId]/actions";
+import { rosterSizeFor, DEFAULT_BENCH_SIZE } from "@/utils/lineup";
 
 interface CreateDraftDialogProps {
   guildId: string;
+  benchSize?: number;
 }
 
-export function CreateDraftDialog({ guildId }: CreateDraftDialogProps) {
+export function CreateDraftDialog({ guildId, benchSize = DEFAULT_BENCH_SIZE }: CreateDraftDialogProps) {
+  const rounds = rosterSizeFor(new Date(), benchSize);
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -31,7 +34,6 @@ export function CreateDraftDialog({ guildId }: CreateDraftDialogProps) {
     useForm<CreateDraftFormValues>({
       resolver: zodResolver(createDraftSchema),
       defaultValues: {
-        rounds: 10,
         time_per_pick_seconds: 90,
         randomize_order: true,
       },
@@ -63,21 +65,14 @@ export function CreateDraftDialog({ guildId }: CreateDraftDialogProps) {
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 pt-2">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="draft-rounds">Rounds</Label>
-              <Input
-                id="draft-rounds"
-                type="number"
-                min={1}
-                max={30}
-                {...register("rounds", { valueAsNumber: true })}
-              />
-              {errors.rounds && (
-                <p className="text-xs text-destructive">{errors.rounds.message}</p>
-              )}
-            </div>
+          <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+            <p className="font-medium">{rounds} rounds</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              One movie for each month left in the season ({rounds - benchSize}) plus {benchSize} bench spots.
+            </p>
+          </div>
 
+          <div className="grid grid-cols-1 gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="draft-timer">Seconds / Pick</Label>
               <Input

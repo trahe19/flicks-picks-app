@@ -11,22 +11,30 @@ const STEPS = [
   },
   {
     title: "2. Draft your movies",
-    body: "The guild owner schedules a live snake draft. Everyone takes turns picking from this season's upcoming theatrical releases — once a movie is taken, it's gone. Each pick has a clock; if it runs out, you're auto-assigned the most anticipated movie left.",
+    body: "The guild owner runs a live snake draft from this season's upcoming theatrical releases. Once a movie is taken, it's gone. You draft one movie for every month left in the season, plus 3 bench spots (15 picks if you start in April, 7 in December). If your pick clock runs out, you get the most anticipated movie left.",
   },
   {
-    title: "3. Play monthly matchups",
-    body: "Every month you go head to head against one guild-mate. Whoever's movies earn more points that month wins. With an odd number of players, one person sits out each month (no win or loss).",
+    title: "3. Set your monthly lineup",
+    body: "A movie plays in the month it releases. Each month, up to 3 of your movies from that month start and score. The rest sit on your bench. Stack a big month if you like, but a month with none of your movies scores zero. Choose your starters any time before a movie hits theaters. If you don't choose, your most anticipated movies start for you.",
   },
   {
-    title: "4. Win the season",
-    body: "Seasons run April through March. The best win–loss record at the end of March is champion (total points breaks ties).",
+    title: "4. Play monthly matchups",
+    body: "Every month you go head to head against one guild-mate, and the higher score wins. With an odd number of players, one person sits out each month (no win or loss).",
+  },
+  {
+    title: "5. Work the Vault and make trades",
+    body: "The Vault holds every season movie nobody owns. Add one any time, dropping a movie if your roster is full. A dropped movie goes on waivers until Wednesday: anyone can put in a claim, and the critic lowest in the standings wins it. After that, it's first come, first served. You can also trade movies with other critics. Once a trade is accepted, it goes through after 24 hours unless the guild owner vetoes it.",
+  },
+  {
+    title: "6. Win the season",
+    body: "Seasons run April through March. Join late and you play the months that are left. The best win–loss record at the end is champion, and total points break ties.",
   },
 ];
 
 const SCORING = [
-  { label: "Box office", points: "1 pt per $10M", detail: "Counted for money earned during the month. A $250M month = 25 pts." },
-  { label: "Reviews", points: "Up to 10 pts", detail: "The movie's average review score out of 10 (Rotten Tomatoes, Metacritic, IMDb). Counted once, in the month the reviews land." },
-  { label: "Awards", points: "½ pt per win", detail: "Every award win the movie picks up that month — festivals, guilds, Golden Globes, Oscars." },
+  { label: "Box office", points: "1 pt per $10M", detail: "What a starter earns in its first 4 weeks in theaters. A $250M run = 25 pts." },
+  { label: "Reviews", points: "Up to 10 pts", detail: "A starter's average review score out of 10 (Rotten Tomatoes, Metacritic, IMDb)." },
+  { label: "Awards", points: "½ pt per win", detail: "Every award win in a month, for any movie on your roster, starting or not. That includes festivals, guilds, the Golden Globes, and the Oscars." },
 ];
 
 export default function HowToPlayPage() {
@@ -49,8 +57,8 @@ export default function HowToPlayPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold">Scoring</h2>
         <p className="text-sm text-muted-foreground">
-          Every movie on your roster scores what it earns <strong className="text-foreground">during that month</strong>.
-          Blockbusters rack up box office; critics&apos; darlings cash in on reviews and awards season.
+          Your starters score in the month they <strong className="text-foreground">release</strong>, using their first
+          4 weeks in theaters. Blockbusters rack up box office, and critics&apos; darlings cash in on reviews and awards season.
         </p>
         <div className="overflow-hidden rounded-xl border">
           <table className="w-full text-sm">
@@ -66,16 +74,18 @@ export default function HowToPlayPage() {
           </table>
         </div>
         <p className="text-xs text-muted-foreground">
-          Scores update every day, so you can watch your matchup live. A month locks in on the 1st of the next month.
+          Scores update every day, so you can watch your matchup live. A movie locks when it hits theaters: it can&apos;t be
+          benched, dropped, or traded until its month is final, 4 weeks after the month ends.
         </p>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold">Draft strategy tips</h2>
         <ul className="list-disc pl-5 text-sm text-muted-foreground space-y-1">
-          <li>Spread your release dates — a movie only scores big in the months it&apos;s in theaters.</li>
-          <li>Summer and holiday tentpoles win box office months; fall prestige films own awards season (Jan–Mar).</li>
-          <li>Well-reviewed movies are a guaranteed bump in their release month.</li>
+          <li>Cover every month. An empty month is an automatic zero.</li>
+          <li>Use your 3 bench spots to back up the months you&apos;re most worried about.</li>
+          <li>Summer and holiday tentpoles win box office months. Fall prestige films pay off again in awards season (Jan–Mar).</li>
+          <li>Check the Vault after big release weekends. Other critics drop movies all season.</li>
         </ul>
       </section>
 
