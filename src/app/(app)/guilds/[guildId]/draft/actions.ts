@@ -5,6 +5,8 @@ import { recordPick, autoPickIfExpired, runBotPicks } from "@/services/draft/dra
 import { currentSeasonYear } from "@/utils/season";
 import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
+import { getMovieDetail } from "@/services/movie-detail.service";
+import type { DraftMovieInfo } from "@/types/movie";
 
 export async function pickMovie(
   draftId: string,
@@ -44,4 +46,19 @@ export async function autoPickAction(draftId: string, guildId: string): Promise<
   if ((await runBotPicks(draftId, currentSeasonYear())) > 0) picked = true;
   if (picked) revalidatePath(`/guilds/${guildId}/draft`);
   return { picked };
+}
+
+/**
+ * Extra scouting info for the draft-room movie card: trailer, cast, director, studio.
+ * The card already has the movie row; this adds what lives only on TMDB.
+ */
+export async function getDraftMovieInfo(movieId: string): Promise<DraftMovieInfo | null> {
+  const detail = await getMovieDetail(movieId);
+  if (!detail) return null;
+  return {
+    trailerUrl: detail.trailerUrl,
+    cast: detail.credits.cast.slice(0, 8),
+    directors: detail.credits.directors,
+    studios: detail.studios,
+  };
 }

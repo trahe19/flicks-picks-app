@@ -19,6 +19,9 @@ interface DraftBoardGridProps {
   participants: Participant[];
   currentPickIndex: number;
   currentUserId: string;
+  /** "poster" = full-screen board with big poster cells. */
+  variant?: "compact" | "poster";
+  onOpenMovie?: (movieId: string) => void;
 }
 
 function getInitials(name: string): string {
@@ -36,7 +39,10 @@ export function DraftBoardGrid({
   participants,
   currentPickIndex,
   currentUserId,
+  variant = "compact",
+  onOpenMovie,
 }: DraftBoardGridProps) {
+  const columns = `40px repeat(${draft.draft_order.length}, minmax(${variant === "poster" ? 120 : 140}px, ${variant === "poster" ? "170px" : "1fr"}))`;
   const slots     = buildBoardSlots(draft, picks, currentPickIndex);
   const byRound   = groupSlotsByRound(slots);
   const criticCount = draft.draft_order.length;
@@ -76,7 +82,7 @@ export function DraftBoardGrid({
           {/* Column headers — one per participant in draft_order */}
           <div
             className="grid gap-2 mb-2"
-            style={{ gridTemplateColumns: `40px repeat(${criticCount}, minmax(140px, 1fr))` }}
+            style={{ gridTemplateColumns: columns }}
           >
             {/* Round label column header */}
             <div />
@@ -117,7 +123,7 @@ export function DraftBoardGrid({
             <div
               key={roundIndex}
               className="grid gap-2 mb-2"
-              style={{ gridTemplateColumns: `40px repeat(${criticCount}, minmax(140px, 1fr))` }}
+              style={{ gridTemplateColumns: columns }}
             >
               {/* Round label */}
               <div className="flex items-start justify-center pt-3">
@@ -135,7 +141,7 @@ export function DraftBoardGrid({
                 const slot = slotByIndex.get(pickIndex);
                 const isMySlot = p.id === currentUserId;
 
-                if (!slot) return <div key={p.id} className="min-h-[100px]" />;
+                if (!slot) return <div key={p.id} className={variant === "poster" ? "aspect-2/3" : "min-h-[100px]"} />;
 
                 return (
                   <DraftPickSlot
@@ -143,6 +149,8 @@ export function DraftBoardGrid({
                     slot={slot}
                     participant={p}
                     isMySlot={isMySlot}
+                    variant={variant}
+                    onOpenMovie={onOpenMovie}
                   />
                 );
               })}

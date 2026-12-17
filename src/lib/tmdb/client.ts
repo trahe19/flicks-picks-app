@@ -128,6 +128,8 @@ export interface TmdbMovieDetails {
   popularity?: number;
   vote_average?: number;
   vote_count?: number;
+  original_language?: string;
+  production_companies?: Array<{ id: number; name: string; origin_country: string }>;
 }
 
 export interface TmdbDiscoverResult {
@@ -139,6 +141,7 @@ export interface TmdbDiscoverResult {
   overview: string;
   genre_ids: number[];
   popularity: number;
+  original_language?: string;
 }
 
 export interface TmdbCredits {

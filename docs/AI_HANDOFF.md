@@ -14,6 +14,32 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 
 ---
 
+## 2026-12-14 — Grant's Claude — `grant/draft-room-upgrades` (PR open, ⚠️ migration)
+**Did:** Grant's draft-room notes:
+- **Scouting card:** click any movie (pool row, Players row, or a drafted slot) to open a dialog with
+  poster/backdrop, release date, runtime, **studio**, director, genres, **trailer**, summary, cast, fantasy stats
+  and pool rank, plus Draft / Add to queue / Full page buttons. `DraftMovieDetailDialog.tsx`; the TMDB-only
+  bits come from the `getDraftMovieInfo()` server action, passed down from `DraftBoardClient`.
+- **View switcher:** Split (unchanged) | **Board** (full-width fantasy-football board with poster cells:
+  `DraftBoardGrid variant="poster"`) | **Players** (sortable table: rank, movie, release, studio, genre, runtime: `DraftPlayerList.tsx`).
+- **Finish screen:** when the draft completes, `DraftCompleteScreen` shows your roster and auto-redirects to
+  `/guilds/[id]` after 10s (only for people who watched it finish), with a "View the draft board" button.
+- **US-focused pool:** `getDraftPool` keeps `original_language = 'en'` (or null) and `popularity >= POOL_MIN_POPULARITY` (3).
+  The homepage strip and anticipation rank use the same language filter. The catalog sync now stores `original_language`,
+  and its detail lookups fill `studio` (`""` = looked up, none).
+**State:** PR open. `tsc` passes, `eslint` is clean on new files. Screenshots checked with mock data.
+**Watch out:**
+- ⚠️ **Apply migration `20261214120000_movie_language_and_studio.sql` BEFORE merging.** The pool and homepage
+  queries filter on the new columns, so without them those queries fail (and so does this PR's preview, since it uses prod).
+  It's additive only (2 nullable columns + 1 index). Grant's Claude tried to apply it, but auto mode blocked it.
+- After applying, run **Admin tools → Load / refresh catalog** a couple of times. That fills `original_language` (until then
+  every row is null and passes the English filter) and `studio` (120 movies per run).
+- PR #3 (`grant/poster-marquee`) also edits the homepage strip query, so expect a tiny conflict in `getUpcomingPosterMovies`. Keep both.
+- `DraftPortalCard.tsx` has an existing setState-in-effect lint error (not touched here).
+**Next:** Tyler applies the migration, refreshes the catalog, then reviews. Grant tests a bot draft on the preview.
+
+---
+
 ## 2026-12-14 — Grant's Claude — `grant/poster-marquee` (PR open)
 **Did:** The homepage poster strip now scrolls slowly left → right in a seamless loop and shows the
 **16** most anticipated upcoming releases instead of 5. The hover card and movie-page link still work on every poster.

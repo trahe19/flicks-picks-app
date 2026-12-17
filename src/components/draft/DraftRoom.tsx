@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useCallback, useEffect, useRef } from "react";
-import { AlertCircle, X } from "lucide-react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { AlertCircle, Columns3, LayoutGrid, List, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DraftStatusBar }         from "./DraftStatusBar";
 import { DraftBoardGrid }          from "./DraftBoardGrid";
@@ -10,18 +10,32 @@ import { DraftOrderPanel }         from "./DraftOrderPanel";
 import { MyDraftRoster }           from "./MyDraftRoster";
 import { MoviePlayerPool }         from "./MoviePlayerPool";
 import { PickConfirmationDialog }  from "./PickConfirmationDialog";
+import { DraftMovieDetailDialog }  from "./DraftMovieDetailDialog";
+import { DraftPlayerList }         from "./DraftPlayerList";
+import { DraftCompleteScreen }     from "./DraftCompleteScreen";
 import { useDraftQueue }           from "@/hooks/useDraftQueue";
 import type { DraftBoardState } from "@/types";
-import type { MovieWithStats } from "@/types/movie";
+import type { DraftMovieInfo, MovieWithStats } from "@/types/movie";
+
+type DraftView = "split" | "board" | "list";
+
+const VIEWS: Array<{ id: DraftView; label: string; icon: typeof Columns3 }> = [
+  { id: "split", label: "Split", icon: Columns3 },
+  { id: "board", label: "Board", icon: LayoutGrid },
+  { id: "list", label: "Players", icon: List },
+];
 
 interface DraftRoomProps {
   state: DraftBoardState;
   currentUserId: string;
   guildName: string;
+  guildId: string;
   onPick: (movieId: string) => Promise<{ error?: string }>;
+  /** Trailer / cast / studio for the scouting card (server action). */
+  loadMovieInfo: (movieId: string) => Promise<DraftMovieInfo | null>;
 }
 
-export function DraftRoom({ state, currentUserId, guildName, onPick }: DraftRoomProps) {
+export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, loadMovieInfo }: DraftRoomProps) {
   const {
     draft,
     picks,
@@ -45,8 +59,33 @@ export function DraftRoom({ state, currentUserId, guildName, onPick }: DraftRoom
     isDraftOver: draft.status === "completed" || draft.status === "cancelled",
   });
 
+  const [view, setView]                     = useState<DraftView>("split");
+  const [openMovieId, setOpenMovieId]       = useState<string | null>(null);
+  // Auto-redirect only if the draft finishes while this person is watching.
+  const [startedActive] = useState(draft.status === "active");
+  const [showBoardAfterFinish, setShowBoardAfterFinish] = useState(false);
+
   // ── Derived data ─────────────────────────────────────────────────────────
   const draftedIds = picks.map((p) => p.movie_id);
+
+  // Anticipation rank among what's still available (1 = most anticipated left).
+  const { availableSorted, rankById } = useMemo(() => {
+    const drafted = new Set(picks.map((p) => p.movie_id));
+    const sorted = availableMovies
+      .filter((m) => !drafted.has(m.id))
+      .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
+    return { availableSorted: sorted, rankById: new Map(sorted.map((m, i) => [m.id, i + 1])) };
+  }, [availableMovies, picks]);
+
+  // A movie can be opened from the pool or from a drafted slot on the board.
+  const openMovie = useMemo(() => {
+    if (!openMovieId) return null;
+    return (
+      availableMovies.find((m) => m.id === openMovieId) ??
+      (picks.find((p) => p.movie_id === openMovieId)?.movie as MovieWithStats | undefined) ??
+      null
+    );
+  }, [openMovieId, availableMovies, picks]);
 
   // ── Queue auto-pick: if my clock is about to expire, take my top queued movie
   const queueRef = useRef(queue);
@@ -68,10 +107,13 @@ export function DraftRoom({ state, currentUserId, guildName, onPick }: DraftRoom
   const handleSelectMovie = useCallback((movie: MovieWithStats) => {
     if (!isMyTurn || submitting) return;
     if (draftedIds.includes(movie.id)) return;
+    setOpenMovieId(null);
     setSelectedMovie(movie);
     setPickError(null);
     setConfirmOpen(true);
   }, [isMyTurn, submitting, draftedIds]);
+
+  const handleOpenMovie = useCallback((movie: MovieWithStats) => setOpenMovieId(movie.id), []);
 
   const handleConfirmPick = useCallback(async () => {
     if (!selectedMovie || !isMyTurn || submitting) return;
@@ -130,54 +172,136 @@ export function DraftRoom({ state, currentUserId, guildName, onPick }: DraftRoom
         </div>
       )}
 
-      {/* ── Main 3-column body ─────────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_minmax(320px,380px)_280px] gap-4">
+      {draft.status === "completed" && !showBoardAfterFinish ? (
+        <DraftCompleteScreen
+          guildId={guildId}
+          myPicks={picks.filter((p) => p.critic_id === currentUserId)}
+          autoRedirect={startedActive}
+          onViewBoard={() => setShowBoardAfterFinish(true)}
+        />
+      ) : (
+        <>
+          {/* ── View switcher ──────────────────────────────────────────── */}
+          <div className="flex items-center gap-1 self-start rounded-lg border border-white/10 bg-white/[0.03] p-1" role="tablist" aria-label="Draft room view">
+            {VIEWS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={view === id}
+                onClick={() => setView(id)}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
+                  view === id ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Icon className="size-3.5" /> {label}
+              </button>
+            ))}
+          </div>
 
-        {/* ── Column 1: Draft Board Grid ─────────────────────────── */}
-        <div className="flex flex-col gap-4 min-w-0">
-          <DraftBoardGrid
-            draft={draft}
-            picks={picks}
-            participants={participants}
-            currentPickIndex={currentPickIndex}
-            currentUserId={currentUserId}
-          />
-          <DraftHistoryFeed
-            picks={picks}
-            currentUserId={currentUserId}
-            criticCount={draft.draft_order.length}
-          />
-        </div>
+          {view === "board" && (
+            <DraftBoardGrid
+              draft={draft}
+              picks={picks}
+              participants={participants}
+              currentPickIndex={currentPickIndex}
+              currentUserId={currentUserId}
+              variant="poster"
+              onOpenMovie={setOpenMovieId}
+            />
+          )}
 
-        {/* ── Column 2: Movie Player Pool ────────────────────────── */}
-        <div className="min-w-0">
-          <MoviePlayerPool
-            movies={availableMovies}
-            draftedIds={draftedIds}
-            isMyTurn={isMyTurn && draft.status === "active"}
-            disabled={submitting}
-            queuedIds={queue}
-            onToggleQueue={handleToggleQueue}
-            onSelectMovie={handleSelectMovie}
-          />
-        </div>
+          {view === "list" && (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_280px]">
+              <DraftPlayerList
+                movies={availableSorted}
+                rankById={rankById}
+                isMyTurn={isMyTurn && draft.status === "active"}
+                disabled={submitting}
+                queuedIds={queue}
+                onToggleQueue={handleToggleQueue}
+                onOpenMovie={handleOpenMovie}
+                onDraft={handleSelectMovie}
+              />
+              <div className="flex flex-col gap-4">
+                <DraftOrderPanel
+                  draft={draft}
+                  participants={participants}
+                  currentPickIndex={currentPickIndex}
+                  currentCriticId={currentCriticId}
+                  currentUserId={currentUserId}
+                />
+                <MyDraftRoster picks={picks} currentUserId={currentUserId} draft={draft} />
+              </div>
+            </div>
+          )}
 
-        {/* ── Column 3: Right sidebar ────────────────────────────── */}
-        <div className="flex flex-col gap-4">
-          <DraftOrderPanel
-            draft={draft}
-            participants={participants}
-            currentPickIndex={currentPickIndex}
-            currentCriticId={currentCriticId}
-            currentUserId={currentUserId}
-          />
-          <MyDraftRoster
-            picks={picks}
-            currentUserId={currentUserId}
-            draft={draft}
-          />
+          {view === "split" && (
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_minmax(320px,380px)_280px] gap-4">
+
+          {/* ── Column 1: Draft Board Grid ─────────────────────────── */}
+          <div className="flex flex-col gap-4 min-w-0">
+            <DraftBoardGrid
+              draft={draft}
+              picks={picks}
+              participants={participants}
+              currentPickIndex={currentPickIndex}
+              currentUserId={currentUserId}
+              onOpenMovie={setOpenMovieId}
+            />
+            <DraftHistoryFeed
+              picks={picks}
+              currentUserId={currentUserId}
+              criticCount={draft.draft_order.length}
+            />
+          </div>
+
+          {/* ── Column 2: Movie Player Pool ────────────────────────── */}
+          <div className="min-w-0">
+            <MoviePlayerPool
+              movies={availableMovies}
+              draftedIds={draftedIds}
+              isMyTurn={isMyTurn && draft.status === "active"}
+              disabled={submitting}
+              queuedIds={queue}
+              onToggleQueue={handleToggleQueue}
+              onSelectMovie={handleSelectMovie}
+              onOpenMovie={handleOpenMovie}
+            />
+          </div>
+
+          {/* ── Column 3: Right sidebar ────────────────────────────── */}
+          <div className="flex flex-col gap-4">
+            <DraftOrderPanel
+              draft={draft}
+              participants={participants}
+              currentPickIndex={currentPickIndex}
+              currentCriticId={currentCriticId}
+              currentUserId={currentUserId}
+            />
+            <MyDraftRoster
+              picks={picks}
+              currentUserId={currentUserId}
+              draft={draft}
+            />
+          </div>
         </div>
-      </div>
+          )}
+        </>
+      )}
+
+      {/* ── Movie scouting card ─────────────────────────────────────── */}
+      <DraftMovieDetailDialog
+        movie={openMovie}
+        onClose={() => setOpenMovieId(null)}
+        poolRank={openMovie ? rankById.get(openMovie.id) ?? null : null}
+        isDrafted={openMovie ? draftedIds.includes(openMovie.id) : false}
+        isQueued={openMovie ? queue.has(openMovie.id) : false}
+        canDraft={isMyTurn && draft.status === "active" && !submitting}
+        onToggleQueue={handleToggleQueue}
+        onDraft={handleSelectMovie}
+        loadInfo={loadMovieInfo}
+      />
 
       {/* ── Confirmation dialog ─────────────────────────────────────── */}
       <PickConfirmationDialog

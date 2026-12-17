@@ -23,11 +23,16 @@ export default async function MoviePage({ params }: Props) {
   const detail = await getMovieDetail(id);
   if (!detail) notFound();
 
-  const { movie, anticipationRank, trailerUrl, credits } = detail;
+  const { movie, anticipationRank, trailerUrl, credits, studios } = detail;
 
   return (
     <main className="pb-16">
-      <MovieDetailHero movie={movie} anticipationRank={anticipationRank} directors={credits.directors} />
+      <MovieDetailHero
+        movie={movie}
+        anticipationRank={anticipationRank}
+        directors={credits.directors}
+        studios={studios}
+      />
 
       <div className="mx-auto grid max-w-5xl gap-10 px-4 md:grid-cols-[1fr_280px]">
         <div className="min-w-0 space-y-10">

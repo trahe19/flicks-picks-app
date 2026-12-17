@@ -12,6 +12,10 @@ interface DraftPickSlotProps {
   slot: BoardSlot;
   participant?: Participant;
   isMySlot: boolean;
+  /** "poster" = full-height poster cells for the full-screen board view. */
+  variant?: "compact" | "poster";
+  /** Opens the movie's scouting card when a filled slot is clicked. */
+  onOpenMovie?: (movieId: string) => void;
 }
 
 function getInitials(name: string): string {
@@ -23,16 +27,53 @@ function getInitials(name: string): string {
     .toUpperCase();
 }
 
-export function DraftPickSlot({ slot, participant, isMySlot }: DraftPickSlotProps) {
+export function DraftPickSlot({ slot, participant, isMySlot, variant = "compact", onOpenMovie }: DraftPickSlotProps) {
   const { pick, isCurrent, isCompleted, isUpcoming } = slot;
+  const isPoster = variant === "poster";
+  const emptyHeight = isPoster ? "aspect-2/3" : "min-h-[100px]";
+
+  /* ── Completed pick, poster board ───────────────────────────────── */
+  if (isCompleted && pick && isPoster) {
+    return (
+      <button
+        type="button"
+        onClick={() => onOpenMovie?.(pick.movie.id)}
+        className={cn(
+          "group relative block aspect-2/3 w-full overflow-hidden rounded-lg border text-left transition-transform hover:scale-[1.03]",
+          isMySlot ? "border-[var(--neon-cyan)]/60 shadow-[0_0_14px_oklch(0.82_0.18_200/25%)]" : "border-white/10"
+        )}
+        title={pick.movie.title}
+      >
+        {pick.movie.poster_url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={pick.movie.poster_url} alt={pick.movie.title} className="absolute inset-0 size-full object-cover" />
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center bg-white/4">
+            <Film className="size-8 opacity-20" />
+          </div>
+        )}
+        <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/95 via-black/70 to-transparent px-2 pb-1.5 pt-6">
+          <p className="line-clamp-2 text-[11px] font-semibold leading-tight text-white">{pick.movie.title}</p>
+          <p className="text-[9px] text-white/60">
+            R{slot.round}.{slot.pickInRound} · {isMySlot ? "You" : participant?.display_name ?? ""}
+          </p>
+        </div>
+        {isMySlot && (
+          <Star className="absolute right-1.5 top-1.5 size-3.5" style={{ color: "var(--neon-cyan)", fill: "var(--neon-cyan)" }} />
+        )}
+      </button>
+    );
+  }
 
   /* ── Completed pick ─────────────────────────────────────────────── */
   if (isCompleted && pick) {
     const firstGenre = pick.movie.genres?.[0];
     return (
       <div
+        onClick={() => onOpenMovie?.(pick.movie.id)}
         className={cn(
           "relative flex flex-col h-full min-h-[100px] rounded-lg overflow-hidden border transition-all",
+          onOpenMovie && "cursor-pointer hover:border-white/25",
           isMySlot
             ? "border-[var(--neon-cyan)]/30 bg-[var(--neon-cyan)]/5"
             : "border-white/8 bg-white/4"
@@ -97,7 +138,7 @@ export function DraftPickSlot({ slot, participant, isMySlot }: DraftPickSlotProp
   if (isCurrent) {
     return (
       <div
-        className="flex flex-col items-center justify-center min-h-[100px] rounded-lg border-2 animate-pulse"
+        className={cn("flex flex-col items-center justify-center rounded-lg border-2 animate-pulse", emptyHeight)}
         style={{
           borderColor: isMySlot ? "var(--neon-cyan)" : "var(--neon-gold)",
           background: isMySlot
@@ -132,7 +173,8 @@ export function DraftPickSlot({ slot, participant, isMySlot }: DraftPickSlotProp
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center min-h-[100px] rounded-lg border border-dashed border-white/10 transition-opacity",
+        "flex flex-col items-center justify-center rounded-lg border border-dashed border-white/10 transition-opacity",
+        emptyHeight,
         opacity,
         isMySlot && "border-[var(--neon-cyan)]/20"
       )}

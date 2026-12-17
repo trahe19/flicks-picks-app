@@ -60,6 +60,16 @@ export function withStats(row: MovieJoinRow): MovieWithStats {
  * current month through season end, minus anything already picked in this
  * draft, most anticipated (TMDB popularity) first.
  */
+/**
+ * Keeps the draftable pool to movies people have heard of:
+ *  - English-language (US-focused). Rows synced before original_language existed are null and pass
+ *    until the next catalog refresh fills them in.
+ *  - Above a TMDB popularity floor, which drops tiny limited releases, concerts and TV specials.
+ * Raise or lower POOL_MIN_POPULARITY to tighten or loosen the pool.
+ */
+export const POOL_MIN_POPULARITY = 3;
+const POOL_LANGUAGE_FILTER = "original_language.eq.en,original_language.is.null";
+
 export async function getDraftPool(draftId: string, seasonYear: number): Promise<MovieWithStats[]> {
   if (USE_MOCK_SUPPORTING_DATA) {
     const [movies, stats] = await Promise.all([getMockMovies(), getMockStats()]);
@@ -77,6 +87,8 @@ export async function getDraftPool(draftId: string, seasonYear: number): Promise
       .select("*, movie_stats(*)")
       .gte("release_date", from)
       .lte("release_date", to)
+      .gte("popularity", POOL_MIN_POPULARITY)
+      .or(POOL_LANGUAGE_FILTER)
       .order("popularity", { ascending: false })
       .limit(400),
   ]);
@@ -188,6 +200,7 @@ export async function getUpcomingPosterMovies(limit: number): Promise<Movie[]> {
     .select("*")
     .gte("release_date", today)
     .not("poster_url", "is", null)
+    .or(POOL_LANGUAGE_FILTER)
     .order("popularity", { ascending: false })
     .limit(limit);
   return data ?? [];

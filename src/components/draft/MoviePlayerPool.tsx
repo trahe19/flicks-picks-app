@@ -18,6 +18,8 @@ interface MoviePlayerPoolProps {
   queuedIds: Set<string>;
   onToggleQueue: (movieId: string) => void;
   onSelectMovie: (movie: MovieWithStats) => void;
+  /** Click anywhere on a row to open the movie's scouting card. */
+  onOpenMovie?: (movie: MovieWithStats) => void;
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -75,6 +77,7 @@ function MovieRow({
   disabled,
   onToggleQueue,
   onSelect,
+  onOpen,
 }: {
   movie: MovieWithStats;
   isDrafted: boolean;
@@ -83,13 +86,16 @@ function MovieRow({
   disabled: boolean;
   onToggleQueue: () => void;
   onSelect: () => void;
+  onOpen?: () => void;
 }) {
   const firstGenre = movie.genres?.[0];
 
   return (
     <div
+      onClick={onOpen}
       className={cn(
         "group flex items-center gap-3 px-4 py-2.5 border-b border-white/5 transition-colors",
+        onOpen && "cursor-pointer",
         isDrafted
           ? "opacity-40"
           : isMyTurn
@@ -177,7 +183,7 @@ function MovieRow({
           {/* Pick button */}
           {isMyTurn && (
             <button
-              onClick={onSelect}
+              onClick={(e) => { e.stopPropagation(); onSelect(); }}
               disabled={disabled}
               className={cn(
                 "text-[10px] font-bold px-2.5 py-1 rounded transition-all",
@@ -209,6 +215,7 @@ export function MoviePlayerPool({
   queuedIds,
   onToggleQueue,
   onSelectMovie,
+  onOpenMovie,
 }: MoviePlayerPoolProps) {
   const [query, setQuery]         = useState("");
   const [genre, setGenre]         = useState("all");
@@ -386,6 +393,7 @@ export function MoviePlayerPool({
               disabled={disabled}
               onToggleQueue={() => onToggleQueue(m.id)}
               onSelect={() => onSelectMovie(m)}
+              onOpen={onOpenMovie ? () => onOpenMovie(m) : undefined}
             />
           ))}
         </div>
@@ -415,6 +423,7 @@ export function MoviePlayerPool({
               disabled={disabled || draftedSet.has(movie.id)}
               onToggleQueue={() => onToggleQueue(movie.id)}
               onSelect={() => onSelectMovie(movie)}
+              onOpen={onOpenMovie ? () => onOpenMovie(movie) : undefined}
             />
           ))
         )}

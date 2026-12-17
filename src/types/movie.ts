@@ -47,3 +47,11 @@ export interface OmdbResult {
   Awards: string;
   Runtime: string;
 }
+
+/** TMDB-only scouting info for the draft-room movie card (the movie row itself is already loaded). */
+export interface DraftMovieInfo {
+  trailerUrl: string | null;
+  cast: Array<{ name: string; character: string; photoUrl: string | null }>;
+  directors: string[];
+  studios: string[];
+}

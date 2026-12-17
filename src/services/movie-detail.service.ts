@@ -4,6 +4,7 @@ import { USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
 import {
   findTrailerUrl,
   getMovieCredits,
+  getMovieDetails,
   getMovieVideos,
   tmdbProfileUrl,
 } from "@/lib/tmdb/client";
@@ -36,6 +37,8 @@ export interface MovieDetail {
   anticipationRank: number | null;
   trailerUrl: string | null;
   credits: MovieCredits;
+  /** Production companies, lead first. */
+  studios: string[];
 }
 
 const NO_CREDITS: MovieCredits = { cast: [], directors: [] };
@@ -70,6 +73,18 @@ async function getTrailerUrl(movie: Movie): Promise<string | null> {
   }
 }
 
+async function getStudios(movie: Movie): Promise<string[]> {
+  if (!movie.tmdb_id || USE_MOCK_SUPPORTING_DATA || !process.env.TMDB_TOKEN) {
+    return movie.studio ? [movie.studio] : [];
+  }
+  try {
+    const d = await getMovieDetails(movie.tmdb_id);
+    return (d.production_companies ?? []).slice(0, 3).map((c) => c.name);
+  } catch {
+    return movie.studio ? [movie.studio] : [];
+  }
+}
+
 function isUpcoming(movie: Movie): boolean {
   if (!movie.release_date) return false;
   return movie.release_date >= new Date().toISOString().slice(0, 10);
@@ -84,6 +99,7 @@ export async function getAnticipationRank(movie: Movie): Promise<number | null> 
     .from("movies")
     .select("id", { count: "exact", head: true })
     .gte("release_date", today)
+    .or("original_language.eq.en,original_language.is.null")
     .gt("popularity", movie.popularity ?? 0);
   if (error || count === null) return null;
   return count + 1;
@@ -93,10 +109,11 @@ export async function getAnticipationRank(movie: Movie): Promise<number | null> 
 export const getMovieDetail = cache(async (id: string): Promise<MovieDetail | null> => {
   const movie = await getMovieWithStats(id);
   if (!movie) return null;
-  const [anticipationRank, trailerUrl, credits] = await Promise.all([
+  const [anticipationRank, trailerUrl, credits, studios] = await Promise.all([
     getAnticipationRank(movie),
     getTrailerUrl(movie),
     getCredits(movie.tmdb_id),
+    getStudios(movie),
   ]);
-  return { movie, anticipationRank, trailerUrl, credits };
+  return { movie, anticipationRank, trailerUrl, credits, studios };
 });

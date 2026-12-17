@@ -66,6 +66,7 @@ export async function syncSeasonCatalog(seasonYear: number): Promise<CatalogSync
         overview: m.overview || null,
         genres: m.genre_ids.map((g) => genres.get(g)).filter(Boolean),
         popularity: Math.round((m.popularity ?? 0) * 100) / 100,
+        original_language: m.original_language ?? null,
       });
     }
     if (page >= data.total_pages) break;
@@ -85,11 +86,11 @@ export async function syncSeasonCatalog(seasonYear: number): Promise<CatalogSync
     else upserted += count ?? chunk.length;
   }
 
-  // Fill imdb_id / runtime for movies that don't have them yet (needed for OMDB)
+  // Fill imdb_id / runtime (needed for OMDB) and studio for movies that don't have them yet
   const { data: missing } = await admin
     .from("movies")
     .select("id, tmdb_id")
-    .is("imdb_id", null)
+    .or("imdb_id.is.null,studio.is.null")
     .not("tmdb_id", "is", null)
     .gte("release_date", from)
     .lte("release_date", to)
@@ -100,7 +101,11 @@ export async function syncSeasonCatalog(seasonYear: number): Promise<CatalogSync
     const d = await getMovieDetails(m.tmdb_id as number);
     const { error } = await admin
       .from("movies")
-      .update({ imdb_id: d.imdb_id || null, runtime_minutes: d.runtime ?? null })
+      .update({
+        imdb_id: d.imdb_id || null,
+        runtime_minutes: d.runtime ?? null,
+        studio: d.production_companies?.[0]?.name ?? "", // "" = looked up, none listed
+      })
       .eq("id", m.id);
     if (error) throw new Error(error.message);
     return true;
