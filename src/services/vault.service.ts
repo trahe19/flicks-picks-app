@@ -58,11 +58,22 @@ async function rosteredInGuild(admin: Admin, guildId: string, seasonYear: number
   );
 }
 
+/** Bids settle in the daily job (10:00 UTC ≈ 5–6 AM Eastern) on Wednesdays. */
+export const BID_RUN_HOUR_UTC = 10;
+
+/** "YYYY-MM-DD" of the next bid settlement (today, if it's Wednesday before the run). */
 export function nextBidRun(now: Date = new Date()): string {
   const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  const add = (BID_DAY_UTC - d.getUTCDay() + 7) % 7 || 7;
+  let add = (BID_DAY_UTC - d.getUTCDay() + 7) % 7;
+  if (add === 0 && now.getUTCHours() >= BID_RUN_HOUR_UTC) add = 7;
   d.setUTCDate(d.getUTCDate() + add);
   return d.toISOString().slice(0, 10);
+}
+
+/** First release date you can still win: anything opening on or before settlement day can't score for you. */
+export function firstWinnableRelease(now: Date = new Date()): string {
+  const run = nextBidRun(now);
+  return new Date(new Date(`${run}T00:00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10);
 }
 
 async function spentBy(admin: Admin, guildId: string, season: number, criticId: string): Promise<number> {
@@ -81,8 +92,9 @@ export async function getVault(guildId: string, criticId: string, search?: strin
   const guild = await getGuildSettings(admin, guildId);
   const season = guild.season_year;
   const { from, to } = seasonWindow(season);
-  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-  const start = tomorrow > from ? tomorrow : from;
+  // Only movies that open after the next settlement can be won and still start.
+  const winnable = firstWinnableRelease();
+  const start = winnable > from ? winnable : from;
 
   let query = admin
     .from("movies")
@@ -128,7 +140,7 @@ export async function getVault(guildId: string, criticId: string, search?: strin
   const byId = new Map([...list, ...extra].map((m) => [m.id, m]));
 
   type WonRaw = { critic_id: string; amount: number; processed_at: string | null; profiles: { display_name: string } | null; add_movie: { title: string } | null };
-  // Months still to play (from tomorrow on) where this critic has no movie.
+  // Months still to play (from the first winnable release on) where this critic has no movie.
   const startMonth = Number(start.slice(5, 7));
   const covered = new Set(roster.movies.map((rm) => releaseMonth(rm.movies!.release_date)).filter((x): x is number => x !== null));
   const emptyMonths = seasonMonths()
@@ -194,7 +206,9 @@ export async function placeBid(
   const { data: movie } = await admin.from("movies").select("id, release_date").eq("id", addId).single();
   const { from, to } = seasonWindow(season);
   if (!movie?.release_date || movie.release_date < from || movie.release_date > to) throw new Error("That movie isn't part of this season.");
-  if (isReleased(movie.release_date)) throw new Error("That movie is already in theaters, so it can't score for a new owner.");
+  if (movie.release_date < firstWinnableRelease()) {
+    throw new Error("That movie opens before bids settle, so it couldn't score for you. Pick one opening later.");
+  }
 
   const [rostered, roster, spent] = await Promise.all([
     rosteredInGuild(admin, guildId, season),

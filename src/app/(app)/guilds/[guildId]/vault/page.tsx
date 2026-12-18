@@ -38,7 +38,7 @@ export default async function GuildVaultPage({ params, searchParams }: Props) {
     <div className="space-y-6">
       <PageHeader
         title="Vault"
-        description="Movies nobody owns that haven't opened yet. Bid Vault Bucks blind. Bids settle every Wednesday, and you only pay if you win."
+        description="Movies nobody owns that open after Wednesday's settlement. Bid Vault Bucks blind; you only pay if you win."
       />
       <VaultBoard guildId={guildId} view={view} myMovies={myMovies} draftDone={drafts?.[0]?.status === "completed"} initialQuery={q} />
     </div>

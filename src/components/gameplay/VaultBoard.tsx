@@ -188,7 +188,8 @@ export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = 
             <DialogTitle>Bid on {target?.movie.title}</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            Blind bid, settled {runDate}. Highest bid wins; ties go to the critic lower in the standings. You only pay if you win.
+            Blind bid, settled {runDate} early morning. Highest bid wins; ties go to the critic lower in the standings. You only pay
+            if you win, and you can change or cancel your bid until then. Movies you win join your team in time to start.
           </p>
           <div className="space-y-1.5">
             <Label htmlFor="bid-amount">Your bid (you have ${left})</Label>
