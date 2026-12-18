@@ -3,6 +3,8 @@ import { Film, Trophy, Users, TrendingUp, Star, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FilmStrip } from "@/components/hero/FilmStrip";
 import { JoinCodeForm } from "@/components/hero/JoinCodeForm";
+import { FeatureVideo } from "@/components/hero/FeatureVideo";
+import { Logo } from "@/components/brand/Logo";
 import { currentSeasonYear } from "@/utils/season";
 
 export const revalidate = 3600; // refresh the poster strip hourly
@@ -102,6 +104,8 @@ export default function LandingPage() {
         {/* Layer 4: content */}
         <div className="relative mx-auto max-w-7xl px-4 pt-16 pb-8 sm:px-6 sm:pt-24 sm:pb-12 text-center">
 
+          <Logo width={220} priority className="mx-auto mb-6 drop-shadow-[0_0_30px_oklch(0.82_0.18_200/35%)]" />
+
           {/* Season badge */}
           <div
             className="inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-medium mb-8"
@@ -158,6 +162,9 @@ export default function LandingPage() {
           <FilmStrip />
         </div>
       </section>
+
+      {/* ── Feature video ───────────────────────────────────────────────────── */}
+      <FeatureVideo />
 
       {/* ── Features ────────────────────────────────────────────────────────── */}
       <section id="how-it-works" className="bg-background py-20 px-4 sm:px-6">

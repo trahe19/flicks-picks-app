@@ -63,7 +63,7 @@ export async function getCredits(tmdbId: number | null, castLimit = 12): Promise
   }
 }
 
-async function getTrailerUrl(movie: Movie): Promise<string | null> {
+export async function getTrailerUrl(movie: Movie): Promise<string | null> {
   if (movie.trailer_url) return movie.trailer_url;
   if (!movie.tmdb_id || USE_MOCK_SUPPORTING_DATA || !process.env.TMDB_TOKEN) return null;
   try {
