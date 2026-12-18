@@ -23,7 +23,7 @@ export async function BoxScore({ matchup }: { matchup: MatchupWithScores }) {
     };
   });
 
-  const ids = sides.flatMap((s) => s.rows.map((r) => r.movie_id));
+  const ids = sides.flatMap((s) => s.rows.filter((r) => r.kind !== "talent").map((r) => r.movie_id));
   const supabase = await createClient();
   const [{ data: movies }, { data: stats }, { data: frozen }] = await Promise.all([
     ids.length ? supabase.from("movies").select("id, poster_url, release_date").in("id", ids) : Promise.resolve({ data: [] }),
@@ -52,6 +52,29 @@ export async function BoxScore({ matchup }: { matchup: MatchupWithScores }) {
             ) : (
               <ul className="space-y-2">
                 {side.rows.map((r) => {
+                  if (r.kind === "talent") {
+                    return (
+                      <li key={r.movie_id} className="rounded-lg bg-muted/20 p-2">
+                        <div className="flex items-center gap-3">
+                          <MiniPoster src={r.profile_url ?? null} title={r.person_name ?? r.title} className="rounded-full" />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium">{r.person_name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {r.talent_role === "director" ? "Director" : r.billing === 0 ? "Lead" : "Co-lead"} · {r.movie_title} ·{" "}
+                              {Math.round((r.share ?? 0) * 100)}% of its points
+                            </p>
+                            {(r.bonuses?.length || r.profit_pending) && (
+                              <p className="text-xs text-primary">
+                                {r.bonuses?.join(" · ")}
+                                {r.profit_pending && <span className="text-muted-foreground">{r.bonuses?.length ? " · " : ""}profit pending</span>}
+                              </p>
+                            )}
+                          </div>
+                          <p className="text-right text-sm font-semibold tabular-nums">{r.total_points.toFixed(1)}</p>
+                        </div>
+                      </li>
+                    );
+                  }
                   const m = movie(r.movie_id);
                   const s = stat(r.movie_id);
                   const critic =

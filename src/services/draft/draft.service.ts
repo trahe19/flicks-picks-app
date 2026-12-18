@@ -5,6 +5,8 @@ import { refreshMovieStats, ensureSnapshots } from "@/services/catalog.service";
 import { scoreMonth } from "@/services/scoring.service";
 import { draftPoolStart, seasonWindow } from "@/utils/season";
 import { logActivity } from "@/services/activity.service";
+import { getTalentPool, isTalentInPool, toDraftable } from "@/services/draft/talent-pool.service";
+import { DEFAULT_TALENT, parseTalentKey, talentKey, type TalentRole } from "@/utils/talent";
 import { getBotIds } from "@/services/bot.service";
 import { POOL_MIN_POPULARITY, POOL_LANGUAGE_FILTER } from "@/services/movie.service";
 import { currentPeriodStart } from "@/utils/season";
@@ -150,21 +152,37 @@ export async function recordPick(
   const onTheClock = strategy.getCriticForPick(pickIndex, draft.draft_order, draft.rounds);
   if (onTheClock !== criticId) throw new Error("It's not your turn");
 
-  // The movie must be in this draft's pool (this season, not yet opened when the pool starts).
-  const { data: movie } = await createAdminClient().from("movies").select("release_date").eq("id", movieId).maybeSingle();
-  const poolFrom = draftPoolStart(draft.season_year);
-  if (!movie?.release_date || movie.release_date < poolFrom || movie.release_date > seasonWindow(draft.season_year).to) {
-    throw new Error("That movie isn't in this draft's pool.");
+  // What's being picked: a movie, or a talent ("actor:<id>" / "director:<id>").
+  const talent = parseTalentKey(movieId);
+  const admin = createAdminClient();
+  const needs = await remainingNeeds(draft, criticId);
+  if (talent) {
+    if (needs[talent.role] <= 0) {
+      throw new Error(talent.role === "actor" ? "You've drafted all your actors." : "You've drafted all your directors.");
+    }
+    if (!(await isTalentInPool(draft.season_year, talent.role, talent.personId))) {
+      throw new Error("That person doesn't have a qualifying movie in this draft's pool.");
+    }
+  } else {
+    if (needs.movie <= 0) throw new Error("Your movie spots are full. Pick an actor or director.");
+    // The movie must be in this draft's pool (this season, not yet opened when the pool starts).
+    const { data: movie } = await admin.from("movies").select("release_date").eq("id", movieId).maybeSingle();
+    const poolFrom = draftPoolStart(draft.season_year);
+    if (!movie?.release_date || movie.release_date < poolFrom || movie.release_date > seasonWindow(draft.season_year).to) {
+      throw new Error("That movie isn't in this draft's pool.");
+    }
   }
 
-  // UNIQUE (draft_id, pick_number) and (draft_id, movie_id) guard against
-  // double-submits and two critics grabbing the same movie at once.
+  // UNIQUE (draft_id, pick_number), (draft_id, movie_id) and (draft_id, person_id) guard
+  // against double-submits and two critics grabbing the same pick at once.
   const { data, error } = await supabase
     .from("draft_picks")
     .insert({
       draft_id: draftId,
       critic_id: criticId,
-      movie_id: movieId,
+      movie_id: talent ? null : movieId,
+      person_id: talent?.personId ?? null,
+      talent_role: talent?.role ?? null,
       pick_number: pickIndex + 1,
       round: strategy.getRound(pickIndex, criticCount),
     })
@@ -176,7 +194,8 @@ export async function recordPick(
     throw new Error(error.message);
   }
 
-  await addPickToRoster(draft.guild_id, criticId, draft.season_year, movieId);
+  if (talent) await addTalentToRoster(draft.guild_id, criticId, draft.season_year, talent.personId, talent.role);
+  else await addPickToRoster(draft.guild_id, criticId, draft.season_year, movieId);
 
   // Draft complete → close it out and build the season's matchup schedule
   if (pickIndex + 1 >= totalPicks) {
@@ -220,25 +239,12 @@ export async function autoPickIfExpired(draftId: string, seasonYear: number): Pr
   const strategy = getDraftStrategy(draft.format);
   const criticId = strategy.getCriticForPick(pickIndex, draft.draft_order, draft.rounds);
 
-  // Best available = most popular upcoming season release not yet picked
-  const { data: picked } = await admin.from("draft_picks").select("movie_id").eq("draft_id", draftId);
-  const pickedIds = new Set((picked ?? []).map((p) => p.movie_id));
-  const from = draftPoolStart(seasonYear);
-  const { data: candidates } = await admin
-    .from("movies")
-    .select("id")
-    .gte("release_date", from)
-    .lte("release_date", seasonWindow(seasonYear).to)
-    // Same filters as the draft pool so auto-picks never take a hidden movie
-    .gte("popularity", POOL_MIN_POPULARITY)
-    .or(POOL_LANGUAGE_FILTER)
-    .order("popularity", { ascending: false })
-    .limit(pickedIds.size + 5);
-  const best = (candidates ?? []).find((m) => !pickedIds.has(m.id));
-  if (!best) return false;
+  // Best available for whatever this critic still needs.
+  const bestId = await chooseAutoPick(draft, criticId, seasonYear, 1);
+  if (!bestId) return false;
 
   try {
-    await recordPick(draftId, criticId, best.id, { asSystem: true });
+    await recordPick(draftId, criticId, bestId, { asSystem: true });
     return true;
   } catch {
     return false; // someone else's call (or a real pick) got there first
@@ -271,30 +277,90 @@ export async function runBotPicks(draftId: string, seasonYear: number): Promise<
     const bots = await getBotIds([criticId]);
     if (!bots.has(criticId)) break; // a human is up
 
-    const { data: picked } = await admin.from("draft_picks").select("movie_id").eq("draft_id", draftId);
-    const pickedIds = new Set((picked ?? []).map((p) => p.movie_id));
-    const from = draftPoolStart(seasonYear);
-    const { data: candidates } = await admin
-      .from("movies")
-      .select("id")
-      .gte("release_date", from)
-      .lte("release_date", seasonWindow(seasonYear).to)
-      .gte("popularity", POOL_MIN_POPULARITY)
-      .or(POOL_LANGUAGE_FILTER)
-      .order("popularity", { ascending: false })
-      .limit(pickedIds.size + 3);
-    const available = (candidates ?? []).filter((m) => !pickedIds.has(m.id)).slice(0, 3);
-    if (available.length === 0) break;
-    const choice = available[Math.floor(Math.random() * available.length)];
+    const choiceId = await chooseAutoPick(draft, criticId, seasonYear, 3);
+    if (!choiceId) break;
 
     try {
-      await recordPick(draftId, criticId, choice.id, { asSystem: true });
+      await recordPick(draftId, criticId, choiceId, { asSystem: true });
       made++;
     } catch {
       break; // someone else's call got there first; they'll continue the chain
     }
   }
   return made;
+}
+
+/** How many more movies / actors / directors this critic still drafts. */
+export async function remainingNeeds(draft: Draft, criticId: string): Promise<{ movie: number; actor: number; director: number }> {
+  const admin = createAdminClient();
+  const [{ data: guild }, { data: mine }] = await Promise.all([
+    admin.from("guilds").select("talent_enabled, actor_picks, director_picks").eq("id", draft.guild_id).single(),
+    admin.from("draft_picks").select("movie_id, talent_role").eq("draft_id", draft.id).eq("critic_id", criticId),
+  ]);
+  const actorPicks = guild?.talent_enabled === false ? 0 : guild?.actor_picks ?? DEFAULT_TALENT.actorPicks;
+  const directorPicks = guild?.talent_enabled === false ? 0 : guild?.director_picks ?? DEFAULT_TALENT.directorPicks;
+  const movieRounds = Math.max(0, draft.rounds - actorPicks - directorPicks);
+  const picks = mine ?? [];
+  return {
+    movie: movieRounds - picks.filter((p) => p.movie_id).length,
+    actor: actorPicks - picks.filter((p) => p.talent_role === "actor").length,
+    director: directorPicks - picks.filter((p) => p.talent_role === "director").length,
+  };
+}
+
+async function upsertRoster(guildId: string, criticId: string, seasonYear: number): Promise<string> {
+  const { data: roster, error } = await createAdminClient()
+    .from("rosters")
+    .upsert({ guild_id: guildId, critic_id: criticId, season_year: seasonYear }, { onConflict: "guild_id,critic_id,season_year" })
+    .select("id")
+    .single();
+  if (error || !roster) throw new Error(error?.message ?? "Could not load roster");
+  return roster.id;
+}
+
+async function addTalentToRoster(guildId: string, criticId: string, seasonYear: number, personId: string, role: "actor" | "director") {
+  const rosterId = await upsertRoster(guildId, criticId, seasonYear);
+  const { error } = await createAdminClient()
+    .from("roster_people")
+    .upsert({ roster_id: rosterId, person_id: personId, role, acquired_via: "draft" }, { onConflict: "roster_id,person_id", ignoreDuplicates: true });
+  if (error) throw new Error(error.message);
+}
+
+/** Next pick for a critic whose clock ran out or who is a bot: fills movies first, then actors, then directors. */
+async function chooseAutoPick(draft: Draft, criticId: string, seasonYear: number, randomTop: number): Promise<string | null> {
+  const admin = createAdminClient();
+  const needs = await remainingNeeds(draft, criticId);
+  const { data: picked } = await admin.from("draft_picks").select("movie_id, person_id, talent_role").eq("draft_id", draft.id);
+  const taken = new Set(
+    (picked ?? []).map((p) => (p.person_id ? talentKey(p.talent_role as TalentRole, p.person_id) : (p.movie_id as string)))
+  );
+  const pick = <T extends { id: string }>(list: T[]) => {
+    const open = list.filter((x) => !taken.has(x.id)).slice(0, randomTop);
+    return open.length ? open[Math.floor(Math.random() * open.length)].id : null;
+  };
+  // Bots mix in talent once their early movie picks are in, so practice drafts look real.
+  const talentFirst = randomTop > 1 && needs.movie > 0 && (needs.actor > 0 || needs.director > 0) && Math.random() < 0.25;
+  if (needs.movie > 0 && !talentFirst) {
+    const { data: movies } = await admin
+      .from("movies")
+      .select("id")
+      .gte("release_date", draftPoolStart(seasonYear))
+      .lte("release_date", seasonWindow(seasonYear).to)
+      // Same filters as the draft pool so auto-picks never take a hidden movie
+      .gte("popularity", POOL_MIN_POPULARITY)
+      .or(POOL_LANGUAGE_FILTER)
+      .order("popularity", { ascending: false })
+      .limit(taken.size + 10);
+    const id = pick(movies ?? []);
+    if (id) return id;
+  }
+  if (needs.actor > 0 || needs.director > 0) {
+    const pool = await getTalentPool(seasonYear);
+    const role: TalentRole = needs.actor >= needs.director ? "actor" : "director";
+    const id = pick(pool.filter((t) => t.talent.role === role)) ?? pick(pool.filter((t) => needs[t.talent.role] > 0));
+    if (id) return id;
+  }
+  return null;
 }
 
 /** Puts a drafted movie on the critic's season roster (creating the roster if needed). */
@@ -344,7 +410,7 @@ async function completeDraft(draft: Draft): Promise<void> {
   after(async () => {
     try {
       const { data: picks } = await admin.from("draft_picks").select("movie_id").eq("draft_id", draft.id);
-      const movieIds = (picks ?? []).map((p) => p.movie_id);
+      const movieIds = (picks ?? []).map((p) => p.movie_id).filter((id): id is string => !!id);
       await refreshMovieStats(movieIds);
       await ensureSnapshots(currentPeriodStart(), movieIds);
       await scoreMonth(draft.season_year, new Date().getUTCMonth() + 1, { final: false });
@@ -384,8 +450,15 @@ export async function getPicksWithMovies(draftId: string): Promise<DraftPickWith
   const { data } = await supabase
     .from("draft_picks")
     // Alias the joins to the shape the UI expects (pick.movie / pick.critic)
-    .select("*, movie:movies(*), critic:profiles(id, display_name, avatar_url)")
+    .select("*, movie:movies(*), person:people(id, name, profile_url, popularity), critic:profiles(id, display_name, avatar_url)")
     .eq("draft_id", draftId)
     .order("pick_number");
-  return (data ?? []) as unknown as DraftPickWithMovie[];
+  type Raw = DraftPickWithMovie & { person: { id: string; name: string; profile_url: string | null; popularity: number } | null };
+  const rows = (data ?? []) as unknown as Raw[];
+  // Talent picks get a movie-shaped stand-in so the board, history and rosters render them like any pick.
+  return rows.map(({ person, ...p }) =>
+    p.person_id && person && p.talent_role
+      ? ({ ...p, movie: toDraftable(p.talent_role, person, []) } as unknown as DraftPickWithMovie)
+      : (p as DraftPickWithMovie)
+  );
 }

@@ -24,9 +24,10 @@ interface CreateDraftDialogProps {
   guildId: string;
   seasonYear: number;
   benchSize?: number;
+  talentPicks?: number;
 }
 
-export function CreateDraftDialog({ guildId, seasonYear, benchSize = DEFAULT_BENCH_SIZE }: CreateDraftDialogProps) {
+export function CreateDraftDialog({ guildId, seasonYear, benchSize = DEFAULT_BENCH_SIZE, talentPicks = 0 }: CreateDraftDialogProps) {
   const rounds = rosterSizeFor(seasonYear, new Date(), benchSize);
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -70,9 +71,9 @@ export function CreateDraftDialog({ guildId, seasonYear, benchSize = DEFAULT_BEN
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 pt-2">
           <div className="rounded-lg border bg-muted/40 p-3 text-sm">
-            <p className="font-medium">{rounds} rounds</p>
+            <p className="font-medium">{rounds + talentPicks} rounds</p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              One per regular-season month left ({rounds - benchSize}) plus {benchSize} bench spots. Draft any mix of months you like.
+              {rounds} movies (one per month left plus {benchSize} bench){talentPicks > 0 ? ` and ${talentPicks} actors/directors` : ""}. Draft any mix of months you like.
             </p>
           </div>
 

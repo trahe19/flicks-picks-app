@@ -14,6 +14,8 @@ import {
 import { createDraft, getDraftByGuild, runBotPicks } from "@/services/draft/draft.service";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logActivity } from "@/services/activity.service";
+import { talentRounds } from "@/utils/talent";
+import { getTalentPool } from "@/services/draft/talent-pool.service";
 import { draftRoundsFor } from "@/services/lineup.service";
 import { DEFAULT_BENCH_SIZE } from "@/utils/lineup";
 import { getDraftPool } from "@/services/movie.service";
@@ -112,8 +114,9 @@ export async function createDraftAction(
     ? [...criticIds].sort(() => Math.random() - 0.5)
     : criticIds;
 
-  const rounds = draftRoundsFor(seasonYear, guild.bench_size ?? DEFAULT_BENCH_SIZE);
-  if (rounds === 0) return { error: `The ${seasonYear} regular season is over. Start a new guild for the next season.` };
+  const movieRounds = draftRoundsFor(seasonYear, guild.bench_size ?? DEFAULT_BENCH_SIZE);
+  if (movieRounds === 0) return { error: `The ${seasonYear} regular season is over. Start a new guild for the next season.` };
+  const rounds = movieRounds + talentRounds(guild);
   const draft = await createDraft({
     guild_id: guildId,
     season_year: seasonYear,
@@ -179,15 +182,28 @@ async function startDraftNow(guildId: string, draftId: string): Promise<{ error?
   ];
   if (syncedOrder.length < 2) return { error: "You need at least 2 critics in the guild to draft." };
   // Roster size depends on how many months are left when the draft starts.
-  const rounds = draftRoundsFor(guildRow.season_year, guildRow.bench_size ?? DEFAULT_BENCH_SIZE);
-  if (rounds === 0) return { error: "This season's regular season is over." };
+  const movieRounds = draftRoundsFor(guildRow.season_year, guildRow.bench_size ?? DEFAULT_BENCH_SIZE);
+  if (movieRounds === 0) return { error: "This season's regular season is over." };
+  const rounds = movieRounds + talentRounds(guildRow);
 
   const pool = await getDraftPool(draftId, guildRow.season_year);
-  const picksNeeded = rounds * syncedOrder.length;
+  const picksNeeded = movieRounds * syncedOrder.length;
   if (pool.length < picksNeeded) {
     return {
       error: `Only ${pool.length} draftable movies are loaded but this draft needs ${picksNeeded}. The movie list refreshes nightly, or ask an admin to load it now.`,
     };
+  }
+  if (talentRounds(guildRow) > 0) {
+    const talent = await getTalentPool(guildRow.season_year);
+    const actors = talent.filter((t) => t.talent.role === "actor").length;
+    const directors = talent.filter((t) => t.talent.role === "director").length;
+    const needA = (guildRow.actor_picks ?? 3) * syncedOrder.length;
+    const needD = (guildRow.director_picks ?? 3) * syncedOrder.length;
+    if (actors < needA || directors < needD) {
+      return {
+        error: `Only ${actors} actors and ${directors} directors are loaded, but this draft needs ${needA} and ${needD}. Ask an admin to load the movie catalog, or lower the talent picks in Settings.`,
+      };
+    }
   }
 
   const { data: started, error } = await admin
@@ -198,7 +214,7 @@ async function startDraftNow(guildId: string, draftId: string): Promise<{ error?
     .select("id, season_year")
     .maybeSingle();
   if (error || !started) return { error: "Couldn't start the draft. It may already be running." };
-  await admin.from("guilds").update({ max_roster_size: rounds }).eq("id", guildId);
+  await admin.from("guilds").update({ max_roster_size: movieRounds }).eq("id", guildId); // movie spots (talent is separate)
   await logActivity(guildId, null, "draft_started", "The draft is live!");
   await runBotPicks(draftId, started.season_year); // if a bot has the first pick(s)
 

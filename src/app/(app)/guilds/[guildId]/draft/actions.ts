@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { recordPick, autoPickIfExpired, runBotPicks } from "@/services/draft/draft.service";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isTalentId } from "@/utils/talent";
 
 async function draftSeason(draftId: string): Promise<number> {
   const { data } = await createAdminClient().from("drafts").select("season_year").eq("id", draftId).single();
@@ -59,6 +60,7 @@ export async function autoPickAction(draftId: string, guildId: string): Promise<
  * The card already has the movie row; this adds what lives only on TMDB.
  */
 export async function getDraftMovieInfo(movieId: string): Promise<DraftMovieInfo | null> {
+  if (isTalentId(movieId)) return null; // actors/directors: the card shows their movies from the pool row
   const detail = await getMovieDetail(movieId);
   if (!detail) return null;
   return {

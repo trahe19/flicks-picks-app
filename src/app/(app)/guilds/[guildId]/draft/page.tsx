@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { getTalentPool } from "@/services/draft/talent-pool.service";
+import { talentRounds } from "@/utils/talent";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DraftBoardClient } from "./DraftBoardClient";
 import { DraftPendingScreen } from "@/components/draft/DraftPendingScreen";
@@ -68,10 +70,15 @@ export default async function DraftPage({ params }: Props) {
     );
   }
 
-  const [picks, availableMovies] = await Promise.all([
+  const talentOn = guild.talent_enabled !== false && talentRounds(guild) > 0;
+  const [picks, moviePool, talentPool] = await Promise.all([
     getPicksWithMovies(draft.id),
     getDraftPool(draft.id, seasonYear),
+    talentOn && draft.status === "active" ? getTalentPool(seasonYear) : Promise.resolve([]),
   ]);
+  // Drafted talent stays out of the pool (getDraftPool already drops drafted movies).
+  const draftedKeys = new Set(picks.map((p) => p.movie?.id));
+  const availableMovies = [...moviePool, ...talentPool.filter((t) => !draftedKeys.has(t.id))];
 
   const currentPickIndex = picks.length;
 

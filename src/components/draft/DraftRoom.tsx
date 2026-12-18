@@ -66,11 +66,11 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
   const [showBoardAfterFinish, setShowBoardAfterFinish] = useState(false);
 
   // ── Derived data ─────────────────────────────────────────────────────────
-  const draftedIds = picks.map((p) => p.movie_id);
+  const draftedIds = picks.map((p) => p.movie?.id ?? p.movie_id ?? "");
 
   // Anticipation rank among what's still available (1 = most anticipated left).
   const { availableSorted, rankById } = useMemo(() => {
-    const drafted = new Set(picks.map((p) => p.movie_id));
+    const drafted = new Set(picks.map((p) => p.movie?.id ?? p.movie_id ?? ""));
     const sorted = availableMovies
       .filter((m) => !drafted.has(m.id))
       .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
@@ -82,7 +82,7 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
     if (!openMovieId) return null;
     return (
       availableMovies.find((m) => m.id === openMovieId) ??
-      (picks.find((p) => p.movie_id === openMovieId)?.movie as MovieWithStats | undefined) ??
+      (picks.find((p) => (p.movie?.id ?? p.movie_id) === openMovieId)?.movie as MovieWithStats | undefined) ??
       null
     );
   }, [openMovieId, availableMovies, picks]);

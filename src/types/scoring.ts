@@ -12,6 +12,14 @@ export interface MovieScoreBreakdown {
   total_points: number;
   bonuses?: string[];
   profit_pending?: boolean;
+  /** Talent rows (actor/director slots): movie_id is "<personId>:<movieId>". */
+  kind?: "movie" | "talent";
+  talent_role?: "actor" | "director";
+  share?: number;
+  person_name?: string;
+  movie_title?: string;
+  profile_url?: string | null;
+  billing?: number;
 }
 
 export interface CriticScoreResult {

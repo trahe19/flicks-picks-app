@@ -27,6 +27,7 @@ import {
   extractImdbRating,
 } from "@/lib/omdb/client";
 import { mapLimit } from "@/utils/async";
+import { saveCredits, syncSeasonCredits } from "@/services/talent-catalog.service";
 import { seasonWindow, currentPeriodStart } from "@/utils/season";
 import type { MovieStatsRow } from "@/types/database";
 
@@ -128,6 +129,7 @@ export async function syncSeasonCatalog(seasonYear: number): Promise<CatalogSync
         release_checked_at: new Date().toISOString(),
       })
       .eq("id", m.id);
+    await saveCredits(admin, m.id, d); // cast billing can change before release
     return true;
   });
   dateErrors.forEach((e) => errors.push(`release date ${e.item.tmdb_id}: ${e.error}`));
@@ -157,6 +159,10 @@ export async function syncSeasonCatalog(seasonYear: number): Promise<CatalogSync
     return true;
   });
   detailErrors.forEach((e) => errors.push(`details ${e.item.tmdb_id}: ${e.error}`));
+
+  // Top-billed cast + directors for any season movie still missing them (talent draft).
+  const credits = await syncSeasonCredits(seasonYear);
+  errors.push(...credits.errors.slice(0, 10));
 
   return { discovered: rows.length, upserted, detailsFilled: results.length, errors };
 }

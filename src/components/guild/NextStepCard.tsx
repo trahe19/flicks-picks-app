@@ -16,10 +16,11 @@ interface NextStepCardProps {
   draft: Draft | null;
   seasonYear: number;
   benchSize?: number;
+  talentPicks?: number;
 }
 
 /** Season checklist: tells every critic exactly what happens next. */
-export function NextStepCard({ guildId, isOwner, criticCount, inviteCode, draft, seasonYear, benchSize }: NextStepCardProps) {
+export function NextStepCard({ guildId, isOwner, criticCount, inviteCode, draft, seasonYear, benchSize, talentPicks }: NextStepCardProps) {
   const steps = [
     { label: "Invite at least one friend", done: criticCount >= 2 },
     { label: "Schedule the draft", done: !!draft },
@@ -59,7 +60,7 @@ export function NextStepCard({ guildId, isOwner, criticCount, inviteCode, draft,
     body = isOwner
       ? "Pick a date and time. Rounds = one per month left plus your bench spots (change those in Settings). Friends can keep joining until it starts."
       : "The guild owner will schedule the draft soon.";
-    if (isOwner) action = <CreateDraftDialog guildId={guildId} seasonYear={seasonYear} benchSize={benchSize} />;
+    if (isOwner) action = <CreateDraftDialog guildId={guildId} seasonYear={seasonYear} benchSize={benchSize} talentPicks={talentPicks} />;
   } else {
     headline = "Draft scheduled";
     body = draft.scheduled_at ? (

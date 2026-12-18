@@ -52,7 +52,7 @@ function CriticSide({
 
 function TopMovies({ breakdown }: { breakdown: unknown }) {
   const rows = (Array.isArray(breakdown) ? (breakdown as MovieScoreBreakdown[]) : [])
-    .slice(0, 3);
+    .slice(0, 5);
   if (rows.length === 0) {
     return <p className="text-center text-[11px] text-muted-foreground">No starters this month</p>;
   }

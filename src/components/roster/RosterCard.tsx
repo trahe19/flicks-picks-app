@@ -7,12 +7,13 @@ import { cn } from "@/lib/utils";
 
 interface RosterCardProps {
   movies: MovieWithStats[];
+  talent?: Array<{ person_id: string; name: string; role: "actor" | "director"; profile_url: string | null; movies: string[] }>;
   criticName: string;
   isMine?: boolean;
   seasonPoints?: number;
 }
 
-export function RosterCard({ movies, criticName, isMine = false, seasonPoints }: RosterCardProps) {
+export function RosterCard({ movies, talent = [], criticName, isMine = false, seasonPoints }: RosterCardProps) {
   const today = new Date().toISOString().slice(0, 10);
   const released = movies.filter((m) => m.release_date && m.release_date <= today).length;
   return (
@@ -36,6 +37,25 @@ export function RosterCard({ movies, criticName, isMine = false, seasonPoints }:
         ))}
         {movies.length === 0 && (
           <p className="text-sm text-muted-foreground text-center py-4">No movies drafted yet</p>
+        )}
+        {talent.length > 0 && (
+          <div className="space-y-1.5 border-t pt-2">
+            {talent.map((t) => (
+              <div key={t.person_id} className="flex items-center gap-3 rounded-lg p-1.5">
+                <div className="relative size-9 shrink-0 overflow-hidden rounded-full bg-muted">
+                  {t.profile_url ? (
+                    <Image src={t.profile_url} alt={t.name} fill sizes="36px" className="object-cover" />
+                  ) : null}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">
+                    {t.name} <span className="text-xs font-normal text-muted-foreground">{t.role === "actor" ? "Actor" : "Director"}</span>
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">{t.movies.join(" · ") || "No qualifying movies"}</p>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
       </CardContent>
     </Card>

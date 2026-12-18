@@ -9,15 +9,18 @@ import { cn } from "@/lib/utils";
 import { MiniPoster, formatRelease } from "@/components/gameplay/MiniPoster";
 import { setStarterAction, dropMovieAction } from "@/app/(app)/guilds/[guildId]/gameplay-actions";
 import type { LineupView, LineupEntry } from "@/services/lineup.service";
+import type { TalentSlotView } from "@/services/talent.service";
+import { TalentSlots } from "@/components/gameplay/TalentSlots";
 
 interface Props {
   guildId: string;
   view: LineupView;
+  talent?: TalentSlotView[];
   currentMonth: number;
   pastMonths: number[];
 }
 
-export function LineupBoard({ guildId, view, currentMonth, pastMonths }: Props) {
+export function LineupBoard({ guildId, view, talent = [], currentMonth, pastMonths }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -94,6 +97,7 @@ export function LineupBoard({ guildId, view, currentMonth, pastMonths }: Props) 
                 ))}
               </ul>
             )}
+            <TalentSlots guildId={guildId} views={talent.filter((t) => t.month === m.month)} />
           </section>
         ))}
       </div>

@@ -10,6 +10,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { Json, MovieStatsRow, MovieWindowStatsRow } from "@/types/database";
 import { effectiveStarters, DEFAULT_MAX_STARTERS } from "@/utils/lineup";
 import { moviePoints, parseRules } from "@/utils/scoring-rules";
+import { loadRosterTalent, creditsInMonth, talentStarters } from "@/services/talent.service";
+import { talentShare } from "@/utils/talent";
 import { USE_MOCK } from "@/lib/flags";
 import type {
   ScoringConfig,
@@ -88,15 +90,16 @@ export async function scoreMonth(
 
   const guildIds = [...new Set(matchups.map((m) => m.guild_id))];
   const [{ data: guilds }, { data: rosters }] = await Promise.all([
-    admin.from("guilds").select("id, max_starters_per_month, scoring_config").in("id", guildIds),
+    admin.from("guilds").select("id, max_starters_per_month, scoring_config, talent_enabled, actor_slots, director_slots").in("id", guildIds),
     admin
       .from("rosters")
-      .select("guild_id, critic_id, roster_movies(movie_id, is_starter, movies(id, title, release_date, popularity))")
+      .select("id, guild_id, critic_id, roster_movies(movie_id, is_starter, movies(id, title, release_date, popularity))")
       .in("guild_id", guildIds)
       .eq("season_year", seasonYear),
   ]);
 
   type RosterRaw = {
+    id: string;
     guild_id: string;
     critic_id: string;
     roster_movies: Array<{
@@ -109,7 +112,17 @@ export async function scoreMonth(
   const rosterKey = (g: string, c: string) => `${g}:${c}`;
   const rosterMap = new Map(rosterRows.map((r) => [rosterKey(r.guild_id, r.critic_id), r]));
 
-  const movieIds = [...new Set(rosterRows.flatMap((r) => r.roster_movies.map((rm) => rm.movie_id)))];
+  // Talent: who's on each roster, their scoring credits, and this month's explicit slot picks.
+  const rosterIds = rosterRows.map((r) => r.id);
+  const [talentMap, { data: talentStartRows }] = await Promise.all([
+    loadRosterTalent(admin, rosterIds),
+    rosterIds.length
+      ? admin.from("talent_starts").select("roster_id, role, person_id").in("roster_id", rosterIds).eq("month", month)
+      : Promise.resolve({ data: [] as Array<{ roster_id: string; role: string; person_id: string }> }),
+  ]);
+  const talentMovieIds = [...talentMap.values()].flat().flatMap((t) => creditsInMonth(t, month, seasonYear).map((c) => c.movie_id));
+
+  const movieIds = [...new Set([...rosterRows.flatMap((r) => r.roster_movies.map((rm) => rm.movie_id)), ...talentMovieIds])];
   const [current, windowStats] = await Promise.all([
     fetchCurrentStats(admin, movieIds),
     fetchWindowStats(admin, movieIds),
@@ -158,6 +171,39 @@ export async function scoreMonth(
               profit_pending: p.profitPending,
             };
           });
+        // Talent slots: a share of each qualifying movie's points (lead 50%, co-lead 30%, director 50%).
+        if (roster && guild?.talent_enabled !== false) {
+          const talent = talentMap.get(roster.id) ?? [];
+          for (const role of ["actor", "director"] as const) {
+            const slots = role === "actor" ? guild?.actor_slots ?? 1 : guild?.director_slots ?? 1;
+            if (slots <= 0) continue;
+            const explicit = (talentStartRows ?? []).filter((r) => r.roster_id === roster.id && r.role === role).map((r) => r.person_id);
+            for (const t of talentStarters(talent, explicit, month, role, slots, seasonYear)) {
+              for (const c of creditsInMonth(t, month, seasonYear)) {
+                const frozen = windowStats.get(c.movie_id);
+                const p = moviePoints(frozen ?? current.get(c.movie_id) ?? null, !!frozen, rules);
+                const share = talentShare(role, c.billing);
+                breakdown.push({
+                  movie_id: `${t.person_id}:${c.movie_id}`,
+                  title: `${t.name} · ${c.title}`,
+                  box_office_points: round2(p.boxOffice * share),
+                  awards_points: round2(p.bonus * share),
+                  ratings_points: round2(p.reviews * share),
+                  total_points: round2(p.total * share),
+                  bonuses: p.bonuses,
+                  profit_pending: p.profitPending,
+                  kind: "talent",
+                  talent_role: role,
+                  share,
+                  person_name: t.name,
+                  movie_title: c.title,
+                  profile_url: t.profile_url,
+                  billing: c.billing,
+                });
+              }
+            }
+          }
+        }
         results.push(summarize(criticId, breakdown));
       }
 

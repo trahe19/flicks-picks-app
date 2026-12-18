@@ -72,6 +72,30 @@ export interface Database {
         Update: Partial<MovieAwardsRow>;
         Relationships: [];
       };
+      people: {
+        Row: PersonRow;
+        Insert: Omit<PersonRow, "id" | "updated_at"> & { updated_at?: string };
+        Update: Partial<PersonRow>;
+        Relationships: [];
+      };
+      movie_credits: {
+        Row: MovieCreditRow;
+        Insert: MovieCreditRow;
+        Update: Partial<MovieCreditRow>;
+        Relationships: [];
+      };
+      roster_people: {
+        Row: RosterPersonRow;
+        Insert: Omit<RosterPersonRow, "added_at" | "acquired_via"> & { acquired_via?: string; added_at?: string };
+        Update: Partial<RosterPersonRow>;
+        Relationships: [];
+      };
+      talent_starts: {
+        Row: TalentStartRow;
+        Insert: TalentStartRow;
+        Update: Partial<TalentStartRow>;
+        Relationships: [];
+      };
       guild_activity: {
         Row: GuildActivityRow;
         Insert: Omit<GuildActivityRow, "id" | "created_at">;
@@ -178,6 +202,11 @@ export type GuildRow = {
   bench_size?: number;              // roster = months left in season + bench_size (default 3)
   vault_budget?: number;            // Vault Bucks per critic per season (default 100)
   owner_note?: string | null;       // the owner's message on guild Home
+  talent_enabled?: boolean;         // draft actors + directors
+  actor_slots?: number;             // actor slots that score each month (default 1)
+  director_slots?: number;          // director slots each month (default 1)
+  actor_picks?: number;             // actors each critic drafts (default 3)
+  director_picks?: number;          // directors each critic drafts (default 3)
   max_starters_per_month?: number;  // default 3
   invite_code: string;
   is_active: boolean;
@@ -215,7 +244,9 @@ export type DraftPickRow = {
   round: number;
   pick_number: number;        // overall pick number
   critic_id: string;
-  movie_id: string;
+  movie_id: string | null;    // a movie pick, or…
+  person_id?: string | null;  // …a talent pick (actor/director)
+  talent_role?: "actor" | "director" | null;
   picked_at: string;
 };
 
@@ -254,6 +285,37 @@ export type MovieAwardsRow = {
   best_picture_win: boolean;
   manual: boolean;
   updated_at: string;
+};
+
+export type PersonRow = {
+  id: string;
+  tmdb_id: number;
+  name: string;
+  profile_url: string | null;
+  popularity: number;
+  updated_at: string;
+};
+
+export type MovieCreditRow = {
+  movie_id: string;
+  person_id: string;
+  role: "actor" | "director";
+  billing: number;
+};
+
+export type RosterPersonRow = {
+  roster_id: string;
+  person_id: string;
+  role: "actor" | "director";
+  acquired_via: string;
+  added_at: string;
+};
+
+export type TalentStartRow = {
+  roster_id: string;
+  month: number;
+  role: "actor" | "director";
+  person_id: string;
 };
 
 export type GuildActivityRow = {
@@ -330,6 +392,7 @@ export type MovieRow = {
   runtime_minutes: number | null;
   popularity: number;            // TMDB popularity, used to order the draft pool
   release_checked_at?: string | null; // when release_date was confirmed as the US theatrical date
+  credits_checked_at?: string | null; // when top-billed cast + directors were loaded
   original_language?: string | null; // ISO 639-1 from TMDB; pool keeps "en" (null until next catalog sync)
   studio?: string | null;        // lead production company from TMDB (null until next catalog sync)
   created_at: string;

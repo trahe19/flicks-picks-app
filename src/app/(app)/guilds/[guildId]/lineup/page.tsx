@@ -9,6 +9,9 @@ import { getLineup } from "@/services/lineup.service";
 import { createClient } from "@/lib/supabase/server";
 import { seasonMonths, MONTH_NAMES } from "@/utils/season";
 import { TeamNameEditor } from "@/components/gameplay/TeamNameEditor";
+import { MiniPoster } from "@/components/gameplay/MiniPoster";
+import { getTalentLineup } from "@/services/talent.service";
+import { releaseMonth } from "@/utils/lineup";
 import { getSeasonStandings, getMatchupsForGuild } from "@/services/matchup.service";
 import type { MatchupWithScores } from "@/types";
 
@@ -52,8 +55,9 @@ export default async function LineupPage({ params }: Props) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [view, standings, matchups] = await Promise.all([
+  const [view, talentLineup, standings, matchups] = await Promise.all([
     getLineup(guildId, user.id),
+    getTalentLineup(guildId, user.id),
     getSeasonStandings(guildId, guild.season_year),
     getMatchupsForGuild(guildId, guild.season_year),
   ]);
@@ -95,7 +99,8 @@ export default async function LineupPage({ params }: Props) {
         </div>
       </div>
       <p className="text-sm text-muted-foreground">
-        Each month, up to 3 of your movies that release that month start and score. Pick who starts before they hit theaters.
+        Each month, your top movies from that month start (up to your starter limit), plus your actor and director slots. Make your
+        picks before they hit theaters.
       </p>
       {view.rosterCount === 0 ? (
         <EmptyState
@@ -109,7 +114,34 @@ export default async function LineupPage({ params }: Props) {
           }
         />
       ) : (
-        <LineupBoard guildId={guildId} view={view} currentMonth={currentMonth} pastMonths={pastMonths} />
+        <>
+          {talentLineup.roster.length > 0 && (
+            <div className="rounded-xl border p-4">
+              <p className="mb-2 text-sm font-semibold">My actors &amp; directors</p>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {talentLineup.roster.map((t) => {
+                  const upcoming = t.credits.filter((c) => releaseMonth(c.release_date, guild.season_year) !== null);
+                  return (
+                    <div key={t.person_id} className="flex items-center gap-3 rounded-lg bg-muted/30 p-2">
+                      <MiniPoster src={t.profile_url} title={t.name} className="h-12 w-9 rounded-full" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">
+                          {t.name} <span className="text-xs font-normal text-muted-foreground">{t.role === "actor" ? "Actor" : "Director"}</span>
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {upcoming.length
+                            ? upcoming.map((c) => `${c.title} (${MONTH_NAMES[Number(c.release_date!.slice(5, 7)) - 1].slice(0, 3)})`).join(" · ")
+                            : "No qualifying movies this season"}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <LineupBoard guildId={guildId} view={view} talent={talentLineup.months} currentMonth={currentMonth} pastMonths={pastMonths} />
+        </>
       )}
     </div>
   );

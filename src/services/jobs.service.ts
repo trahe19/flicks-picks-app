@@ -22,6 +22,7 @@ import {
 } from "@/services/catalog.service";
 import { scoreMonth } from "@/services/scoring.service";
 import { freezeReleasedLineups, captureWindowStats } from "@/services/lineup.service";
+import { freezeTalentStarts, getTalentMovieIds } from "@/services/talent.service";
 import { processAllBids, BID_DAY_UTC } from "@/services/vault.service";
 import { processDueTrades } from "@/services/trade.service";
 import { runPlayoffs } from "@/services/playoff.service";
@@ -91,7 +92,12 @@ export async function runDailyJob(opts: { forceCatalog?: boolean; forceBids?: bo
 
   // 2 + 3. Stats and snapshots for rostered movies
   try {
-    const rostered = [...new Set((await Promise.all(activeSeasons.map((s) => getRosteredMovieIds(s)))).flat())];
+    // Movies on rosters, plus movies whose top-billed actors/directors are on rosters (talent scores off them).
+    const rostered = [
+      ...new Set(
+        (await Promise.all(activeSeasons.flatMap((s) => [getRosteredMovieIds(s), getTalentMovieIds(s)]))).flat()
+      ),
+    ];
     const stats = await refreshMovieStats(rostered);
     result.statsRefreshed = stats.refreshed;
     result.errors.push(...stats.errors.slice(0, 10));
@@ -101,7 +107,10 @@ export async function runDailyJob(opts: { forceCatalog?: boolean; forceBids?: bo
     result.errors.push(`stats: ${msg(e)}`);
   }
   try {
-    for (const s of activeSeasons) result.lineupsFrozen += await freezeReleasedLineups(s);
+    for (const s of activeSeasons) {
+      result.lineupsFrozen += await freezeReleasedLineups(s);
+      result.lineupsFrozen += await freezeTalentStarts(s);
+    }
   } catch (e) {
     result.errors.push(`lineups: ${msg(e)}`);
   }

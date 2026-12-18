@@ -165,3 +165,79 @@ export function RosterRulesEditor({
     </div>
   );
 }
+
+/** Actors & directors: on/off, slots per month, picks per critic. Locked once the draft starts. */
+export function TalentRulesEditor({
+  guildId,
+  initial,
+  locked,
+}: {
+  guildId: string;
+  initial: { enabled: boolean; actor_slots: number; director_slots: number; actor_picks: number; director_picks: number };
+  locked: boolean;
+}) {
+  const [t, setT] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [pending, start] = useTransition();
+  const dirty = JSON.stringify(t) !== JSON.stringify(initial);
+  const num = (key: keyof typeof t, max: number, label: string) => (
+    <div className="flex items-center justify-between border-b py-2 text-sm">
+      <label htmlFor={key} className={cn("text-muted-foreground", !t.enabled && "opacity-50")}>{label}</label>
+      <select
+        id={key}
+        value={t[key] as number}
+        disabled={locked || !t.enabled}
+        onChange={(e) => setT({ ...t, [key]: Number(e.target.value) })}
+        className="h-8 rounded-md border bg-transparent px-2 text-sm disabled:opacity-60"
+      >
+        {Array.from({ length: max + 1 }, (_, i) => (
+          <option key={i} value={i} className="bg-background">
+            {i}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+  return (
+    <div className="space-y-1 text-sm">
+      <div className="flex items-center justify-between border-b py-2">
+        <div>
+          <p className="font-medium">Draft actors &amp; directors</p>
+          <p className="text-xs text-muted-foreground">They score a share of their movies: lead 50%, co-lead 30%, director 50%.</p>
+        </div>
+        <Toggle on={t.enabled} disabled={locked} onClick={() => setT({ ...t, enabled: !t.enabled })} label={`Talent ${t.enabled ? "on" : "off"}`} />
+      </div>
+      {num("actor_slots", 2, "Actor slots per month")}
+      {num("director_slots", 2, "Director slots per month")}
+      {num("actor_picks", 5, "Actors each critic drafts")}
+      {num("director_picks", 5, "Directors each critic drafts")}
+      <p className="pt-1 text-xs text-muted-foreground">
+        {t.enabled
+          ? `Adds ${t.actor_picks + t.director_picks} draft rounds. Only top-2 billed actors (and credited directors) score.`
+          : "Talent is off: movies only."}
+        {locked ? " Locked since the draft started." : ""}
+      </p>
+      {!locked && (
+        <div className="flex items-center justify-end gap-3 pt-2">
+          {error && <p className="text-xs text-destructive">{error}</p>}
+          {saved && !dirty && <p className="text-xs text-primary">Saved.</p>}
+          <Button
+            size="sm"
+            disabled={!dirty || pending}
+            onClick={() =>
+              start(async () => {
+                setError(null);
+                const r = await updateLeagueRulesAction(guildId, { talent: t });
+                if (r.error) setError(r.error);
+                else setSaved(true);
+              })
+            }
+          >
+            {pending ? "Saving…" : "Save talent"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

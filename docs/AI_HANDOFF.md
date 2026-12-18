@@ -14,6 +14,29 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 
 ---
 
+## 2026-12-18 — Tyler's Claude — Actors & directors (talent) (main, migration applied)
+Tyler's design: draft actors + directors who score a share of their movies.
+- **Rules** (`src/utils/talent.ts`): top-billed actor 50%, #2-billed 30%, director 50% of the movie's points (same scoring
+  switches/bonuses). Supporting/cameo (billing ≥ 2) = 0. Defaults: talent on, 1 actor + 1 director slot per month,
+  3 actors + 3 directors drafted (`guilds.talent_enabled/actor_slots/director_slots/actor_picks/director_picks`; Settings →
+  Actors & directors, locked after the draft).
+- **Data** (migration `20261218180000_talent`, applied): `people`, `movie_credits` (top-3 cast billing + directors),
+  `movies.credits_checked_at`. Loaded from TMDB `credits` (appended to `getMovieDetails`) via `saveCredits` /
+  `syncSeasonCredits` (200 per catalog sync, plus the weekly upcoming re-check).
+- **Draft:** talent picks are ids `actor:<uuid>` / `director:<uuid>` (`parseTalentKey`). `draft_picks.person_id` +
+  `talent_role` (movie_id is now nullable). The pool = `getTalentPool()` shaped like movies (`TalentDraftable`) so the existing
+  draft room components render them. Pool tabs: Movies · Actors · Directors. `recordPick` enforces per-critic needs
+  (`remainingNeeds`). Rounds = movie rounds + talent rounds; `guilds.max_roster_size` stays = movie spots. Auto/bot picks via
+  `chooseAutoPick`. The start check requires enough actors/directors loaded.
+- **Lineups** (`talent.service.ts`): `roster_people` + `talent_starts` (explicit). Effective = explicit then most anticipated.
+  A month locks when a candidate's movie opens. `freezeTalentStarts` runs daily. My Team: "My actors & directors" + slot selects
+  in each month card (`TalentSlots`).
+- **Scoring:** `scoreMonth` adds talent rows (kind "talent", movie_id "<person>:<movie>"). Talent movies are included in daily
+  stats refresh/window capture (`getTalentMovieIds`). Box score + League rosters show talent.
+- **Not yet:** talent in the Vault and trades (drafted talent stays all season), and talent in playoffs.
+
+---
+
 ## 2026-12-18 — Tyler's Claude — commissioner scoring switches + roster settings (main)
 - `guilds.scoring_config.rules` = `{ categories: {gross, profit, critics, audience}, bonuses: {key: bool} }` (missing = on).
   `parseRules()` + `moviePoints(stats, final, rules)`. The scorer reads each guild's rules. Settings → Scoring has switches

@@ -5,6 +5,9 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { getProfilesByIds } from "@/services/auth.service";
+import { loadRosterTalent } from "@/services/talent.service";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { releaseMonth } from "@/utils/lineup";
 import { RosterCard } from "@/components/roster/RosterCard";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { Film } from "lucide-react";
@@ -82,7 +85,10 @@ export default async function RosterPage({ params }: Props) {
 
   type LiveRoster = { id: string; critic_id: string; profiles: { display_name: string } | null };
   const rosters = (rawData ?? []) as unknown as LiveRoster[];
-  const moviesByRoster = await getRosterMovies(rosters.map((r) => r.id));
+  const [moviesByRoster, talentByRoster] = await Promise.all([
+    getRosterMovies(rosters.map((r) => r.id)),
+    loadRosterTalent(createAdminClient(), rosters.map((r) => r.id)),
+  ]);
 
   const seasonPoints = new Map<string, number>();
   for (const row of (scoreRows ?? []) as Array<{ critic_id: string; total_score: number }>) {
@@ -143,6 +149,13 @@ export default async function RosterPage({ params }: Props) {
               isMine={roster.critic_id === user?.id}
               seasonPoints={seasonPoints.get(roster.critic_id) ?? 0}
               movies={moviesByRoster.get(roster.id) ?? []}
+              talent={(talentByRoster.get(roster.id) ?? []).map((t) => ({
+                person_id: t.person_id,
+                name: t.name,
+                role: t.role,
+                profile_url: t.profile_url,
+                movies: t.credits.filter((c) => releaseMonth(c.release_date, seasonYear) !== null).map((c) => c.title),
+              }))}
             />
           ))}
         </div>

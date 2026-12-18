@@ -1,6 +1,8 @@
 /* Quick rules check: npx tsx scripts/rules.test.ts */
 import { moviePoints, profitPoints, parseRules, DEFAULT_RULES } from "../src/utils/scoring-rules";
 import { draftPoolStart } from "../src/utils/season";
+import { talentShare, parseTalentKey, talentRounds } from "../src/utils/talent";
+import { talentStarters, creditsInMonth } from "../src/services/talent.service";
 import { effectiveStarters, releaseMonth, isMovieLocked, monthFinalDate, monthsRemaining, rosterSizeFor, isWindowClosed } from "../src/utils/lineup";
 
 let fails = 0;
@@ -65,6 +67,24 @@ eq("full season from Dec 2026 → 2027", rosterSizeFor(2027, new Date("2026-12-1
 eq("Dec 2026 for 2026 → 4", rosterSizeFor(2026, new Date("2026-12-18T12:00Z")), 4);
 eq("season over → 0", rosterSizeFor(2026, new Date("2027-01-05T12:00Z")), 0);
 eq("Jan–Mar draft for this year → all 9 months", monthsRemaining(2027, new Date("2027-02-01T12:00Z")).length, 9);
+
+// Talent
+eq("lead 50%", talentShare("actor", 0), 0.5);
+eq("co-lead 30%", talentShare("actor", 1), 0.3);
+eq("supporting 0%", talentShare("actor", 2), 0);
+eq("director 50%", talentShare("director", 0), 0.5);
+eq("talent key parse", parseTalentKey("actor:12345678-1234-1234-1234-123456789012")?.role, "actor");
+eq("movie id isn't talent", parseTalentKey("12345678-1234-1234-1234-123456789012"), null);
+eq("talent rounds default 6, off 0", [talentRounds({}), talentRounds({ talent_enabled: false })], [6, 0]);
+const T = (id: string, role: "actor" | "director", credits: Array<[string, number, number]>) => ({
+  person_id: id, role, name: id, profile_url: null,
+  credits: credits.map(([date, pop, billing], i) => ({ movie_id: `${id}${i}`, title: `${id}${i}`, release_date: date, popularity: pop, billing })),
+});
+const team = [T("a1", "actor", [["2027-07-10", 50, 0]]), T("a2", "actor", [["2027-07-20", 80, 1], ["2027-11-01", 10, 0]]), T("a3", "actor", [["2027-09-01", 99, 0]])];
+eq("auto talent = most anticipated in month", talentStarters(team, [], 7, "actor", 1, 2027).map((t) => t.person_id), ["a2"]);
+eq("explicit talent wins", talentStarters(team, ["a1"], 7, "actor", 1, 2027).map((t) => t.person_id), ["a1"]);
+eq("talent with no release that month can't start", talentStarters(team, ["a3"], 7, "actor", 1, 2027).map((t) => t.person_id), ["a2"]);
+eq("talent scores in each month with a release", creditsInMonth(team[1], 11, 2027).length, 1);
 
 // Draft pool
 eq("pool starts tomorrow mid-season", draftPoolStart(2026, new Date("2026-12-18T12:00Z")), "2026-12-19");

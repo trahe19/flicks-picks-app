@@ -6,8 +6,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { scoreMonth } from "@/services/scoring.service";
 import { periodStartFor } from "@/utils/season";
 import { rosterSizeFor } from "@/utils/lineup";
+import { talentRounds } from "@/utils/talent";
 import type { ScoringRules } from "@/utils/scoring-rules";
 import { setStarter } from "@/services/lineup.service";
+import { setTalentLineup } from "@/services/talent.service";
 import { placeBid, cancelBid, dropMovie } from "@/services/vault.service";
 import { proposeTrade, respondToTrade, cancelTrade, vetoTrade } from "@/services/trade.service";
 
@@ -119,14 +121,19 @@ export async function leaveGuildAction(guildId: string) {
  */
 export async function updateLeagueRulesAction(
   guildId: string,
-  input: { rules?: ScoringRules; bench_size?: number; max_starters_per_month?: number }
+  input: {
+    rules?: ScoringRules;
+    bench_size?: number;
+    max_starters_per_month?: number;
+    talent?: { enabled: boolean; actor_slots: number; director_slots: number; actor_picks: number; director_picks: number };
+  }
 ) {
   return run(
     guildId,
     async (uid) => {
       const admin = createAdminClient();
       const [{ data: guild }, { data: started }] = await Promise.all([
-        admin.from("guilds").select("owner_id, scoring_config, season_year").eq("id", guildId).single(),
+        admin.from("guilds").select("owner_id, scoring_config, season_year, talent_enabled, actor_picks, director_picks").eq("id", guildId).single(),
         admin.from("drafts").select("id").eq("guild_id", guildId).in("status", ["active", "completed"]).limit(1),
       ]);
       if (!guild || guild.owner_id !== uid) throw new Error("Only the commissioner can change league settings.");
@@ -147,15 +154,34 @@ export async function updateLeagueRulesAction(
           patch.max_starters_per_month = Math.round(input.max_starters_per_month);
         }
       }
+      if (input.talent) {
+        if (started?.length) throw new Error("Talent settings lock once the draft starts.");
+        const t = input.talent;
+        const ok = (n: number, lo: number, hi: number) => Number.isInteger(n) && n >= lo && n <= hi;
+        if (!ok(t.actor_slots, 0, 2) || !ok(t.director_slots, 0, 2)) throw new Error("Talent slots must be 0–2 per month.");
+        if (!ok(t.actor_picks, 0, 5) || !ok(t.director_picks, 0, 5)) throw new Error("Talent picks must be 0–5.");
+        Object.assign(patch, {
+          talent_enabled: t.enabled,
+          actor_slots: t.actor_slots,
+          director_slots: t.director_slots,
+          actor_picks: t.actor_picks,
+          director_picks: t.director_picks,
+        });
+      }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { error } = await admin.from("guilds").update(patch as any).eq("id", guildId);
       if (error) throw new Error(error.message);
 
-      // A scheduled draft shows its round count, so keep it in step with the new bench size.
-      if (patch.bench_size !== undefined) {
+      // A scheduled draft shows its round count, so keep it in step with bench + talent changes.
+      if (patch.bench_size !== undefined || input.talent) {
+        const { data: fresh } = await admin
+          .from("guilds")
+          .select("bench_size, talent_enabled, actor_picks, director_picks")
+          .eq("id", guildId)
+          .single();
         await admin
           .from("drafts")
-          .update({ rounds: rosterSizeFor(guild.season_year, new Date(), patch.bench_size as number) })
+          .update({ rounds: rosterSizeFor(guild.season_year, new Date(), fresh?.bench_size ?? 3) + talentRounds(fresh ?? {}) })
           .eq("guild_id", guildId)
           .eq("status", "pending");
       }
@@ -176,4 +202,8 @@ export async function updateLeagueRulesAction(
     },
     ["", "/settings", "/matchups", "/draft"]
   );
+}
+
+export async function setTalentLineupAction(guildId: string, month: number, role: "actor" | "director", personIds: string[]) {
+  return run(guildId, (uid) => setTalentLineup(guildId, uid, month, role, personIds), ["/lineup"]);
 }

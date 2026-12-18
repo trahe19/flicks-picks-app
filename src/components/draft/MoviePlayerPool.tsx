@@ -9,6 +9,11 @@ import type { MovieWithStats } from "@/types/movie";
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 type SortKey = "popular" | "release" | "title";
+type PoolKind = "movie" | "actor" | "director";
+
+function kindOf(id: string): PoolKind {
+  return id.startsWith("actor:") ? "actor" : id.startsWith("director:") ? "director" : "movie";
+}
 
 interface MoviePlayerPoolProps {
   movies: MovieWithStats[];
@@ -50,6 +55,7 @@ function applyFilters(
     result = result.filter(
       (m) =>
         m.title.toLowerCase().includes(q) ||
+        (m.id.includes(":") && (m.overview ?? "").toLowerCase().includes(q)) ||
         m.genres?.some((g) => g.toLowerCase().includes(q)) ||
         String(m.release_year ?? "").includes(q)
     );
@@ -222,14 +228,19 @@ export function MoviePlayerPool({
   const [sortKey, setSortKey]     = useState<SortKey>("popular");
   const [showDrafted, setShowDrafted] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const [kind, setKind] = useState<PoolKind>("movie");
 
-  const allGenres = useMemo(() => getAllGenres(movies), [movies]);
+  // Movies, actors and directors share one list; talent ids look like "actor:<id>".
+  const hasTalent = useMemo(() => movies.some((m) => kindOf(m.id) !== "movie"), [movies]);
+  const ofKind = useMemo(() => movies.filter((m) => kindOf(m.id) === kind), [movies, kind]);
+  const allGenres = useMemo(() => (kind === "movie" ? getAllGenres(ofKind) : []), [ofKind, kind]);
   const draftedSet = useMemo(() => new Set(draftedIds), [draftedIds]);
 
   const filtered = useMemo(
-    () => applyFilters(movies, query, genre, sortKey, showDrafted, draftedIds),
-    [movies, query, genre, sortKey, showDrafted, draftedIds]
+    () => applyFilters(ofKind, query, genre, sortKey, showDrafted, draftedIds),
+    [ofKind, query, genre, sortKey, showDrafted, draftedIds]
   );
+  const draftedOfKind = ofKind.filter((m) => draftedSet.has(m.id)).length;
 
   // Queued movies that are still available (not yet drafted)
   const queuedAvailable = useMemo(
@@ -261,10 +272,10 @@ export function MoviePlayerPool({
             isMyTurn ? "text-[var(--neon-cyan)]" : "text-muted-foreground"
           )}
         >
-          {isMyTurn ? "Movie Pool — Your Turn!" : "Movie Pool"}
+          {isMyTurn ? "Draft Pool — Your Turn!" : "Draft Pool"}
         </p>
         <span className="text-xs text-muted-foreground ml-auto">
-          {movies.length - draftedIds.length} available · {draftedIds.length} drafted
+          {ofKind.length - draftedOfKind} available · {draftedOfKind} drafted
         </span>
         <button
           onClick={() => setShowFilters((v) => !v)}
@@ -292,13 +303,34 @@ export function MoviePlayerPool({
         </div>
       )}
 
+      {/* ── Movies / Actors / Directors ───────────────────────────── */}
+      {hasTalent && (
+        <div className="flex gap-1 border-b border-white/6 px-3 py-2 shrink-0">
+          {(["movie", "actor", "director"] as const).map((k) => (
+            <button
+              key={k}
+              onClick={() => {
+                setKind(k);
+                setGenre("all");
+              }}
+              className={cn(
+                "rounded-full px-3 py-1 text-xs font-medium transition-colors",
+                kind === k ? "bg-[var(--neon-cyan)] text-black" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {k === "movie" ? "Movies" : k === "actor" ? "Actors" : "Directors"}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* ── Search ────────────────────────────────────────────────── */}
       <div className="px-3 py-2.5 border-b border-white/6 shrink-0">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground pointer-events-none" />
           <input
             type="text"
-            placeholder="Search movies by title or genre…"
+            placeholder={kind === "movie" ? "Search movies by title or genre…" : `Search ${kind}s or their movies…`}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="w-full bg-white/6 rounded-lg pl-8 pr-8 py-2 text-sm placeholder:text-muted-foreground/60 border border-white/8 focus:outline-none focus:border-[var(--neon-cyan)]/50 focus:bg-white/8 transition-colors"

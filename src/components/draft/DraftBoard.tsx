@@ -24,7 +24,7 @@ export function DraftBoard({ state, currentUserId, onPick }: DraftBoardProps) {
   const currentRound = Math.floor(currentPickIndex / criticCount) + 1;
 
   const participantMap = Object.fromEntries(participants.map((p) => [p.id, p]));
-  const draftedIds = picks.map((p) => p.movie_id);
+  const draftedIds = picks.map((p) => p.movie?.id ?? p.movie_id ?? "");
 
   const onClockParticipant = participantMap[currentCriticId];
   const onClockName = currentCriticId === currentUserId

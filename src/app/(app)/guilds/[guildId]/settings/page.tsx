@@ -14,7 +14,8 @@ import { getDraftByGuild } from "@/services/draft/draft.service";
 import { getInvitationsForGuild } from "@/services/invitation.service";
 import { createClient } from "@/lib/supabase/server";
 import { PLAYOFF_POINTS, parseRules } from "@/utils/scoring-rules";
-import { RosterRulesEditor, ScoringRulesEditor } from "@/components/guild/LeagueRulesEditor";
+import { RosterRulesEditor, ScoringRulesEditor, TalentRulesEditor } from "@/components/guild/LeagueRulesEditor";
+import { DEFAULT_TALENT, talentRounds } from "@/utils/talent";
 import { DEFAULT_BENCH_SIZE, DEFAULT_MAX_STARTERS, rosterSizeFor, monthsRemaining } from "@/utils/lineup";
 
 export const metadata: Metadata = { title: "League Settings" };
@@ -104,7 +105,10 @@ export default async function GuildSettingsPage({ params }: Props) {
         <Row label="Status" value={<span className="capitalize">{draft?.status ?? "not scheduled"}</span>} />
         <Row label="Time per pick" value={pick} />
         <Row label="Order" value="Set by the commissioner in the draft room. Late joiners go to the end." />
-        <Row label="Rounds" value={`${rosterSize} (one per month left + ${bench} bench)`} />
+        <Row
+          label="Rounds"
+          value={`${draftStarted && draft ? draft.rounds : rosterSize + talentRounds(guild)} (${rosterSize} movies${talentRounds(guild) ? ` + ${talentRounds(guild)} actors/directors` : ""})`}
+        />
       </Section>
 
       <Section title="Roster & lineups">
@@ -117,6 +121,20 @@ export default async function GuildSettingsPage({ params }: Props) {
         />
         <Row label="Lineup lock" value="Each movie locks when it opens in theaters" />
         <Row label="Auto lineup" value="If you don't choose, your most anticipated movies start" />
+      </Section>
+
+      <Section title="Actors & directors">
+        <TalentRulesEditor
+          guildId={guildId}
+          locked={!isOwner || draftStarted}
+          initial={{
+            enabled: guild.talent_enabled !== false,
+            actor_slots: guild.actor_slots ?? DEFAULT_TALENT.actorSlots,
+            director_slots: guild.director_slots ?? DEFAULT_TALENT.directorSlots,
+            actor_picks: guild.actor_picks ?? DEFAULT_TALENT.actorPicks,
+            director_picks: guild.director_picks ?? DEFAULT_TALENT.directorPicks,
+          }}
+        />
       </Section>
 
       <Section

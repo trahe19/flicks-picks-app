@@ -45,7 +45,7 @@ export async function searchMovies(query: string, year?: number): Promise<TmdbSe
 }
 
 export async function getMovieDetails(tmdbId: number, fresh = false): Promise<TmdbMovieDetails> {
-  return tmdbFetch<TmdbMovieDetails>(`/movie/${tmdbId}`, { append_to_response: "release_dates" }, { fresh });
+  return tmdbFetch<TmdbMovieDetails>(`/movie/${tmdbId}`, { append_to_response: "release_dates,credits" }, { fresh });
 }
 
 /**
@@ -147,6 +147,10 @@ export interface TmdbMovieDetails {
   original_language?: string;
   production_companies?: Array<{ id: number; name: string; origin_country: string }>;
   release_dates?: { results: Array<{ iso_3166_1: string; release_dates: Array<{ type: number; release_date: string }> }> };
+  credits?: {
+    cast: Array<{ id: number; name: string; order: number; profile_path: string | null; popularity?: number }>;
+    crew: Array<{ id: number; name: string; job: string; profile_path: string | null; popularity?: number }>;
+  };
 }
 
 export interface TmdbDiscoverResult {

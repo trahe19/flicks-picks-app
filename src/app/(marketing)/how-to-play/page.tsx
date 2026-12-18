@@ -19,6 +19,10 @@ const STEPS = [
     body: "A movie plays in the month it releases. Each month, up to 3 of your movies from that month start and score. The rest sit on your bench. A month with none of your movies scores zero. Pick your starters before a movie hits theaters. If you don't, your most anticipated movies start.",
   },
   {
+    title: "Bonus: draft actors & directors",
+    body: "You also draft a few actors and directors (3 of each by default). Each month you get an actor slot and a director slot. Talent scores a share of their movie's points in the month it releases: the top-billed actor earns 50%, the #2-billed actor 30%, and the director 50%, bonuses and bombs included. Supporting roles and cameos don't score. Pick who fills each slot before their movie opens. If you don't, your most anticipated person starts. Commissioners can change the numbers or turn talent off.",
+  },
+  {
     title: "4. Win your monthly matchups",
     body: "Every month, April–December, you go head to head with one guild-mate, and the higher score wins. Release dates move, so roll with the punches like injuries in fantasy football.",
   },
