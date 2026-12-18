@@ -5,8 +5,8 @@ export type Matchup = MatchupRow;
 export type MatchupScore = MatchupScoreRow;
 
 export interface MatchupWithScores extends Matchup {
-  critic_a: Pick<Profile, "id" | "display_name" | "avatar_url">;
-  critic_b: Pick<Profile, "id" | "display_name" | "avatar_url">;
+  critic_a: Pick<Profile, "id" | "display_name" | "avatar_url"> & { team_name?: string | null };
+  critic_b: Pick<Profile, "id" | "display_name" | "avatar_url"> & { team_name?: string | null };
   score_a: MatchupScore | null;
   score_b: MatchupScore | null;
 }
@@ -14,6 +14,7 @@ export interface MatchupWithScores extends Matchup {
 export interface MonthlyStanding {
   critic_id: string;
   display_name: string;
+  team_name?: string | null;
   avatar_url: string | null;
   wins: number;
   losses: number;

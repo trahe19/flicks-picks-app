@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { logJoin } from "@/services/activity.service";
 import { createClient } from "@/lib/supabase/server";
 import type { Invitation, SendInvitationInput } from "@/types";
 import { randomUUID } from "crypto";
@@ -89,6 +90,7 @@ export async function acceptInvitation(token: string, criticId: string): Promise
     role: "critic",
   });
 
+  if (!joinError) await logJoin(invitation.guild_id, criticId);
   return !joinError;
 }
 

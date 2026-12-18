@@ -15,6 +15,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { withStats, POOL_LANGUAGE_FILTER, POOL_MIN_POPULARITY } from "@/services/movie.service";
 import { assertMember, getGuildSettings, loadRoster } from "@/services/lineup.service";
+import { logDrop, logVaultWin } from "@/services/activity.service";
 import type { Movie, MovieStats, MovieWithStats } from "@/types";
 import { isMovieLocked, isReleased, releaseMonth } from "@/utils/lineup";
 import { seasonWindow, seasonMonths } from "@/utils/season";
@@ -260,6 +261,7 @@ export async function dropMovie(guildId: string, criticId: string, dropId: strin
   checkDrop(roster, dropId);
   const { error } = await admin.from("roster_movies").delete().eq("roster_id", roster.rosterId!).eq("movie_id", dropId);
   if (error) throw new Error(error.message);
+  await logDrop(guildId, criticId, dropId);
   // Bids that planned to drop this movie no longer make sense.
   await admin
     .from("vault_bids")
@@ -358,7 +360,10 @@ async function processGuildBids(admin: Admin, guildId: string, season: number, n
       ok = !error;
     }
     await admin.from("vault_bids").update({ status: ok ? "won" : "lost", processed_at: stamp }).eq("id", bid.id);
-    if (ok) awarded++;
+    if (ok) {
+      awarded++;
+      await logVaultWin(guildId, bid.critic_id, bid.add_movie_id, bid.drop_movie_id, bid.amount);
+    }
   }
   return awarded;
 }

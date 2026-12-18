@@ -53,11 +53,7 @@ export default async function DraftPage({ params }: Props) {
     const isOwner = guild.owner_id === userId;
     return (
       <div className="space-y-4">
-        <PageHeader
-          title="Draft Room"
-          description={`${guild.name} · Season ${seasonYear}`}
-          actions={<Badge variant="secondary" className="capitalize text-sm">Pending</Badge>}
-        />
+        <PageHeader title="Draft Room" />
         {/* Flip every critic into the live room as soon as the owner starts */}
         <DraftRealtimeSync draftId={draft.id} />
         <DraftPendingScreen
@@ -66,6 +62,7 @@ export default async function DraftPage({ params }: Props) {
           guildName={guild.name}
           participants={participants}
           isOwner={isOwner}
+          draftUrl={`${process.env.NEXT_PUBLIC_SITE_URL ?? "https://flicks-picks-app.vercel.app"}/guilds/${guildId}/draft`}
         />
       </div>
     );
@@ -97,8 +94,7 @@ export default async function DraftPage({ params }: Props) {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Draft Room"
-        description={`${guild.name} · Season ${seasonYear}`}
+        title={draft.status === "completed" ? "Draft Results" : "Draft Room"}
         actions={
           <Badge
             variant={draft.status === "active" ? "gold" : "secondary"}

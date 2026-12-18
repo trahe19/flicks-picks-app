@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { refreshMovieStats, ensureSnapshots } from "@/services/catalog.service";
 import { scoreMonth } from "@/services/scoring.service";
 import { draftPoolStart, seasonWindow } from "@/utils/season";
+import { logActivity } from "@/services/activity.service";
 import { getBotIds } from "@/services/bot.service";
 import { POOL_MIN_POPULARITY, POOL_LANGUAGE_FILTER } from "@/services/movie.service";
 import { currentPeriodStart } from "@/utils/season";
@@ -335,6 +336,7 @@ async function completeDraft(draft: Draft): Promise<void> {
     .eq("id", draft.id);
 
   await generateMatchupSchedule(draft.guild_id, [...draft.draft_order], draft.season_year, admin);
+  await logActivity(draft.guild_id, null, "draft_completed", "The draft is complete. Set your lineups, and good luck this season!");
 
   // After the response is sent: load stats for the drafted movies, set this
   // month's starting line, and post first live scores — no waiting for the

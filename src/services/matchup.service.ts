@@ -25,7 +25,7 @@ async function getMockScores(): Promise<MatchupScore[]> {
 export async function getMatchupsForGuild(
   guildId: string,
   seasonYear: number
-): Promise<Matchup[]> {
+): Promise<Array<Matchup & { matchup_scores?: Array<{ critic_id: string; total_score: number }> | null }>> {
   if (USE_MOCK) {
     const matchups = await getMockMatchups();
     return matchups.filter((m) => m.guild_id === guildId && m.season_year === seasonYear);
@@ -33,11 +33,11 @@ export async function getMatchupsForGuild(
   const supabase = await createClient();
   const { data } = await supabase
     .from("matchups")
-    .select("*")
+    .select("*, matchup_scores(critic_id, total_score)")
     .eq("guild_id", guildId)
     .eq("season_year", seasonYear)
     .order("month");
-  return data ?? [];
+  return (data ?? []) as unknown as Array<Matchup & { matchup_scores: Array<{ critic_id: string; total_score: number }> | null }>;
 }
 
 export async function getMatchupByMonth(
@@ -79,8 +79,12 @@ export async function getMatchupByMonth(
     critic_b: MatchupWithScores["critic_b"];
     matchup_scores: MatchupScoreRow[] | null;
   };
+  const { data: teams } = await supabase.from("guild_critics").select("critic_id, team_name").eq("guild_id", guildId);
+  const team = (id: string) => teams?.find((t) => t.critic_id === id)?.team_name ?? null;
   return ((data ?? []) as unknown as Raw[]).map(({ matchup_scores, ...m }) => ({
     ...m,
+    critic_a: { ...m.critic_a, team_name: team(m.critic_a_id) },
+    critic_b: { ...m.critic_b, team_name: team(m.critic_b_id) },
     score_a: matchup_scores?.find((sc) => sc.critic_id === m.critic_a_id) ?? null,
     score_b: m.is_bye ? null : matchup_scores?.find((sc) => sc.critic_id === m.critic_b_id) ?? null,
   }));
@@ -149,11 +153,11 @@ export async function getSeasonStandings(
       .eq("season_year", seasonYear),
     supabase
       .from("guild_critics")
-      .select("critic_id, profiles(id, display_name, avatar_url)")
+      .select("critic_id, team_name, profiles(id, display_name, avatar_url)")
       .eq("guild_id", guildId),
   ]);
   const matchups = (rawMatchups ?? []) as unknown as MatchupWithScoresRaw[];
-  type MemberRow = { critic_id: string; profiles: { display_name: string; avatar_url: string | null } | null };
+  type MemberRow = { critic_id: string; team_name: string | null; profiles: { display_name: string; avatar_url: string | null } | null };
 
   // Every guild member appears in the table, even before any matchup is scored
   const criticMap = new Map<string, MonthlyStanding>();
@@ -161,6 +165,7 @@ export async function getSeasonStandings(
     criticMap.set(m.critic_id, {
       critic_id: m.critic_id,
       display_name: m.profiles?.display_name ?? "Critic",
+      team_name: m.team_name,
       avatar_url: m.profiles?.avatar_url ?? null,
       wins: 0,
       losses: 0,

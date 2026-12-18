@@ -3,7 +3,7 @@ import { ArrowRight, CheckCircle2, Circle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CreateDraftDialog } from "@/components/guild/CreateDraftDialog";
-import { StartDraftButton } from "@/components/guild/StartDraftButton";
+import { DraftCountdown, LocalDateTime } from "@/components/draft/DraftCountdown";
 import { ShareInvite } from "@/components/guild/ShareInvite";
 import { cn } from "@/lib/utils";
 import type { Draft } from "@/types";
@@ -56,19 +56,25 @@ export function NextStepCard({ guildId, isOwner, criticCount, inviteCode, draft,
   } else if (!draft) {
     headline = isOwner ? "Schedule your draft" : "Waiting on the draft";
     body = isOwner
-      ? "Choose how long each pick lasts. Rounds are set for you: one per month left, plus 3 bench. Friends can keep joining until you start."
+      ? "Pick a date and time. Rounds are set for you: one per month left, plus 3 bench. Friends can keep joining until it starts."
       : "The guild owner will schedule the draft soon.";
     if (isOwner) action = <CreateDraftDialog guildId={guildId} seasonYear={seasonYear} />;
   } else {
-    headline = isOwner ? "Ready when you are" : "Draft scheduled";
-    body = isOwner
-      ? "Tell everyone to open the Draft tab, then start the draft."
-      : "Open the Draft tab and wait for the owner to start.";
-    action = isOwner && draft ? (
-      <StartDraftButton guildId={guildId} draftId={draft.id} />
+    headline = "Draft scheduled";
+    body = draft.scheduled_at ? (
+      <>
+        <LocalDateTime iso={draft.scheduled_at} /> · starts in{" "}
+        <DraftCountdown guildId={guildId} draftId={draft.id} scheduledAt={draft.scheduled_at} compact />
+        {isOwner ? ". Change the time, pick clock or order in the draft room." : ". Queue up movies in the draft room before it starts."}
+      </>
+    ) : isOwner ? (
+      "Set a date and time in the draft room so everyone can plan for it."
     ) : (
+      "The commissioner hasn't set a time yet."
+    );
+    action = (
       <Button asChild>
-        <Link href={`/guilds/${guildId}/draft`}>Open draft room <ArrowRight className="size-4 ml-1" /></Link>
+        <Link href={`/guilds/${guildId}/draft`}>{isOwner ? "Manage draft" : "Open draft room"} <ArrowRight className="size-4 ml-1" /></Link>
       </Button>
     );
   }

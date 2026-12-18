@@ -27,7 +27,7 @@ export interface Database {
       guild_critics: {
         Row: GuildCriticRow;
         Insert: Omit<GuildCriticRow, "joined_at">;
-        Update: Partial<Pick<GuildCriticRow, "role">>;
+        Update: Partial<Pick<GuildCriticRow, "role" | "team_name">>;
         Relationships: [];
       };
       drafts: {
@@ -70,6 +70,12 @@ export interface Database {
         Row: MovieAwardsRow;
         Insert: Partial<Omit<MovieAwardsRow, "movie_id">> & { movie_id: string };
         Update: Partial<MovieAwardsRow>;
+        Relationships: [];
+      };
+      guild_activity: {
+        Row: GuildActivityRow;
+        Insert: Omit<GuildActivityRow, "id" | "created_at">;
+        Update: Partial<GuildActivityRow>;
         Relationships: [];
       };
       vault_bids: {
@@ -171,6 +177,7 @@ export type GuildRow = {
   scoring_config: ScoringConfig;
   bench_size?: number;              // roster = months left in season + bench_size (default 3)
   vault_budget?: number;            // Vault Bucks per critic per season (default 100)
+  owner_note?: string | null;       // the owner's message on guild Home
   max_starters_per_month?: number;  // default 3
   invite_code: string;
   is_active: boolean;
@@ -181,6 +188,7 @@ export type GuildRow = {
 export type GuildCriticRow = {
   guild_id: string;
   critic_id: string;
+  team_name?: string | null;
   role: Database["public"]["Enums"]["guild_critic_role"];
   joined_at: string;
 };
@@ -246,6 +254,15 @@ export type MovieAwardsRow = {
   best_picture_win: boolean;
   manual: boolean;
   updated_at: string;
+};
+
+export type GuildActivityRow = {
+  id: string;
+  guild_id: string;
+  actor_id: string | null;
+  kind: string;
+  message: string;
+  created_at: string;
 };
 
 export type VaultBidRow = {

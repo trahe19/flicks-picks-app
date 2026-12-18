@@ -1,8 +1,8 @@
-"use client";
-
 import { Clock, Users, Film, SkipForward } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { StartDraftButton } from "@/components/guild/StartDraftButton";
+import { DraftCountdown, LocalDateTime } from "@/components/draft/DraftCountdown";
+import { AddToCalendar } from "@/components/draft/AddToCalendar";
+import { DraftLobbyControls } from "@/components/draft/DraftLobbyControls";
 import type { Draft } from "@/types";
 import type { Profile } from "@/types/critic";
 
@@ -14,36 +14,39 @@ interface DraftPendingScreenProps {
   guildName: string;
   participants: Participant[];
   isOwner: boolean;
+  draftUrl: string;
 }
 
-function getInitials(name: string): string {
+function initials(name: string): string {
   return name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 }
 
-export function DraftPendingScreen({
-  draft,
-  guildId,
-  guildName,
-  participants,
-  isOwner,
-}: DraftPendingScreenProps) {
-  const participantMap = Object.fromEntries(participants.map((p) => [p.id, p]));
+export function DraftPendingScreen({ draft, guildId, guildName, participants, isOwner, draftUrl }: DraftPendingScreenProps) {
+  const byId = Object.fromEntries(participants.map((p) => [p.id, p]));
+  const pickLabel =
+    draft.time_per_pick_seconds < 60 ? `${draft.time_per_pick_seconds}s per pick` : `${draft.time_per_pick_seconds / 60} min per pick`;
 
   return (
-    <div className="flex flex-col items-center gap-8 py-12">
-      {/* Hero */}
-      <div className="text-center space-y-2">
-        <div className="flex items-center justify-center size-16 rounded-full bg-[var(--neon-cyan)]/10 border border-[var(--neon-cyan)]/30 mx-auto mb-4">
-          <Film className="size-8" style={{ color: "var(--neon-cyan)" }} />
-        </div>
+    <div className="flex flex-col items-center gap-8 py-6">
+      <div className="space-y-4 text-center">
         <h2 className="text-2xl font-bold">{guildName} Draft</h2>
-        <p className="text-muted-foreground text-sm">
-          Waiting to start · Season {draft.season_year}
-        </p>
+        {draft.scheduled_at ? (
+          <>
+            <p className="text-muted-foreground">
+              <LocalDateTime iso={draft.scheduled_at} />
+            </p>
+            <DraftCountdown guildId={guildId} draftId={draft.id} scheduledAt={draft.scheduled_at} />
+            <p className="text-xs text-muted-foreground">The draft starts automatically at this time. Keep this page open.</p>
+            <AddToCalendar title={`${guildName} draft (FlicksPicks)`} scheduledAt={draft.scheduled_at} url={draftUrl} />
+          </>
+        ) : (
+          <p className="text-muted-foreground">
+            {isOwner ? "Set a draft date and time below so everyone can plan for it." : "The commissioner hasn't set a draft time yet."}
+          </p>
+        )}
       </div>
 
-      {/* Details row */}
-      <div className="flex items-center gap-6 text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-center gap-6 text-sm text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <SkipForward className="size-4" />
           <span className="capitalize">{draft.format} draft</span>
@@ -54,7 +57,7 @@ export function DraftPendingScreen({
         </span>
         <span className="flex items-center gap-1.5">
           <Clock className="size-4" />
-          {draft.time_per_pick_seconds}s per pick
+          {pickLabel}
         </span>
         <span className="flex items-center gap-1.5">
           <Users className="size-4" />
@@ -62,59 +65,45 @@ export function DraftPendingScreen({
         </span>
       </div>
 
-      {/* Draft order */}
-      <div className="glass-card rounded-xl overflow-hidden w-full max-w-sm">
-        <div className="px-4 py-2.5 border-b border-white/8">
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            Draft Order
-          </p>
-        </div>
-        <div className="divide-y divide-white/5">
-          {draft.draft_order.map((criticId, pos) => {
-            const p = participantMap[criticId] ?? {
-              id: criticId,
-              display_name: `Critic ${pos + 1}`,
-              avatar_url: null,
-            };
-            const initials = getInitials(p.display_name);
-            return (
-              <div key={criticId} className="flex items-center gap-3 px-4 py-2.5">
-                <span className="text-xs text-muted-foreground w-4 tabular-nums shrink-0">
-                  {pos + 1}
-                </span>
-                <Avatar className="size-7 shrink-0">
-                  <AvatarImage src={p.avatar_url ?? undefined} />
-                  <AvatarFallback className="text-xs">{initials}</AvatarFallback>
-                </Avatar>
-                <span className="text-sm">{p.display_name}</span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Quick rules */}
-      <div className="glass-card rounded-xl w-full max-w-sm px-4 py-3 text-xs text-muted-foreground space-y-1.5">
-        <p className="font-semibold text-foreground text-sm">How the draft works</p>
-        <p>• Take turns picking movies from this season&apos;s upcoming releases. Once a movie is taken, it&apos;s gone.</p>
-        {draft.format === "snake" && <p>• Snake order: the pick order reverses every round, so last pick gets back-to-back picks.</p>}
-        <p>• Bookmark movies to your queue — if your {draft.time_per_pick_seconds}s clock runs out, you get your top queued movie (or the most anticipated one left).</p>
-        <p>• Anyone who joins the guild before the draft starts is added to the end of the order.</p>
-      </div>
-
-      {/* Owner CTA */}
       {isOwner ? (
-        <div className="flex flex-col items-center gap-2">
-          <StartDraftButton guildId={guildId} draftId={draft.id} size="lg" />
-          <p className="text-xs text-muted-foreground">
-            Only you (the owner) can start the draft. All members will be able to pick once it begins.
-          </p>
-        </div>
+        <DraftLobbyControls
+          guildId={guildId}
+          draftId={draft.id}
+          scheduledAt={draft.scheduled_at}
+          timePerPick={draft.time_per_pick_seconds}
+          order={draft.draft_order}
+          participants={participants}
+        />
       ) : (
-        <p className="text-sm text-muted-foreground">
-          Waiting for the guild owner to start the draft…
-        </p>
+        <div className="glass-card w-full max-w-sm overflow-hidden rounded-xl">
+          <div className="border-b border-white/8 px-4 py-2.5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Draft order</p>
+          </div>
+          <div className="divide-y divide-white/5">
+            {draft.draft_order.map((id, pos) => {
+              const p = byId[id] ?? { id, display_name: `Critic ${pos + 1}`, avatar_url: null };
+              return (
+                <div key={id} className="flex items-center gap-3 px-4 py-2.5">
+                  <span className="w-4 shrink-0 text-xs tabular-nums text-muted-foreground">{pos + 1}</span>
+                  <Avatar className="size-7 shrink-0">
+                    <AvatarImage src={p.avatar_url ?? undefined} />
+                    <AvatarFallback className="text-xs">{initials(p.display_name)}</AvatarFallback>
+                  </Avatar>
+                  <span className="text-sm">{p.display_name}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
+
+      <div className="glass-card w-full max-w-xl space-y-1.5 rounded-xl px-4 py-3 text-xs text-muted-foreground">
+        <p className="text-sm font-semibold text-foreground">How the draft works</p>
+        <p>• Take turns picking movies that haven&apos;t opened yet. Once a movie is taken, it&apos;s gone.</p>
+        {draft.format === "snake" && <p>• Snake order: the order reverses every round, so the last pick gets back-to-back picks.</p>}
+        <p>• Queue movies ahead of time. If your clock runs out, you get your top queued movie (or the most anticipated one left).</p>
+        <p>• You draft one movie per month left in the season plus 3 bench spots.</p>
+      </div>
     </div>
   );
 }

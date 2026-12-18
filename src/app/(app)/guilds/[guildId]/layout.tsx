@@ -11,15 +11,13 @@ export default async function GuildLayout({
 }) {
   const { guildId } = await params;
   const supabase = await createClient();
-  const [{ data: { user } }, { data: guild }, { data: drafts }] = await Promise.all([
-    supabase.auth.getUser(),
+  const [{ data: guild }, { data: drafts }] = await Promise.all([
     supabase.from("guilds").select("id, name, owner_id, season_year").eq("id", guildId).maybeSingle(),
     supabase.from("drafts").select("status").eq("guild_id", guildId).order("created_at", { ascending: false }).limit(1),
   ]);
   if (!guild) return <>{children}</>;
 
   const drafted = drafts?.[0]?.status === "completed";
-  const isOwner = !!user && guild.owner_id === user.id;
   const now = new Date();
   const playoffSeason = now.getUTCFullYear() > guild.season_year || now.getUTCMonth() + 1 >= 12;
 
@@ -36,7 +34,7 @@ export default async function GuildLayout({
         ]
       : [{ href: "/draft", label: "Draft" }]),
     { href: "/roster", label: "League" },
-    ...(isOwner ? [{ href: "/settings", label: "Settings" }] : []),
+    { href: "/settings", label: "Settings" },
   ];
 
   return (

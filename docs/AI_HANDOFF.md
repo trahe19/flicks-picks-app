@@ -14,6 +14,27 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 
 ---
 
+## 2026-12-18 — Tyler's Claude — ESPN-style league structure (main, migration applied)
+Tyler asked for the site to work like ESPN Fantasy. I studied ESPN's league home, clubhouse, settings, LM tools, box score and free agents.
+- **Draft scheduling:** `Schedule Draft` sets a date/time (`drafts.scheduled_at`, the owner's local time → ISO). The lobby
+  (`DraftPendingScreen`) shows a countdown (`DraftCountdown`), the time in the viewer's zone (`LocalDateTime`), Google/.ics
+  calendar buttons and commissioner tools (`DraftLobbyControls`: reschedule, pick clock, reorder/randomize, start now).
+  **Auto-start:** when the countdown hits zero, `autoStartDraftAction` starts the draft if it's pending and due (any member's
+  browser triggers it; the server re-checks). Shared start logic is `startDraftNow` (service role).
+- **Migration `20261218120000_league_home` (applied):** `guild_critics.team_name`, `guilds.owner_note`, `guild_activity`.
+- **Activity feed** (`activity.service.ts`): logs draft scheduled/started/completed, Vault wins, drops, trades
+  (accepted/completed/vetoed), joins. Uses team names.
+- **Team names:** set on My Team (`TeamNameEditor`). Shown in standings, matchup cards, box score, home, activity.
+- **Guild Home** = ESPN League Home: next step (pre-draft), commissioner's note (`OwnerNote`), month scoreboard,
+  standings | My team card, practice bots/invite (pre-draft), recent activity.
+- **Settings is visible to every member:** a full league settings summary. The commissioner gets edit/invite/delete;
+  members get "Leave guild" (pre-draft).
+- **Matchups:** a scoreboard strip + an ESPN-style **box score** (`BoxScore`: both lineups, per-movie box office/budget/critics/IMDb,
+  bonuses, points). `getMatchupsForGuild` now includes `matchup_scores`.
+- **My Team** clubhouse header: team name, record/rank/points, last + current matchup.
+
+---
+
 ## 2026-12-18 — Tyler's Claude — polish pass 2 (main)
 - Guild header: the guild name is the H1 in `guilds/[guildId]/layout.tsx` (pages no longer repeat it). The NextStepCard
   checklist is hidden after the draft. Matchups: no duplicate standings sidebar (they live on Home); the month picker only

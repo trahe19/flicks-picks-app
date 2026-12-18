@@ -18,6 +18,7 @@ import {
 import { createDraftSchema, type CreateDraftFormValues } from "@/lib/schemas/guild.schema";
 import { createDraftAction } from "@/app/(app)/guilds/[guildId]/actions";
 import { rosterSizeFor, DEFAULT_BENCH_SIZE } from "@/utils/lineup";
+import { defaultDraftTime } from "@/components/draft/dateInput";
 
 interface CreateDraftDialogProps {
   guildId: string;
@@ -35,6 +36,7 @@ export function CreateDraftDialog({ guildId, seasonYear, benchSize = DEFAULT_BEN
     useForm<CreateDraftFormValues>({
       resolver: zodResolver(createDraftSchema),
       defaultValues: {
+        scheduled_at: defaultDraftTime(),
         time_per_pick_seconds: 90,
         randomize_order: true,
       },
@@ -42,7 +44,8 @@ export function CreateDraftDialog({ guildId, seasonYear, benchSize = DEFAULT_BEN
 
   async function onSubmit(values: CreateDraftFormValues) {
     setServerError(null);
-    const result = await createDraftAction(guildId, values);
+    // The input is in the owner's local time; store it as an absolute moment.
+    const result = await createDraftAction(guildId, { ...values, scheduled_at: new Date(values.scheduled_at).toISOString() });
     if (result.error) {
       setServerError(result.error);
       return;
@@ -56,13 +59,13 @@ export function CreateDraftDialog({ guildId, seasonYear, benchSize = DEFAULT_BEN
       <DialogTrigger asChild>
         <Button size="sm">
           <Film className="size-4 mr-1.5" />
-          Create Draft
+          Schedule Draft
         </Button>
       </DialogTrigger>
 
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Create Draft</DialogTitle>
+          <DialogTitle>Schedule your draft</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 pt-2">
@@ -71,6 +74,13 @@ export function CreateDraftDialog({ guildId, seasonYear, benchSize = DEFAULT_BEN
             <p className="text-xs text-muted-foreground mt-0.5">
               One movie for each regular-season month left ({rounds - benchSize}, April–December) plus {benchSize} bench spots.
             </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="draft-when">Draft date &amp; time</Label>
+            <Input id="draft-when" type="datetime-local" {...register("scheduled_at")} />
+            {errors.scheduled_at && <p className="text-xs text-destructive">{errors.scheduled_at.message}</p>}
+            <p className="text-xs text-muted-foreground">In your time zone. Everyone sees it in theirs, and the draft starts automatically.</p>
           </div>
 
           <div className="grid grid-cols-1 gap-4">
@@ -124,7 +134,7 @@ export function CreateDraftDialog({ guildId, seasonYear, benchSize = DEFAULT_BEN
               Cancel
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Creating…" : "Create Draft"}
+              {isSubmitting ? "Scheduling…" : "Schedule Draft"}
             </Button>
           </div>
         </form>

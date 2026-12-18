@@ -1,3 +1,4 @@
+import { logJoin } from "@/services/activity.service";
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_SCORING_CONFIG } from "@/types/database";
 import { USE_MOCK } from "@/lib/flags";
@@ -216,6 +217,7 @@ export async function joinGuildByInviteCode(
 
   const guild = await getGuildById(guildId);
   if (!guild) return { error: "Joined, but couldn't load the guild. Refresh the page." };
+  await logJoin(guildId, userId);
   return { guild };
 }
 

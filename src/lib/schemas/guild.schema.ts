@@ -35,6 +35,11 @@ export type UpdateGuildFormValues = z.infer<typeof updateGuildSchema>;
 
 export const createDraftSchema = z.object({
   // Rounds are set automatically: months left in the season + bench spots.
+  scheduled_at: z
+    .string()
+    .min(1, "Pick a draft date and time")
+    .refine((v) => !isNaN(new Date(v).getTime()), "Pick a valid date and time")
+    .refine((v) => new Date(v).getTime() > Date.now() - 60_000, "Pick a time in the future"),
   time_per_pick_seconds: z.number().int().min(30).max(300),
   randomize_order: z.boolean(),
 });

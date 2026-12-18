@@ -1,14 +1,42 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { Film } from "lucide-react";
 import { LineupBoard } from "@/components/gameplay/LineupBoard";
 import { getGuildWithCritics } from "@/services/guild.service";
 import { getLineup } from "@/services/lineup.service";
 import { createClient } from "@/lib/supabase/server";
-import { seasonMonths } from "@/utils/season";
+import { seasonMonths, MONTH_NAMES } from "@/utils/season";
+import { TeamNameEditor } from "@/components/gameplay/TeamNameEditor";
+import { getSeasonStandings, getMatchupsForGuild } from "@/services/matchup.service";
+import type { MatchupWithScores } from "@/types";
+
+function ordinal(n: number): string {
+  const s = ["th", "st", "nd", "rd"];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+
+type MatchRow = Omit<MatchupWithScores, "critic_a" | "critic_b" | "score_a" | "score_b"> & {
+  matchup_scores?: Array<{ critic_id: string; total_score: number }> | null;
+};
+
+function MiniMatch({ label, m, me, guildId }: { label: string; m: MatchRow; me: string; guildId: string }) {
+  const score = (id: string) => Number(m.matchup_scores?.find((s) => s.critic_id === id)?.total_score ?? 0);
+  const opp = m.critic_a_id === me ? m.critic_b_id : m.critic_a_id;
+  const mine = score(me);
+  const theirs = score(opp);
+  return (
+    <Link href={`/guilds/${guildId}/matchups?month=${m.month}&m=${m.id}`} className="rounded-lg border px-3 py-2 hover:bg-accent/40">
+      <p className="text-muted-foreground">{label}</p>
+      <p className="text-base font-semibold tabular-nums">
+        {mine.toFixed(1)} – {theirs.toFixed(1)}{" "}
+        {m.is_final && <span className={mine > theirs ? "text-green-500" : mine < theirs ? "text-destructive" : ""}>{mine > theirs ? "W" : mine < theirs ? "L" : "T"}</span>}
+      </p>
+    </Link>
+  );
+}
 
 export const metadata: Metadata = { title: "My Team" };
 
@@ -24,7 +52,24 @@ export default async function LineupPage({ params }: Props) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const view = await getLineup(guildId, user.id);
+  const [view, standings, matchups] = await Promise.all([
+    getLineup(guildId, user.id),
+    getSeasonStandings(guildId, guild.season_year),
+    getMatchupsForGuild(guildId, guild.season_year),
+  ]);
+  const myIdx = standings.standings.findIndex((r) => r.critic_id === user.id);
+  const me = myIdx >= 0 ? standings.standings[myIdx] : null;
+  const { data: myMembership } = await supabase
+    .from("guild_critics")
+    .select("team_name")
+    .eq("guild_id", guildId)
+    .eq("critic_id", user.id)
+    .maybeSingle();
+  // Last finished and current matchup for the clubhouse header
+  const mine = matchups.filter((m) => !m.is_bye && (m.critic_a_id === user.id || m.critic_b_id === user.id));
+  const nowMonth = new Date().getUTCMonth() + 1;
+  const currentMatch = mine.find((m) => m.month === nowMonth && !m.is_final);
+  const lastMatch = [...mine].filter((m) => m.is_final).sort((a, b) => b.month - a.month)[0];
   const now = new Date();
   const currentMonth = now.getUTCMonth() + 1;
   const order = seasonMonths().map((m) => m.month);
@@ -34,10 +79,24 @@ export default async function LineupPage({ params }: Props) {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="My Team"
-        description="Each month, up to 3 of your movies that release that month start and score. Pick who starts before they hit theaters."
-      />
+      <div className="flex flex-wrap items-start justify-between gap-4 rounded-xl border p-4">
+        <div className="space-y-1">
+          <TeamNameEditor guildId={guildId} teamName={myMembership?.team_name ?? null} fallback={me?.display_name ?? "My Team"} />
+          {me && (
+            <p className="text-sm text-muted-foreground">
+              {me.display_name} · {me.wins}–{me.losses}
+              {me.ties ? `–${me.ties}` : ""} · {ordinal(myIdx + 1)} of {standings.standings.length} · {me.points_for.toFixed(1)} pts
+            </p>
+          )}
+        </div>
+        <div className="flex gap-3 text-xs">
+          {lastMatch && <MiniMatch label={`Last (${MONTH_NAMES[lastMatch.month - 1]})`} m={lastMatch} me={user.id} guildId={guildId} />}
+          {currentMatch && <MiniMatch label={`Now (${MONTH_NAMES[currentMatch.month - 1]})`} m={currentMatch} me={user.id} guildId={guildId} />}
+        </div>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Each month, up to 3 of your movies that release that month start and score. Pick who starts before they hit theaters.
+      </p>
       {view.rosterCount === 0 ? (
         <EmptyState
           icon={Film}

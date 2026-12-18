@@ -46,7 +46,10 @@ export function StandingsTable({ standings }: StandingsTableProps) {
                       <AvatarImage src={row.avatar_url ?? undefined} />
                       <AvatarFallback className="text-xs">{initials}</AvatarFallback>
                     </Avatar>
-                    <span className="font-medium">{row.display_name}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{row.team_name?.trim() || row.display_name}</span>
+                      {row.team_name?.trim() && <span className="block truncate text-xs text-muted-foreground">{row.display_name}</span>}
+                    </span>
                   </div>
                 </td>
                 <td className="px-4 py-3 text-center font-semibold text-green-500">{row.wins}</td>

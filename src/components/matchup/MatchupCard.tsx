@@ -29,7 +29,10 @@ function CriticSide({
         <AvatarImage src={critic.avatar_url ?? undefined} />
         <AvatarFallback>{initials}</AvatarFallback>
       </Avatar>
-      <span className="text-sm font-medium text-center line-clamp-1">{critic.display_name}</span>
+      <span className="text-center">
+        <span className="block text-sm font-medium line-clamp-1">{critic.team_name?.trim() || critic.display_name}</span>
+        {critic.team_name?.trim() && <span className="block text-[11px] text-muted-foreground line-clamp-1">{critic.display_name}</span>}
+      </span>
       <span className={cn("text-xl font-bold tabular-nums", isWinner ? "text-primary" : "text-foreground")}>
         {score ? Number(score.total_score).toFixed(1) : "—"}
       </span>

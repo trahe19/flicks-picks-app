@@ -1,0 +1,90 @@
+import { MiniPoster, formatRelease } from "@/components/gameplay/MiniPoster";
+import { createClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
+import type { MatchupWithScores, MovieScoreBreakdown } from "@/types";
+
+function money(n: number | null | undefined) {
+  if (!n) return "—";
+  return n >= 1e9 ? `$${(n / 1e9).toFixed(2)}B` : `$${Math.round(n / 1e6)}M`;
+}
+
+type Side = { name: string; manager: string; total: number; rows: MovieScoreBreakdown[] };
+
+/** ESPN-style box score: both lineups side by side with each starter's stat line. */
+export async function BoxScore({ matchup }: { matchup: MatchupWithScores }) {
+  const sides: Side[] = (["a", "b"] as const).map((k) => {
+    const critic = k === "a" ? matchup.critic_a : matchup.critic_b;
+    const score = k === "a" ? matchup.score_a : matchup.score_b;
+    return {
+      name: critic.team_name?.trim() || critic.display_name,
+      manager: critic.display_name,
+      total: Number(score?.total_score ?? 0),
+      rows: Array.isArray(score?.breakdown) ? (score!.breakdown as unknown as MovieScoreBreakdown[]) : [],
+    };
+  });
+
+  const ids = sides.flatMap((s) => s.rows.map((r) => r.movie_id));
+  const supabase = await createClient();
+  const [{ data: movies }, { data: stats }, { data: frozen }] = await Promise.all([
+    ids.length ? supabase.from("movies").select("id, poster_url, release_date").in("id", ids) : Promise.resolve({ data: [] }),
+    ids.length ? supabase.from("movie_stats").select("*").in("movie_id", ids) : Promise.resolve({ data: [] }),
+    ids.length ? supabase.from("movie_window_stats").select("*").in("movie_id", ids) : Promise.resolve({ data: [] }),
+  ]);
+  const movie = (id: string) => (movies ?? []).find((m) => m.id === id);
+  const stat = (id: string) => (frozen ?? []).find((s) => s.movie_id === id) ?? (stats ?? []).find((s) => s.movie_id === id);
+  const winner = matchup.is_final ? matchup.winner_id : null;
+
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      {sides.map((side, i) => {
+        const id = i === 0 ? matchup.critic_a_id : matchup.critic_b_id;
+        return (
+          <div key={id} className={cn("rounded-xl border p-4", winner === id && "border-primary/60 bg-primary/5")}>
+            <div className="mb-3 flex items-end justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate font-semibold">{side.name}</p>
+                {side.name !== side.manager && <p className="truncate text-xs text-muted-foreground">{side.manager}</p>}
+              </div>
+              <p className="text-2xl font-bold tabular-nums">{side.total.toFixed(1)}</p>
+            </div>
+            {side.rows.length === 0 ? (
+              <p className="py-4 text-center text-sm text-muted-foreground">No starters this month.</p>
+            ) : (
+              <ul className="space-y-2">
+                {side.rows.map((r) => {
+                  const m = movie(r.movie_id);
+                  const s = stat(r.movie_id);
+                  const critic =
+                    s && (s.rt_score !== null || s.meta_score !== null)
+                      ? Math.round(([s.rt_score, s.meta_score].filter((x) => x !== null) as number[]).reduce((a, b) => a + b, 0) / [s.rt_score, s.meta_score].filter((x) => x !== null).length)
+                      : null;
+                  return (
+                    <li key={r.movie_id} className="rounded-lg bg-muted/30 p-2">
+                      <div className="flex items-center gap-3">
+                        <MiniPoster src={m?.poster_url ?? null} title={r.title} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium">{r.title}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {formatRelease(m?.release_date ?? null)} · {money(s?.box_office_usd)}
+                            {s?.budget_usd ? ` on ${money(s.budget_usd)}` : ""} · Critics {critic ?? "—"} · IMDb {s?.imdb_rating ?? "—"}
+                          </p>
+                          {(r.bonuses?.length || r.profit_pending) && (
+                            <p className="text-xs text-primary">
+                              {r.bonuses?.join(" · ")}
+                              {r.profit_pending && <span className="text-muted-foreground">{r.bonuses?.length ? " · " : ""}profit pending</span>}
+                            </p>
+                          )}
+                        </div>
+                        <p className="text-right text-sm font-semibold tabular-nums">{r.total_points.toFixed(1)}</p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

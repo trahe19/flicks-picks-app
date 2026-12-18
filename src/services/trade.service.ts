@@ -11,6 +11,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { assertMember, getGuildSettings, loadRoster } from "@/services/lineup.service";
 import type { TradeRow } from "@/types/database";
 import { isMovieLocked, isReleased } from "@/utils/lineup";
+import { logTrade } from "@/services/activity.service";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -106,6 +107,11 @@ export async function respondToTrade(guildId: string, userId: string, tradeId: s
     .update(accept ? { status: "accepted", accepted_at: now } : { status: "declined", resolved_at: now })
     .eq("id", tradeId)
     .eq("status", "proposed");
+  if (accept) {
+    const give = trade.trade_items.filter((i) => i.from_critic_id === trade.proposer_id).map((i) => i.movie_id);
+    const get = trade.trade_items.filter((i) => i.from_critic_id === trade.recipient_id).map((i) => i.movie_id);
+    await logTrade(guildId, "trade_accepted", trade.proposer_id, trade.recipient_id, give, get);
+  }
 }
 
 export async function cancelTrade(guildId: string, userId: string, tradeId: string): Promise<void> {
@@ -123,6 +129,7 @@ export async function vetoTrade(guildId: string, userId: string, tradeId: string
   const trade = await loadTrade(admin, tradeId, guildId);
   if (trade.status !== "accepted") throw new Error("Only accepted trades waiting on review can be vetoed.");
   await admin.from("trades").update({ status: "vetoed", resolved_at: new Date().toISOString() }).eq("id", tradeId);
+  await logTrade(guildId, "trade_vetoed", trade.proposer_id, trade.recipient_id, [], []);
 }
 
 /** Executes accepted trades whose review window has passed. Pass a guildId to limit to one guild. */
@@ -154,6 +161,7 @@ export async function processDueTrades(guildId?: string, now: Date = new Date())
         ...get.map((movie_id) => ({ roster_id: aRoster, movie_id, acquired_via: "trade" as const, is_starter: startFlag(movie_id) })),
       ]);
       if (error) throw new Error(error.message);
+      await logTrade(trade.guild_id, "trade_completed", trade.proposer_id, trade.recipient_id, give, get);
       done++;
     } catch (e) {
       await admin

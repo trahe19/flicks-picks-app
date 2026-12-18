@@ -11,8 +11,9 @@ import {
   updateGuild,
   deleteGuild,
 } from "@/services/guild.service";
-import { createDraft, startDraft, getDraftByGuild, runBotPicks } from "@/services/draft/draft.service";
+import { createDraft, getDraftByGuild, runBotPicks } from "@/services/draft/draft.service";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { logActivity } from "@/services/activity.service";
 import { draftRoundsFor } from "@/services/lineup.service";
 import { DEFAULT_BENCH_SIZE } from "@/utils/lineup";
 import { getDraftPool } from "@/services/movie.service";
@@ -120,9 +121,11 @@ export async function createDraftAction(
     draft_order: draftOrder,
     rounds,
     time_per_pick_seconds: parsed.data.time_per_pick_seconds,
+    scheduled_at: parsed.data.scheduled_at,
   });
 
   if (!draft) return { error: "Failed to create draft" };
+  await logActivity(guildId, userId, "draft_scheduled", "The commissioner scheduled the draft. Check Home for the date and time.");
 
   revalidatePath(`/guilds/${guildId}`);
   return { draftId: draft.id };
@@ -134,53 +137,133 @@ export async function startDraftAction(
 ): Promise<{ error?: string }> {
   const userId = await getCurrentUserId();
   if (!userId) return { error: "Not authenticated" };
-
   const check = await assertOwner(guildId, userId);
   if (check.error) return { error: check.error };
+  return startDraftNow(guildId, draftId);
+}
 
-  // Make sure the pool can cover every pick before going live
-  const existingDraft = await getDraftByGuild(guildId, check.guild!.season_year);
+/**
+ * Called by any member's browser when the scheduled draft time arrives (the lobby
+ * countdown hits zero). Starts the draft only if it's pending and actually due.
+ */
+export async function autoStartDraftAction(guildId: string, draftId: string): Promise<{ error?: string; started?: boolean }> {
+  const userId = await getCurrentUserId();
+  if (!userId) return { error: "Not authenticated" };
+  const admin = createAdminClient();
+  const [{ data: member }, { data: draft }] = await Promise.all([
+    admin.from("guild_critics").select("critic_id").eq("guild_id", guildId).eq("critic_id", userId).maybeSingle(),
+    admin.from("drafts").select("id, status, scheduled_at").eq("id", draftId).eq("guild_id", guildId).maybeSingle(),
+  ]);
+  if (!member || !draft) return { error: "Draft not found." };
+  if (draft.status !== "pending") return { started: draft.status === "active" };
+  if (!draft.scheduled_at || new Date(draft.scheduled_at).getTime() > Date.now() + 5_000) return { started: false };
+  const res = await startDraftNow(guildId, draftId);
+  return res.error ? res : { started: true };
+}
+
+/** Shared start logic: sync order with membership, size the rounds, check the pool, go live. */
+async function startDraftNow(guildId: string, draftId: string): Promise<{ error?: string }> {
+  const admin = createAdminClient();
+  const guildRow = await getGuildById(guildId);
+  if (!guildRow) return { error: "Guild not found." };
+  const existingDraft = await getDraftByGuild(guildId, guildRow.season_year);
   if (!existingDraft || existingDraft.id !== draftId) return { error: "Draft not found." };
+  if (existingDraft.status !== "pending") return { error: "This draft has already started." };
 
-  // Sync the order with current membership: critics who joined after the draft
-  // was scheduled are added at the end; anyone who left is dropped.
-  const members = (await getGuildWithCritics(guildId))?.critics.map((c) => c.critic_id) ?? [];
+  // Critics who joined after the draft was scheduled go to the end; anyone who left is dropped.
+  const { data: memberRows } = await admin.from("guild_critics").select("critic_id").eq("guild_id", guildId);
+  const members = (memberRows ?? []).map((m) => m.critic_id);
   const syncedOrder = [
     ...existingDraft.draft_order.filter((id) => members.includes(id)),
     ...members.filter((id) => !existingDraft.draft_order.includes(id)),
   ];
   if (syncedOrder.length < 2) return { error: "You need at least 2 critics in the guild to draft." };
   // Roster size depends on how many months are left when the draft starts.
-  const guildRow = await getGuildById(guildId);
-  const rounds = draftRoundsFor(check.guild!.season_year, guildRow?.bench_size ?? DEFAULT_BENCH_SIZE);
+  const rounds = draftRoundsFor(guildRow.season_year, guildRow.bench_size ?? DEFAULT_BENCH_SIZE);
   if (rounds === 0) return { error: "This season's regular season is over." };
-  let draft = existingDraft;
-  if (syncedOrder.join() !== existingDraft.draft_order.join() || rounds !== existingDraft.rounds) {
-    const supabase = await createClient();
-    const { data: updated, error: orderErr } = await supabase
-      .from("drafts")
-      .update({ draft_order: syncedOrder, rounds })
-      .eq("id", draftId)
-      .select()
-      .single();
-    if (orderErr || !updated) return { error: "Couldn't update the draft order. Try again." };
-    draft = updated;
-  }
-  const pool = await getDraftPool(draftId, draft.season_year);
-  const picksNeeded = draft.rounds * draft.draft_order.length;
+
+  const pool = await getDraftPool(draftId, guildRow.season_year);
+  const picksNeeded = rounds * syncedOrder.length;
   if (pool.length < picksNeeded) {
     return {
-      error: `Only ${pool.length} draftable movies are loaded but this draft needs ${picksNeeded}. The movie list refreshes nightly — or ask an admin to load it now.`,
+      error: `Only ${pool.length} draftable movies are loaded but this draft needs ${picksNeeded}. The movie list refreshes nightly, or ask an admin to load it now.`,
     };
   }
 
-  await createAdminClient().from("guilds").update({ max_roster_size: rounds }).eq("id", guildId);
-  const result = await startDraft(draftId);
-  if (!result) return { error: "Failed to start draft. It may already be active or completed." };
-  await runBotPicks(draftId, result.season_year); // if a bot has the first pick(s)
+  const { data: started, error } = await admin
+    .from("drafts")
+    .update({ draft_order: syncedOrder, rounds, status: "active", started_at: new Date().toISOString() })
+    .eq("id", draftId)
+    .eq("status", "pending")
+    .select("id, season_year")
+    .maybeSingle();
+  if (error || !started) return { error: "Couldn't start the draft. It may already be running." };
+  await admin.from("guilds").update({ max_roster_size: rounds }).eq("id", guildId);
+  await logActivity(guildId, null, "draft_started", "The draft is live!");
+  await runBotPicks(draftId, started.season_year); // if a bot has the first pick(s)
 
   revalidatePath(`/guilds/${guildId}`);
   revalidatePath(`/guilds/${guildId}/draft`);
+  return {};
+}
+
+// ── Draft lobby (owner) ───────────────────────────────────────────────────────
+
+async function ownerPendingDraft(guildId: string, draftId: string) {
+  const userId = await getCurrentUserId();
+  if (!userId) return { error: "Not authenticated" as const };
+  const check = await assertOwner(guildId, userId);
+  if (check.error) return { error: check.error };
+  const { data: draft } = await createAdminClient()
+    .from("drafts")
+    .select("id, status, draft_order")
+    .eq("id", draftId)
+    .eq("guild_id", guildId)
+    .maybeSingle();
+  if (!draft) return { error: "Draft not found." };
+  if (draft.status !== "pending") return { error: "The draft has already started." };
+  return { draft };
+}
+
+export async function rescheduleDraftAction(guildId: string, draftId: string, scheduledAt: string): Promise<{ error?: string }> {
+  const res = await ownerPendingDraft(guildId, draftId);
+  if ("error" in res && res.error) return { error: res.error };
+  const when = new Date(scheduledAt);
+  if (isNaN(when.getTime())) return { error: "Pick a valid date and time." };
+  if (when.getTime() < Date.now() - 60_000) return { error: "Pick a time in the future." };
+  await createAdminClient().from("drafts").update({ scheduled_at: when.toISOString() }).eq("id", draftId);
+  await logActivity(guildId, null, "draft_scheduled", "The commissioner moved the draft to a new time.");
+  revalidatePath(`/guilds/${guildId}`);
+  revalidatePath(`/guilds/${guildId}/draft`);
+  return {};
+}
+
+export async function updateDraftSettingsAction(
+  guildId: string,
+  draftId: string,
+  settings: { time_per_pick_seconds?: number; draft_order?: string[]; randomize?: boolean }
+): Promise<{ error?: string }> {
+  const res = await ownerPendingDraft(guildId, draftId);
+  if ("error" in res && res.error) return { error: res.error };
+  const draft = res.draft!;
+  const patch: { time_per_pick_seconds?: number; draft_order?: string[] } = {};
+  if (settings.time_per_pick_seconds !== undefined) {
+    const t = Math.round(settings.time_per_pick_seconds);
+    if (t < 30 || t > 300) return { error: "Pick time must be 30–300 seconds." };
+    patch.time_per_pick_seconds = t;
+  }
+  if (settings.randomize) {
+    patch.draft_order = [...draft.draft_order].sort(() => Math.random() - 0.5);
+  } else if (settings.draft_order) {
+    const same =
+      settings.draft_order.length === draft.draft_order.length &&
+      settings.draft_order.every((id) => draft.draft_order.includes(id));
+    if (!same) return { error: "The order must include every critic exactly once." };
+    patch.draft_order = settings.draft_order;
+  }
+  await createAdminClient().from("drafts").update(patch).eq("id", draftId);
+  revalidatePath(`/guilds/${guildId}/draft`);
+  revalidatePath(`/guilds/${guildId}`);
   return {};
 }
 
