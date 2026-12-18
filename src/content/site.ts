@@ -9,9 +9,3 @@ export const FEATURE_VIDEO = {
   title: "Now showing on FlicksPicks",
   caption: "Every release date is a game day.",
 };
-
-/** Wordmark files (white on transparent), same artwork as flickspicks.com. */
-export const LOGO = {
-  stacked: { path: "/fp-wordmark.png", width: 1300, height: 599 },
-  wide: { path: "/fp-wordmark-wide.png", width: 1400, height: 170 },
-} as const;

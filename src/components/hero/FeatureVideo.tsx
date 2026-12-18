@@ -13,7 +13,7 @@ export function FeatureVideo({ compact = false }: { compact?: boolean }) {
   });
 
   return (
-    <section aria-label={title} className={compact ? "mb-12" : "px-4 py-16 sm:px-6"}>
+    <section aria-label={title} className={compact ? "mb-10" : "px-4 py-16 sm:px-6"}>
       <div className={compact ? "mx-auto max-w-5xl text-left" : "mx-auto max-w-6xl"}>
         {!compact && <div className="mb-6 flex items-end justify-between gap-4">
           <div>

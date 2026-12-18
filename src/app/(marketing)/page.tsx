@@ -104,10 +104,9 @@ export default function LandingPage() {
         {/* Layer 4: content */}
         <div className="relative mx-auto max-w-7xl px-4 pt-16 pb-8 sm:px-6 sm:pt-24 sm:pb-12 text-center">
 
-          <Logo variant="stacked" width={420} glow animate priority className="mx-auto mb-10 w-full max-w-[420px]" />
-
-          {/* Feature video — the first thing people see */}
+          {/* Feature video — the first thing people see, the wordmark right under it */}
           <FeatureVideo compact />
+          <Logo variant="stacked" width={420} glow animate className="mx-auto mb-10 block" />
 
           {/* Season badge */}
           <div
@@ -169,7 +168,7 @@ export default function LandingPage() {
       {/* ── Features ────────────────────────────────────────────────────────── */}
       <section id="how-it-works" className="bg-background py-20 px-4 sm:px-6">
         <div className="mx-auto max-w-7xl">
-          <h2 className="text-2xl font-bold text-center mb-12">
+          <h2 className="text-3xl sm:text-4xl font-bold text-center mb-12">
             Fantasy football rules — for movie fans
           </h2>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -178,20 +177,20 @@ export default function LandingPage() {
               return (
                 <div
                   key={title}
-                  className={`glass-card rounded-xl p-5 transition-all duration-300 hover:scale-[1.02] ${edgeClass}`}
+                  className={`glass-card rounded-xl p-7 transition-all duration-300 hover:scale-[1.02] ${edgeClass}`}
                 >
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="rounded-lg bg-white/5 p-2">
-                      <Icon className="size-5" style={{ color: neonVar }} />
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="rounded-lg bg-white/5 p-2.5">
+                      <Icon className="size-6" style={{ color: neonVar }} />
                     </div>
-                    <h3 className="font-semibold">{title}</h3>
+                    <h3 className="text-xl font-semibold">{title}</h3>
                   </div>
-                  <p className="text-sm text-muted-foreground">{desc}</p>
+                  <p className="text-base leading-relaxed text-muted-foreground">{desc}</p>
                 </div>
               );
             })}
           </div>
-          <p className="mt-8 text-center text-sm">
+          <p className="mt-10 text-center text-base">
             <Link href="/how-to-play" className="text-primary underline underline-offset-4">Read the full rules →</Link>
           </p>
         </div>

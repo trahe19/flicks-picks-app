@@ -1,21 +1,28 @@
-import Image from "next/image";
+import localFont from "next/font/local";
 import { cn } from "@/lib/utils";
-import { LOGO } from "@/content/site";
 
 /**
- * The FlicksPicks wordmark, matching flickspicks.com: retro striped lettering in white
- * with a cyan neon glow.
+ * FlicksPicks wordmark: "FLICKSPICKS" set in Cinzel (the classic movie-poster
+ * capitals), white with a cyan neon glow. Font files are bundled (OFL license in
+ * src/fonts) so it renders the same everywhere.
  *  - "stacked": FLICKS / PICKS on two lines (hero, About)
  *  - "wide": one line (header, footer, watermarks)
- * `glow` adds the strong neon halo used on the live site's hero; `animate` adds its zoom-in.
+ * `width` is the wordmark's approximate width in px.
  */
+const cinzel = localFont({
+  src: [
+    { path: "../../fonts/cinzel-latin-700-normal.woff2", weight: "700" },
+    { path: "../../fonts/cinzel-latin-900-normal.woff2", weight: "900" },
+  ],
+  display: "swap",
+});
+
 export function Logo({
   variant = "wide",
   width = 120,
   glow = false,
   animate = false,
   className = "",
-  priority = false,
 }: {
   variant?: "stacked" | "wide";
   width?: number;
@@ -24,21 +31,34 @@ export function Logo({
   className?: string;
   priority?: boolean;
 }) {
-  const src = LOGO[variant];
+  // Cinzel caps run ~0.78em wide each: 11 letters on one line, 6 on the widest stacked line.
+  const fontSize = variant === "wide" ? width / 8.6 : width / 4.9;
   return (
-    <Image
-      src={src.path}
-      alt="FlicksPicks"
-      width={width}
-      height={Math.round((width * src.height) / src.width)}
-      priority={priority}
+    <span
+      role="img"
+      aria-label="FlicksPicks"
       className={cn(
-        glow
-          ? "drop-shadow-[0_0_40px_rgba(0,255,255,0.75)]"
-          : "drop-shadow-[0_0_10px_rgba(0,255,255,0.45)]",
+        cinzel.className,
+        "inline-block select-none text-center font-black uppercase leading-[0.95] tracking-[0.08em] text-white",
         animate && "animate-logo-zoom",
         className
       )}
-    />
+      style={{
+        fontSize,
+        textShadow: glow
+          ? "0 0 18px rgba(0,255,255,0.65), 0 0 48px rgba(0,255,255,0.35)"
+          : "0 0 8px rgba(0,255,255,0.45)",
+      }}
+    >
+      {variant === "stacked" ? (
+        <>
+          Flicks
+          <br />
+          Picks
+        </>
+      ) : (
+        "FlicksPicks"
+      )}
+    </span>
   );
 }
