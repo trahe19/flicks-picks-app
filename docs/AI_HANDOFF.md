@@ -14,6 +14,14 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 
 ---
 
+## 2026-12-18 — Tyler's Claude — merged `grant/about-news-hero` into main
+**Did:** Merged Grant's About/News/hero PR (clean, tsc + eslint OK). Updated the homepage "how it works" cards to
+the Season 2.0 rules (Apr–Dec season, 3 starters/month, box office + profit, critics + audience, Oscar playoffs).
+Season 2.0 is live (see the entry below). Its migration is applied.
+**Next (Grant):** check /news + the video on production. Rewrite the `TODO(grant)` About copy.
+
+---
+
 ## 2026-12-17 — Grant's Claude — `grant/about-news-hero` (PR open)
 **Did:** Grant's ask: homepage video, logo everywhere, About + News pages.
 - **Homepage:** logo above the headline, plus a "Now showing" 16:9 YouTube banner (`FeatureVideo.tsx`, id in
