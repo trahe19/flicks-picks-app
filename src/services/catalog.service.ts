@@ -14,6 +14,7 @@ import {
   discoverTheatricalReleases,
   getGenreMap,
   getMovieDetails,
+  usTheatricalDate,
   tmdbPosterUrl,
 } from "@/lib/tmdb/client";
 import {
@@ -38,6 +39,8 @@ export interface CatalogSyncResult {
   detailsFilled: number;
   errors: string[];
 }
+
+const RELEASE_CHECK_BATCH = 150;
 
 export async function syncSeasonCatalog(seasonYear: number): Promise<CatalogSyncResult> {
   const admin = createAdminClient();
@@ -80,13 +83,54 @@ export async function syncSeasonCatalog(seasonYear: number): Promise<CatalogSync
   let upserted = 0;
   for (let i = 0; i < unique.length; i += 100) {
     const chunk = unique.slice(i, i + 100);
-    const { error, count } = await admin
+    // Movies whose US date we've already confirmed keep it: discover returns TMDB's
+    // primary (often festival) date, which would undo the correction.
+    const { data: checked } = await admin
       .from("movies")
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .upsert(chunk as any, { onConflict: "tmdb_id", count: "exact" });
-    if (error) errors.push(`upsert: ${error.message}`);
-    else upserted += count ?? chunk.length;
+      .select("tmdb_id")
+      .in("tmdb_id", chunk.map((r) => r.tmdb_id as number))
+      .not("release_checked_at", "is", null);
+    const keep = new Set((checked ?? []).map((c) => c.tmdb_id));
+    const fresh = chunk.filter((r) => !keep.has(r.tmdb_id as number));
+    const known = chunk
+      .filter((r) => keep.has(r.tmdb_id as number))
+      .map(({ release_date: _d, release_year: _y, ...rest }) => rest); // eslint-disable-line @typescript-eslint/no-unused-vars
+    for (const part of [fresh, known]) {
+      if (!part.length) continue;
+      const { error, count } = await admin
+        .from("movies")
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .upsert(part as any, { onConflict: "tmdb_id", count: "exact" });
+      if (error) errors.push(`upsert: ${error.message}`);
+      else upserted += count ?? part.length;
+    }
   }
+
+  // Confirm US theatrical dates for upcoming movies (most anticipated first, re-checked weekly).
+  const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const today = new Date().toISOString().slice(0, 10);
+  const { data: toCheck } = await admin
+    .from("movies")
+    .select("id, tmdb_id, release_date")
+    .not("tmdb_id", "is", null)
+    .gte("release_date", today)
+    .lte("release_date", `${seasonYear + 1}-12-31`)
+    .or(`release_checked_at.is.null,release_checked_at.lt.${weekAgo}`)
+    .order("popularity", { ascending: false })
+    .limit(RELEASE_CHECK_BATCH);
+  const { errors: dateErrors } = await mapLimit(toCheck ?? [], 6, async (m) => {
+    const d = await getMovieDetails(m.tmdb_id as number, true);
+    const us = usTheatricalDate(d);
+    await admin
+      .from("movies")
+      .update({
+        ...(us ? { release_date: us, release_year: Number(us.slice(0, 4)) } : {}),
+        release_checked_at: new Date().toISOString(),
+      })
+      .eq("id", m.id);
+    return true;
+  });
+  dateErrors.forEach((e) => errors.push(`release date ${e.item.tmdb_id}: ${e.error}`));
 
   // Fill imdb_id / runtime (needed for OMDB) and studio for movies that don't have them yet
   const { data: missing } = await admin
@@ -140,8 +184,22 @@ export async function refreshMovieStats(
   const today = new Date().toISOString().slice(0, 10);
 
   const { results, errors } = await mapLimit(movies ?? [], 5, async (m) => {
-    // Unreleased movies have no box office/reviews yet — skip the API calls
-    if (m.release_date && m.release_date > today) return false;
+    // Unreleased movies: no box office/reviews yet, but keep the US opening date
+    // current — studios move dates, and the movie must follow (it's an "injury").
+    if (m.release_date && m.release_date > today) {
+      if (!m.tmdb_id) return false;
+      const d = await getMovieDetails(m.tmdb_id, true);
+      const us = usTheatricalDate(d);
+      await admin
+        .from("movies")
+        .update({
+          ...(us ? { release_date: us, release_year: Number(us.slice(0, 4)) } : {}),
+          ...(d.popularity !== undefined ? { popularity: Math.round(d.popularity * 100) / 100 } : {}),
+          release_checked_at: new Date().toISOString(),
+        })
+        .eq("id", m.id);
+      return false;
+    }
 
     let imdbId = m.imdb_id;
     let budget: number | null = null;
@@ -151,6 +209,10 @@ export async function refreshMovieStats(
       const d = await getMovieDetails(m.tmdb_id, true);
       budget = d.budget > 0 ? d.budget : null;
       popularity = d.popularity ?? null;
+      const us = usTheatricalDate(d);
+      if (us && us !== m.release_date) {
+        await admin.from("movies").update({ release_date: us, release_year: Number(us.slice(0, 4)), release_checked_at: new Date().toISOString() }).eq("id", m.id);
+      }
       imdbId = imdbId ?? d.imdb_id ?? null;
     }
 

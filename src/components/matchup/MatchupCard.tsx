@@ -38,7 +38,7 @@ function CriticSide({
           <div className="flex justify-center gap-3 text-[11px] text-muted-foreground">
             <span title="Box office">💵 {Number(score.box_office_score).toFixed(1)}</span>
             <span title="Reviews">⭐ {Number(score.ratings_score).toFixed(1)}</span>
-            <span title="Awards">🏆 {Number(score.awards_score).toFixed(1)}</span>
+            <span title="Bonuses">🏅 {Number(score.awards_score).toFixed(1)}</span>
           </div>
           <TopMovies breakdown={score.breakdown} />
         </div>
@@ -49,16 +49,19 @@ function CriticSide({
 
 function TopMovies({ breakdown }: { breakdown: unknown }) {
   const rows = (Array.isArray(breakdown) ? (breakdown as MovieScoreBreakdown[]) : [])
-    .filter((b) => b.total_points > 0)
     .slice(0, 3);
   if (rows.length === 0) {
-    return <p className="text-center text-[11px] text-muted-foreground">No points yet this month</p>;
+    return <p className="text-center text-[11px] text-muted-foreground">No starters this month</p>;
   }
   return (
     <ul className="space-y-0.5 text-[11px]">
       {rows.map((b) => (
         <li key={b.movie_id} className="flex justify-between gap-2">
-          <span className="truncate text-muted-foreground">{b.title}</span>
+          <span className="min-w-0 truncate text-muted-foreground">
+            {b.title}
+            {b.bonuses?.length ? <span className="text-primary"> · {b.bonuses.join(", ")}</span> : null}
+            {b.profit_pending ? <span className="opacity-70"> · profit pending</span> : null}
+          </span>
           <span className="tabular-nums">{b.total_points.toFixed(1)}</span>
         </li>
       ))}

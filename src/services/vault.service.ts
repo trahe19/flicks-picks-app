@@ -142,7 +142,7 @@ export async function getVault(guildId: string, criticId: string, search?: strin
   type WonRaw = { critic_id: string; amount: number; processed_at: string | null; profiles: { display_name: string } | null; add_movie: { title: string } | null };
   // Months still to play (from the first winnable release on) where this critic has no movie.
   const startMonth = Number(start.slice(5, 7));
-  const covered = new Set(roster.movies.map((rm) => releaseMonth(rm.movies!.release_date)).filter((x): x is number => x !== null));
+  const covered = new Set(roster.movies.map((rm) => releaseMonth(rm.movies!.release_date, season)).filter((x): x is number => x !== null));
   const emptyMonths = seasonMonths()
     .map((x) => x.month)
     .filter((mo) => start.slice(0, 4) === String(season) ? mo >= startMonth : true)
@@ -151,7 +151,7 @@ export async function getVault(guildId: string, criticId: string, search?: strin
   return {
     emptyMonths,
     movies: list.map((m) => {
-      const month = releaseMonth(m.release_date) ?? 0;
+      const month = releaseMonth(m.release_date, season) ?? 0;
       return { movie: m, month, fillsEmptyMonth: emptyMonths.includes(month), myBid: bidBy.get(m.id) ?? null };
     }),
     myBids: (bids ?? []).map((b) => ({

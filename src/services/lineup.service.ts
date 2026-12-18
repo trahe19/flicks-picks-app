@@ -113,9 +113,9 @@ export async function getLineup(guildId: string, criticId: string): Promise<Line
   });
 
   const months: LineupMonth[] = seasonMonths().map(({ month, label }) => {
-    const starters = effectiveStarters(lineupInput, month, guild.max_starters_per_month);
+    const starters = effectiveStarters(lineupInput, month, guild.max_starters_per_month, guild.season_year);
     const entries = movies
-      .filter((rm) => releaseMonth(rm.movies!.release_date) === month)
+      .filter((rm) => releaseMonth(rm.movies!.release_date, guild.season_year) === month)
       .map((rm) => toEntry(rm, starters.has(rm.movie_id)))
       .sort(
         (a, b) =>
@@ -132,7 +132,8 @@ export async function getLineup(guildId: string, criticId: string): Promise<Line
     rosterLimit: guild.max_roster_size,
     rosterCount: movies.length,
     months,
-    undated: movies.filter((rm) => !rm.movies!.release_date).map((rm) => toEntry(rm, false)),
+    // No date, or the release moved out of this season: these can't score (drop them in the Vault).
+    undated: movies.filter((rm) => releaseMonth(rm.movies!.release_date, guild.season_year) === null).map((rm) => toEntry(rm, false)),
   };
 }
 
@@ -145,12 +146,12 @@ export async function setStarter(guildId: string, criticId: string, movieId: str
   const target = movies.find((rm) => rm.movie_id === movieId);
   if (!rosterId || !target) throw new Error("That movie isn't on your roster.");
   if (isReleased(target.movies!.release_date)) throw new Error("This movie is already in theaters — its spot is locked.");
-  const month = releaseMonth(target.movies!.release_date);
-  if (month === null) throw new Error("This movie has no release date yet.");
+  const month = releaseMonth(target.movies!.release_date, guild.season_year);
+  if (month === null) throw new Error("This movie has no release date in this season, so it can't start.");
 
   if (start) {
     const chosen = movies.filter(
-      (rm) => rm.movie_id !== movieId && rm.is_starter === true && releaseMonth(rm.movies!.release_date) === month
+      (rm) => rm.movie_id !== movieId && rm.is_starter === true && releaseMonth(rm.movies!.release_date, guild.season_year) === month
     );
     if (chosen.length >= guild.max_starters_per_month) {
       throw new Error(`You already have ${guild.max_starters_per_month} starters this month. Bench one first.`);
@@ -173,6 +174,7 @@ export async function freezeReleasedLineups(seasonYear: number): Promise<number>
     .from("rosters")
     .select("id, guild_id, roster_movies(movie_id, is_starter, movies(release_date, popularity))")
     .eq("season_year", seasonYear);
+  // (all rows share seasonYear)
   type Row = {
     id: string;
     guild_id: string;
@@ -192,10 +194,10 @@ export async function freezeReleasedLineups(seasonYear: number): Promise<number>
       .map((rm) => ({ movie_id: rm.movie_id, release_date: rm.movies!.release_date, popularity: rm.movies!.popularity, is_starter: rm.is_starter }));
     const toFreeze = input.filter((m) => m.is_starter == null && isReleased(m.release_date));
     if (!toFreeze.length) continue;
-    const months = [...new Set(toFreeze.map((m) => releaseMonth(m.release_date)!))];
+    const months = [...new Set(toFreeze.map((m) => releaseMonth(m.release_date, seasonYear)).filter((x): x is number => x !== null))];
     for (const month of months) {
-      const starters = effectiveStarters(input, month, maxFor.get(r.guild_id) ?? DEFAULT_MAX_STARTERS);
-      for (const m of toFreeze.filter((x) => releaseMonth(x.release_date) === month)) {
+      const starters = effectiveStarters(input, month, maxFor.get(r.guild_id) ?? DEFAULT_MAX_STARTERS, seasonYear);
+      for (const m of toFreeze.filter((x) => releaseMonth(x.release_date, seasonYear) === month)) {
         const start = starters.has(m.movie_id);
         await admin.from("roster_movies").update({ is_starter: start }).eq("roster_id", r.id).eq("movie_id", m.movie_id);
         m.is_starter = start; // keep later months' calculation consistent
@@ -215,10 +217,16 @@ export async function captureWindowStats(movieIds: string[]): Promise<number> {
     admin.from("movie_window_stats").select("movie_id").in("movie_id", movieIds),
   ]);
   const have = new Set((existing ?? []).map((e) => e.movie_id));
-  const closed = (movies ?? []).filter((m) => !have.has(m.id) && isWindowClosed(m.release_date)).map((m) => m.id);
+  const closedMovies = (movies ?? []).filter((m) => !have.has(m.id) && isWindowClosed(m.release_date));
+  const closed = closedMovies.map((m) => m.id);
   if (!closed.length) return 0;
   const { data: stats } = await admin.from("movie_stats").select("*").in("movie_id", closed);
-  const rows = (stats ?? []).map((s) => ({
+  // If the box office source hasn't reported yet, wait (up to 60 days after release) rather than freezing $0.
+  const late = (id: string) => {
+    const rel = closedMovies.find((m) => m.id === id)?.release_date;
+    return !!rel && new Date(`${rel}T00:00:00Z`).getTime() + 60 * 86_400_000 < Date.now();
+  };
+  const rows = (stats ?? []).filter((s) => s.box_office_usd || late(s.movie_id)).map((s) => ({
     movie_id: s.movie_id,
     box_office_usd: s.box_office_usd,
     budget_usd: s.budget_usd,

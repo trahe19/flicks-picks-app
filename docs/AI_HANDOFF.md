@@ -14,6 +14,27 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 
 ---
 
+## 2026-12-18 — Tyler's Claude — gameplay gap fixes + bonuses (main, migration applied)
+**Fixed:**
+- **US release dates:** TMDB `release_date` is the first release anywhere (festivals). `usTheatricalDate()`
+  (earliest US wide, else limited) is applied in the catalog sync (150 upcoming/sync, re-checked weekly) and daily
+  for rostered unreleased movies. `movies.release_checked_at` (migration `20261218000000`, **applied**) stops the
+  discover upsert from overwriting a confirmed date.
+- **Delays ("injuries"):** rostered unreleased movies are refreshed daily. `releaseMonth(date, season)` returns null when
+  a movie leaves the season, so it can't start or score (shown under "Not playing this season" on My Team).
+  `effectiveStarters` now takes `seasonYear`.
+- **$0 freeze:** window stats wait (up to day 60) for box office to be reported.
+- **Profit pending live:** profit + Sleeper Hit only count once the 4-week numbers are frozen.
+- **Late joins:** accepting an email invite is refused after the draft starts (codes already were).
+- **Draft integrity:** `recordPick` validates the movie is in the pool. The pool (and auto/bot picks) starts
+  **tomorrow**, so already-released movies can't be drafted.
+**Bonuses** (`BONUSES` in scoring-rules): Critics' Pick 90+ (+10), Crowd Pleaser IMDb 8+ (+5), Indie Darling ≤$20M &
+critics 80+ (+10), Sleeper Hit ≥4× budget (+10, final only), Blockbuster $200M+ (+10). Regular-season bonus points
+are stored in `matchup_scores.awards_score` (shown as 🏅). Breakdown rows carry `bonuses` + `profit_pending`.
+**Tests:** `npx tsx scripts/rules.test.ts` (28 checks, all pass).
+
+---
+
 ## 2026-12-18 — Tyler's Claude — site flow cleanup (main)
 **Did:** Tyler asked for purposeful, uncluttered pages with no duplicate buttons.
 - **One header/footer everywhere** (`SiteHeader`, `SiteNav`, `SiteFooter`). `Navbar.tsx` is removed.

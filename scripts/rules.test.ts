@@ -1,0 +1,65 @@
+/* Quick rules check: npx tsx scripts/rules.test.ts */
+import { moviePoints, profitPoints } from "../src/utils/scoring-rules";
+import { draftPoolStart } from "../src/utils/season";
+import { effectiveStarters, releaseMonth, isMovieLocked, monthFinalDate, monthsRemaining, rosterSizeFor, isWindowClosed } from "../src/utils/lineup";
+
+let fails = 0;
+const eq = (name: string, got: unknown, want: unknown) => {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (!ok) fails++;
+  console.log(`${ok ? "ok  " : "FAIL"} ${name}: ${JSON.stringify(got)}${ok ? "" : ` (want ${JSON.stringify(want)})`}`);
+};
+const M = (b: number, budget: number | null, rt: number | null, meta: number | null, imdb: number | null) => ({
+  box_office_usd: b * 1e6, budget_usd: budget === null ? null : budget * 1e6, rt_score: rt, meta_score: meta, imdb_rating: imdb,
+});
+
+// Scoring examples
+const horror = moviePoints(M(80, 10, 72, 68, 6.8));
+eq("horror total", horror.total, 109);
+eq("horror bonuses", horror.bonuses, ["Sleeper Hit"]);
+const mega = moviePoints(M(400, 250, 88, 82, 8.0));
+eq("mega bonuses", mega.bonuses, ["Crowd Pleaser", "Blockbuster"]);
+const indie = moviePoints(M(8, 3, 96, 90, 7.8));
+eq("indie bonuses", indie.bonuses, ["Critics' Pick", "Indie Darling"]);
+const bomb = moviePoints(M(15, 90, 25, 30, 5.0));
+eq("bomb negative", bomb.total < 0, true);
+eq("profit floor", profitPoints(1e5, 2e8), -45);
+eq("no budget → no profit", profitPoints(5e7, null), 0);
+eq("no data → 0", moviePoints(null).total, 0);
+const live = moviePoints(M(30, 200, 60, 60, 7), false);
+eq("live: profit pending", [live.profit, live.profitPending], [0, true]);
+eq("live: sleeper pending", moviePoints(M(80, 10, 72, 68, 6.8), false).bonuses, []);
+eq("missing reviews don't crash", moviePoints(M(50, 50, null, null, null)).critics, 0);
+
+// Lineups
+const L = (id: string, date: string | null, pop: number, s: boolean | null = null) => ({ movie_id: id, release_date: date, popularity: pop, is_starter: s });
+const roster = [L("a", "2027-07-02", 90), L("b", "2027-07-16", 80), L("c", "2027-07-23", 70), L("d", "2027-07-30", 60), L("e", "2027-08-06", 50)];
+eq("auto top 3 July", [...effectiveStarters(roster, 7, 3, 2027)].sort(), ["a", "b", "c"]);
+const r2 = roster.map((m) => (m.movie_id === "d" ? { ...m, is_starter: true } : m.movie_id === "a" ? { ...m, is_starter: false } : m));
+eq("explicit start/bench honored", [...effectiveStarters(r2, 7, 3, 2027)].sort(), ["b", "c", "d"]);
+const delayed = [...roster.slice(0, 2), L("x", "2028-07-10", 99)];
+eq("delayed to next year ignored", [...effectiveStarters(delayed, 7, 3, 2027)].sort(), ["a", "b"]);
+eq("releaseMonth out of season", releaseMonth("2028-03-01", 2027), null);
+eq("releaseMonth Jan not a season month", releaseMonth("2027-01-15", 2027), null);
+const tooMany = roster.map((m) => ({ ...m, is_starter: true }));
+eq("never more than 3 starters", effectiveStarters(tooMany, 7, 3, 2027).size, 3);
+
+// Timing
+eq("Dec month final", monthFinalDate(2026, 12), "2027-02-05");
+eq("locked during window", isMovieLocked("2026-12-18", new Date("2027-01-10T12:00Z")), true);
+eq("unlocked after month final", isMovieLocked("2026-12-18", new Date("2027-02-05T12:00Z")), false);
+eq("not locked before release", isMovieLocked("2027-07-02", new Date("2027-06-30T12:00Z")), false);
+eq("window frozen at day 35", [isWindowClosed("2027-07-02", new Date("2027-08-05T12:00Z")), isWindowClosed("2027-07-02", new Date("2027-08-06T12:00Z"))], [false, true]);
+
+// Roster size
+eq("full season from Dec 2026 → 2027", rosterSizeFor(2027, new Date("2026-12-18T12:00Z")), 12);
+eq("Dec 2026 for 2026 → 4", rosterSizeFor(2026, new Date("2026-12-18T12:00Z")), 4);
+eq("season over → 0", rosterSizeFor(2026, new Date("2027-01-05T12:00Z")), 0);
+eq("Jan–Mar draft for this year → all 9 months", monthsRemaining(2027, new Date("2027-02-01T12:00Z")).length, 9);
+
+// Draft pool
+eq("pool starts tomorrow mid-season", draftPoolStart(2026, new Date("2026-12-18T12:00Z")), "2026-12-19");
+eq("pool for next season starts Apr 1", draftPoolStart(2027, new Date("2026-12-18T12:00Z")), "2027-04-01");
+
+console.log(fails ? `\n${fails} FAILED` : "\nall passed");
+process.exit(fails ? 1 : 0);

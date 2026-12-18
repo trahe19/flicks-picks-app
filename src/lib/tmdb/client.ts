@@ -45,7 +45,23 @@ export async function searchMovies(query: string, year?: number): Promise<TmdbSe
 }
 
 export async function getMovieDetails(tmdbId: number, fresh = false): Promise<TmdbMovieDetails> {
-  return tmdbFetch<TmdbMovieDetails>(`/movie/${tmdbId}`, undefined, { fresh });
+  return tmdbFetch<TmdbMovieDetails>(`/movie/${tmdbId}`, { append_to_response: "release_dates" }, { fresh });
+}
+
+/**
+ * The movie's US theatrical opening (YYYY-MM-DD): the earliest wide (type 3)
+ * release, else the earliest limited (type 2) one. TMDB's plain release_date is
+ * the first release anywhere (often a festival premiere), which would put a
+ * movie in the wrong month. Null when there's no US theatrical date.
+ */
+export function usTheatricalDate(d: TmdbMovieDetails): string | null {
+  const us = d.release_dates?.results?.find((r) => r.iso_3166_1 === "US")?.release_dates ?? [];
+  const pick = (type: number) =>
+    us
+      .filter((r) => r.type === type && r.release_date)
+      .map((r) => r.release_date.slice(0, 10))
+      .sort()[0] ?? null;
+  return pick(3) ?? pick(2);
 }
 
 /**
@@ -130,6 +146,7 @@ export interface TmdbMovieDetails {
   vote_count?: number;
   original_language?: string;
   production_companies?: Array<{ id: number; name: string; origin_country: string }>;
+  release_dates?: { results: Array<{ iso_3166_1: string; release_dates: Array<{ type: number; release_date: string }> }> };
 }
 
 export interface TmdbDiscoverResult {

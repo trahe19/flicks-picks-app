@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { BONUSES } from "@/utils/scoring-rules";
 
 export const metadata: Metadata = { title: "How to Play" };
 
@@ -33,9 +34,10 @@ const STEPS = [
 
 const SCORING = [
   { label: "Gross", points: "1 pt per $2M", detail: "US box office in a starter's first 4 weeks. 1 pt per $2M up to $100M, then 1 pt per $10M after that." },
-  { label: "Profit", points: "+15 per double", detail: "Box office vs. reported budget. Earn the budget back = 0, double it = +15, earn half of it = −15." },
-  { label: "Critics", points: "−25 to +35", detail: "Average of Rotten Tomatoes and Metacritic: (score − 50) ÷ 2, plus a +10 Critics' Pick bonus at 90 or higher." },
+  { label: "Profit", points: "+15 per double", detail: "Box office vs. reported budget, counted once the 4 weeks are final. Earn the budget back = 0, double it = +15, earn half of it = −15." },
+  { label: "Critics", points: "−25 to +25", detail: "Average of Rotten Tomatoes and Metacritic: (score − 50) ÷ 2." },
   { label: "Audience", points: "(IMDb − 6) × 5", detail: "An 8.0 on IMDb = +10. A 5.0 = −5." },
+  ...BONUSES.map((b) => ({ label: b.label, points: `+${b.points} bonus`, detail: `${b.description}.` })),
 ];
 
 const PLAYOFF_SCORING = [
@@ -110,7 +112,7 @@ export default function HowToPlayPage() {
         <h2 className="text-xl font-semibold">Draft strategy tips</h2>
         <ul className="list-disc pl-5 text-sm text-muted-foreground space-y-1">
           <li>Cover every month. An empty month is an automatic zero.</li>
-          <li>Cheap movies that overperform (horror especially) are profit gold.</li>
+          <li>Cheap movies that overperform (horror especially) are profit gold, and can earn Sleeper Hit and Indie Darling bonuses.</li>
           <li>Start a few fall prestige movies. They&apos;re your playoff ammo.</li>
           <li>Save some Vault Bucks for when release dates shuffle.</li>
         </ul>

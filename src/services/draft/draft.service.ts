@@ -149,6 +149,13 @@ export async function recordPick(
   const onTheClock = strategy.getCriticForPick(pickIndex, draft.draft_order, draft.rounds);
   if (onTheClock !== criticId) throw new Error("It's not your turn");
 
+  // The movie must be in this draft's pool (this season, not yet opened when the pool starts).
+  const { data: movie } = await createAdminClient().from("movies").select("release_date").eq("id", movieId).maybeSingle();
+  const poolFrom = draftPoolStart(draft.season_year);
+  if (!movie?.release_date || movie.release_date < poolFrom || movie.release_date > seasonWindow(draft.season_year).to) {
+    throw new Error("That movie isn't in this draft's pool.");
+  }
+
   // UNIQUE (draft_id, pick_number) and (draft_id, movie_id) guard against
   // double-submits and two critics grabbing the same movie at once.
   const { data, error } = await supabase

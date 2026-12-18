@@ -97,7 +97,7 @@ async function eligibleMovies(admin: Admin, guildId: string, season: number, cri
     .filter((rm) => rm.movies)
     .map((rm) => ({ movie_id: rm.movie_id, release_date: rm.movies!.release_date, popularity: rm.movies!.popularity, is_starter: rm.is_starter }));
   const ids = new Set<string>();
-  for (const { month } of seasonMonths()) effectiveStarters(lineup, month, maxStarters).forEach((id) => ids.add(id));
+  for (const { month } of seasonMonths()) effectiveStarters(lineup, month, maxStarters, season).forEach((id) => ids.add(id));
   return [...ids];
 }
 

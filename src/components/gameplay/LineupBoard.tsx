@@ -100,7 +100,8 @@ export function LineupBoard({ guildId, view, currentMonth, pastMonths }: Props) 
 
       {view.undated.length > 0 && (
         <section className="rounded-xl border p-4">
-          <h3 className="mb-2 font-semibold">No release date yet</h3>
+          <h3 className="mb-1 font-semibold">Not playing this season</h3>
+          <p className="mb-2 text-xs text-muted-foreground">No release date, or the studio moved it out of April–December. These can&apos;t score, so think about dropping them.</p>
           <ul className="space-y-2">
             {view.undated.map((e) => (
               <EntryRow key={e.movie.id} entry={e} busy={false} onDrop={() => act(e.movie.id, () => dropMovieAction(guildId, e.movie.id))} />

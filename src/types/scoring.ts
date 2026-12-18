@@ -6,9 +6,12 @@ export interface MovieScoreBreakdown {
   movie_id: string;
   title: string;
   box_office_points: number;
+  /** Regular season: bonus points (the matchup_scores.awards_score column holds bonuses). */
   awards_points: number;
   ratings_points: number;
   total_points: number;
+  bonuses?: string[];
+  profit_pending?: boolean;
 }
 
 export interface CriticScoreResult {

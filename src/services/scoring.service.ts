@@ -33,9 +33,10 @@ export function scoreMovie(movie: MovieWithStats, _config?: ScoringConfig): Movi
     movie_id: movie.id,
     title: movie.title,
     box_office_points: p.boxOffice,
-    awards_points: 0,
+    awards_points: p.bonus,
     ratings_points: p.reviews,
     total_points: p.total,
+    bonuses: p.bonuses,
   };
 }
 
@@ -136,21 +137,24 @@ export async function scoreMonth(
           popularity: rm.movies!.popularity,
           is_starter: rm.is_starter,
         }));
-        const starters = effectiveStarters(lineup, month, maxStarters);
+        const starters = effectiveStarters(lineup, month, maxStarters, seasonYear);
 
         const breakdown: MovieScoreBreakdown[] = rows
           .filter((rm) => starters.has(rm.movie_id))
           .map((rm) => {
             const movie = rm.movies!;
             // First 4 weeks: frozen numbers once the window (plus data grace) closes, live numbers before that.
-            const p = moviePoints(windowStats.get(movie.id) ?? current.get(movie.id) ?? null);
+            const frozen = windowStats.get(movie.id);
+            const p = moviePoints(frozen ?? current.get(movie.id) ?? null, !!frozen);
             return {
               movie_id: movie.id,
               title: movie.title,
               box_office_points: p.boxOffice,
-              awards_points: 0,
+              awards_points: p.bonus, // regular season: bonus points live in the awards column
               ratings_points: p.reviews,
               total_points: p.total,
+              bonuses: p.bonuses,
+              profit_pending: p.profitPending,
             };
           });
         results.push(summarize(criticId, breakdown));

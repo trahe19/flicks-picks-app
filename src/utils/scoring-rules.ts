@@ -7,8 +7,13 @@
  *     Gross   1 pt per $2M up to $100M, then 1 pt per $10M after that
  *     Profit  15 × log2(gross ÷ budget): earn your budget back = 0, double it = +15,
  *             half of it = −15 (floored at −45). No budget reported → 0.
- *   Critics  (avg of Rotten Tomatoes + Metacritic − 50) ÷ 2, +10 bonus at 90+
+ *             Profit counts once the 4-week numbers are frozen (an opening weekend
+ *             against a full budget would swing live scores wildly).
+ *   Critics  (avg of Rotten Tomatoes + Metacritic − 50) ÷ 2
  *   Audience (IMDb rating − 6.0) × 5
+ *   Bonuses  Critics' Pick (critics 90+) +10 · Crowd Pleaser (IMDb 8.0+) +5 ·
+ *            Indie Darling (budget ≤ $20M, critics 80+) +10 ·
+ *            Sleeper Hit (4-week gross ≥ 4× budget) +10 · Blockbuster ($200M+ in 4 weeks) +10
  *
  * Playoffs (awards season) — only movies that started in their release month:
  *   Golden Globe win 3 · Oscar nomination 2 · Oscar win 5 · Best Picture win +15
@@ -16,8 +21,20 @@
 
 export const PROFIT_POINTS_PER_DOUBLING = 15;
 export const PROFIT_FLOOR = -45;
-export const CRITICS_PICK_THRESHOLD = 90;
-export const CRITICS_PICK_BONUS = 10;
+export interface BonusRule {
+  key: string;
+  label: string;
+  points: number;
+  description: string;
+}
+
+export const BONUSES: BonusRule[] = [
+  { key: "critics_pick", label: "Critics' Pick", points: 10, description: "Critic score of 90 or higher" },
+  { key: "crowd_pleaser", label: "Crowd Pleaser", points: 5, description: "IMDb rating of 8.0 or higher" },
+  { key: "indie_darling", label: "Indie Darling", points: 10, description: "Budget of $20M or less and a critic score of 80+" },
+  { key: "sleeper_hit", label: "Sleeper Hit", points: 10, description: "4-week box office at least 4× its budget" },
+  { key: "blockbuster", label: "Blockbuster", points: 10, description: "$200M+ at the US box office in 4 weeks" },
+];
 
 export const PLAYOFF_POINTS = {
   globeWin: 3,
@@ -39,8 +56,11 @@ export interface MoviePoints {
   profit: number;
   critics: number;
   audience: number;
-  boxOffice: number; // gross + profit
-  reviews: number;   // critics + audience
+  bonus: number;
+  bonuses: string[];   // labels of earned bonuses
+  boxOffice: number;   // gross + profit
+  reviews: number;     // critics + audience
+  profitPending: boolean;
   total: number;
 }
 
@@ -65,7 +85,31 @@ export function criticScore(rt: number | null, meta: number | null): number | nu
 export function criticPoints(rt: number | null, meta: number | null): number {
   const s = criticScore(rt, meta);
   if (s === null) return 0;
-  return (s - 50) / 2 + (s >= CRITICS_PICK_THRESHOLD ? CRITICS_PICK_BONUS : 0);
+  return (s - 50) / 2;
+}
+
+/** Bonuses a movie has earned. Budget-based ones need the frozen 4-week numbers (final = true). */
+export function earnedBonuses(stats: ScoringStats, final: boolean): BonusRule[] {
+  const critic = criticScore(stats.rt_score, stats.meta_score);
+  const gross = Number(stats.box_office_usd ?? 0);
+  const budget = Number(stats.budget_usd ?? 0);
+  const has = (key: string): boolean => {
+    switch (key) {
+      case "critics_pick":
+        return critic !== null && critic >= 90;
+      case "crowd_pleaser":
+        return stats.imdb_rating !== null && Number(stats.imdb_rating) >= 8;
+      case "indie_darling":
+        return budget > 0 && budget <= 20_000_000 && critic !== null && critic >= 80;
+      case "sleeper_hit":
+        return final && budget > 0 && gross >= 4 * budget;
+      case "blockbuster":
+        return gross >= 200_000_000;
+      default:
+        return false;
+    }
+  };
+  return BONUSES.filter((b) => has(b.key));
 }
 
 export function audiencePoints(imdb: number | null): number {
@@ -73,20 +117,30 @@ export function audiencePoints(imdb: number | null): number {
   return (Number(imdb) - 6) * 5;
 }
 
-export function moviePoints(stats: ScoringStats | null | undefined): MoviePoints {
-  if (!stats) return { gross: 0, profit: 0, critics: 0, audience: 0, boxOffice: 0, reviews: 0, total: 0 };
+/**
+ * Points for one movie. `final` = its 4-week numbers are frozen; until then profit
+ * and the Sleeper Hit bonus are pending.
+ */
+export function moviePoints(stats: ScoringStats | null | undefined, final = true): MoviePoints {
+  if (!stats)
+    return { gross: 0, profit: 0, critics: 0, audience: 0, bonus: 0, bonuses: [], boxOffice: 0, reviews: 0, profitPending: !final, total: 0 };
   const gross = grossPoints(stats.box_office_usd);
-  const profit = profitPoints(stats.box_office_usd, stats.budget_usd ?? null);
+  const profit = final ? profitPoints(stats.box_office_usd, stats.budget_usd ?? null) : 0;
   const critics = criticPoints(stats.rt_score, stats.meta_score);
   const audience = audiencePoints(stats.imdb_rating);
+  const earned = earnedBonuses(stats, final);
+  const bonus = earned.reduce((n, b) => n + b.points, 0);
   return {
     gross: r2(gross),
     profit: r2(profit),
     critics: r2(critics),
     audience: r2(audience),
+    bonus,
+    bonuses: earned.map((b) => b.label),
     boxOffice: r2(gross + profit),
     reviews: r2(critics + audience),
-    total: r2(gross + profit + critics + audience),
+    profitPending: !final,
+    total: r2(gross + profit + critics + audience + bonus),
   };
 }
 

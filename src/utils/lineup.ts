@@ -9,7 +9,7 @@
  *  • A movie LOCKS on release day (no lineup change, drop or trade) and
  *    unlocks once its month is final (28 days after the month ends).
  */
-import { nextPeriodStartFor, getSeasonYear, seasonMonths } from "@/utils/season";
+import { nextPeriodStartFor, getSeasonYear, seasonMonths, seasonWindow } from "@/utils/season";
 
 export const SCORING_WINDOW_DAYS = 28;
 /** Box office sources report late, so a movie's 28-day numbers are frozen 7 days after its window closes. */
@@ -34,9 +34,16 @@ export function todayUtc(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10);
 }
 
-/** Season month (1–12) a movie scores in, or null when it has no release date. */
-export function releaseMonth(releaseDate: string | null): number | null {
+/**
+ * Season month (4–12) a movie scores in. Null when it has no release date or, if a
+ * season is given, when it now opens outside that season (e.g. delayed to next year).
+ */
+export function releaseMonth(releaseDate: string | null, seasonYear?: number): number | null {
   if (!releaseDate) return null;
+  if (seasonYear !== undefined) {
+    const { from, to } = seasonWindow(seasonYear);
+    if (releaseDate < from || releaseDate > to) return null;
+  }
   return Number(releaseDate.slice(5, 7));
 }
 
@@ -79,8 +86,8 @@ export function isMovieLocked(releaseDate: string | null, now: Date = new Date()
 }
 
 /** The movies that start for a given month (ids), honoring explicit choices first, then popularity. */
-export function effectiveStarters(movies: LineupMovie[], month: number, maxStarters: number): Set<string> {
-  const inMonth = movies.filter((m) => releaseMonth(m.release_date) === month && m.is_starter !== false);
+export function effectiveStarters(movies: LineupMovie[], month: number, maxStarters: number, seasonYear: number): Set<string> {
+  const inMonth = movies.filter((m) => releaseMonth(m.release_date, seasonYear) === month && m.is_starter !== false);
   const byPop = (a: LineupMovie, b: LineupMovie) => (b.popularity ?? 0) - (a.popularity ?? 0);
   const chosen = inMonth.filter((m) => m.is_starter === true).sort(byPop);
   const auto = inMonth.filter((m) => m.is_starter == null).sort(byPop);

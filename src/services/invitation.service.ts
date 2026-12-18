@@ -1,3 +1,4 @@
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { Invitation, SendInvitationInput } from "@/types";
 import { randomUUID } from "crypto";
@@ -67,6 +68,14 @@ export async function acceptInvitation(token: string, criticId: string): Promise
   if (!invitation) return false;
 
   const supabase = await createClient();
+  // Same rule as invite codes: no joining once the draft has started (you'd have no team).
+  const { data: started } = await createAdminClient()
+    .from("drafts")
+    .select("id")
+    .eq("guild_id", invitation.guild_id)
+    .in("status", ["active", "completed"])
+    .limit(1);
+  if (started?.length) return false;
   const { error: updateError } = await supabase
     .from("invitations")
     .update({ status: "accepted" })

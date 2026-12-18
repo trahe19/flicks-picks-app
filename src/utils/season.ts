@@ -80,11 +80,14 @@ export function seasonWindow(seasonYear: number): { from: string; to: string } {
   return { from: `${seasonYear}-04-01`, to: `${seasonYear}-12-31` };
 }
 
-/** First day the draft pool should include: this month, but never before the season starts. */
+/**
+ * First release date in the draft pool: tomorrow (movies that already opened are out,
+ * since their opening weekend is known), but never before the season starts.
+ */
 export function draftPoolStart(seasonYear: number, now: Date = new Date()): string {
-  const thisMonth = currentPeriodStart(now);
+  const tomorrow = new Date(now.getTime() + 86_400_000).toISOString().slice(0, 10);
   const start = `${seasonYear}-04-01`;
-  return thisMonth > start ? thisMonth : start;
+  return tomorrow > start ? tomorrow : start;
 }
 
 /** True once a season month has fully ended. */
