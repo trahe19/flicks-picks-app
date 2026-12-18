@@ -4,7 +4,8 @@ import { Quote, Trophy, TrendingDown, TrendingUp, Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/brand/Logo";
 import { CriticCard } from "@/components/about/CriticCard";
-import { HALL_OF_FAME, HOUSE_RULES, MISSION, OG_CRITICS, STORY, THANKS, YEAR_ONE } from "@/content/about";
+import Image from "next/image";
+import { ARCHIVE, CELEBRATION, HALL_OF_FAME, HOUSE_RULES, MISSION, OG_CRITICS, STORY, THANKS, YEAR_ONE } from "@/content/about";
 
 export const metadata: Metadata = {
   title: "About",
@@ -91,6 +92,39 @@ export default function AboutPage() {
                 <div className="pt-1 text-xs text-muted-foreground">Last place: {h.last} ({h.lastScore})</div>
               </dl>
             </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ── Before the app: the archive ──────────────────────────────────── */}
+      <section className="mx-auto max-w-5xl px-4 pt-16">
+        <h2 className="text-2xl font-bold">Before the app</h2>
+        <p className="mt-2 text-muted-foreground">
+          We ran it ourselves for three seasons: a notes app, then a spreadsheet that got more serious every year. No app, just bragging rights.
+        </p>
+        <div className="mt-8 grid gap-6 md:grid-cols-[1fr_1.3fr]">
+          <figure className="glass-card overflow-hidden rounded-xl">
+            <Image src={CELEBRATION.src} alt={CELEBRATION.alt} width={CELEBRATION.width} height={CELEBRATION.height}
+              className="h-full max-h-[560px] w-full object-cover" sizes="(min-width: 768px) 420px, 100vw" />
+            <figcaption className="px-4 py-3 text-sm text-muted-foreground">{CELEBRATION.caption}</figcaption>
+          </figure>
+          <div className="grid gap-6">
+            {ARCHIVE.slice(0, 2).map((a) => (
+              <figure key={a.src} className="glass-card overflow-hidden rounded-xl">
+                <Image src={a.src} alt={a.alt} width={a.width} height={a.height} className="max-h-64 w-full bg-white object-cover object-top"
+                  sizes="(min-width: 768px) 560px, 100vw" />
+                <figcaption className="px-4 py-3 text-sm text-muted-foreground">{a.caption}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+        <div className="mt-6 grid gap-6 md:grid-cols-2">
+          {ARCHIVE.slice(2).map((a) => (
+            <figure key={a.src} className="glass-card overflow-hidden rounded-xl">
+              <Image src={a.src} alt={a.alt} width={a.width} height={a.height} className="max-h-72 w-full bg-white object-cover object-top"
+                sizes="(min-width: 768px) 480px, 100vw" />
+              <figcaption className="px-4 py-3 text-sm text-muted-foreground">{a.caption}</figcaption>
+            </figure>
           ))}
         </div>
       </section>

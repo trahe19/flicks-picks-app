@@ -5,7 +5,7 @@ import { FEATURE_VIDEO } from "@/content/site";
  * Wide cinematic video banner for the homepage. Muted autoplay loop (browsers only
  * autoplay muted video); people can unmute with the player controls.
  */
-export function FeatureVideo() {
+export function FeatureVideo({ compact = false }: { compact?: boolean }) {
   const { youtubeId, title, caption } = FEATURE_VIDEO;
   const params = new URLSearchParams({
     autoplay: "1", mute: "1", loop: "1", playlist: youtubeId,
@@ -13,9 +13,9 @@ export function FeatureVideo() {
   });
 
   return (
-    <section aria-label={title} className="px-4 py-16 sm:px-6">
-      <div className="mx-auto max-w-6xl">
-        <div className="mb-6 flex items-end justify-between gap-4">
+    <section aria-label={title} className={compact ? "mb-12" : "px-4 py-16 sm:px-6"}>
+      <div className={compact ? "mx-auto max-w-5xl text-left" : "mx-auto max-w-6xl"}>
+        {!compact && <div className="mb-6 flex items-end justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em]" style={{ color: "var(--neon-cyan)" }}>
               Now showing
@@ -24,7 +24,7 @@ export function FeatureVideo() {
             <p className="mt-1 text-sm text-muted-foreground">{caption}</p>
           </div>
           <Logo width={110} className="hidden shrink-0 opacity-90 sm:block" />
-        </div>
+        </div>}
 
         {/* Marquee frame */}
         <div className="relative rounded-2xl p-[2px] cinematic-glow"

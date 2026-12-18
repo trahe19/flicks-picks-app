@@ -44,11 +44,11 @@ export const OG_CRITICS: Critic[] = [
     blurb: "Builds the platform. Still waiting on his Spider-Verse sequel to release.", // TODO(grant)
   },
   {
-    name: "Grant Geyer", role: "Co-founder & COO", initials: "GG",
+    name: "Grant Geyer", role: "Co-founder & COO", initials: "GG", badge: "2025 champion",
     blurb: "Runs operations. Drafted the most profitable movie of 2023 and 2024.", // TODO(grant)
   },
   {
-    name: "Josh Frueh", role: "Co-founder & CMO", initials: "JF",
+    name: "Josh Frueh", role: "Co-founder & CMO", initials: "JF", badge: "2024 champion",
     blurb: "Runs marketing. Went from last place in Year 1 to champion in Year 2.", // TODO(grant)
   },
   {
@@ -81,11 +81,10 @@ export const HALL_OF_FAME: Array<{
     bestMovie: "Deadpool & Wolverine (Grant)", bestProfit: "$372M",
     bust: "Red One (Will)", bustLoss: "−$159M",
   },
-  // TODO(grant): confirm the 2025 result — the Year 3 tab shows Grant on $749M, but the Hall of Fame row is blank
   {
-    season: "2025", champion: "TBD", score: "—", last: "TBD", lastScore: "—",
+    season: "2025", champion: "Grant Geyer", score: "$749M", last: "Josh Frueh", lastScore: "−$155M",
     bestMovie: "Lilo & Stitch (Will)", bestProfit: "$284M",
-    bust: "Frankenstein (Josh)", bustLoss: "−$100M",
+    bust: "Mickey 17 (Josh)", bustLoss: "−$73M",
   },
 ];
 
@@ -108,3 +107,22 @@ export const HOUSE_RULES = [
   "Swap in your sixth man for a $20M penalty. A second swap costs $40M.",
   "One trade per year, deadline August 1.",
 ];
+
+/** "Before the app": how the league was run by hand. Images live in /public/about/. */
+export const ARCHIVE: Array<{ src: string; alt: string; caption: string; width: number; height: number }> = [
+  { src: "/about/og-notes.jpg", width: 1106, height: 1242, alt: "Apple Notes page titled OG movie draft with each critic's picks, budgets and revenue",
+    caption: "Where it began: picks, budgets and running totals in a shared Apple Note." },
+  { src: "/about/og-sheet-2023.jpg", width: 1600, height: 797, alt: "Year 1 Google Sheet with each critic's five movies, budgets, 30-day revenue and profit",
+    caption: "Year 1 (2023): the move to a Google Sheet. Will takes the first title at +$529M." },
+  { src: "/about/og-sheet-2024.jpg", width: 1600, height: 962, alt: "Year 2 Google Sheet adding a sixth man and swap penalties",
+    caption: "Year 2 (2024): sixth men and swap penalties arrive. Josh goes from last to first." },
+  { src: "/about/og-sheet-2025.jpg", width: 1600, height: 1213, alt: "Year 3 Google Sheet with opening-weekend predictions and a log of roster moves",
+    caption: "Year 3 (2025): opening-weekend bets, a transaction log and a lot of red cells." },
+];
+
+export const CELEBRATION = {
+  src: "/about/celebration-2025.jpg", width: 768, height: 1024,
+  alt: "Three of the founders celebrating, one held up sideways by the other two in front of a balloon wall",
+  // TODO(grant): confirm the event and who's pictured
+  caption: "Celebrating the 2025 season.",
+};

@@ -30,6 +30,9 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 the sandbox can't reach the RSS feeds or YouTube, so **check /news and the video on the Vercel preview**.
 **Watch out:** the homepage "how it works" cards still describe the old scoring (1 pt per $10M), not Season 2.0.
 I didn't touch them, since that's Tyler's rules copy.
+- Update: the video now sits at the top of the hero, right under the logo (`<FeatureVideo compact />`). /about gains a
+  "Before the app" archive (Apple Note + Year 1–3 sheets + a 2025 celebration photo in `/public/about/`), and the
+  2025 Hall of Fame shows Grant ($749M).
 **Next:** Grant reviews the preview and rewrites the TODO copy; real founder photos go in `/public/about/`.
 
 ---

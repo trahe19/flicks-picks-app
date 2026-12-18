@@ -104,7 +104,10 @@ export default function LandingPage() {
         {/* Layer 4: content */}
         <div className="relative mx-auto max-w-7xl px-4 pt-16 pb-8 sm:px-6 sm:pt-24 sm:pb-12 text-center">
 
-          <Logo width={220} priority className="mx-auto mb-6 drop-shadow-[0_0_30px_oklch(0.82_0.18_200/35%)]" />
+          <Logo width={180} priority className="mx-auto mb-6 drop-shadow-[0_0_30px_oklch(0.82_0.18_200/35%)]" />
+
+          {/* Feature video — the first thing people see */}
+          <FeatureVideo compact />
 
           {/* Season badge */}
           <div
@@ -162,9 +165,6 @@ export default function LandingPage() {
           <FilmStrip />
         </div>
       </section>
-
-      {/* ── Feature video ───────────────────────────────────────────────────── */}
-      <FeatureVideo />
 
       {/* ── Features ────────────────────────────────────────────────────────── */}
       <section id="how-it-works" className="bg-background py-20 px-4 sm:px-6">
