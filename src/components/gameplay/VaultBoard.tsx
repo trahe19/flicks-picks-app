@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Lock, Gavel, X, Search, Wallet } from "lucide-react";
+import { Gavel, X, Search, Wallet, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +13,8 @@ import { MiniPoster, formatRelease } from "@/components/gameplay/MiniPoster";
 import { placeBidAction, cancelBidAction } from "@/app/(app)/guilds/[guildId]/gameplay-actions";
 import type { VaultView, VaultMovie } from "@/services/vault.service";
 import type { MovieWithStats } from "@/types";
+import { MONTH_NAMES } from "@/utils/season";
+import { cn } from "@/lib/utils";
 
 interface Props {
   guildId: string;
@@ -30,6 +32,7 @@ export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = 
   const [dropId, setDropId] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [monthFilter, setMonthFilter] = useState<"all" | "gaps" | number>(view.emptyMonths.length ? "gaps" : "all");
 
   const left = view.budget - view.spent;
   const full = view.rosterCount >= view.rosterLimit;
@@ -37,6 +40,11 @@ export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = 
   const runDate = new Date(`${view.nextBidRun}T00:00:00Z`).toLocaleDateString("en-US", {
     weekday: "long", month: "short", day: "numeric", timeZone: "UTC",
   });
+
+  const months = [...new Set(view.movies.map((m) => m.month))].sort((a, b) => a - b);
+  const shown = view.movies.filter((m) =>
+    monthFilter === "all" ? true : monthFilter === "gaps" ? m.fillsEmptyMonth : m.month === monthFilter
+  );
 
   function open(vm: VaultMovie) {
     setError(null);
@@ -111,28 +119,51 @@ export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = 
         </Button>
       </form>
 
-      {view.movies.length === 0 ? (
+      {view.emptyMonths.length > 0 && (
+        <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          You have no movies for <strong>{view.emptyMonths.map((m) => MONTH_NAMES[m - 1]).join(", ")}</strong>. Those
+          months score zero unless you add one.
+        </p>
+      )}
+
+      <div className="flex flex-wrap gap-1.5">
+        {view.emptyMonths.length > 0 && (
+          <FilterChip active={monthFilter === "gaps"} onClick={() => setMonthFilter("gaps")}>
+            <Sparkles className="mr-1 size-3.5" /> Fills my empty months
+          </FilterChip>
+        )}
+        <FilterChip active={monthFilter === "all"} onClick={() => setMonthFilter("all")}>
+          All
+        </FilterChip>
+        {months.map((m) => (
+          <FilterChip key={m} active={monthFilter === m} onClick={() => setMonthFilter(m)}>
+            {MONTH_NAMES[m - 1].slice(0, 3)}
+          </FilterChip>
+        ))}
+      </div>
+
+      {shown.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">No movies match.</p>
       ) : (
         <ul className="grid gap-2 md:grid-cols-2">
-          {view.movies.map((vm) => (
-            <li key={vm.movie.id} className="flex items-center gap-3 rounded-lg border p-2">
+          {shown.map((vm) => (
+            <li
+              key={vm.movie.id}
+              className={cn("flex items-center gap-3 rounded-lg border p-2", vm.fillsEmptyMonth && "border-amber-500/50")}
+            >
               <MiniPoster src={vm.movie.poster_url} title={vm.movie.title} />
               <div className="min-w-0 flex-1">
                 <Link href={`/movies/${vm.movie.id}`} className="block truncate text-sm font-medium hover:underline">
                   {vm.movie.title}
                 </Link>
-                <p className="text-xs text-muted-foreground">{formatRelease(vm.movie.release_date)}</p>
+                <p className="text-xs text-muted-foreground">
+                  Opens {formatRelease(vm.movie.release_date)}
+                  {vm.fillsEmptyMonth && <span className="text-amber-500"> · fills your empty month</span>}
+                </p>
               </div>
-              {vm.locked ? (
-                <span className="flex items-center gap-1 text-xs text-muted-foreground" title="In theaters — unlocks once its month is final">
-                  <Lock className="size-3.5" /> Locked
-                </span>
-              ) : (
-                <Button size="sm" variant={vm.myBid !== null ? "outline" : "default"} disabled={!draftDone || pending} onClick={() => open(vm)}>
-                  <Gavel className="mr-1 size-3.5" /> {vm.myBid !== null ? `Bid $${vm.myBid}` : "Bid"}
-                </Button>
-              )}
+              <Button size="sm" variant={vm.myBid !== null ? "outline" : "default"} disabled={!draftDone || pending} onClick={() => open(vm)}>
+                <Gavel className="mr-1 size-3.5" /> {vm.myBid !== null ? `Bid $${vm.myBid}` : "Bid"}
+              </Button>
             </li>
           ))}
         </ul>
@@ -194,5 +225,19 @@ export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = 
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+function FilterChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        "inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+        active ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+      )}
+    >
+      {children}
+    </button>
   );
 }

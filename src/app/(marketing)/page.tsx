@@ -196,17 +196,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── CTA ─────────────────────────────────────────────────────────────── */}
-      <section className="py-16 px-4 text-center">
-        <h2 className="text-2xl font-bold mb-4">Ready to prove your cinematic instincts?</h2>
-        <Button
-          size="lg"
-          asChild
-          className="cinematic-glow bg-linear-to-r from-[oklch(0.55_0.24_252)] to-[oklch(0.82_0.18_200)] text-[oklch(0.06_0_0)] border-transparent font-semibold"
-        >
-          <Link href="/login">Create your account</Link>
-        </Button>
-      </section>
     </>
   );
 }

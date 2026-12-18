@@ -52,7 +52,7 @@ export function LineupBoard({ guildId, view, currentMonth, pastMonths }: Props) 
           <span className="font-medium">No movies for {emptyMonths.map((m) => m.label).join(", ")}.</span>{" "}
           Those months will score zero.{" "}
           <Link href={`/guilds/${guildId}/vault`} className="underline underline-offset-2">
-            Find one in the Vault
+            Bid on one in the Vault
           </Link>{" "}
           or make a trade.
         </div>

@@ -10,7 +10,7 @@ import { getLineup } from "@/services/lineup.service";
 import { createClient } from "@/lib/supabase/server";
 import { seasonMonths } from "@/utils/season";
 
-export const metadata: Metadata = { title: "My Lineup" };
+export const metadata: Metadata = { title: "My Team" };
 
 interface Props {
   params: Promise<{ guildId: string }>;
@@ -35,7 +35,7 @@ export default async function LineupPage({ params }: Props) {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="My Lineup"
+        title="My Team"
         description="Each month, up to 3 of your movies that release that month start and score. Pick who starts before they hit theaters."
       />
       {view.rosterCount === 0 ? (

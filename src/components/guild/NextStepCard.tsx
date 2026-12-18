@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2, Circle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { CreateDraftDialog } from "@/components/guild/CreateDraftDialog";
+import { StartDraftButton } from "@/components/guild/StartDraftButton";
 import { ShareInvite } from "@/components/guild/ShareInvite";
 import { cn } from "@/lib/utils";
 import type { Draft } from "@/types";
@@ -12,11 +14,11 @@ interface NextStepCardProps {
   criticCount: number;
   inviteCode: string;
   draft: Draft | null;
-  currentUserId: string | null;
+  seasonYear: number;
 }
 
 /** Season checklist: tells every critic exactly what happens next. */
-export function NextStepCard({ guildId, isOwner, criticCount, inviteCode, draft }: NextStepCardProps) {
+export function NextStepCard({ guildId, isOwner, criticCount, inviteCode, draft, seasonYear }: NextStepCardProps) {
   const steps = [
     { label: "Invite at least one friend", done: criticCount >= 2 },
     { label: "Schedule the draft", done: !!draft },
@@ -39,30 +41,33 @@ export function NextStepCard({ guildId, isOwner, criticCount, inviteCode, draft 
     );
   } else if (draft?.status === "completed") {
     headline = "Season in progress";
-    body = "Your roster is set. Scores update daily — check this month's matchup.";
+    body = "Pick who starts each month before your movies hit theaters. Scores update daily.";
     action = (
       <Button asChild>
-        <Link href={`/guilds/${guildId}/matchups`}>This month&apos;s matchup <ArrowRight className="size-4 ml-1" /></Link>
+        <Link href={`/guilds/${guildId}/lineup`}>Set your lineup <ArrowRight className="size-4 ml-1" /></Link>
       </Button>
     );
   } else if (criticCount < 2) {
     headline = "Invite your friends";
     body = isOwner
-      ? "A guild needs at least 2 critics to draft. Send friends your invite link — or add practice bots (right) to try a draft right now."
+      ? "A guild needs at least 2 critics to draft. Send friends your invite link, or add practice bots to try a draft right now."
       : "A guild needs at least 2 critics to draft. Send friends the invite link — they sign in with Google and they're in.";
     action = <ShareInvite inviteCode={inviteCode} />;
   } else if (!draft) {
     headline = isOwner ? "Schedule your draft" : "Waiting on the draft";
     body = isOwner
-      ? "Set how long each pick lasts using “Create Draft” above — rounds are set for you (one per month left, plus 3 bench). Friends can keep joining until you start it."
+      ? "Choose how long each pick lasts. Rounds are set for you: one per month left, plus 3 bench. Friends can keep joining until you start."
       : "The guild owner will schedule the draft soon.";
+    if (isOwner) action = <CreateDraftDialog guildId={guildId} seasonYear={seasonYear} />;
   } else {
     headline = isOwner ? "Ready when you are" : "Draft scheduled";
     body = isOwner
-      ? "Tell everyone to open the draft room, then press “Start Draft” above."
-      : "Open the draft room and wait for the owner to start.";
-    action = (
-      <Button asChild variant={isOwner ? "outline" : "default"}>
+      ? "Tell everyone to open the Draft tab, then start the draft."
+      : "Open the Draft tab and wait for the owner to start.";
+    action = isOwner && draft ? (
+      <StartDraftButton guildId={guildId} draftId={draft.id} />
+    ) : (
+      <Button asChild>
         <Link href={`/guilds/${guildId}/draft`}>Open draft room <ArrowRight className="size-4 ml-1" /></Link>
       </Button>
     );

@@ -7,15 +7,17 @@
  *    ties go to the critic lower in the standings, then the earlier bid.
  *    Losing bids cost nothing.
  *  • Dropping a movie is instant; it goes back into the Vault.
- *  • Locked movies (in theaters, month not final) can't be bid on or dropped.
+ *  • Only movies that haven't opened yet are listed: a movie picked up after
+ *    release joins the bench (lineups lock at release), so it could never score.
+ *  • Movies in theaters whose month isn't final can't be dropped.
  * SERVER-ONLY.
  */
 import { createAdminClient } from "@/lib/supabase/admin";
 import { withStats, POOL_LANGUAGE_FILTER, POOL_MIN_POPULARITY } from "@/services/movie.service";
 import { assertMember, getGuildSettings, loadRoster } from "@/services/lineup.service";
 import type { Movie, MovieStats, MovieWithStats } from "@/types";
-import { isMovieLocked, isReleased } from "@/utils/lineup";
-import { seasonWindow } from "@/utils/season";
+import { isMovieLocked, isReleased, releaseMonth } from "@/utils/lineup";
+import { seasonWindow, seasonMonths } from "@/utils/season";
 
 type Admin = ReturnType<typeof createAdminClient>;
 type MovieJoin = Movie & { movie_stats?: MovieStats | MovieStats[] | null };
@@ -25,7 +27,8 @@ export const DEFAULT_VAULT_BUDGET = 100;
 
 export interface VaultMovie {
   movie: MovieWithStats;
-  locked: boolean;
+  month: number;
+  fillsEmptyMonth: boolean;
   myBid: number | null;
 }
 
@@ -39,6 +42,7 @@ export interface VaultView {
   rosterCount: number;
   rosterLimit: number;
   nextBidRun: string;
+  emptyMonths: number[]; // months still to play where you have no movie
 }
 
 async function rosteredInGuild(admin: Admin, guildId: string, seasonYear: number): Promise<Set<string>> {
@@ -77,11 +81,13 @@ export async function getVault(guildId: string, criticId: string, search?: strin
   const guild = await getGuildSettings(admin, guildId);
   const season = guild.season_year;
   const { from, to } = seasonWindow(season);
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const start = tomorrow > from ? tomorrow : from;
 
   let query = admin
     .from("movies")
     .select("*, movie_stats(*)")
-    .gte("release_date", from)
+    .gte("release_date", start)
     .lte("release_date", to)
     .gte("popularity", POOL_MIN_POPULARITY)
     .or(POOL_LANGUAGE_FILTER)
@@ -122,8 +128,20 @@ export async function getVault(guildId: string, criticId: string, search?: strin
   const byId = new Map([...list, ...extra].map((m) => [m.id, m]));
 
   type WonRaw = { critic_id: string; amount: number; processed_at: string | null; profiles: { display_name: string } | null; add_movie: { title: string } | null };
+  // Months still to play (from tomorrow on) where this critic has no movie.
+  const startMonth = Number(start.slice(5, 7));
+  const covered = new Set(roster.movies.map((rm) => releaseMonth(rm.movies!.release_date)).filter((x): x is number => x !== null));
+  const emptyMonths = seasonMonths()
+    .map((x) => x.month)
+    .filter((mo) => start.slice(0, 4) === String(season) ? mo >= startMonth : true)
+    .filter((mo) => !covered.has(mo));
+
   return {
-    movies: list.map((m) => ({ movie: m, locked: isMovieLocked(m.release_date), myBid: bidBy.get(m.id) ?? null })),
+    emptyMonths,
+    movies: list.map((m) => {
+      const month = releaseMonth(m.release_date) ?? 0;
+      return { movie: m, month, fillsEmptyMonth: emptyMonths.includes(month), myBid: bidBy.get(m.id) ?? null };
+    }),
     myBids: (bids ?? []).map((b) => ({
       id: b.id,
       amount: b.amount,
@@ -176,7 +194,7 @@ export async function placeBid(
   const { data: movie } = await admin.from("movies").select("id, release_date").eq("id", addId).single();
   const { from, to } = seasonWindow(season);
   if (!movie?.release_date || movie.release_date < from || movie.release_date > to) throw new Error("That movie isn't part of this season.");
-  if (isMovieLocked(movie.release_date)) throw new Error("That movie is in theaters right now — it unlocks once its month is final.");
+  if (isReleased(movie.release_date)) throw new Error("That movie is already in theaters, so it can't score for a new owner.");
 
   const [rostered, roster, spent] = await Promise.all([
     rosteredInGuild(admin, guildId, season),
@@ -304,7 +322,8 @@ async function processGuildBids(admin: Admin, guildId: string, season: number, n
     ]);
     const { data: movie } = await admin.from("movies").select("release_date").eq("id", bid.add_movie_id).single();
     let ok = !rostered.has(bid.add_movie_id) && !!roster.rosterId && bid.amount <= guild.vault_budget - spent;
-    ok = ok && !isMovieLocked(movie?.release_date ?? null);
+    // A movie that opened before the bids settled can't score for a new owner.
+    ok = ok && !isReleased(movie?.release_date ?? null);
     try {
       checkDrop(roster, bid.drop_movie_id);
     } catch {
@@ -320,8 +339,7 @@ async function processGuildBids(admin: Admin, guildId: string, season: number, n
         roster_id: roster.rosterId!,
         movie_id: bid.add_movie_id,
         acquired_via: "waiver",
-        // Lineups lock at release: a movie picked up after it opened joins the bench.
-        is_starter: isReleased(movie?.release_date ?? null) ? false : null,
+        is_starter: null,
       });
       ok = !error;
     }

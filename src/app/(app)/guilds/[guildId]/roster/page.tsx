@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { getProfilesByIds } from "@/services/auth.service";
 import { RosterCard } from "@/components/roster/RosterCard";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { Film } from "lucide-react";
@@ -14,7 +18,7 @@ interface Props {
   params: Promise<{ guildId: string }>;
 }
 
-export const metadata: Metadata = { title: "Rosters" };
+export const metadata: Metadata = { title: "League" };
 
 export default async function RosterPage({ params }: Props) {
   const { guildId } = await params;
@@ -91,11 +95,45 @@ export default async function RosterPage({ params }: Props) {
       (a.critic_id === user?.id ? -1 : b.critic_id === user?.id ? 1 : 0)
   );
 
+  const { data: lastDraft } = await supabase
+    .from("drafts")
+    .select("status")
+    .eq("guild_id", guildId)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  const drafted = lastDraft?.[0]?.status === "completed";
+  const profiles = await getProfilesByIds(guild.critics.map((c) => c.critic_id));
+
   return (
     <div className="space-y-6">
-      <PageHeader title="Rosters" description={`${guild.name} · Season ${seasonYear}`} />
+      <PageHeader
+        title="League"
+        description={`${guild.critics.length} critics`}
+        actions={
+          drafted ? (
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/guilds/${guildId}/draft`}>Draft results</Link>
+            </Button>
+          ) : undefined
+        }
+      />
       {sorted.length === 0 ? (
-        <EmptyState icon={Film} title="No rosters yet" description="Rosters fill up during the draft." />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {guild.critics.map((c) => {
+            const p = profiles.find((x) => x.id === c.critic_id);
+            return (
+              <div key={c.critic_id} className="flex items-center justify-between rounded-xl border px-4 py-3">
+                <span className="text-sm font-medium">{p?.display_name ?? "Critic"}</span>
+                <span className="flex gap-1">
+                  {p?.is_bot && <Badge variant="outline">Bot</Badge>}
+                  <Badge variant={c.role === "owner" ? "gold" : "secondary"} className="capitalize">
+                    {c.role}
+                  </Badge>
+                </span>
+              </div>
+            );
+          })}
+        </div>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {sorted.map((roster) => (

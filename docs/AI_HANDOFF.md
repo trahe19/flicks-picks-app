@@ -14,6 +14,26 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 
 ---
 
+## 2026-12-18 — Tyler's Claude — site flow cleanup (main)
+**Did:** Tyler asked for purposeful, uncluttered pages with no duplicate buttons.
+- **One header/footer everywhere** (`SiteHeader`, `SiteNav`, `SiteFooter`). `Navbar.tsx` is removed.
+  Signed in: My Guilds · News · Rules + an avatar → profile. Signed out: News · About · Rules + Sign in.
+  Sign out lives on /profile.
+- **/guilds redirects to /dashboard** (now titled "My Guilds"). Profile no longer lists guilds. The whole GuildCard is
+  the link (no "View Guild" button). The homepage's bottom CTA is removed (it duplicated the hero).
+- **Guild tabs are contextual** (computed in `guilds/[guildId]/layout.tsx`):
+  - Before the draft: Home · Draft · League (+ Settings for the owner).
+  - After the draft: Home · My Team · Matchups · (Playoffs, from Dec) · Vault · Trades · League · (Settings).
+  - Critics + Rosters merged into **League** (`/roster`; `/critics` redirects there). Draft results are linked from League.
+- **Guild Home:** `NextStepCard` holds the one primary action (invite / Create Draft / Start Draft / draft room /
+  Set your lineup). Edit/Delete/email invites moved to a real **/settings** page (owner only). Removed the
+  duplicate draft buttons, Guild Details card and critics card. New "Coming up on your team" card.
+- **Vault:** lists only unreleased movies (a post-release pickup can never score). Bids on released movies are
+  refused at bid time and at settlement. Month filter + "Fills my empty months" chip/banner.
+**Next:** visual pass on production. Notifications. The matchup page should show each side's starters.
+
+---
+
 ## 2026-12-18 — Tyler's Claude — merged `grant/about-news-hero` into main
 **Did:** Merged Grant's About/News/hero PR (clean, tsc + eslint OK). Updated the homepage "how it works" cards to
 the Season 2.0 rules (Apr–Dec season, 3 starters/month, box office + profit, critics + audience, Oscar playoffs).

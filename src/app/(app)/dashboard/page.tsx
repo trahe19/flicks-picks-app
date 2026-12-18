@@ -67,9 +67,10 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Dashboard"
-        description={`Season ${seasonYear} · ${USE_MOCK ? "Mock data mode" : "Live"}`}
+        title="My Guilds"
+        description={USE_MOCK ? "Mock data mode" : `Season ${seasonYear}`}
         actions={
+          guilds.length === 0 ? undefined : (
           <div className="flex flex-wrap items-center gap-2">
             <JoinCodeForm />
             <Button asChild size="sm">
@@ -78,10 +79,12 @@ export default async function DashboardPage() {
               </Link>
             </Button>
           </div>
+          )
         }
       />
 
       {/* Stats row */}
+      {guilds.length > 0 && (
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
         <StatsCard
           label="My Guilds"
@@ -108,6 +111,7 @@ export default async function DashboardPage() {
           icon={Film}
         />
       </div>
+      )}
 
       {myMatchups.length > 0 && (
         <div className="space-y-3">
@@ -123,17 +127,20 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      <SectionLabel>My Guilds</SectionLabel>
+      {guilds.length > 0 && <SectionLabel>Guilds</SectionLabel>}
 
       {guilds.length === 0 ? (
         <EmptyState
           icon={Users}
           title="No guilds yet"
-          description="Create a guild and invite friends — or enter a friend's invite code above to join theirs."
+          description="Create a guild and invite friends, or enter a friend's invite code to join theirs."
           action={
-            <Button asChild size="sm">
-              <Link href="/guilds/new">Create a Guild</Link>
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <JoinCodeForm />
+              <Button asChild size="sm">
+                <Link href="/guilds/new">Create a Guild</Link>
+              </Button>
+            </div>
           }
         />
       ) : (

@@ -2,16 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Trash2, Mail } from "lucide-react";
+import { SignOutButton } from "@/components/layout/SignOutButton";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { SectionLabel } from "@/components/layout/SectionLabel";
 import { ProfileForm } from "@/components/profile/ProfileForm";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { GuildCard } from "@/components/guild/GuildCard";
 import { getProfileById, updateProfile } from "@/services/auth.service";
-import { getGuildsForCritic } from "@/services/guild.service";
 import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
 
@@ -28,10 +25,7 @@ export default async function ProfilePage() {
     userEmail = user.email ?? null;
   }
 
-  const [profile, guilds] = await Promise.all([
-    getProfileById(userId),
-    getGuildsForCritic(userId),
-  ]);
+  const profile = await getProfileById(userId);
 
   if (!profile) redirect("/login");
 
@@ -88,21 +82,14 @@ export default async function ProfilePage() {
         </CardContent>
       </Card>
 
-      <Separator />
-
-      {/* Guilds */}
-      <div>
-        <SectionLabel>My Guilds ({guilds.length}/2)</SectionLabel>
-        <div className="grid sm:grid-cols-2 gap-4">
-          {guilds.map((guild) => (
-            <GuildCard key={guild.id} guild={guild} />
-          ))}
+      <div className="flex items-center justify-between rounded-xl border p-4">
+        <div>
+          <p className="text-sm font-medium">Signed in{userEmail ? ` as ${userEmail}` : ""}</p>
+          <p className="text-xs text-muted-foreground">Your guilds are on the dashboard.</p>
         </div>
+        <SignOutButton />
       </div>
 
-      <Separator />
-
-      {/* Danger zone */}
       <Card className="border-destructive/30">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm text-destructive flex items-center gap-2">
@@ -114,10 +101,7 @@ export default async function ProfilePage() {
             Deleting your account is permanent and removes you from all guilds.
           </p>
           <form action="/api/profile/delete" method="POST">
-            <button
-              type="submit"
-              className="text-xs text-destructive underline underline-offset-2 hover:no-underline"
-            >
+            <button type="submit" className="text-xs text-destructive underline underline-offset-2 hover:no-underline">
               Delete my account
             </button>
           </form>
