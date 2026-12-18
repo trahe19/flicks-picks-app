@@ -14,7 +14,6 @@ interface MyDraftRosterProps {
 
 export function MyDraftRoster({ picks, currentUserId, draft }: MyDraftRosterProps) {
   const myPicks = getPicksForCritic(currentUserId, picks);
-  const criticCount = draft.draft_order.length;
   const totalRounds = draft.rounds;
 
   // Group my picks by round

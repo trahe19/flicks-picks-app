@@ -9,9 +9,10 @@ export interface GuildTab {
   label: string;
 }
 
-export function GuildTabs({ guildId, tabs }: { guildId: string; tabs: GuildTab[] }) {
+/** Section tabs. Used for a guild (guildId) or any other section (basePath). */
+export function GuildTabs({ guildId, basePath, tabs }: { guildId?: string; basePath?: string; tabs: GuildTab[] }) {
   const pathname = usePathname();
-  const base = `/guilds/${guildId}`;
+  const base = basePath ?? `/guilds/${guildId}`;
   return (
     <nav className="-mx-1 mb-6 flex gap-1 overflow-x-auto border-b pb-px">
       {tabs.map(({ href, label }) => {

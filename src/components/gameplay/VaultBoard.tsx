@@ -126,6 +126,7 @@ export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = 
         </p>
       )}
 
+      {(months.length > 1 || view.emptyMonths.length > 0) && (
       <div className="flex flex-wrap gap-1.5">
         {view.emptyMonths.length > 0 && (
           <FilterChip active={monthFilter === "gaps"} onClick={() => setMonthFilter("gaps")}>
@@ -141,6 +142,7 @@ export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = 
           </FilterChip>
         ))}
       </div>
+      )}
 
       {shown.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">No movies match.</p>

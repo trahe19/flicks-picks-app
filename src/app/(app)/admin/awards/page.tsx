@@ -42,7 +42,7 @@ export default async function AdminAwardsPage({ searchParams }: Props) {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`Awards — Season ${season}`}
+        title={`Awards · Season ${season}`}
         description="Playoff scoring. Oscars fill in automatically from OMDB; fix anything here (saved rows are never overwritten). Golden Globes and Best Picture usually need entering by hand."
       />
       <div className="overflow-x-auto rounded-xl border">

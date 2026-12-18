@@ -32,8 +32,6 @@ export function PickConfirmationDialog({
 }: PickConfirmationDialogProps) {
   if (!movie) return null;
 
-  const firstGenre = movie.genres?.[0];
-
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v && !isSubmitting) onCancel(); }}>
       <DialogContent

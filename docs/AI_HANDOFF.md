@@ -14,6 +14,19 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 
 ---
 
+## 2026-12-18 — Tyler's Claude — polish pass 2 (main)
+- Guild header: the guild name is the H1 in `guilds/[guildId]/layout.tsx` (pages no longer repeat it). The NextStepCard
+  checklist is hidden after the draft. Matchups: no duplicate standings sidebar (they live on Home); the month picker only
+  shows scheduled months (`MonthPicker months` prop).
+- Dashboard ("My Guilds"): the filler stats row is gone. GuildCard shows your record + rank. Then "This month" matchups.
+- Vault: month chips are hidden when there's nothing to filter.
+- Admin: new `admin/layout.tsx` (admin guard + tabs: Movies and scores · Awards · Guilds · Critics). `GuildTabs` takes `basePath`.
+- Nav label "How to Play" everywhere (it was "Rules" in places).
+- Lint is now fully clean (0 errors, 0 warnings): removed unused `InviteCriticModal` + `DraftPortalCard`; fixed
+  setState-in-effect + refs-in-render in `InviteSection`; stable Supabase client in `AuthProvider`.
+
+---
+
 ## 2026-12-18 — Tyler's Claude — gameplay gap fixes + bonuses (main, migration applied)
 **Fixed:**
 - **US release dates:** TMDB `release_date` is the first release anywhere (festivals). `usTheatricalDate()`

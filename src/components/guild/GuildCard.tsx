@@ -8,9 +8,16 @@ interface GuildCardProps {
   guild: Guild;
   memberCount?: number;
   role?: string;
+  record?: { wins: number; losses: number; rank: number; of: number };
 }
 
-export function GuildCard({ guild, memberCount, role }: GuildCardProps) {
+function ordinal(n: number): string {
+  const s = ["th", "st", "nd", "rd"];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+
+export function GuildCard({ guild, memberCount, role, record }: GuildCardProps) {
   return (
     <Link href={`/guilds/${guild.id}`} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
     <Card className="flex h-full flex-col card-lift transition-colors hover:border-primary/50">
@@ -40,10 +47,12 @@ export function GuildCard({ guild, memberCount, role }: GuildCardProps) {
             <Calendar className="size-3.5" />
             Season {guild.season_year}
           </span>
-          <span className="flex items-center gap-1 capitalize">
-            <Trophy className="size-3.5" />
-            {guild.draft_format}
-          </span>
+          {record && (
+            <span className="flex items-center gap-1 text-foreground">
+              <Trophy className="size-3.5 text-primary" />
+              {record.wins}–{record.losses} · {ordinal(record.rank)} of {record.of}
+            </span>
+          )}
         </div>
       </CardContent>
 

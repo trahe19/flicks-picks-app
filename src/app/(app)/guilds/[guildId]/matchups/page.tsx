@@ -3,12 +3,10 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { MonthPicker } from "@/components/matchup/MonthPicker";
 import { MatchupCard } from "@/components/matchup/MatchupCard";
-import { StandingsTable } from "@/components/matchup/StandingsTable";
 import { EmptyState } from "@/components/layout/EmptyState";
-import { SectionLabel } from "@/components/layout/SectionLabel";
 import { Trophy } from "lucide-react";
 import { getGuildById } from "@/services/guild.service";
-import { getMatchupByMonth, getMatchupsForGuild, getSeasonStandings } from "@/services/matchup.service";
+import { getMatchupByMonth, getMatchupsForGuild } from "@/services/matchup.service";
 
 interface Props {
   params: Promise<{ guildId: string }>;
@@ -36,26 +34,22 @@ export default async function MatchupsPage({ params, searchParams }: Props) {
       ? thisMonth
       : (allMatchups[0]?.month ?? thisMonth);
 
-  const [matchups, standings] = await Promise.all([
-    getMatchupByMonth(guildId, seasonYear, selectedMonth),
-    getSeasonStandings(guildId, seasonYear),
-  ]);
+  const matchups = await getMatchupByMonth(guildId, seasonYear, selectedMonth);
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Matchups"
-        description={`${guild.name} · Season ${seasonYear}`}
-      />
+      <PageHeader title="Matchups" description="One head-to-head a month. Standings are on the guild Home tab." />
 
-      <MonthPicker
-        selectedMonth={selectedMonth}
-        basePath={`/guilds/${guildId}/matchups`}
-        completedMonths={completedMonths}
-      />
+      {scheduledMonths.size > 1 && (
+        <MonthPicker
+          selectedMonth={selectedMonth}
+          basePath={`/guilds/${guildId}/matchups`}
+          completedMonths={completedMonths}
+          months={[...scheduledMonths].sort((a, b) => a - b)}
+        />
+      )}
 
-      <div className="grid lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-4">
+      <div className="max-w-3xl space-y-4">
           {matchups.length === 0 ? (
             <EmptyState
               icon={Trophy}
@@ -71,12 +65,6 @@ export default async function MatchupsPage({ params, searchParams }: Props) {
               <MatchupCard key={matchup.id} matchup={matchup} />
             ))
           )}
-        </div>
-
-        <div>
-          <SectionLabel>Season Standings</SectionLabel>
-          <StandingsTable standings={standings} />
-        </div>
       </div>
     </div>
   );

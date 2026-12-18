@@ -27,7 +27,7 @@ export default async function AdminGuildsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Admin — Guilds" description="All guilds on the platform." />
+      <PageHeader title="Guilds" description="All guilds on the platform." />
 
       <div className="overflow-hidden rounded-xl border">
         <table className="w-full text-sm">

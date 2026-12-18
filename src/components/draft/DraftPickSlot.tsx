@@ -18,14 +18,6 @@ interface DraftPickSlotProps {
   onOpenMovie?: (movieId: string) => void;
 }
 
-function getInitials(name: string): string {
-  return name
-    .split(" ")
-    .map((w) => w[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-}
 
 export function DraftPickSlot({ slot, participant, isMySlot, variant = "compact", onOpenMovie }: DraftPickSlotProps) {
   const { pick, isCurrent, isCompleted, isUpcoming } = slot;

@@ -10,7 +10,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   inviteCriticAction,
@@ -113,10 +112,12 @@ export function InviteSection({ guildId, initialInvitations }: InviteSectionProp
   // Keep invitations in state so we can optimistically prepend new entries
   const [invitations, setInvitations] = useState<Invitation[]>(initialInvitations);
 
-  // Sync when server re-renders with fresh data (after router.refresh())
-  useEffect(() => {
+  // Sync when the server re-renders with fresh data (after router.refresh())
+  const [prevInitial, setPrevInitial] = useState(initialInvitations);
+  if (prevInitial !== initialInvitations) {
+    setPrevInitial(initialInvitations);
     setInvitations(initialInvitations);
-  }, [initialInvitations]);
+  }
 
   // CAPTCHA
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -220,20 +221,6 @@ export function InviteSection({ guildId, initialInvitations }: InviteSectionProp
     setNameQuery("");
   }
 
-  function resetAll() {
-    resetForm();
-    setCaptchaToken(null);
-    setNameQuery("");
-    setSelectedProfile(null);
-    setSearchResults([]);
-    setIsDropdownOpen(false);
-    setServerError(null);
-    setSuccessEmail(null);
-    if (turnstileWidgetId.current && window.turnstile) {
-      window.turnstile.reset(turnstileWidgetId.current);
-    }
-  }
-
   function onSubmit(values: EmailFormValues) {
     const token = isMock || !CAPTCHA_ENABLED ? "captcha-disabled" : captchaToken;
     if (!token) { setServerError("Please complete the security verification below."); return; }
@@ -296,7 +283,7 @@ export function InviteSection({ guildId, initialInvitations }: InviteSectionProp
 
       <CardContent className="space-y-6">
         {/* ── Invite form ─────────────────────────────────────────────────── */}
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <form onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="space-y-4" noValidate>
 
           {/* Email */}
           <div className="space-y-1.5">

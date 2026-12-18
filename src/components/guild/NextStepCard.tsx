@@ -76,6 +76,7 @@ export function NextStepCard({ guildId, isOwner, criticCount, inviteCode, draft,
   return (
     <Card className="card-glow">
       <CardContent className="p-5 space-y-4">
+        {draft?.status !== "completed" && (
         <ol className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
           {steps.map((s, i) => (
             <li
@@ -90,6 +91,7 @@ export function NextStepCard({ guildId, isOwner, criticCount, inviteCode, draft,
             </li>
           ))}
         </ol>
+        )}
         <div>
           <h2 className="text-lg font-semibold">{headline}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{body}</p>

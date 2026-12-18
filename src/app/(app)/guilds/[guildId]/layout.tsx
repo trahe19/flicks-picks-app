@@ -41,9 +41,12 @@ export default async function GuildLayout({
 
   return (
     <>
-      <Link href={`/guilds/${guildId}`} className="mb-1 inline-block text-xs font-medium uppercase tracking-wider text-muted-foreground hover:text-foreground">
-        {guild.name} · Season {guild.season_year}
-      </Link>
+      <div className="mb-3 flex items-baseline gap-3">
+        <Link href={`/guilds/${guildId}`} className="text-2xl font-bold tracking-tight hover:text-primary">
+          {guild.name}
+        </Link>
+        <span className="text-sm text-muted-foreground">Season {guild.season_year}</span>
+      </div>
       <GuildTabs guildId={guildId} tabs={tabs} />
       {children}
     </>

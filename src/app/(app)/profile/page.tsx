@@ -85,7 +85,6 @@ export default async function ProfilePage() {
       <div className="flex items-center justify-between rounded-xl border p-4">
         <div>
           <p className="text-sm font-medium">Signed in{userEmail ? ` as ${userEmail}` : ""}</p>
-          <p className="text-xs text-muted-foreground">Your guilds are on the dashboard.</p>
         </div>
         <SignOutButton />
       </div>

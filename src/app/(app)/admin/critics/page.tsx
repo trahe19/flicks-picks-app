@@ -26,7 +26,7 @@ export default async function AdminCriticsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Admin — Critics"
+        title="Critics"
         description={`${critics.length} registered critics`}
       />
 

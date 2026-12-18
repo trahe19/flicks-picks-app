@@ -6,10 +6,12 @@ interface MonthPickerProps {
   selectedMonth: number;
   basePath: string;          // e.g. "/guilds/mock-guild-1/matchups"
   completedMonths?: number[];
+  /** Only these months (default: the whole regular season). */
+  months?: number[];
 }
 
-export function MonthPicker({ selectedMonth, basePath, completedMonths = [] }: MonthPickerProps) {
-  const months = seasonMonths();
+export function MonthPicker({ selectedMonth, basePath, completedMonths = [], months: only }: MonthPickerProps) {
+  const months = only ? seasonMonths().filter((m) => only.includes(m.month)) : seasonMonths();
 
   return (
     <div className="flex flex-wrap gap-2">

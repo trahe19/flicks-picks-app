@@ -22,12 +22,12 @@ export async function SiteHeader() {
     ? [
         { href: "/dashboard", label: "My Guilds" },
         { href: "/news", label: "News" },
-        { href: "/how-to-play", label: "Rules" },
+        { href: "/how-to-play", label: "How to Play" },
       ]
     : [
         { href: "/news", label: "News" },
         { href: "/about", label: "About" },
-        { href: "/how-to-play", label: "Rules" },
+        { href: "/how-to-play", label: "How to Play" },
       ];
 
   const initials = name.split(" ").map((n) => n[0] ?? "").join("").slice(0, 2).toUpperCase() || "?";

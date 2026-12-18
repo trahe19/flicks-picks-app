@@ -64,10 +64,7 @@ export default async function GuildPage({ params }: Props) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">{guild.name}</h1>
-        {guild.description && <p className="mt-1 text-sm text-muted-foreground">{guild.description}</p>}
-      </div>
+      {guild.description && <p className="-mt-2 text-sm text-muted-foreground">{guild.description}</p>}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">

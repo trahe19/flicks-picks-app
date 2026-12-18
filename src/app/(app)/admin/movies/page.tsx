@@ -34,7 +34,7 @@ export default async function AdminMoviesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Admin — Movies"
+        title="Movies and scores"
         description={`Season ${season} catalog: ${seasonCount ?? 0} movies (${upcomingCount ?? 0} still to release).`}
       />
       <p className="text-sm text-muted-foreground max-w-2xl">
