@@ -99,6 +99,7 @@ export default async function GuildPage({ params }: Props) {
               inviteCode={guild.invite_code}
               draft={draft}
               seasonYear={guild.season_year}
+              benchSize={guild.bench_size ?? undefined}
             />
           )}
 

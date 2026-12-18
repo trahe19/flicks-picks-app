@@ -3,6 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { scoreMonth } from "@/services/scoring.service";
+import { periodStartFor } from "@/utils/season";
+import { rosterSizeFor } from "@/utils/lineup";
+import type { ScoringRules } from "@/utils/scoring-rules";
 import { setStarter } from "@/services/lineup.service";
 import { placeBid, cancelBid, dropMovie } from "@/services/vault.service";
 import { proposeTrade, respondToTrade, cancelTrade, vetoTrade } from "@/services/trade.service";
@@ -106,5 +110,70 @@ export async function leaveGuildAction(guildId: string) {
       if (error) throw new Error(error.message);
     },
     [""]
+  );
+}
+
+/**
+ * Commissioner: scoring switches (any time; applies to months not yet final) and
+ * roster shape (bench spots, starters per month; locked once the draft starts).
+ */
+export async function updateLeagueRulesAction(
+  guildId: string,
+  input: { rules?: ScoringRules; bench_size?: number; max_starters_per_month?: number }
+) {
+  return run(
+    guildId,
+    async (uid) => {
+      const admin = createAdminClient();
+      const [{ data: guild }, { data: started }] = await Promise.all([
+        admin.from("guilds").select("owner_id, scoring_config, season_year").eq("id", guildId).single(),
+        admin.from("drafts").select("id").eq("guild_id", guildId).in("status", ["active", "completed"]).limit(1),
+      ]);
+      if (!guild || guild.owner_id !== uid) throw new Error("Only the commissioner can change league settings.");
+      const patch: Record<string, unknown> = {};
+      if (input.rules) {
+        const anyOn = Object.values(input.rules.categories).some(Boolean) || Object.values(input.rules.bonuses).some(Boolean);
+        if (!anyOn) throw new Error("Keep at least one way to score points turned on.");
+        patch.scoring_config = { ...(guild.scoring_config ?? {}), rules: input.rules };
+      }
+      if (input.bench_size !== undefined || input.max_starters_per_month !== undefined) {
+        if (started?.length) throw new Error("Roster settings lock once the draft starts.");
+        if (input.bench_size !== undefined) {
+          if (input.bench_size < 0 || input.bench_size > 10) throw new Error("Bench must be 0–10 spots.");
+          patch.bench_size = Math.round(input.bench_size);
+        }
+        if (input.max_starters_per_month !== undefined) {
+          if (input.max_starters_per_month < 1 || input.max_starters_per_month > 5) throw new Error("Starters must be 1–5 per month.");
+          patch.max_starters_per_month = Math.round(input.max_starters_per_month);
+        }
+      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { error } = await admin.from("guilds").update(patch as any).eq("id", guildId);
+      if (error) throw new Error(error.message);
+
+      // A scheduled draft shows its round count, so keep it in step with the new bench size.
+      if (patch.bench_size !== undefined) {
+        await admin
+          .from("drafts")
+          .update({ rounds: rosterSizeFor(guild.season_year, new Date(), patch.bench_size as number) })
+          .eq("guild_id", guildId)
+          .eq("status", "pending");
+      }
+
+      // Re-score months that aren't final so the change shows right away.
+      if (input.rules) {
+        const { data: open } = await admin
+          .from("matchups")
+          .select("month")
+          .eq("guild_id", guildId)
+          .eq("season_year", guild.season_year)
+          .eq("is_final", false);
+        const today = new Date().toISOString().slice(0, 10);
+        for (const month of [...new Set((open ?? []).map((m) => m.month))]) {
+          if (periodStartFor(guild.season_year, month) <= today) await scoreMonth(guild.season_year, month, { final: false });
+        }
+      }
+    },
+    ["", "/settings", "/matchups", "/draft"]
   );
 }

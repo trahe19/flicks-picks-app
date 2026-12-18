@@ -9,7 +9,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Json, MovieStatsRow, MovieWindowStatsRow } from "@/types/database";
 import { effectiveStarters, DEFAULT_MAX_STARTERS } from "@/utils/lineup";
-import { moviePoints } from "@/utils/scoring-rules";
+import { moviePoints, parseRules } from "@/utils/scoring-rules";
 import { USE_MOCK } from "@/lib/flags";
 import type {
   ScoringConfig,
@@ -88,7 +88,7 @@ export async function scoreMonth(
 
   const guildIds = [...new Set(matchups.map((m) => m.guild_id))];
   const [{ data: guilds }, { data: rosters }] = await Promise.all([
-    admin.from("guilds").select("id, max_starters_per_month").in("id", guildIds),
+    admin.from("guilds").select("id, max_starters_per_month, scoring_config").in("id", guildIds),
     admin
       .from("rosters")
       .select("guild_id, critic_id, roster_movies(movie_id, is_starter, movies(id, title, release_date, popularity))")
@@ -126,6 +126,7 @@ export async function scoreMonth(
       }
       const guild = guilds?.find((g) => g.id === m.guild_id);
       const maxStarters = guild?.max_starters_per_month ?? DEFAULT_MAX_STARTERS;
+      const rules = parseRules(guild?.scoring_config);
 
       const results: CriticScoreResult[] = [];
       for (const criticId of [m.critic_a_id, m.critic_b_id]) {
@@ -145,7 +146,7 @@ export async function scoreMonth(
             const movie = rm.movies!;
             // First 4 weeks: frozen numbers once the window (plus data grace) closes, live numbers before that.
             const frozen = windowStats.get(movie.id);
-            const p = moviePoints(frozen ?? current.get(movie.id) ?? null, !!frozen);
+            const p = moviePoints(frozen ?? current.get(movie.id) ?? null, !!frozen, rules);
             return {
               movie_id: movie.id,
               title: movie.title,

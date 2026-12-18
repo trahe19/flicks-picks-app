@@ -1,0 +1,167 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { BONUSES, CATEGORIES, type ScoringRules } from "@/utils/scoring-rules";
+import { updateLeagueRulesAction } from "@/app/(app)/guilds/[guildId]/gameplay-actions";
+
+function Toggle({ on, disabled, onClick, label }: { on: boolean; disabled?: boolean; onClick?: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "relative h-5 w-9 shrink-0 rounded-full transition-colors",
+        on ? "bg-primary" : "bg-muted",
+        disabled ? "cursor-default opacity-70" : "cursor-pointer"
+      )}
+    >
+      <span className={cn("absolute top-0.5 size-4 rounded-full bg-background transition-all", on ? "left-[18px]" : "left-0.5")} />
+    </button>
+  );
+}
+
+/** Scoring categories and bonuses with on/off switches (commissioner edits, everyone sees). */
+export function ScoringRulesEditor({ guildId, rules, canEdit }: { guildId: string; rules: ScoringRules; canEdit: boolean }) {
+  const [draft, setDraft] = useState<ScoringRules>(rules);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [pending, start] = useTransition();
+  const dirty = JSON.stringify(draft) !== JSON.stringify(rules);
+
+  const row = (key: string, label: string, description: string, on: boolean, flip: () => void, extra?: string) => (
+    <div key={key} className="flex items-center gap-3 border-b py-2.5 text-sm last:border-0">
+      <div className="min-w-0 flex-1">
+        <p className={cn("font-medium", !on && "text-muted-foreground line-through")}>
+          {label} {extra && <span className="font-normal text-muted-foreground">{extra}</span>}
+        </p>
+        <p className="text-xs text-muted-foreground">{description}</p>
+      </div>
+      <Toggle on={on} disabled={!canEdit} onClick={flip} label={`${label} ${on ? "on" : "off"}`} />
+    </div>
+  );
+
+  return (
+    <div>
+      <p className="pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Categories</p>
+      {CATEGORIES.map((c) =>
+        row(c.key, c.label, c.description, draft.categories[c.key], () =>
+          setDraft((d) => ({ ...d, categories: { ...d.categories, [c.key]: !d.categories[c.key] } }))
+        )
+      )}
+      <p className="pb-1 pt-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Bonuses</p>
+      {BONUSES.map((b) =>
+        row(
+          b.key,
+          b.label,
+          b.description,
+          draft.bonuses[b.key] !== false,
+          () => setDraft((d) => ({ ...d, bonuses: { ...d.bonuses, [b.key]: d.bonuses[b.key] === false } })),
+          `+${b.points}`
+        )
+      )}
+      {canEdit && (
+        <div className="flex items-center justify-end gap-3 pt-3">
+          {error && <p className="text-xs text-destructive">{error}</p>}
+          {saved && !dirty && <p className="text-xs text-primary">Saved. Open months were re-scored.</p>}
+          <Button
+            size="sm"
+            disabled={!dirty || pending}
+            onClick={() =>
+              start(async () => {
+                setError(null);
+                const r = await updateLeagueRulesAction(guildId, { rules: draft });
+                if (r.error) setError(r.error);
+                else setSaved(true);
+              })
+            }
+          >
+            {pending ? "Saving…" : "Save scoring"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Bench spots + starters per month. Roster size = months left + bench. Locked once the draft starts. */
+export function RosterRulesEditor({
+  guildId,
+  bench,
+  starters,
+  monthsLeft,
+  locked,
+}: {
+  guildId: string;
+  bench: number;
+  starters: number;
+  monthsLeft: number;
+  locked: boolean;
+}) {
+  const [b, setB] = useState(bench);
+  const [s, setS] = useState(starters);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const dirty = b !== bench || s !== starters;
+  const select = (value: number, set: (n: number) => void, opts: number[], id: string) => (
+    <select
+      id={id}
+      value={value}
+      disabled={locked}
+      onChange={(e) => set(Number(e.target.value))}
+      className="h-8 rounded-md border bg-transparent px-2 text-sm disabled:opacity-70"
+    >
+      {opts.map((o) => (
+        <option key={o} value={o} className="bg-background">
+          {o}
+        </option>
+      ))}
+    </select>
+  );
+  return (
+    <div className="space-y-3 text-sm">
+      <div className="flex items-center justify-between border-b py-2">
+        <label htmlFor="bench" className="text-muted-foreground">Bench spots</label>
+        {select(b, setB, [0, 1, 2, 3, 4, 5, 6, 8, 10], "bench")}
+      </div>
+      <div className="flex items-center justify-between border-b py-2">
+        <label htmlFor="starters" className="text-muted-foreground">Starters per month</label>
+        {select(s, setS, [1, 2, 3, 4, 5], "starters")}
+      </div>
+      <div className="flex items-center justify-between py-1">
+        <span className="text-muted-foreground">Roster size</span>
+        <span className="font-semibold">
+          {monthsLeft + b} movies <span className="font-normal text-muted-foreground">({monthsLeft} months left + {b} bench)</span>
+        </span>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Draft any mix of release months you like: stack a big month or spread out. Each month, up to {s} of your movies from that month start and
+        score; the rest ride your bench.
+        {locked ? " Roster settings locked when the draft started." : ""}
+      </p>
+      {!locked && (
+        <div className="flex items-center justify-end gap-3">
+          {error && <p className="text-xs text-destructive">{error}</p>}
+          <Button
+            size="sm"
+            disabled={!dirty || pending}
+            onClick={() =>
+              start(async () => {
+                setError(null);
+                const r = await updateLeagueRulesAction(guildId, { bench_size: b, max_starters_per_month: s });
+                if (r.error) setError(r.error);
+              })
+            }
+          >
+            {pending ? "Saving…" : "Save roster"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -72,7 +72,7 @@ export function CreateDraftDialog({ guildId, seasonYear, benchSize = DEFAULT_BEN
           <div className="rounded-lg border bg-muted/40 p-3 text-sm">
             <p className="font-medium">{rounds} rounds</p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              One movie for each regular-season month left ({rounds - benchSize}, April–December) plus {benchSize} bench spots.
+              One per regular-season month left ({rounds - benchSize}) plus {benchSize} bench spots. Draft any mix of months you like.
             </p>
           </div>
 

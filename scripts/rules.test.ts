@@ -1,5 +1,5 @@
 /* Quick rules check: npx tsx scripts/rules.test.ts */
-import { moviePoints, profitPoints } from "../src/utils/scoring-rules";
+import { moviePoints, profitPoints, parseRules, DEFAULT_RULES } from "../src/utils/scoring-rules";
 import { draftPoolStart } from "../src/utils/season";
 import { effectiveStarters, releaseMonth, isMovieLocked, monthFinalDate, monthsRemaining, rosterSizeFor, isWindowClosed } from "../src/utils/lineup";
 
@@ -31,6 +31,14 @@ eq("live: profit pending", [live.profit, live.profitPending], [0, true]);
 eq("live: sleeper pending", moviePoints(M(80, 10, 72, 68, 6.8), false).bonuses, []);
 eq("missing reviews don't crash", moviePoints(M(50, 50, null, null, null)).critics, 0);
 
+// Commissioner switches
+const noProfit = parseRules({ rules: { categories: { profit: false } } });
+eq("parseRules fills defaults", [noProfit.categories.gross, noProfit.categories.profit, noProfit.bonuses.blockbuster], [true, false, true]);
+eq("profit off", moviePoints(M(80, 10, 72, 68, 6.8), true, noProfit).profit, 0);
+const noBonus = { ...DEFAULT_RULES, bonuses: { ...DEFAULT_RULES.bonuses, sleeper_hit: false } };
+eq("bonus off", moviePoints(M(80, 10, 72, 68, 6.8), true, noBonus).bonuses, []);
+eq("old configs = all on", parseRules({ box_office_weight: 1 }).categories.critics, true);
+
 // Lineups
 const L = (id: string, date: string | null, pop: number, s: boolean | null = null) => ({ movie_id: id, release_date: date, popularity: pop, is_starter: s });
 const roster = [L("a", "2027-07-02", 90), L("b", "2027-07-16", 80), L("c", "2027-07-23", 70), L("d", "2027-07-30", 60), L("e", "2027-08-06", 50)];
@@ -43,6 +51,7 @@ eq("releaseMonth out of season", releaseMonth("2028-03-01", 2027), null);
 eq("releaseMonth Jan not a season month", releaseMonth("2027-01-15", 2027), null);
 const tooMany = roster.map((m) => ({ ...m, is_starter: true }));
 eq("never more than 3 starters", effectiveStarters(tooMany, 7, 3, 2027).size, 3);
+eq("5 movies in one month allowed, 3 start", [roster.filter((m) => releaseMonth(m.release_date, 2027) === 7).length, effectiveStarters(roster, 7, 3, 2027).size], [4, 3]);
 
 // Timing
 eq("Dec month final", monthFinalDate(2026, 12), "2027-02-05");

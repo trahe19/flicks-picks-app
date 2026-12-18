@@ -402,6 +402,8 @@ export type InvitationRow = {
 // ── Scoring config ───────────────────────────────────────────────────────────
 
 export type ScoringConfig = {
+  /** Season 2.0 on/off switches set by the commissioner (see src/utils/scoring-rules.ts). */
+  rules?: { categories?: Record<string, boolean>; bonuses?: Record<string, boolean> };
   box_office_weight: number;  // 0–1, all weights should sum to 1
   awards_weight: number;
   ratings_weight: number;

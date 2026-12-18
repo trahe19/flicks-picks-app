@@ -13,8 +13,9 @@ import { getGuildWithCritics } from "@/services/guild.service";
 import { getDraftByGuild } from "@/services/draft/draft.service";
 import { getInvitationsForGuild } from "@/services/invitation.service";
 import { createClient } from "@/lib/supabase/server";
-import { BONUSES, PLAYOFF_POINTS } from "@/utils/scoring-rules";
-import { DEFAULT_BENCH_SIZE, DEFAULT_MAX_STARTERS, rosterSizeFor } from "@/utils/lineup";
+import { PLAYOFF_POINTS, parseRules } from "@/utils/scoring-rules";
+import { RosterRulesEditor, ScoringRulesEditor } from "@/components/guild/LeagueRulesEditor";
+import { DEFAULT_BENCH_SIZE, DEFAULT_MAX_STARTERS, rosterSizeFor, monthsRemaining } from "@/utils/lineup";
 
 export const metadata: Metadata = { title: "League Settings" };
 
@@ -58,7 +59,8 @@ export default async function GuildSettingsPage({ params }: Props) {
 
   const bench = guild.bench_size ?? DEFAULT_BENCH_SIZE;
   const starters = guild.max_starters_per_month ?? DEFAULT_MAX_STARTERS;
-  const rosterSize = draft?.status === "completed" || draft?.status === "active" ? guild.max_roster_size : rosterSizeFor(guild.season_year, new Date(), bench);
+  const draftStarted = draft?.status === "completed" || draft?.status === "active";
+  const rosterSize = draftStarted ? guild.max_roster_size : rosterSizeFor(guild.season_year, new Date(), bench);
   const pick = draft ? (draft.time_per_pick_seconds < 60 ? `${draft.time_per_pick_seconds} seconds` : `${draft.time_per_pick_seconds / 60} min`) : "—";
   const { data: ownerProfile } = await supabase.from("profiles").select("display_name").eq("id", guild.owner_id).maybeSingle();
 
@@ -106,9 +108,13 @@ export default async function GuildSettingsPage({ params }: Props) {
       </Section>
 
       <Section title="Roster & lineups">
-        <Row label="Roster size" value={`${rosterSize} movies`} />
-        <Row label="Starters" value={`Up to ${starters} per month, from movies releasing that month`} />
-        <Row label="Bench" value={`${bench} spots`} />
+        <RosterRulesEditor
+          guildId={guildId}
+          bench={bench}
+          starters={starters}
+          monthsLeft={draftStarted ? Math.max(0, guild.max_roster_size - bench) : monthsRemaining(guild.season_year).length}
+          locked={!isOwner || draftStarted}
+        />
         <Row label="Lineup lock" value="Each movie locks when it opens in theaters" />
         <Row label="Auto lineup" value="If you don't choose, your most anticipated movies start" />
       </Section>
@@ -117,19 +123,15 @@ export default async function GuildSettingsPage({ params }: Props) {
         title="Scoring"
         action={
           <Link href="/how-to-play" className="text-xs text-primary hover:underline">
-            Full rules
+            How scoring works
           </Link>
         }
       >
-        <Row label="Window" value="First 4 weeks in theaters (US numbers)" />
-        <Row label="Gross" value="1 pt per $2M up to $100M, then 1 pt per $10M" />
-        <Row label="Profit" value="+15 each time it doubles its budget (−15 per halving)" />
-        <Row label="Critics" value="(Rotten Tomatoes + Metacritic average − 50) ÷ 2" />
-        <Row label="Audience" value="(IMDb − 6) × 5" />
-        {BONUSES.map((b) => (
-          <Row key={b.key} label={b.label} value={`+${b.points} · ${b.description}`} />
-        ))}
-        <Row label="Tie" value="No winner (counts as a tie)" />
+        <Row label="Window" value="Starters' first 4 weeks in theaters (US numbers)" />
+        <ScoringRulesEditor guildId={guildId} rules={parseRules(guild.scoring_config)} canEdit={isOwner} />
+        {isOwner && (
+          <p className="pt-2 text-xs text-muted-foreground">Changes apply to every month that isn&apos;t final yet. Finished months keep their scores.</p>
+        )}
       </Section>
 
       <Section title="Vault & trades">

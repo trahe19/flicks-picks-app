@@ -43,6 +43,36 @@ export const PLAYOFF_POINTS = {
   bestPictureWin: 15,
 } as const;
 
+// ── Commissioner switches ─────────────────────────────────────────────────────
+
+export const CATEGORIES = [
+  { key: "gross", label: "Gross", description: "1 pt per $2M up to $100M, then 1 pt per $10M" },
+  { key: "profit", label: "Profit", description: "+15 per doubling of budget, −15 per halving" },
+  { key: "critics", label: "Critics", description: "(Rotten Tomatoes + Metacritic average − 50) ÷ 2" },
+  { key: "audience", label: "Audience", description: "(IMDb − 6) × 5" },
+] as const;
+
+export type CategoryKey = (typeof CATEGORIES)[number]["key"];
+
+export interface ScoringRules {
+  categories: Record<CategoryKey, boolean>;
+  bonuses: Record<string, boolean>;
+}
+
+export const DEFAULT_RULES: ScoringRules = {
+  categories: { gross: true, profit: true, critics: true, audience: true },
+  bonuses: { critics_pick: true, crowd_pleaser: true, indie_darling: true, sleeper_hit: true, blockbuster: true },
+};
+
+/** Reads a guild's scoring_config.rules (anything missing = on). */
+export function parseRules(config: unknown): ScoringRules {
+  const r = (config as { rules?: Partial<ScoringRules> } | null)?.rules ?? {};
+  return {
+    categories: { ...DEFAULT_RULES.categories, ...(r.categories ?? {}) },
+    bonuses: { ...DEFAULT_RULES.bonuses, ...(r.bonuses ?? {}) },
+  };
+}
+
 export interface ScoringStats {
   box_office_usd: number | null;
   budget_usd?: number | null;
@@ -121,14 +151,15 @@ export function audiencePoints(imdb: number | null): number {
  * Points for one movie. `final` = its 4-week numbers are frozen; until then profit
  * and the Sleeper Hit bonus are pending.
  */
-export function moviePoints(stats: ScoringStats | null | undefined, final = true): MoviePoints {
+export function moviePoints(stats: ScoringStats | null | undefined, final = true, rules: ScoringRules = DEFAULT_RULES): MoviePoints {
+  const on = rules.categories;
   if (!stats)
-    return { gross: 0, profit: 0, critics: 0, audience: 0, bonus: 0, bonuses: [], boxOffice: 0, reviews: 0, profitPending: !final, total: 0 };
-  const gross = grossPoints(stats.box_office_usd);
-  const profit = final ? profitPoints(stats.box_office_usd, stats.budget_usd ?? null) : 0;
-  const critics = criticPoints(stats.rt_score, stats.meta_score);
-  const audience = audiencePoints(stats.imdb_rating);
-  const earned = earnedBonuses(stats, final);
+    return { gross: 0, profit: 0, critics: 0, audience: 0, bonus: 0, bonuses: [], boxOffice: 0, reviews: 0, profitPending: !final && on.profit, total: 0 };
+  const gross = on.gross ? grossPoints(stats.box_office_usd) : 0;
+  const profit = on.profit && final ? profitPoints(stats.box_office_usd, stats.budget_usd ?? null) : 0;
+  const critics = on.critics ? criticPoints(stats.rt_score, stats.meta_score) : 0;
+  const audience = on.audience ? audiencePoints(stats.imdb_rating) : 0;
+  const earned = earnedBonuses(stats, final).filter((b) => rules.bonuses[b.key] !== false);
   const bonus = earned.reduce((n, b) => n + b.points, 0);
   return {
     gross: r2(gross),
@@ -139,7 +170,7 @@ export function moviePoints(stats: ScoringStats | null | undefined, final = true
     bonuses: earned.map((b) => b.label),
     boxOffice: r2(gross + profit),
     reviews: r2(critics + audience),
-    profitPending: !final,
+    profitPending: !final && on.profit,
     total: r2(gross + profit + critics + audience + bonus),
   };
 }

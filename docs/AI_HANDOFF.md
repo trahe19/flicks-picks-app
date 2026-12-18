@@ -14,6 +14,17 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 
 ---
 
+## 2026-12-18 — Tyler's Claude — commissioner scoring switches + roster settings (main)
+- `guilds.scoring_config.rules` = `{ categories: {gross, profit, critics, audience}, bonuses: {key: bool} }` (missing = on).
+  `parseRules()` + `moviePoints(stats, final, rules)`. The scorer reads each guild's rules. Settings → Scoring has switches
+  (`ScoringRulesEditor`, commissioner edits, everyone sees). Saving re-scores the guild's open months right away.
+- Roster: Settings → Roster & lineups (`RosterRulesEditor`): bench spots (0–10) and starters per month (1–5). Roster size =
+  months left + bench. Draft any mix of months; only the starters score. Locked once the draft starts. Changing the
+  bench updates a pending draft's rounds.
+- Action: `updateLeagueRulesAction` (gameplay-actions). Tests: 34 checks (`scripts/rules.test.ts`).
+
+---
+
 ## 2026-12-18 — Tyler's Claude — ESPN-style league structure (main, migration applied)
 Tyler asked for the site to work like ESPN Fantasy. I studied ESPN's league home, clubhouse, settings, LM tools, box score and free agents.
 - **Draft scheduling:** `Schedule Draft` sets a date/time (`drafts.scheduled_at`, the owner's local time → ISO). The lobby
