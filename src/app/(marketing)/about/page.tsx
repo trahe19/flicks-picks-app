@@ -19,7 +19,7 @@ export default function AboutPage() {
       <section className="relative overflow-hidden border-b border-white/8">
         <div className="bg-cinema absolute inset-0" />
         <div className="relative mx-auto flex max-w-5xl flex-col items-center px-4 py-16 text-center sm:py-20">
-          <Logo width={260} priority />
+          <Logo variant="stacked" width={340} glow animate priority className="w-full max-w-[340px]" />
           <h1 className="mt-6 text-3xl font-extrabold tracking-tight sm:text-5xl">What is FlicksPicks?</h1>
           <p className="mt-4 max-w-2xl text-lg text-muted-foreground">
             Fantasy football for movie lovers, built by friends who have been drafting movies against each other since 2023.

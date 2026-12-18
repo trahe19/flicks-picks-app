@@ -23,7 +23,7 @@ export function FeatureVideo({ compact = false }: { compact?: boolean }) {
             <h2 className="mt-1 text-2xl font-bold sm:text-3xl">{title}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{caption}</p>
           </div>
-          <Logo width={110} className="hidden shrink-0 opacity-90 sm:block" />
+          <Logo width={150} className="hidden shrink-0 opacity-90 sm:block" />
         </div>}
 
         {/* Marquee frame */}
@@ -40,7 +40,7 @@ export function FeatureVideo({ compact = false }: { compact?: boolean }) {
             />
             {/* Logo bug, like a network watermark */}
             <div className="pointer-events-none absolute right-3 top-3 rounded-md bg-black/50 p-1 backdrop-blur-sm">
-              <Logo width={64} className="opacity-80" />
+              <Logo width={90} className="opacity-80" />
             </div>
           </div>
         </div>

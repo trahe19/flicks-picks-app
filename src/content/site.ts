@@ -10,5 +10,8 @@ export const FEATURE_VIDEO = {
   caption: "Every release date is a game day.",
 };
 
-/** Transparent cut of FlicksPicksLogo.png (black background keyed out) so it sits on any dark surface. */
-export const LOGO_SRC = "/FlicksPicksLogo-transparent.png";
+/** Wordmark files (white on transparent), same artwork as flickspicks.com. */
+export const LOGO = {
+  stacked: { path: "/fp-wordmark.png", width: 1300, height: 599 },
+  wide: { path: "/fp-wordmark-wide.png", width: 1400, height: 170 },
+} as const;

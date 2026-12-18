@@ -27,7 +27,7 @@ export default async function NewsPage() {
             are tagged <span className="font-semibold text-[var(--neon-cyan)]">Fantasy impact</span>.
           </p>
         </div>
-        <Logo width={140} className="hidden sm:block" />
+        <Logo variant="stacked" width={150} className="hidden sm:block" />
       </header>
 
       <TrailerRail trailers={trailers} />

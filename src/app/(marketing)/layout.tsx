@@ -15,7 +15,7 @@ export default async function MarketingLayout({ children }: { children: React.Re
       <header className="sticky top-0 z-40 w-full border-b glass">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center" aria-label="FlicksPicks home">
-            <Logo width={78} priority />
+            <Logo width={130} priority />
           </Link>
           <div className="flex items-center gap-1 sm:gap-2">
             <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
@@ -63,7 +63,7 @@ export default async function MarketingLayout({ children }: { children: React.Re
       {children}
 
       <footer className="border-t border-white/8 py-8 text-center text-xs text-muted-foreground space-y-2">
-        <Logo width={96} className="mx-auto mb-2 opacity-80" />
+        <Logo width={150} className="mx-auto mb-3 opacity-80" />
         <p className="space-x-4 text-sm">
           <Link href="/news" className="hover:text-foreground">News</Link>
           <Link href="/about" className="hover:text-foreground">About</Link>
