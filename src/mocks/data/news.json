@@ -1,0 +1,122 @@
+[
+  {
+    "id": "placeholder-1",
+    "title": "[Placeholder] Box Office story #1 \u2014 live headlines appear here when the news feeds load",
+    "url": "https://variety.com/",
+    "source": "Variety",
+    "publishedAt": null,
+    "excerpt": "Sample text for layout only. On the live site this card shows a real headline, a one-line excerpt and a link to the full article.",
+    "imageUrl": null,
+    "category": "Box Office"
+  },
+  {
+    "id": "placeholder-2",
+    "title": "[Placeholder] Awards story #1 \u2014 live headlines appear here when the news feeds load",
+    "url": "https://deadline.com/",
+    "source": "Deadline",
+    "publishedAt": null,
+    "excerpt": "Sample text for layout only. On the live site this card shows a real headline, a one-line excerpt and a link to the full article.",
+    "imageUrl": null,
+    "category": "Awards"
+  },
+  {
+    "id": "placeholder-3",
+    "title": "[Placeholder] Trailers story #1 \u2014 live headlines appear here when the news feeds load",
+    "url": "https://www.hollywoodreporter.com/",
+    "source": "The Hollywood Reporter",
+    "publishedAt": null,
+    "excerpt": "Sample text for layout only. On the live site this card shows a real headline, a one-line excerpt and a link to the full article.",
+    "imageUrl": null,
+    "category": "Trailers"
+  },
+  {
+    "id": "placeholder-4",
+    "title": "[Placeholder] Casting story #1 \u2014 live headlines appear here when the news feeds load",
+    "url": "https://www.indiewire.com/",
+    "source": "IndieWire",
+    "publishedAt": null,
+    "excerpt": "Sample text for layout only. On the live site this card shows a real headline, a one-line excerpt and a link to the full article.",
+    "imageUrl": null,
+    "category": "Casting"
+  },
+  {
+    "id": "placeholder-5",
+    "title": "[Placeholder] Celebs story #1 \u2014 live headlines appear here when the news feeds load",
+    "url": "https://www.eonline.com/",
+    "source": "E! News",
+    "publishedAt": null,
+    "excerpt": "Sample text for layout only. On the live site this card shows a real headline, a one-line excerpt and a link to the full article.",
+    "imageUrl": null,
+    "category": "Celebs"
+  },
+  {
+    "id": "placeholder-6",
+    "title": "[Placeholder] Industry story #1 \u2014 live headlines appear here when the news feeds load",
+    "url": "https://variety.com/",
+    "source": "Variety",
+    "publishedAt": null,
+    "excerpt": "Sample text for layout only. On the live site this card shows a real headline, a one-line excerpt and a link to the full article.",
+    "imageUrl": null,
+    "category": "Industry"
+  },
+  {
+    "id": "placeholder-7",
+    "title": "[Placeholder] Box Office story #2 \u2014 live headlines appear here when the news feeds load",
+    "url": "https://deadline.com/",
+    "source": "Deadline",
+    "publishedAt": null,
+    "excerpt": "Sample text for layout only. On the live site this card shows a real headline, a one-line excerpt and a link to the full article.",
+    "imageUrl": null,
+    "category": "Box Office"
+  },
+  {
+    "id": "placeholder-8",
+    "title": "[Placeholder] Awards story #2 \u2014 live headlines appear here when the news feeds load",
+    "url": "https://www.hollywoodreporter.com/",
+    "source": "The Hollywood Reporter",
+    "publishedAt": null,
+    "excerpt": "Sample text for layout only. On the live site this card shows a real headline, a one-line excerpt and a link to the full article.",
+    "imageUrl": null,
+    "category": "Awards"
+  },
+  {
+    "id": "placeholder-9",
+    "title": "[Placeholder] Trailers story #2 \u2014 live headlines appear here when the news feeds load",
+    "url": "https://www.indiewire.com/",
+    "source": "IndieWire",
+    "publishedAt": null,
+    "excerpt": "Sample text for layout only. On the live site this card shows a real headline, a one-line excerpt and a link to the full article.",
+    "imageUrl": null,
+    "category": "Trailers"
+  },
+  {
+    "id": "placeholder-10",
+    "title": "[Placeholder] Casting story #2 \u2014 live headlines appear here when the news feeds load",
+    "url": "https://www.eonline.com/",
+    "source": "E! News",
+    "publishedAt": null,
+    "excerpt": "Sample text for layout only. On the live site this card shows a real headline, a one-line excerpt and a link to the full article.",
+    "imageUrl": null,
+    "category": "Casting"
+  },
+  {
+    "id": "placeholder-11",
+    "title": "[Placeholder] Celebs story #2 \u2014 live headlines appear here when the news feeds load",
+    "url": "https://variety.com/",
+    "source": "Variety",
+    "publishedAt": null,
+    "excerpt": "Sample text for layout only. On the live site this card shows a real headline, a one-line excerpt and a link to the full article.",
+    "imageUrl": null,
+    "category": "Celebs"
+  },
+  {
+    "id": "placeholder-12",
+    "title": "[Placeholder] Industry story #2 \u2014 live headlines appear here when the news feeds load",
+    "url": "https://deadline.com/",
+    "source": "Deadline",
+    "publishedAt": null,
+    "excerpt": "Sample text for layout only. On the live site this card shows a real headline, a one-line excerpt and a link to the full article.",
+    "imageUrl": null,
+    "category": "Industry"
+  }
+]

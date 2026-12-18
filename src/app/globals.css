@@ -261,3 +261,13 @@
     .poster-marquee-track > [aria-hidden="true"] { display: none; }
   }
 }
+
+/* Wordmark zoom-in, as on flickspicks.com */
+@keyframes logo-zoom {
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@layer components {
+  .animate-logo-zoom { animation: logo-zoom 0.9s ease-out both; }
+  @media (prefers-reduced-motion: reduce) { .animate-logo-zoom { animation: none; } }
+}

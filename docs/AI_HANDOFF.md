@@ -14,6 +14,29 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 
 ---
 
+## 2026-12-17 — Grant's Claude — `grant/about-news-hero` (PR open)
+**Did:** Grant's ask: homepage video, logo everywhere, About + News pages.
+- **Homepage:** logo above the headline, plus a "Now showing" 16:9 YouTube banner (`FeatureVideo.tsx`, id in
+  `src/content/site.ts`) under the poster strip. `page.tsx` changed only to add those two components.
+- **Header/footer** (`(marketing)/layout.tsx`): logo replaces the text wordmark. News / About links added.
+- **/about:** all copy in `src/content/about.ts`, from Grant's "About Page" doc + the OG "Fantasy Film League" sheet
+  (Hall of Fame, Year 1 rosters, house rules). `TODO(grant)` marks placeholder copy. 2025 champion left "TBD"
+  (the sheet's Hall of Fame row is blank).
+- **/news:** `news.service.ts` parses 5 public RSS feeds (no new deps, 30-min cache). It shows headline + ≤180-char excerpt +
+  link out, categorizes by keyword, and tags "Fantasy impact" when a headline names an upcoming catalog movie.
+  `trailers.service.ts` builds a trailer rail from TMDB for the top anticipated movies (`getTrailerUrl` is now exported).
+  If every feed fails it falls back to clearly-labelled placeholders (`src/mocks/data/news.json`).
+**State:** PR open. No migrations or env changes. `tsc` passes, `eslint` is clean on touched files. Checked locally in mock mode only:
+the sandbox can't reach the RSS feeds or YouTube, so **check /news and the video on the Vercel preview**.
+**Watch out:** the homepage "how it works" cards still describe the old scoring (1 pt per $10M), not Season 2.0.
+I didn't touch them, since that's Tyler's rules copy.
+- Update: the video now sits at the top of the hero, right under the logo (`<FeatureVideo compact />`). /about gains a
+  "Before the app" archive (Apple Note + Year 1–3 sheets + a 2025 celebration photo in `/public/about/`), and the
+  2025 Hall of Fame shows Grant ($749M).
+**Next:** Grant reviews the preview and rewrites the TODO copy; real founder photos go in `/public/about/`.
+
+---
+
 ## 2026-12-17 — Tyler's Claude — `tyler/monthly-lineups` (not pushed yet, ⚠️ migration)
 **Season 2.0. Tyler's design. Rules live in `src/utils/scoring-rules.ts` + `src/utils/lineup.ts`.**
 - **Season = April–December releases** (season_year = calendar year, `seasonWindow` Apr 1–Dec 31). Jan–Mar = playoffs.
