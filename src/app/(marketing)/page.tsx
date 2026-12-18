@@ -11,11 +11,11 @@ export const revalidate = 3600; // refresh the poster strip hourly
 
 const FEATURES = [
   { icon: Users,      title: "1. Start a guild",     desc: "Create a private league and share your invite code with friends." },
-  { icon: Film,       title: "2. Draft movies",      desc: "Take turns picking upcoming releases in a live snake draft." },
-  { icon: Trophy,     title: "3. Monthly matchups",  desc: "Each month you face one guild-mate head to head. Most points wins." },
-  { icon: TrendingUp, title: "Box office",           desc: "1 point for every $10M your movies earn that month." },
-  { icon: Star,       title: "Reviews & awards",     desc: "Up to 10 points when reviews land, plus ½ point per award win." },
-  { icon: Calendar,   title: "April–March season",   desc: "Best record at the end of March is crowned champion." },
+  { icon: Film,       title: "2. Draft movies",      desc: "Take turns picking April–December theatrical releases in a live snake draft." },
+  { icon: Trophy,     title: "3. Monthly matchups",  desc: "Start up to 3 movies a month and face one guild-mate head to head." },
+  { icon: TrendingUp, title: "Box office + profit",  desc: "Points for every dollar a starter earns in its first 4 weeks, plus a bonus for beating its budget." },
+  { icon: Star,       title: "Critics + audience",   desc: "Great reviews score big, and bombs can go negative." },
+  { icon: Calendar,   title: "Oscar playoffs",       desc: "The top 4 battle through the Golden Globes and Oscar nominations to Oscar Night." },
 ];
 
 const NEON_CONFIG = [
