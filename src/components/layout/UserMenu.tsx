@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
-import { UserRound, Users, Sparkles, Info, LogOut, Star } from "lucide-react";
+import { UserRound, Users, Sparkles, Info, LogOut, Star, Gamepad2 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { createClient } from "@/lib/supabase/client";
 
@@ -12,6 +12,7 @@ const ITEMS = [
   { href: "/u/me", label: "My ratings", icon: Star },
   { href: "/people", label: "Friends", icon: Users },
   { href: "/wrapped", label: "My Wrapped", icon: Sparkles },
+  { href: "/arcade", label: "Arcade games", icon: Gamepad2 },
   { href: "/how-to-play", label: "How to play", icon: Info },
 ];
 

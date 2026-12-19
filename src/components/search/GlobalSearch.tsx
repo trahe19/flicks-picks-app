@@ -104,6 +104,12 @@ export function GlobalSearch() {
               </div>
             )}
 
+            {res.didYouMean && (
+              <p className="px-3 pb-1 pt-2 text-sm text-muted-foreground">
+                Showing results for <span className="font-semibold text-foreground">{res.didYouMean}</span>
+              </p>
+            )}
+
             {res.help.length > 0 && (
               <Group icon={<HelpCircle className="size-3.5" />} label="Rules & help">
                 {res.help.map((h) => (
@@ -163,7 +169,7 @@ export function GlobalSearch() {
 
             {nothing && (
               <p className="p-6 text-center text-sm text-muted-foreground">
-                Nothing found. Try a movie title, a name, or ask the Help button in the corner.
+                No luck with that one. Try fewer words or part of the title, like &ldquo;spider&rdquo;, or ask the Help button in the corner.
               </p>
             )}
           </div>

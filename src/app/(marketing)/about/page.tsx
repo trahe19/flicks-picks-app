@@ -17,7 +17,7 @@ export default function AboutPage() {
       {/* A note from us */}
       <section className="grid items-center gap-8 sm:grid-cols-[1fr_220px]">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-widest text-primary">About us</p>
+          <p className="text-sm font-medium text-primary">About us</p>
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">Four friends and a spreadsheet</h1>
           <div className="mt-5 space-y-4 text-[17px] leading-relaxed text-muted-foreground">
             {LETTER.map((p, i) => (
@@ -38,13 +38,13 @@ export default function AboutPage() {
         <ul className="mt-5 grid gap-4 sm:grid-cols-2">
           {OG_CRITICS.map((c) => (
             <li key={c.name} className="flex items-center gap-3">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-[oklch(0.55_0.24_252)] to-[oklch(0.82_0.18_200)] text-sm font-black text-[oklch(0.06_0_0)]">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-black text-primary-foreground">
                 {c.initials}
               </span>
               <div className="min-w-0">
                 <p className="font-semibold">
                   {c.name}
-                  {c.badge && <span className="ml-2 text-xs font-normal text-[oklch(0.82_0.16_80)]">🏆 {c.badge}</span>}
+                  {c.badge && <span className="ml-2 inline-flex items-center gap-1 text-xs font-normal text-primary"><Trophy className="size-3" /> {c.badge}</span>}
                 </p>
                 <p className="text-sm text-muted-foreground">{c.role}</p>
               </div>
@@ -97,7 +97,7 @@ export default function AboutPage() {
         <p className="text-lg font-semibold">“{MISSION}”</p>
         <p className="mt-2 text-sm text-muted-foreground">Bring your friends. We’ll keep the spreadsheet.</p>
         <Button size="lg" asChild
-          className="mt-5 cinematic-glow bg-linear-to-r from-[oklch(0.55_0.24_252)] to-[oklch(0.82_0.18_200)] text-[oklch(0.06_0_0)] border-transparent font-semibold">
+          className="mt-5 cinematic-glow bg-primary text-primary-foreground border-transparent font-semibold">
           <Link href="/login">Start your league</Link>
         </Button>
         <p className="mt-6 text-xs text-muted-foreground">Thanks to {THANKS.join(", ")}.</p>

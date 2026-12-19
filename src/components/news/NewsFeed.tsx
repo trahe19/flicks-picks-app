@@ -15,12 +15,12 @@ const PAGE = 12;
 
 /** Colorful fallback art when a story has no image. */
 const CATEGORY_ART: Record<NewsCategory, { icon: typeof Film; bg: string }> = {
-  "Box Office": { icon: DollarSign, bg: "from-amber-500/40 via-orange-600/20 to-transparent" },
-  Awards: { icon: Trophy, bg: "from-fuchsia-500/40 via-purple-700/20 to-transparent" },
-  Trailers: { icon: Clapperboard, bg: "from-cyan-400/40 via-sky-700/20 to-transparent" },
-  Casting: { icon: Users, bg: "from-blue-500/40 via-indigo-700/20 to-transparent" },
-  Celebs: { icon: Flame, bg: "from-pink-500/40 via-rose-700/20 to-transparent" },
-  Industry: { icon: Building2, bg: "from-slate-400/30 via-slate-700/20 to-transparent" },
+  "Box Office": { icon: DollarSign, bg: "from-amber-700/40 to-stone-900" },
+  Awards: { icon: Trophy, bg: "from-rose-900/50 to-stone-900" },
+  Trailers: { icon: Clapperboard, bg: "from-slate-700/50 to-stone-900" },
+  Casting: { icon: Users, bg: "from-stone-600/40 to-stone-900" },
+  Celebs: { icon: Flame, bg: "from-red-900/40 to-stone-900" },
+  Industry: { icon: Building2, bg: "from-zinc-700/40 to-stone-900" },
 };
 
 /**
@@ -68,8 +68,8 @@ export function NewsFeed({
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-[1.6fr_1fr]">
           {lead && <LeadStory item={lead} />}
           <div className="flex min-w-0 flex-col gap-3">
-            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[oklch(0.82_0.16_80)]">
-              <PenLine className="size-3.5" /> From the crew
+            <p className="flex items-center gap-2 text-sm font-semibold text-primary">
+              <PenLine className="size-4" /> From the crew
             </p>
             {posts.slice(0, 2).map((p) => (
               <CrewCard key={p.slug} href={`/news/${p.slug}`} kind={p.kind} title={p.title} dek={p.dek} who={p.author} score={p.score} />
@@ -145,16 +145,19 @@ export function NewsFeed({
 
         {/* ── Sidebar ────────────────────────────────────────────────────── */}
         <aside className="space-y-6 lg:sticky lg:top-32 lg:h-fit">
-          <Link href="/arcade" className="group block overflow-hidden rounded-2xl bg-linear-to-br from-[oklch(0.55_0.24_252)] to-[oklch(0.82_0.18_200)] p-5 text-[oklch(0.06_0_0)]">
-            <Gamepad2 className="size-7" />
-            <p className="mt-3 text-xl font-black leading-tight">Today&apos;s GOAT Draft is live</p>
-            <p className="mt-1 text-sm font-medium opacity-80">Build the best all-time movie team in 8 picks. Same spins for everyone.</p>
-            <span className="mt-3 inline-flex items-center gap-1 text-sm font-bold group-hover:underline">Play now <ArrowUpRight className="size-4" /></span>
-          </Link>
+          <div className="rounded-2xl bg-primary p-5 text-primary-foreground">
+            <Gamepad2 className="size-6" />
+            <p className="mt-3 font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight">Draft these movies with your friends</p>
+            <p className="mt-1 text-sm opacity-80">Start a free league. Every release date becomes a game day.</p>
+            <Link href="/guilds/new" className="mt-4 inline-flex items-center gap-1 rounded-full bg-primary-foreground px-4 py-2 text-sm font-semibold text-primary hover:opacity-90">
+              Start a league <ArrowUpRight className="size-4" />
+            </Link>
+            <Link href="/arcade" className="mt-3 block text-xs font-medium underline-offset-2 opacity-75 hover:underline">or play today&apos;s GOAT Draft</Link>
+          </div>
 
           {inHeadlines.length > 0 && (
             <div className="rounded-2xl border border-white/10 p-4">
-              <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[var(--neon-cyan)]">
+              <p className="mb-3 flex items-center gap-2 text-sm font-semibold">
                 <Zap className="size-3.5" /> Draft movies in the headlines
               </p>
               <div className="grid grid-cols-3 gap-2">
@@ -175,7 +178,7 @@ export function NewsFeed({
           )}
 
           <div className="rounded-2xl border border-white/10 p-4">
-            <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">Quick hits</p>
+            <p className="mb-3 text-sm font-semibold">Quick hits</p>
             <ol className="space-y-3">
               {items.slice(0, 6).map((i, n) => (
                 <li key={i.id} className="flex gap-3">
@@ -276,9 +279,9 @@ function Row({ item }: { item: NewsItem }) {
 
 function CrewCard({ href, kind, title, dek, who, score, poster }: { href: string; kind: string; title: string; dek: string; who: string; score?: number; poster?: string | null }) {
   return (
-    <Link href={href} className="group relative flex gap-4 overflow-hidden rounded-2xl border border-[oklch(0.82_0.16_80)]/30 bg-linear-to-br from-[oklch(0.82_0.16_80)]/12 to-transparent p-4 transition hover:border-[oklch(0.82_0.16_80)]/70">
+    <Link href={href} className="group relative flex gap-4 overflow-hidden rounded-2xl border border-white/10 bg-card p-4 transition hover:border-primary/60">
       <div className="min-w-0 flex-1">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-[oklch(0.82_0.16_80)]">FlicksPicks {kind}</p>
+        <p className="text-xs font-medium text-primary">{kind}</p>
         <p className="mt-1 font-bold leading-snug group-hover:underline">{title}</p>
         <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{dek}</p>
         <p className="mt-2 text-[11px] text-muted-foreground">{who}</p>

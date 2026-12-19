@@ -13,10 +13,10 @@ const STEPS = [
 export function GetStarted() {
   return (
     <section className="overflow-hidden rounded-3xl border border-white/10 bg-linear-to-br from-white/[0.04] to-transparent p-6 sm:p-8">
-      <p className="text-xs font-bold uppercase tracking-widest text-primary">Welcome to FlicksPicks</p>
+      <p className="text-sm font-medium text-primary">Welcome to FlicksPicks</p>
       <h2 className="mt-1 text-2xl font-black sm:text-3xl">You&apos;re 3 steps from your first matchup</h2>
       <div className="mt-6 h-2 overflow-hidden rounded-full bg-white/10">
-        <div className="h-full w-[12%] rounded-full bg-linear-to-r from-[oklch(0.55_0.24_252)] to-[oklch(0.82_0.18_200)]" />
+        <div className="h-full w-[12%] rounded-full bg-primary" />
       </div>
       <ol className="mt-6 grid gap-4 md:grid-cols-3">
         {STEPS.map((s, i) => (

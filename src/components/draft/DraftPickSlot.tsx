@@ -32,7 +32,7 @@ export function DraftPickSlot({ slot, participant, isMySlot, variant = "compact"
         onClick={() => onOpenMovie?.(pick.movie.id)}
         className={cn(
           "group relative block aspect-2/3 w-full overflow-hidden rounded-lg border text-left transition-transform hover:scale-[1.03]",
-          isMySlot ? "border-[var(--neon-cyan)]/60 shadow-[0_0_14px_oklch(0.82_0.18_200/25%)]" : "border-white/10"
+          isMySlot ? "border-[var(--neon-cyan)]/60 shadow-[0_0_0_1px_var(--primary)]" : "border-white/10"
         )}
         title={pick.movie.title}
       >
@@ -134,10 +134,10 @@ export function DraftPickSlot({ slot, participant, isMySlot, variant = "compact"
         style={{
           borderColor: isMySlot ? "var(--neon-cyan)" : "var(--neon-gold)",
           background: isMySlot
-            ? "oklch(0.82 0.18 200 / 8%)"
+            ? "oklch(0.82 0.14 78 / 8%)"
             : "oklch(0.84 0.20 70 / 8%)",
           boxShadow: isMySlot
-            ? "0 0 16px oklch(0.82 0.18 200 / 20%)"
+            ? "0 0 16px oklch(0.82 0.14 78 / 20%)"
             : "0 0 16px oklch(0.84 0.20 70 / 20%)",
         }}
       >

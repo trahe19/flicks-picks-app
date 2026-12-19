@@ -61,8 +61,7 @@ export default async function DashboardPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-primary">Home</p>
-          <h1 className="text-3xl font-black tracking-tight">{guilds.length ? "Your leagues" : "Let\u2019s get you playing"}</h1>
+                    <h1 className="text-3xl font-black tracking-tight">{guilds.length ? "Your leagues" : "Let\u2019s get your league going"}</h1>
         </div>
         {guilds.length > 0 && canAddGuild && (
           <div className="flex items-center gap-2">
@@ -78,22 +77,21 @@ export default async function DashboardPage() {
       </div>
 
       {guilds.length === 0 ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_320px]">
-          <GetStarted />
-          <DailyStreakCard />
-        </div>
+        <GetStarted />
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_320px]">
-          <div className="grid content-start gap-4 sm:grid-cols-2">
-            {perGuild.map(({ guild, record }) => (
-              <GuildCard key={guild.id} guild={guild} record={record} />
-            ))}
-          </div>
-          <DailyStreakCard />
+        <div className="grid gap-4 sm:grid-cols-2">
+          {perGuild.map(({ guild, record }) => (
+            <GuildCard key={guild.id} guild={guild} record={record} />
+          ))}
         </div>
       )}
 
-      <PosterRail movies={upcoming} title="Coming soon to theaters" subtitle="The most anticipated releases. Tap one to scout it." />
+      <PosterRail movies={upcoming} title="Coming soon to theaters" subtitle="Your draft pool. Tap a poster to scout it." />
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-bold">While you wait for release day</h2>
+        <DailyStreakCard className="max-w-md" />
+      </section>
 
       {showWrapped && (
         <Link

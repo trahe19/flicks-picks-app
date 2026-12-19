@@ -70,7 +70,7 @@ export default async function MoviePage({ params }: Props) {
             <p className="mb-3 text-sm">Want {movie.title} on your roster?</p>
             <Button
               asChild
-              className="w-full cinematic-glow bg-linear-to-r from-[oklch(0.55_0.24_252)] to-[oklch(0.82_0.18_200)] text-[oklch(0.06_0_0)] border-transparent font-semibold"
+              className="w-full cinematic-glow bg-primary text-primary-foreground border-transparent font-semibold"
             >
               <Link href="/login">Start Drafting Free</Link>
             </Button>

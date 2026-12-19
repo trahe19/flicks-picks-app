@@ -134,7 +134,7 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
       const m = MOVIE_BY_ID.get(rosters[0][s.key]!);
       return `${s.label}: ${m?.title} (${goatScore(m!).total})`;
     });
-    const text = `🎬 FlicksPicks GOAT Draft — ${todayKey()}\n${total} pts\n${lines.join("\n")}\nflicks-picks-app.vercel.app/arcade`;
+    const text = `FlicksPicks GOAT Draft — ${todayKey()}\n${total} pts\n${lines.join("\n")}\nflicks-picks-app.vercel.app/arcade`;
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -209,7 +209,7 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
             <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
               {teams === 2 ? `${teamName(turn)} drafting from` : "Drafting from"} · {POOL_KIND_LABEL[pool.kind]}
             </p>
-            <div className="rounded-xl bg-linear-to-r from-[oklch(0.55_0.24_252)] to-[oklch(0.82_0.18_200)] px-6 py-3 text-xl font-black text-[oklch(0.06_0_0)] shadow-lg sm:text-2xl">
+            <div className="rounded-xl bg-primary px-6 py-3 text-xl font-black text-primary-foreground shadow-lg sm:text-2xl">
               {pool.label}
             </div>
             <div className="flex items-center gap-4 text-sm">
@@ -250,7 +250,7 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
             <>
               <p className="text-3xl font-black">{totals[0].toFixed(1)} pts</p>
               <p className="text-sm text-muted-foreground">{best !== null && best > totals[0] ? `Your best today: ${best.toFixed(1)}` : "New best today on this device!"}</p>
-              <p className="text-sm font-semibold">🔥 {Math.max(readStreak().count, 1)}-day streak · come back tomorrow for new spins</p>
+              <p className="text-sm font-semibold">{Math.max(readStreak().count, 1)}-day streak · new spins tomorrow</p>
               <button onClick={share} className="mx-auto flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
                 {copied ? <Check className="size-4" /> : <Share2 className="size-4" />} {copied ? "Copied!" : "Copy my results"}
               </button>

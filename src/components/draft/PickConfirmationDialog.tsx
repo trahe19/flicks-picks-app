@@ -53,8 +53,8 @@ export function PickConfirmationDialog({
           className="flex gap-4 rounded-xl p-4 border"
           style={{
             background: "oklch(0.16 0.015 252 / 70%)",
-            borderColor: "oklch(0.82 0.18 200 / 25%)",
-            boxShadow: "0 0 24px oklch(0.82 0.18 200 / 12%)",
+            borderColor: "oklch(0.82 0.14 78 / 25%)",
+            boxShadow: "0 0 24px oklch(0.82 0.14 78 / 12%)",
           }}
         >
           {/* Poster */}

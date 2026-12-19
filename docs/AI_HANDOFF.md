@@ -3,6 +3,13 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
+## 2026-12-19 — Grant's Claude — `grant/all-features` (de-AI design pass + league-first, same PR #9)
+- **Palette:** dark theme is now warm charcoal + one gold accent (`globals.css` `.dark`). The old `--neon-*` vars still exist but all map to that palette, and `.cinematic-glow`/`.neon-edge-*`/`.glass-card`/`.card-lift` are toned down to plain borders/shadows. Blue→cyan gradient buttons replaced with `bg-primary` everywhere. Logo glow is a soft warm light, not cyan.
+- **Type:** page `h1`s use Fraunces (`--font-display`, loaded in root layout); UI stays Geist. Fewer uppercase eyebrow labels, no emoji in UI chrome.
+- **League first:** nav is My League / Movies / News (signed out: How it works / Movies / News). Arcade moved into Movies (cards on /top), the avatar menu, and Home. Signed-out header + homepage CTA = **Start a free league** → `/login?next=/guilds/new` (login copy changes for that). Homepage hero is now headline + CTA left, video + logo right; "How a season works" numbered list + CTA band.
+- **Movies (/top):** Letterboxd-style poster wall (`components/movie/PosterGrid.tsx`).
+- **Search is typo-tolerant** (`utils/fuzzy.ts`): DB "contains" first, then fuzzy match over cached title/name indexes (`unstable_cache`, 10 min) with "Showing results for…"; help answers also tolerate typos.
+
 ## 2026-12-19 — Grant's Claude — `grant/all-features` (nav + visual refresh, same PR #9)
 - **Navigation:** 4 destinations in `config/navigation.ts` (signed in: Home, Movies, Arcade, News; signed out: Movies, Arcade, News, How to Play). Header shows them on desktop; phones get a **bottom tab bar** (`components/layout/MobileTabBar.tsx`, +Me) and the header links hide. Profile, My ratings, Friends, Wrapped, How to play, Sign out moved into an **avatar menu** (`UserMenu.tsx`).
 - **Guild:** header with league icon + gear (Settings left the tab row). Tabs are icon pills: Overview, My Team, Matchups, (Playoffs), Vault, League — or Draft before the draft.

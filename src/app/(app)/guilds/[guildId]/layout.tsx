@@ -45,7 +45,7 @@ export default async function GuildLayout({
   return (
     <>
       <div className="mb-4 flex items-center gap-3">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-[oklch(0.55_0.24_252)] to-[oklch(0.82_0.18_200)] text-lg font-black text-[oklch(0.06_0_0)]">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-lg font-black text-primary-foreground">
           {guild.name.slice(0, 1).toUpperCase()}
         </span>
         <div className="min-w-0 flex-1">

@@ -93,7 +93,7 @@ export function DraftStatusBar({
         <div
           className="flex items-center gap-2 text-sm font-bold rounded-lg px-3 py-1.5 -mx-1"
           style={{
-            background: "linear-gradient(90deg, oklch(0.82 0.18 200 / 12%), transparent)",
+            background: "linear-gradient(90deg, oklch(0.82 0.14 78 / 12%), transparent)",
             color: "var(--neon-cyan)",
           }}
         >

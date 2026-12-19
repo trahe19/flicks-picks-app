@@ -38,9 +38,12 @@ export async function SiteHeader() {
             {user ? (
               <UserMenu name={name} avatar={avatar} initials={initials} />
             ) : (
-              <Button size="sm" asChild className="cinematic-glow bg-linear-to-r from-[oklch(0.55_0.24_252)] to-[oklch(0.82_0.18_200)] text-[oklch(0.06_0_0)] border-transparent font-semibold">
-                <Link href="/login">Sign in</Link>
-              </Button>
+              <>
+                <Link href="/login" className="hidden text-sm text-muted-foreground hover:text-foreground sm:block">Sign in</Link>
+                <Button size="sm" asChild className="font-semibold">
+                  <Link href="/login?next=/guilds/new">Start a league</Link>
+                </Button>
+              </>
             )}
           </div>
         </div>

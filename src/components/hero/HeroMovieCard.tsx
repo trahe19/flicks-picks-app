@@ -16,11 +16,11 @@ type HeroMovieCardProps = {
 const CARD_CLASSES = (featured: boolean, active: boolean) =>
   [
     "group relative block aspect-2/3 overflow-hidden rounded-lg border bg-black transition-all duration-500",
-    "border-cyan-100/35 shadow-[0_0_22px_rgba(34,211,238,0.28)]",
+    "border-white/10 shadow-xl shadow-black/50",
     featured
-      ? "z-30 w-56 scale-110 border-cyan-100/80 shadow-[0_0_45px_rgba(255,255,255,0.35),0_0_70px_rgba(34,211,238,0.45)]"
+      ? "z-30 w-56 scale-110 border-white/25 shadow-2xl shadow-black/60"
       : "z-10 w-40 opacity-90 brightness-90 hover:opacity-100 hover:brightness-100 md:w-44",
-    "hover:z-40 hover:-translate-y-3 hover:scale-110 focus-visible:z-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300",
+    "hover:z-40 hover:-translate-y-3 hover:scale-110 focus-visible:z-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
     active ? "z-40 -translate-y-3 scale-110 opacity-100 brightness-100" : "",
   ].join(" ");
 
@@ -39,8 +39,7 @@ export function HeroMovieCard({ movie, featured = false, focusable = true }: Her
         className="object-cover"
       />
       <div className="absolute inset-0 bg-linear-to-t from-black/55 via-black/5 to-transparent" />
-      <div className="pointer-events-none absolute inset-0 rounded-lg ring-1 ring-inset ring-white/35" />
-      <div className="pointer-events-none absolute -inset-px rounded-lg opacity-80 shadow-[inset_0_0_18px_rgba(255,255,255,0.35),inset_0_0_32px_rgba(34,211,238,0.25)]" />
+      <div className="pointer-events-none absolute inset-0 rounded-lg ring-1 ring-inset ring-white/10" />
     </>
   );
 
@@ -108,7 +107,7 @@ function HoverStats({
         visible ? "opacity-100" : "",
       ].join(" ")}
     >
-      <span className="w-fit rounded-full border border-cyan-300/60 bg-cyan-300/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-cyan-200">
+      <span className="w-fit rounded-full border border-primary/50 bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
         #{details.anticipationRank} Most Anticipated
       </span>
       <p className="text-sm font-bold leading-tight text-white">{title}</p>
@@ -122,7 +121,7 @@ function HoverStats({
           {details.topCast.join(", ")}
         </p>
       )}
-      <p className="pt-1 text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
+      <p className="pt-1 text-[10px] font-semibold uppercase tracking-wider text-primary">
         View details →
       </p>
     </div>

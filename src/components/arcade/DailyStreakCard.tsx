@@ -19,13 +19,13 @@ export function DailyStreakCard({ className }: { className?: string }) {
     <Link
       href="/arcade"
       className={cn(
-        "group relative flex flex-col justify-between overflow-hidden rounded-2xl bg-linear-to-br from-[oklch(0.55_0.24_252)] to-[oklch(0.82_0.18_200)] p-5 text-[oklch(0.06_0_0)] shadow-lg transition hover:-translate-y-0.5",
+        "group relative flex flex-col justify-between overflow-hidden rounded-2xl bg-primary p-5 text-primary-foreground shadow-lg transition hover:-translate-y-0.5",
         className,
       )}
     >
       <Gamepad2 className="absolute -right-4 -top-4 size-28 opacity-15" />
       <div>
-        <p className="text-xs font-bold uppercase tracking-widest opacity-70">Daily GOAT Draft</p>
+        <p className="text-sm font-medium opacity-75">Daily GOAT Draft</p>
         <p className="mt-1 text-2xl font-black leading-tight">
           {playedToday ? "Done for today" : streak.count > 0 ? "Keep your streak alive" : "Today's draft is live"}
         </p>

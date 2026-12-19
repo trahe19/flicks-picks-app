@@ -21,10 +21,10 @@ export default async function NewsPage() {
     <main className="mx-auto w-full max-w-7xl overflow-x-clip px-4 py-10 sm:px-6">
       <header className="mb-8 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary">The scouting report</p>
-          <h1 className="mt-1 text-4xl font-black tracking-tight sm:text-5xl">News</h1>
+          <h1 className="text-5xl font-semibold">News</h1>
+          <p className="mt-1 text-sm text-muted-foreground">The scouting report for your draft</p>
         </div>
-        <p className="max-w-md text-sm text-muted-foreground">Crew reviews, draft guides and the Hollywood headlines that move your roster.</p>
+        
       </header>
 
       {news.isPlaceholder && (

@@ -27,9 +27,8 @@ export function FeatureVideo({ compact = false }: { compact?: boolean }) {
         </div>}
 
         {/* Marquee frame */}
-        <div className="relative rounded-2xl p-[2px] cinematic-glow"
-          style={{ background: "linear-gradient(135deg, var(--neon-blue), var(--neon-magenta), var(--neon-gold))" }}>
-          <div className="relative aspect-video overflow-hidden rounded-[14px] bg-black">
+        <div className="relative overflow-hidden rounded-2xl border border-white/10 shadow-2xl shadow-black/50">
+          <div className="relative aspect-video overflow-hidden bg-black">
             <iframe
               src={`https://www.youtube-nocookie.com/embed/${youtubeId}?${params}`}
               title={title}

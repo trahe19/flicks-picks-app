@@ -84,7 +84,7 @@ export function HelpWidget() {
     <div className="fixed bottom-20 right-4 z-50 flex flex-col items-end gap-3 md:bottom-6 md:right-6">
       {open && (
         <div className="flex h-[min(520px,75vh)] w-[min(360px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border bg-background/95 shadow-2xl backdrop-blur">
-          <div className="flex items-center justify-between border-b bg-linear-to-r from-[oklch(0.55_0.24_252)]/25 to-[oklch(0.82_0.18_200)]/20 px-4 py-3">
+          <div className="flex items-center justify-between border-b bg-primary/10 px-4 py-3">
             <div>
               <p className="text-sm font-semibold">FlicksPicks Help</p>
               <p className="text-[11px] text-muted-foreground">Rules, questions, bugs & ideas</p>
@@ -169,7 +169,7 @@ export function HelpWidget() {
       <button
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? "Close help" : "Open help"}
-        className="cinematic-glow flex items-center gap-2 rounded-full bg-linear-to-r from-[oklch(0.55_0.24_252)] to-[oklch(0.82_0.18_200)] px-4 py-3 text-sm font-semibold text-[oklch(0.06_0_0)] shadow-lg transition hover:scale-105"
+        className="cinematic-glow flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-lg transition hover:scale-105"
       >
         {open ? <X className="size-5" /> : <MessageCircleQuestion className="size-5" />}
         {!open && <span className="hidden sm:inline">Help</span>}

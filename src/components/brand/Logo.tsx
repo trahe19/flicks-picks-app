@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * FlicksPicks wordmark: "FLICKSPICKS" set in Cinzel (the classic movie-poster
- * capitals), white with a cyan neon glow. Font files are bundled (OFL license in
+ * capitals), white, with an optional soft marquee glow. Font files are bundled (OFL license in
  * src/fonts) so it renders the same everywhere.
  *  - "stacked": FLICKS / PICKS on two lines (hero, About)
  *  - "wide": one line (header, footer, watermarks)
@@ -45,9 +45,8 @@ export function Logo({
       )}
       style={{
         fontSize,
-        textShadow: glow
-          ? "0 0 18px rgba(0,255,255,0.65), 0 0 48px rgba(0,255,255,0.35)"
-          : "0 0 8px rgba(0,255,255,0.45)",
+        // Soft warm marquee light instead of neon.
+        textShadow: glow ? "0 0 32px oklch(0.82 0.14 78 / 0.35), 0 2px 0 oklch(0 0 0 / 0.4)" : "none",
       }}
     >
       {variant === "stacked" ? (

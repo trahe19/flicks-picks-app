@@ -31,7 +31,7 @@ export function JoinCodeForm() {
         size="sm"
         variant="outline"
         disabled={!code.trim()}
-        className="shrink-0 border-[oklch(0.82_0.18_200)] text-[oklch(0.82_0.18_200)] hover:bg-[oklch(0.82_0.18_200)]/8"
+        className="shrink-0 border-primary text-primary hover:bg-primary/8"
       >
         <LogIn className="size-4" />
       </Button>

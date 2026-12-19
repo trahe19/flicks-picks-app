@@ -10,7 +10,7 @@ import { currentSeasonYear } from "@/utils/season";
 export const revalidate = 3600; // refresh the poster strip hourly
 
 const FEATURES = [
-  { icon: Users,      title: "1. Start a guild",     desc: "Create a private league and share your invite code with friends." },
+  { icon: Users,      title: "1. Start a league",    desc: "Create a private league (we call them guilds) and send your friends the invite code." },
   { icon: Film,       title: "2. Draft movies",      desc: "Take turns picking April–December theatrical releases in a live snake draft." },
   { icon: Trophy,     title: "3. Monthly matchups",  desc: "Start up to 3 movies a month and face one guild-mate head to head." },
   { icon: TrendingUp, title: "Box office + profit",  desc: "Points for every dollar a starter earns in its first 4 weeks, plus a bonus for beating its budget." },
@@ -18,184 +18,77 @@ const FEATURES = [
   { icon: Calendar,   title: "Oscar playoffs",       desc: "The top 4 battle through the Golden Globes and Oscar nominations to Oscar Night." },
 ];
 
-const NEON_CONFIG = [
-  { edgeClass: "neon-edge-cyan",    neonVar: "var(--neon-cyan)"    },
-  { edgeClass: "neon-edge-magenta", neonVar: "var(--neon-magenta)" },
-  { edgeClass: "neon-edge-gold",    neonVar: "var(--neon-gold)"    },
-] as const;
-
 export default function LandingPage() {
   return (
     <>
-      {/* ── Hero ────────────────────────────────────────────────────────────── */}
-      <section className="relative overflow-hidden flex-1">
+      {/* ── Hero: what it is + one clear next step, with the video beside it ── */}
+      <section className="relative flex-1 overflow-hidden">
+        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 pb-10 pt-12 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:gap-14 lg:pt-20">
+          <div className="text-center lg:text-left">
+            <p className="text-sm font-medium text-primary">Season {currentSeasonYear()} is drafting now</p>
+            <h1 className="mt-3 text-5xl font-semibold leading-[1.02] sm:text-6xl lg:text-7xl">
+              Fantasy football, but you draft <em className="text-primary">movies</em>.
+            </h1>
+            <p className="mx-auto mt-5 max-w-lg text-lg leading-relaxed text-muted-foreground lg:mx-0">
+              Start a league with friends, draft this year&apos;s releases, and win your matchup every month on box office,
+              reviews and awards.
+            </p>
+            <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
+              <Button size="lg" asChild className="h-12 px-7 text-base font-semibold">
+                <Link href="/login?next=/guilds/new">Start a free league</Link>
+              </Button>
+              <Button size="lg" variant="ghost" asChild className="h-12 px-5 text-base text-muted-foreground hover:text-foreground">
+                <Link href="#how-it-works">How it works</Link>
+              </Button>
+            </div>
+            <div className="mt-6 flex flex-col items-center gap-2 lg:items-start">
+              <p className="text-xs text-muted-foreground">Got an invite from a friend?</p>
+              <JoinCodeForm />
+            </div>
+          </div>
 
-        {/* Layer 0: base cinema gradient */}
-        <div className="bg-cinema absolute inset-0" />
-
-        {/* Layer 1: subtle grid pattern */}
-        <div
-          aria-hidden
-          className="absolute inset-0 pointer-events-none opacity-20"
-          style={{
-            backgroundImage:
-              "linear-gradient(oklch(1 0 0 / 1%) 1px, transparent 1px), " +
-              "linear-gradient(90deg, oklch(1 0 0 / 1%) 1px, transparent 1px)",
-            backgroundSize: "100px 100px",
-          }}
-        />
-
-        {/* Layer 2: atmospheric orbs */}
-        <div aria-hidden className="absolute inset-0 pointer-events-none">
-          {/* Primary blue bloom — wide, behind film strip */}
-          <div
-            className="absolute rounded-full"
-            style={{
-              top: "30%", left: "50%",
-              transform: "translate(-50%, -50%)",
-              width: 900, height: 520,
-              background: "oklch(0.40 0.20 252 / 14%)",
-              filter: "blur(120px)",
-            }}
-          />
-          {/* Magenta — lower left */}
-          <div
-            className="absolute rounded-full"
-            style={{
-              bottom: "-5%", left: "6%",
-              width: 480, height: 480,
-              background: "oklch(0.50 0.24 318 / 9%)",
-              filter: "blur(90px)",
-            }}
-          />
-          {/* Gold — lower right */}
-          <div
-            className="absolute rounded-full"
-            style={{
-              bottom: "-5%", right: "6%",
-              width: 480, height: 480,
-              background: "oklch(0.70 0.20 68 / 8%)",
-              filter: "blur(90px)",
-            }}
-          />
-          {/* Deep teal center accent — focused on film strip area */}
-          <div
-            className="absolute rounded-full"
-            style={{
-              top: "55%", left: "50%",
-              transform: "translate(-50%, -50%)",
-              width: 600, height: 260,
-              background: "oklch(0.55 0.24 200 / 10%)",
-              filter: "blur(70px)",
-            }}
-          />
+          <div>
+            <FeatureVideo compact />
+            <Logo variant="stacked" width={300} glow animate className="mx-auto -mt-4 block" />
+          </div>
         </div>
 
-        {/* Layer 3: vignette — edges dark, center open */}
-        <div
-          aria-hidden
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              "radial-gradient(ellipse 90% 80% at 50% 42%, transparent 35%, oklch(0.06 0 0 / 75%) 100%)",
-          }}
-        />
-
-        {/* Layer 4: content */}
-        <div className="relative mx-auto max-w-7xl px-4 pt-16 pb-8 sm:px-6 sm:pt-24 sm:pb-12 text-center">
-
-          {/* Feature video — the first thing people see, the wordmark right under it */}
-          <FeatureVideo compact />
-          <Logo variant="stacked" width={420} glow animate className="mx-auto mb-10 block" />
-
-          {/* Season badge */}
-          <div
-            className="inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-medium mb-8"
-            style={{
-              borderColor: "oklch(0.82 0.18 200 / 35%)",
-              background:  "oklch(0.82 0.18 200 / 8%)",
-              color:       "var(--neon-cyan)",
-            }}
-          >
-            <Star className="size-3" />
-            Season {currentSeasonYear()} · Now drafting
-          </div>
-
-          <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-foreground leading-tight">
-            Lights. Camera.<br />
-            <span
-              className="bg-clip-text text-transparent"
-              style={{ backgroundImage: "linear-gradient(135deg, var(--neon-blue) 0%, var(--neon-cyan) 100%)" }}
-            >
-              Draft.
-            </span>
-          </h1>
-
-          <p className="mt-6 max-w-xl mx-auto text-lg text-muted-foreground leading-relaxed">
-            Draft movies, build your roster, and compete with your guild on box office,
-            awards, and critic scores. Every release date is a game day.
-          </p>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mt-8">
-            <Button
-              size="lg"
-              asChild
-              className="cinematic-glow bg-linear-to-r from-[oklch(0.55_0.24_252)] to-[oklch(0.82_0.18_200)] text-[oklch(0.06_0_0)] border-transparent font-semibold px-8"
-            >
-              <Link href="/login">Start Drafting Free</Link>
-            </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              asChild
-              className="neon-outline-glow border-[oklch(0.82_0.18_200)] text-[oklch(0.82_0.18_200)] hover:bg-[oklch(0.82_0.18_200)]/8 hover:text-[oklch(0.82_0.18_200)]"
-            >
-              <Link href="#how-it-works">How it works</Link>
-            </Button>
-          </div>
-
-          {/* Invite code entry for users joining a friend's guild */}
-          <div className="flex flex-col items-center gap-2 mt-6 mb-12">
-            <p className="text-xs text-muted-foreground">Have an invite code?</p>
-            <JoinCodeForm />
-          </div>
-
-          {/* Film strip — cinematic centerpiece */}
+        <div className="relative mx-auto max-w-7xl px-4 pb-12 sm:px-6">
           <FilmStrip />
         </div>
       </section>
 
-      {/* ── Features ────────────────────────────────────────────────────────── */}
-      <section id="how-it-works" className="bg-background py-20 px-4 sm:px-6">
-        <div className="mx-auto max-w-7xl">
-          <h2 className="text-3xl sm:text-4xl font-bold text-center mb-12">
-            Fantasy football rules — for movie fans
-          </h2>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {FEATURES.map(({ icon: Icon, title, desc }, i) => {
-              const { edgeClass, neonVar } = NEON_CONFIG[i % NEON_CONFIG.length];
-              return (
-                <div
-                  key={title}
-                  className={`glass-card rounded-xl p-7 transition-all duration-300 hover:scale-[1.02] ${edgeClass}`}
-                >
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="rounded-lg bg-white/5 p-2.5">
-                      <Icon className="size-6" style={{ color: neonVar }} />
-                    </div>
-                    <h3 className="text-xl font-semibold">{title}</h3>
-                  </div>
-                  <p className="text-base leading-relaxed text-muted-foreground">{desc}</p>
+      {/* ── How a season works ──────────────────────────────────────────────── */}
+      <section id="how-it-works" className="border-t border-white/8 bg-background px-4 py-20 sm:px-6">
+        <div className="mx-auto max-w-6xl">
+          <h2 className="font-[family-name:var(--font-display)] text-4xl font-semibold sm:text-5xl">How a season works</h2>
+          <p className="mt-3 max-w-xl text-lg text-muted-foreground">If you&apos;ve played fantasy football, you already know how to play.</p>
+          <ol className="mt-12 grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map(({ icon: Icon, title, desc }, i) => (
+              <li key={title} className="border-t border-white/10 pt-6">
+                <div className="flex items-center gap-3">
+                  <span className="font-[family-name:var(--font-display)] text-3xl text-primary">{String(i + 1).padStart(2, "0")}</span>
+                  <Icon className="size-5 text-muted-foreground" />
                 </div>
-              );
-            })}
+                <h3 className="mt-4 text-xl font-semibold">{title.replace(/^\d\.\s*/, "")}</h3>
+                <p className="mt-2 leading-relaxed text-muted-foreground">{desc}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-16 flex flex-col items-start gap-4 rounded-3xl bg-card p-8 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-[family-name:var(--font-display)] text-3xl font-semibold">Your friends are already arguing about movies.</p>
+              <p className="mt-1 text-muted-foreground">Make it official. Leagues are free.</p>
+            </div>
+            <Button size="lg" asChild className="h-12 shrink-0 px-7 text-base font-semibold">
+              <Link href="/login?next=/guilds/new">Start a free league</Link>
+            </Button>
           </div>
-          <p className="mt-10 text-center text-base">
-            <Link href="/how-to-play" className="text-primary underline underline-offset-4">Read the full rules →</Link>
+          <p className="mt-8 text-sm">
+            <Link href="/how-to-play" className="text-primary underline underline-offset-4">Read the full rules</Link>
           </p>
         </div>
       </section>
-
     </>
   );
 }

@@ -294,7 +294,7 @@ export function MoviePlayerPool({
         <div
           className="flex items-center gap-2 px-4 py-2 text-xs font-semibold border-b border-white/5"
           style={{
-            background: "linear-gradient(90deg, oklch(0.82 0.18 200 / 10%), transparent)",
+            background: "linear-gradient(90deg, oklch(0.82 0.14 78 / 10%), transparent)",
             color: "var(--neon-cyan)",
           }}
         >
