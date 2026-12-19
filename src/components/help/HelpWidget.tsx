@@ -81,7 +81,7 @@ export function HelpWidget() {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
+    <div className="fixed bottom-20 right-4 z-50 flex flex-col items-end gap-3 md:bottom-6 md:right-6">
       {open && (
         <div className="flex h-[min(520px,75vh)] w-[min(360px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border bg-background/95 shadow-2xl backdrop-blur">
           <div className="flex items-center justify-between border-b bg-linear-to-r from-[oklch(0.55_0.24_252)]/25 to-[oklch(0.82_0.18_200)]/20 px-4 py-3">

@@ -65,9 +65,9 @@ export function NewsFeed({
     <div className="space-y-10">
       {/* ── Lead + From the crew ─────────────────────────────────────────── */}
       {filter === "All" && (
-        <section className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+        <section className="grid grid-cols-1 gap-6 lg:grid-cols-[1.6fr_1fr]">
           {lead && <LeadStory item={lead} />}
-          <div className="flex flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-3">
             <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[oklch(0.82_0.16_80)]">
               <PenLine className="size-3.5" /> From the crew
             </p>
@@ -107,7 +107,7 @@ export function NewsFeed({
         </div>
       </div>
 
-      <div className="grid gap-10 lg:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_320px]">
         {/* ── Feed ───────────────────────────────────────────────────────── */}
         <div className="min-w-0">
           {filter === "Crew" ? (

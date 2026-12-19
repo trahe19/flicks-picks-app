@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Users } from "lucide-react";
-import { PageHeader } from "@/components/layout/PageHeader";
 import { getFeed } from "@/services/ratings.service";
 import { latestWrappedYear, isWrappedOut } from "@/services/wrapped.service";
 import { RatingFeed } from "@/components/ratings/RatingFeed";
 import { SectionLabel } from "@/components/layout/SectionLabel";
 import { GuildCard } from "@/components/guild/GuildCard";
-import { EmptyState } from "@/components/layout/EmptyState";
 import { Button } from "@/components/ui/button";
 import { getGuildsForCritic } from "@/services/guild.service";
 import { getSeasonStandings, getMatchupByMonth } from "@/services/matchup.service";
@@ -15,8 +13,12 @@ import { MatchupCard } from "@/components/matchup/MatchupCard";
 import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
 import { JoinCodeForm } from "@/components/hero/JoinCodeForm";
+import { GetStarted } from "@/components/dashboard/GetStarted";
+import { DailyStreakCard } from "@/components/arcade/DailyStreakCard";
+import { PosterRail } from "@/components/movie/PosterRail";
+import { getUpcomingPosterMovies } from "@/services/movie.service";
 
-export const metadata: Metadata = { title: "My Guilds" };
+export const metadata: Metadata = { title: "Home" };
 
 const MAX_GUILDS = 2;
 
@@ -51,51 +53,47 @@ export default async function DashboardPage() {
   const matchups = perGuild.filter((x) => x.matchup);
   // Practice simulations don't use up a guild spot.
   const canAddGuild = guilds.filter((g) => !g.is_simulation).length < MAX_GUILDS;
-  const feed = USE_MOCK ? [] : await getFeed(userId, 6);
+  const [feed, upcoming] = await Promise.all([USE_MOCK ? [] : getFeed(userId, 6), getUpcomingPosterMovies(14)]);
   const wrappedYear = latestWrappedYear();
   const showWrapped = new Date().getUTCMonth() === 11 && isWrappedOut(wrappedYear);
 
   return (
     <div className="space-y-8">
-      <PageHeader
-        title="My Guilds"
-        description={USE_MOCK ? "Mock data mode" : undefined}
-        actions={
-          guilds.length > 0 && canAddGuild ? (
-            <div className="flex items-center gap-2">
-              <JoinCodeForm />
-              <Button asChild size="sm">
-                <Link href="/guilds/new">
-                  <Users className="mr-1.5 size-4" />
-                  New Guild
-                </Link>
-              </Button>
-            </div>
-          ) : undefined
-        }
-      />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-widest text-primary">Home</p>
+          <h1 className="text-3xl font-black tracking-tight">{guilds.length ? "Your leagues" : "Let\u2019s get you playing"}</h1>
+        </div>
+        {guilds.length > 0 && canAddGuild && (
+          <div className="flex items-center gap-2">
+            <JoinCodeForm />
+            <Button asChild size="sm" variant="outline">
+              <Link href="/guilds/new">
+                <Users className="mr-1.5 size-4" />
+                New league
+              </Link>
+            </Button>
+          </div>
+        )}
+      </div>
 
       {guilds.length === 0 ? (
-        <EmptyState
-          icon={Users}
-          title="No guilds yet"
-          description="Create a guild and invite friends, or enter a friend's invite code to join theirs."
-          action={
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <JoinCodeForm />
-              <Button asChild size="sm">
-                <Link href="/guilds/new">Create a Guild</Link>
-              </Button>
-            </div>
-          }
-        />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_320px]">
+          <GetStarted />
+          <DailyStreakCard />
+        </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {perGuild.map(({ guild, record }) => (
-            <GuildCard key={guild.id} guild={guild} record={record} />
-          ))}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_320px]">
+          <div className="grid content-start gap-4 sm:grid-cols-2">
+            {perGuild.map(({ guild, record }) => (
+              <GuildCard key={guild.id} guild={guild} record={record} />
+            ))}
+          </div>
+          <DailyStreakCard />
         </div>
       )}
+
+      <PosterRail movies={upcoming} title="Coming soon to theaters" subtitle="The most anticipated releases. Tap one to scout it." />
 
       {showWrapped && (
         <Link

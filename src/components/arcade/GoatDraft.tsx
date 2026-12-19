@@ -20,6 +20,7 @@ import {
   type Roster,
 } from "@/utils/goat";
 import { cn } from "@/lib/utils";
+import { recordDailyPlay, readStreak } from "@/utils/streak";
 
 type Mode = "daily" | "versus" | "bot";
 const PICK_SECONDS = 25;
@@ -114,6 +115,7 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
       const key = `goat-daily-${todayKey()}`;
       const prev = Number(localStorage.getItem(key) ?? 0);
       if (total > prev) localStorage.setItem(key, String(total));
+      recordDailyPlay();
     } catch {
       /* storage blocked — fine */
     }
@@ -248,6 +250,7 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
             <>
               <p className="text-3xl font-black">{totals[0].toFixed(1)} pts</p>
               <p className="text-sm text-muted-foreground">{best !== null && best > totals[0] ? `Your best today: ${best.toFixed(1)}` : "New best today on this device!"}</p>
+              <p className="text-sm font-semibold">🔥 {Math.max(readStreak().count, 1)}-day streak · come back tomorrow for new spins</p>
               <button onClick={share} className="mx-auto flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
                 {copied ? <Check className="size-4" /> : <Share2 className="size-4" />} {copied ? "Copied!" : "Copy my results"}
               </button>

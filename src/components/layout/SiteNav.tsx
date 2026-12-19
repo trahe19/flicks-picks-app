@@ -3,29 +3,28 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { isActive, SIGNED_IN_NAV, SIGNED_OUT_NAV } from "@/config/navigation";
 
-export interface NavItem {
-  href: string;
-  label: string;
-}
-
-/** Primary header links with an active state. */
-export function SiteNav({ items }: { items: NavItem[] }) {
-  const pathname = usePathname();
+/** Desktop header links. On phones the bottom tab bar takes over. */
+export function SiteNav({ signedIn }: { signedIn: boolean }) {
+  const pathname = usePathname() ?? "";
+  const items = signedIn ? SIGNED_IN_NAV : SIGNED_OUT_NAV;
   return (
-    <nav className="flex items-center gap-0.5">
-      {items.map(({ href, label }) => {
-        const active = href === "/dashboard" ? pathname.startsWith("/dashboard") || pathname.startsWith("/guilds") : pathname.startsWith(href);
+    <nav className="hidden items-center gap-1 md:flex">
+      {items.map((item) => {
+        const active = isActive(item, pathname);
+        const Icon = item.icon;
         return (
           <Link
-            key={href}
-            href={href}
+            key={item.href}
+            href={item.href}
             className={cn(
-              "rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors sm:px-3",
-              active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+              "flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors",
+              active ? "bg-white/10 text-foreground" : "text-muted-foreground hover:bg-white/5 hover:text-foreground",
             )}
           >
-            {label}
+            <Icon className={cn("size-4", active && "text-primary")} />
+            {item.label}
           </Link>
         );
       })}

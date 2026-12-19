@@ -4,8 +4,11 @@ import Image from "next/image";
 import { getTopRated } from "@/services/ratings.service";
 import { formatScore, scoreTone } from "@/utils/rating";
 import { cn } from "@/lib/utils";
+import { Crown } from "lucide-react";
+import { PosterRail } from "@/components/movie/PosterRail";
+import { getUpcomingPosterMovies } from "@/services/movie.service";
 
-export const metadata: Metadata = { title: "Top rated" };
+export const metadata: Metadata = { title: "Movies" };
 export const revalidate = 300;
 
 const TABS = [
@@ -17,12 +20,25 @@ const TABS = [
 export default async function TopPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab = "movie" } = await searchParams;
   const kind = TABS.find((t) => t.key === tab)?.key ?? "movie";
-  const rows = await getTopRated(kind, 2, 100);
+  const [rows, upcoming] = await Promise.all([getTopRated(kind, 2, 100), getUpcomingPosterMovies(14).catch(() => [])]);
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 px-4 pb-16 pt-8">
+    <main className="mx-auto max-w-5xl space-y-8 px-4 pb-16 pt-8">
       <header>
-        <h1 className="text-2xl font-bold">Top rated</h1>
+        <p className="text-xs font-bold uppercase tracking-widest text-primary">Movies</p>
+        <h1 className="text-3xl font-black tracking-tight">Scout, rate, argue</h1>
+      </header>
+      <PosterRail movies={upcoming} title="Coming soon to theaters" subtitle="This season's draft pool. Tap a poster for the trailer, cast and stats." />
+      <Link href="/arcade/greats" className="flex items-center gap-3 rounded-2xl border border-[oklch(0.82_0.16_80)]/40 bg-[oklch(0.82_0.16_80)]/10 p-4 transition hover:border-[oklch(0.82_0.16_80)]/80">
+        <Crown className="size-6 text-[oklch(0.82_0.16_80)]" />
+        <div className="flex-1">
+          <p className="font-bold">All-Time Greats</p>
+          <p className="text-sm text-muted-foreground">The FlicksPicks hall of fame: the best movies ever, by box office, critics, fans and Oscars.</p>
+        </div>
+        <span className="text-sm font-semibold text-[oklch(0.82_0.16_80)]">See the list →</span>
+      </Link>
+      <header>
+        <h2 className="text-xl font-bold">Top rated by players</h2>
         <p className="text-sm text-muted-foreground">
           FlicksPicks scores: everyone&apos;s ratings averaged on a 1.0–10.0 scale. Two or more ratings to qualify.
         </p>

@@ -17,7 +17,7 @@ export default async function LoginPage({ searchParams }: Props) {
     <Card className="card-glow">
       <CardHeader className="text-center">
         <CardTitle>Welcome back</CardTitle>
-        <CardDescription>Sign in to your Flicks Picks account</CardDescription>
+        <CardDescription>Sign in to your FlicksPicks account</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {error && (

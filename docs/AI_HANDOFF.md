@@ -3,6 +3,13 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
+## 2026-12-19 — Grant's Claude — `grant/all-features` (nav + visual refresh, same PR #9)
+- **Navigation:** 4 destinations in `config/navigation.ts` (signed in: Home, Movies, Arcade, News; signed out: Movies, Arcade, News, How to Play). Header shows them on desktop; phones get a **bottom tab bar** (`components/layout/MobileTabBar.tsx`, +Me) and the header links hide. Profile, My ratings, Friends, Wrapped, How to play, Sign out moved into an **avatar menu** (`UserMenu.tsx`).
+- **Guild:** header with league icon + gear (Settings left the tab row). Tabs are icon pills: Overview, My Team, Matchups, (Playoffs), Vault, League — or Draft before the draft.
+- **Home (/dashboard):** first-run 3-step checklist (`components/dashboard/GetStarted.tsx`), Daily GOAT Draft card with a streak (`DailyStreakCard`, `utils/streak.ts`, localStorage), "Coming soon" poster rail (`components/movie/PosterRail.tsx`).
+- **Movies (/top):** now a hub: coming-soon rail + All-Time Greats link above your Top Rated list. **Login:** dim poster wall behind the card + new logo.
+- Help button sits above the tab bar on phones; footer has bottom padding for it.
+
 ## 2026-12-19 — Grant's Claude — `grant/all-features` (PR open, replaces #6 #7 #8)
 One PR with everything from Grant's side tonight. **3 migrations to apply:** `20261219010000_avatars_bucket.sql`, `20261219020000_feedback.sql`, `20261219030000_crew_rating_weight.sql`.
 - **Profile photo:** tap the avatar on `/profile` → Photo Library / camera. Browser crops to 512px JPEG → `app/actions/avatar.ts` → `services/avatar.service.ts` → Storage `avatars/<userId>/`, sets `profiles.avatar_url`.
