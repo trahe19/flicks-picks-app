@@ -7,6 +7,10 @@ import { MovieTrailer } from "@/components/movie/detail/MovieTrailer";
 import { MovieCastGrid } from "@/components/movie/detail/MovieCastGrid";
 import { MovieFantasyStats } from "@/components/movie/detail/MovieFantasyStats";
 import { getMovieDetail } from "@/services/movie-detail.service";
+import { getMovieRatingPanel } from "@/services/ratings.service";
+import { MovieRatingPanel } from "@/components/ratings/MovieRatingPanel";
+import { ScoreBadge } from "@/components/ratings/ScoreBadge";
+import { createClient } from "@/lib/supabase/server";
 
 // Public page: anyone can open it from the homepage poster strip.
 
@@ -24,6 +28,9 @@ export default async function MoviePage({ params }: Props) {
   if (!detail) notFound();
 
   const { movie, anticipationRank, trailerUrl, credits, studios } = detail;
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const panel = await getMovieRatingPanel(movie.id, movie.release_date, user?.id ?? null);
 
   return (
     <main className="pb-16">
@@ -45,11 +52,20 @@ export default async function MoviePage({ params }: Props) {
             </section>
           )}
 
+          <MovieRatingPanel movieId={movie.id} panel={panel} signedIn={!!user} />
+
           <MovieCastGrid cast={credits.cast} />
         </div>
 
         <aside className="space-y-4 md:pt-0">
+          {panel.site && (
+            <div className="rounded-xl border p-5 text-center">
+              <ScoreBadge avg={panel.site.avg} count={panel.site.count} size="lg" />
+              <p className="mt-1 text-xs text-muted-foreground">FlicksPicks score</p>
+            </div>
+          )}
           <MovieFantasyStats stats={movie.stats} anticipationRank={anticipationRank} />
+{!user && (
           <div className="rounded-xl border border-cyan-300/30 bg-cyan-300/5 p-5 text-center">
             <p className="mb-3 text-sm">Want {movie.title} on your roster?</p>
             <Button
@@ -59,6 +75,7 @@ export default async function MoviePage({ params }: Props) {
               <Link href="/login">Start Drafting Free</Link>
             </Button>
           </div>
+          )}
         </aside>
       </div>
     </main>

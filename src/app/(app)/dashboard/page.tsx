@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Users } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { getFeed } from "@/services/ratings.service";
+import { latestWrappedYear, isWrappedOut } from "@/services/wrapped.service";
+import { RatingFeed } from "@/components/ratings/RatingFeed";
 import { SectionLabel } from "@/components/layout/SectionLabel";
 import { GuildCard } from "@/components/guild/GuildCard";
 import { EmptyState } from "@/components/layout/EmptyState";
@@ -46,7 +49,11 @@ export default async function DashboardPage() {
     })
   );
   const matchups = perGuild.filter((x) => x.matchup);
-  const canAddGuild = guilds.length < MAX_GUILDS;
+  // Practice simulations don't use up a guild spot.
+  const canAddGuild = guilds.filter((g) => !g.is_simulation).length < MAX_GUILDS;
+  const feed = USE_MOCK ? [] : await getFeed(userId, 6);
+  const wrappedYear = latestWrappedYear();
+  const showWrapped = new Date().getUTCMonth() === 11 && isWrappedOut(wrappedYear);
 
   return (
     <div className="space-y-8">
@@ -90,6 +97,17 @@ export default async function DashboardPage() {
         </div>
       )}
 
+      {showWrapped && (
+        <Link
+          href={`/wrapped/${userId}/${wrappedYear}`}
+          className="block rounded-2xl bg-linear-to-r from-[#0a2a4a] to-[#0e6e86] p-5 text-white transition hover:opacity-95"
+        >
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-300">It&apos;s here</p>
+          <p className="text-2xl font-black">Your FlicksPicks Wrapped {wrappedYear}</p>
+          <p className="text-sm text-white/75">Your top movies, performances and directors of the year. Made to share.</p>
+        </Link>
+      )}
+
       {matchups.length > 0 && (
         <section className="space-y-3">
           <SectionLabel>This month</SectionLabel>
@@ -103,6 +121,20 @@ export default async function DashboardPage() {
           </div>
         </section>
       )}
+
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <SectionLabel>From people you follow</SectionLabel>
+          <Link href="/people" className="text-xs font-medium text-primary hover:underline">{feed.length ? "See all" : "Find friends"}</Link>
+        </div>
+        {feed.length ? (
+          <RatingFeed items={feed} />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Rate movies you&apos;ve seen and follow friends to compare. Ratings run 1.0 to 10.0.
+          </p>
+        )}
+      </section>
 
       {!canAddGuild && (
         <p className="text-center text-xs text-muted-foreground">You&apos;re in {MAX_GUILDS} guilds, the most on the free plan.</p>

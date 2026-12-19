@@ -72,6 +72,12 @@ export default async function ProfilePage() {
         </CardContent>
       </Card>
 
+      <div className="flex flex-wrap gap-2">
+        <Link href={`/u/${userId}`} className="rounded-md border px-3 py-1.5 text-sm font-medium hover:border-primary/60">My ratings (public profile)</Link>
+        <Link href="/wrapped" className="rounded-md border px-3 py-1.5 text-sm font-medium hover:border-primary/60">My Wrapped</Link>
+        <Link href="/people" className="rounded-md border px-3 py-1.5 text-sm font-medium hover:border-primary/60">Find friends</Link>
+      </div>
+
       {/* Edit form */}
       <Card>
         <CardHeader className="pb-2">

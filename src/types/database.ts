@@ -90,6 +90,18 @@ export interface Database {
         Update: Partial<RosterPersonRow>;
         Relationships: [];
       };
+      ratings: {
+        Row: RatingRow;
+        Insert: Omit<RatingRow, "id" | "created_at" | "updated_at"> & { updated_at?: string };
+        Update: Partial<RatingRow>;
+        Relationships: [];
+      };
+      follows: {
+        Row: FollowRow;
+        Insert: Omit<FollowRow, "created_at">;
+        Update: Partial<FollowRow>;
+        Relationships: [];
+      };
       talent_starts: {
         Row: TalentStartRow;
         Insert: TalentStartRow;
@@ -161,7 +173,14 @@ export interface Database {
         Relationships: [];
       };
     };
-    Views: { [_ in never]: never };
+    Views: {
+      movie_rating_stats: { Row: { movie_id: string; avg_score: number; ratings: number }; Relationships: [] };
+      person_rating_stats: { Row: { person_id: string; role: "actor" | "director"; avg_score: number; ratings: number }; Relationships: [] };
+      performance_rating_stats: {
+        Row: { movie_id: string; person_id: string; role: "actor" | "director"; avg_score: number; ratings: number };
+        Relationships: [];
+      };
+    };
     Functions: {
       join_guild_by_code: { Args: { p_code: string }; Returns: string };
     };
@@ -486,4 +505,24 @@ export const DEFAULT_SCORING_CONFIG: ScoringConfig = {
   box_office_scale: 10_000_000,
   award_points_per_win: 0.5,
   award_points_per_nom: 0,
+};
+
+export type RatingRole = "movie" | "actor" | "director";
+
+export type RatingRow = {
+  id: string;
+  user_id: string;
+  movie_id: string;
+  role: RatingRole;
+  person_id: string | null;
+  score: number; // 1.0–10.0, one decimal
+  review: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type FollowRow = {
+  follower_id: string;
+  followee_id: string;
+  created_at: string;
 };

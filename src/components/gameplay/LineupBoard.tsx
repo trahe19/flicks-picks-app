@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { ScoreBadge } from "@/components/ratings/ScoreBadge";
 import { Lock, Star, ArrowDownToLine, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -162,6 +163,12 @@ function EntryRow({
           {formatRelease(movie.release_date)}
           {starting ? " · Starting" : " · Bench"}
           {is_starter == null && !released && starting && " (auto)"}
+          {entry.site_score && (
+            <>
+              {" · "}
+              <ScoreBadge avg={entry.site_score.avg} count={entry.site_score.count} />
+            </>
+          )}
         </p>
       </div>
       {locked ? (

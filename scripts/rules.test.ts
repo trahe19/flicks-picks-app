@@ -1,3 +1,5 @@
+import { parseScore, canRate } from "../src/utils/rating";
+import { wrappedWindow, isWrappedOut, latestWrappedYear } from "../src/services/wrapped.service";
 import { clockFor, addDays } from "../src/utils/clock";
 /* Quick rules check: npx tsx scripts/rules.test.ts */
 import { moviePoints, profitPoints, parseRules, DEFAULT_RULES } from "../src/utils/scoring-rules";
@@ -98,6 +100,18 @@ eq("June 1 sim draft pools from June 2", draftPoolStart(2026, clockFor("2026-06-
 eq("June sim: 7 months to play", monthsRemaining(2026, clockFor("2026-06-01")).length, 7);
 eq("June movie locked on a June 20 sim date", isMovieLocked("2026-06-12", clockFor("2026-06-20")), true);
 eq("same movie unlocked before it opens", isMovieLocked("2026-06-12", clockFor("2026-06-01")), false);
+
+// Ratings + Wrapped
+eq("score rounds to tenths", parseScore("7.46"), 7.5);
+eq("score below 1 rejected", parseScore(0.9), null);
+eq("score above 10 rejected", parseScore("10.1"), null);
+eq("10.0 allowed", parseScore(10), 10);
+eq("can't rate before release", canRate("2026-12-25", "2026-12-18"), false);
+eq("can rate on release day", canRate("2026-12-18", "2026-12-18"), true);
+eq("Wrapped 2027 window starts Dec 1 2026", wrappedWindow(2027).from, "2026-12-01T00:00:00Z");
+eq("Wrapped 2026 is out Dec 18", isWrappedOut(2026, new Date("2026-12-18T12:00Z")), true);
+eq("Wrapped not out Dec 2", isWrappedOut(2026, new Date("2026-12-02T12:00Z")), false);
+eq("latest Wrapped in November is last year's", latestWrappedYear(new Date("2027-11-20T12:00Z")), 2026);
 
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");
 process.exit(fails ? 1 : 0);

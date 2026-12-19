@@ -1,3 +1,4 @@
+import { getMovieScores } from "@/services/ratings.service";
 import { guildNow, simGuildIds } from "@/services/clock.service";
 /**
  * Lineups: who starts each month, plus the daily housekeeping that freezes
@@ -28,6 +29,7 @@ export interface LineupEntry {
   starting: boolean;   // effective, after auto-fill
   locked: boolean;
   acquired_via: string;
+  site_score?: { avg: number; count: number } | null; // FlicksPicks rating average
 }
 
 export interface LineupMonth {
@@ -99,6 +101,7 @@ export async function getLineup(guildId: string, criticId: string): Promise<Line
   const guild = await getGuildSettings(admin, guildId);
   const { rosterId, movies } = await loadRoster(admin, guildId, criticId, guild.season_year);
   const now = await guildNow(guildId, admin);
+  const scores = await getMovieScores(movies.map((rm) => rm.movie_id));
   const lineupInput: LineupMovie[] = movies.map((rm) => ({
     movie_id: rm.movie_id,
     release_date: rm.movies!.release_date,
@@ -112,6 +115,7 @@ export async function getLineup(guildId: string, criticId: string): Promise<Line
     starting,
     locked: isMovieLocked(rm.movies!.release_date, now),
     acquired_via: rm.acquired_via,
+    site_score: scores.get(rm.movie_id) ?? null,
   });
 
   const months: LineupMonth[] = seasonMonths().map(({ month, label }) => {

@@ -3,7 +3,17 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
-### 2026-12-18 — Season simulator (practice leagues on their own calendar)
+### 2026-12-19 — Ratings, follows, Top Rated, and Wrapped
+
+- **Ratings** (`ratings` table, migration `20261219000000_ratings_social.sql`, applied): 1.0–10.0 in tenths (`utils/rating.ts`). A rating is for a movie (`role='movie'`) or an actor's / director's work in a movie (`role` + `person_id`). One per user per target. Rating opens on release day (`canRate`). Ratings never affect fantasy scoring (Tyler's call).
+- **FlicksPicks score** = average of non-bot ratings (views `movie_rating_stats`, `person_rating_stats`, `performance_rating_stats`). `ScoreBadge` shows it on the movie page, lineups (`LineupEntry.site_score`), profiles and Top Rated.
+- **Movie page** (`MovieRatingPanel`): your rating + optional review, rate the top-billed cast and director (credits loaded on demand via `ensureCredits`), and ratings from people you follow.
+- **Social** (follow model, `follows` table): public profiles `/u/[id]` (`/u/me`) with ranked/recent lists per tab; `/people` (find people: name search, guild-mates, active raters + feed); dashboard "From people you follow"; nav: Top Rated, Friends.
+- **Top Rated** `/top`: movies, actor performances, directors (2+ ratings).
+- **Wrapped** (`services/wrapped.service.ts`): drops Dec 3 each year; Wrapped {Y} covers ratings made Dec 1 {Y-1} – Nov 30 {Y}. Page `/wrapped/[userId]/[year]` (story slides, public once out), `/wrapped` → yours. Share image `/api/wrapped/[userId]/[year]` (1080×1920 story; `?format=og` 1200×630 for link previews) via next/og; Share button uses the Web Share API with the image file. Admins preview the current year anytime.
+- Not built yet: notifications for new followers, comments/likes on reviews, person pages.
+
+## 2026-12-18 — Season simulator (practice leagues on their own calendar)
 
 - **Why:** you can't start a real league in December, and people need a way to learn the game. A simulation replays a season from any month with real movies and box office.
 - **How it works:** `guilds.is_simulation` + `guilds.sim_date` (migration `20261218200000_simulations.sql`, applied). A sim guild's "now" is its `sim_date` (`utils/clock.ts` `clockFor`, `services/clock.service.ts` `guildNow`). Every guild-scoped rule now takes that clock: draft pool + pick validation + auto-picks, roster/round sizing, lineup locks, talent locks, Vault winnable window and drops, trade locks, and the guild pages (layout, Home, My Team, Matchups, Settings, Trades).
