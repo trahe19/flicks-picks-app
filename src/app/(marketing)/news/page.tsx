@@ -18,11 +18,13 @@ export default async function NewsPage() {
   const [news, trailers, reviews] = await Promise.all([getNews(), getUpcomingTrailers(8), getCrewReviews(4)]);
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-10">
-      <header className="mb-6 border-b border-white/10 pb-6 text-center">
-        <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary">The scouting report</p>
-        <h1 className="mt-2 text-4xl font-extrabold tracking-tight">FlicksPicks News</h1>
-        <p className="mt-2 text-muted-foreground">Our reviews and draft guides, plus the movie headlines that move your roster.</p>
+    <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary">The scouting report</p>
+          <h1 className="mt-1 text-4xl font-black tracking-tight sm:text-5xl">News</h1>
+        </div>
+        <p className="max-w-md text-sm text-muted-foreground">Crew reviews, draft guides and the Hollywood headlines that move your roster.</p>
       </header>
 
       {news.isPlaceholder && (
