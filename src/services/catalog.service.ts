@@ -134,6 +134,21 @@ export async function syncSeasonCatalog(seasonYear: number): Promise<CatalogSync
   });
   dateErrors.forEach((e) => errors.push(`release date ${e.item.tmdb_id}: ${e.error}`));
 
+  // Older rows imported before we stored the language: look it up so the English-only
+  // filter doesn't hide English movies (or let foreign ones through).
+  const { data: noLang } = await admin
+    .from("movies")
+    .select("id, tmdb_id")
+    .is("original_language", null)
+    .not("tmdb_id", "is", null)
+    .limit(250);
+  const { errors: langErrors } = await mapLimit(noLang ?? [], 6, async (m) => {
+    const d = await getMovieDetails(m.tmdb_id as number);
+    await admin.from("movies").update({ original_language: d.original_language ?? "xx" }).eq("id", m.id);
+    return true;
+  });
+  langErrors.forEach((e) => errors.push(`language ${e.item.tmdb_id}: ${e.error}`));
+
   // Fill imdb_id / runtime (needed for OMDB) and studio for movies that don't have them yet
   const { data: missing } = await admin
     .from("movies")

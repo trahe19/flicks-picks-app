@@ -3,7 +3,12 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
-### 2026-12-19 — Ratings, follows, Top Rated, and Wrapped
+### 2026-12-19 — English-language only; trades move into League
+
+- **No Bollywood / foreign-language films:** TMDB discover now asks for `with_original_language=en`; `POOL_LANGUAGE_FILTER` is English only (NULL no longer passes). The catalog sync looks up the language for older rows missing it. Talent pool, talent eligibility and talent scoring only count English-language movies (`loadRosterTalent` filters credits). Non-English rows stay in the table (nothing deleted); 5 are still on rosters in the "Your mom" guild from before the filter.
+- **Trades tab removed** (ESPN-style): League page shows a **Trade** button on every other team's roster → `/trades?with=<id>` (the trade screen, now reached from rosters, with "← League"). My Team shows an alert for trade offers waiting on you. League header has "Trade history".
+
+## 2026-12-19 — Ratings, follows, Top Rated, and Wrapped
 
 - **Ratings** (`ratings` table, migration `20261219000000_ratings_social.sql`, applied): 1.0–10.0 in tenths (`utils/rating.ts`). A rating is for a movie (`role='movie'`) or an actor's / director's work in a movie (`role` + `person_id`). One per user per target. Rating opens on release day (`canRate`). Ratings never affect fantasy scoring (Tyler's call).
 - **FlicksPicks score** = average of non-bot ratings (views `movie_rating_stats`, `person_rating_stats`, `performance_rating_stats`). `ScoreBadge` shows it on the movie page, lineups (`LineupEntry.site_score`), profiles and Top Rated.

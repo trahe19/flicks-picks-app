@@ -1,3 +1,4 @@
+import { POOL_MIN_POPULARITY } from "@/services/movie.service";
 /**
  * Draftable actors and directors, shaped like movies so the draft room can list,
  * queue and pick them with the same components. SERVER-ONLY.
@@ -70,6 +71,8 @@ export async function getTalentPool(seasonYear: number, now: Date = new Date()):
     .select("person_id, role, billing, people(id, name, profile_url, popularity), movies!inner(id, title, release_date, popularity)")
     .gte("movies.release_date", from)
     .lte("movies.release_date", to)
+    .eq("movies.original_language", "en")
+    .gte("movies.popularity", POOL_MIN_POPULARITY)
     .lte("billing", SCORING_BILLING_MAX)
     .limit(5000);
   const rows = (data ?? []) as unknown as CreditRow[];
@@ -96,6 +99,7 @@ export async function isTalentInPool(seasonYear: number, role: TalentRole, perso
     .eq("role", role)
     .lte("billing", SCORING_BILLING_MAX)
     .gte("movies.release_date", draftPoolStart(seasonYear, now))
+    .eq("movies.original_language", "en")
     .lte("movies.release_date", seasonWindow(seasonYear).to)
     .limit(1);
   return !!data?.length;

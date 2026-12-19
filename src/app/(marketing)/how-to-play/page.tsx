@@ -28,7 +28,7 @@ const STEPS = [
   },
   {
     title: "5. Work the Vault and make trades",
-    body: "The Vault holds every movie nobody owns that hasn't opened yet. Everyone gets $100 Vault Bucks a season to bid blind. Bids settle every Wednesday: the highest bid wins, ties go to the critic lower in the standings, and you only pay if you win. Trades: once both sides agree, a trade goes through after 24 hours unless the guild owner vetoes it.",
+    body: "The Vault holds every movie nobody owns that hasn't opened yet. Everyone gets $100 Vault Bucks a season to bid blind. Bids settle every Wednesday: the highest bid wins, ties go to the critic lower in the standings, and you only pay if you win. Trades: tap Trade on another team's roster in League. Once both sides agree, it goes through after 24 hours unless the commissioner vetoes it.",
   },
   {
     title: "6. Playoffs: awards season",

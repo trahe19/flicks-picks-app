@@ -36,7 +36,6 @@ export default async function GuildLayout({
           { href: "/matchups", label: "Matchups" },
           ...(playoffSeason ? [{ href: "/playoffs", label: "Playoffs" }] : []),
           { href: "/vault", label: "Vault" },
-          { href: "/trades", label: "Trades" },
         ]
       : [{ href: "/draft", label: "Draft" }]),
     { href: "/roster", label: "League" },

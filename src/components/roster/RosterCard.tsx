@@ -11,9 +11,10 @@ interface RosterCardProps {
   criticName: string;
   isMine?: boolean;
   seasonPoints?: number;
+  action?: React.ReactNode; // e.g. "Trade" on another team's roster
 }
 
-export function RosterCard({ movies, talent = [], criticName, isMine = false, seasonPoints }: RosterCardProps) {
+export function RosterCard({ movies, talent = [], criticName, isMine = false, seasonPoints, action }: RosterCardProps) {
   const today = new Date().toISOString().slice(0, 10);
   const released = movies.filter((m) => m.release_date && m.release_date <= today).length;
   return (
@@ -23,9 +24,12 @@ export function RosterCard({ movies, talent = [], criticName, isMine = false, se
           <CardTitle className="text-sm">
             {criticName === "Your" ? "Your Roster" : `${criticName}'s Roster`}
           </CardTitle>
-          {seasonPoints !== undefined && (
-            <span className="text-sm font-bold tabular-nums text-primary">{seasonPoints.toFixed(1)} pts</span>
-          )}
+          <div className="flex items-center gap-2">
+            {seasonPoints !== undefined && (
+              <span className="text-sm font-bold tabular-nums text-primary">{seasonPoints.toFixed(1)} pts</span>
+            )}
+            {action}
+          </div>
         </div>
         <p className="text-xs text-muted-foreground">
           {movies.length} movies · {released} released · {movies.length - released} upcoming

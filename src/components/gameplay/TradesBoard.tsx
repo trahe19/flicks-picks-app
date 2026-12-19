@@ -36,6 +36,7 @@ interface Props {
   critics: TradeCritic[]; // everyone, including me
   trades: TradeView[];
   maxSize: number;
+  initialPartner?: string;
 }
 
 const STATUS_LABEL: Record<TradeView["status"], string> = {
@@ -48,10 +49,10 @@ const STATUS_LABEL: Record<TradeView["status"], string> = {
   failed: "Didn't go through",
 };
 
-export function TradesBoard({ guildId, me, isOwner, critics, trades, maxSize }: Props) {
+export function TradesBoard({ guildId, me, isOwner, critics, trades, maxSize, initialPartner }: Props) {
   const mine = critics.find((c) => c.id === me);
   const others = critics.filter((c) => c.id !== me);
-  const [partnerId, setPartnerId] = useState<string>(others[0]?.id ?? "");
+  const [partnerId, setPartnerId] = useState<string>(others.find((o) => o.id === initialPartner)?.id ?? others[0]?.id ?? "");
   const [give, setGive] = useState<string[]>([]);
   const [get, setGet] = useState<string[]>([]);
   const [note, setNote] = useState("");

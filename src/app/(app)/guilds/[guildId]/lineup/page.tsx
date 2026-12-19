@@ -64,6 +64,14 @@ export default async function LineupPage({ params }: Props) {
   ]);
   const myIdx = standings.standings.findIndex((r) => r.critic_id === user.id);
   const me = myIdx >= 0 ? standings.standings[myIdx] : null;
+  // Trade offers waiting on me, and mine waiting on others (shown like ESPN's roster alerts).
+  const { data: openTrades } = await supabase
+    .from("trades")
+    .select("proposer_id, recipient_id")
+    .eq("guild_id", guildId)
+    .eq("status", "proposed");
+  const offersToMe = (openTrades ?? []).filter((t) => t.recipient_id === user.id).length;
+  const myOffers = (openTrades ?? []).filter((t) => t.proposer_id === user.id).length;
   const { data: myMembership } = await supabase
     .from("guild_critics")
     .select("team_name")
@@ -99,7 +107,21 @@ export default async function LineupPage({ params }: Props) {
           {currentMatch && <MiniMatch label={`Now (${MONTH_NAMES[currentMatch.month - 1]})`} m={currentMatch} me={user.id} guildId={guildId} />}
         </div>
       </div>
+      {(offersToMe > 0 || myOffers > 0) && (
+        <Link
+          href={`/guilds/${guildId}/trades`}
+          className="flex items-center justify-between rounded-lg border border-primary/40 bg-primary/5 px-4 py-3 text-sm hover:bg-primary/10"
+        >
+          <span>
+            {offersToMe > 0 && <b>{offersToMe} trade offer{offersToMe === 1 ? "" : "s"} for you</b>}
+            {offersToMe > 0 && myOffers > 0 && " · "}
+            {myOffers > 0 && `${myOffers} of yours waiting for an answer`}
+          </span>
+          <span className="font-medium text-primary">Review →</span>
+        </Link>
+      )}
       <p className="text-sm text-muted-foreground">
+        Want a movie from another team? Open <Link href={`/guilds/${guildId}/roster`} className="underline underline-offset-2">League</Link> and tap Trade on their roster.{" "}
         Each month, your top movies from that month start (up to your starter limit), plus your actor and director slots. Make your
         picks before they hit theaters.
       </p>

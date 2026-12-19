@@ -80,6 +80,8 @@ export async function discoverTheatricalReleases(
       "release_date.gte": fromDate,
       "release_date.lte": toDate,
       with_release_type: "2|3",
+      // FlicksPicks is Hollywood / US domestic: English-language releases only.
+      with_original_language: "en",
       sort_by: "popularity.desc",
       include_adult: "false",
       include_video: "false",

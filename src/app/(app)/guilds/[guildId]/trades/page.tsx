@@ -1,5 +1,6 @@
 import { clockFor } from "@/utils/clock";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { TradesBoard, type TradeCritic } from "@/components/gameplay/TradesBoard";
@@ -13,10 +14,12 @@ export const metadata: Metadata = { title: "Trades" };
 
 interface Props {
   params: Promise<{ guildId: string }>;
+  searchParams: Promise<{ with?: string }>;
 }
 
-export default async function TradesPage({ params }: Props) {
+export default async function TradesPage({ params, searchParams }: Props) {
   const { guildId } = await params;
+  const { with: partner } = await searchParams;
   const guild = await getGuildWithCritics(guildId);
   if (!guild) notFound();
   const supabase = await createClient();
@@ -52,9 +55,10 @@ export default async function TradesPage({ params }: Props) {
 
   return (
     <div className="space-y-6">
+      <Link href={`/guilds/${guildId}/roster`} className="text-sm text-muted-foreground hover:text-foreground">← League</Link>
       <PageHeader
-        title="Trades"
-        description="Swap movies with another critic. Once they accept, the trade goes through after 24 hours unless the guild owner vetoes it."
+        title={partner ? "Propose a trade" : "Trades"}
+        description="Swap movies with another team. Once they accept, the trade goes through after 24 hours unless the commissioner vetoes it. To start one, open the League page and tap Trade on a team."
       />
       <TradesBoard
         guildId={guildId}
@@ -63,6 +67,7 @@ export default async function TradesPage({ params }: Props) {
         critics={critics}
         trades={trades}
         maxSize={MAX_TRADE_SIZE}
+        initialPartner={partner}
       />
     </div>
   );

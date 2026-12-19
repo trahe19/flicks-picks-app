@@ -48,11 +48,11 @@ export async function loadRosterTalent(admin: Admin, rosterIds: string[]): Promi
   const { data: credits } = personIds.length
     ? await admin
         .from("movie_credits")
-        .select("person_id, role, billing, movies(id, title, release_date, popularity)")
+        .select("person_id, role, billing, movies(id, title, release_date, popularity, original_language)")
         .in("person_id", personIds)
         .lte("billing", SCORING_BILLING_MAX)
     : { data: [] };
-  type CR = { person_id: string; role: TalentRole; billing: number; movies: { id: string; title: string; release_date: string | null; popularity: number } | null };
+  type CR = { person_id: string; role: TalentRole; billing: number; movies: { id: string; title: string; release_date: string | null; popularity: number; original_language: string | null } | null };
   const creditRows = (credits ?? []) as unknown as CR[];
   for (const r of rows) {
     const list = out.get(r.roster_id) ?? [];
@@ -62,7 +62,8 @@ export async function loadRosterTalent(admin: Admin, rosterIds: string[]): Promi
       name: r.people?.name ?? "Talent",
       profile_url: r.people?.profile_url ?? null,
       credits: creditRows
-        .filter((c) => c.person_id === r.person_id && c.role === r.role && c.movies)
+        // Only English-language movies count, same as the draft pool.
+        .filter((c) => c.person_id === r.person_id && c.role === r.role && c.movies?.original_language === "en")
         .map((c) => ({
           movie_id: c.movies!.id,
           title: c.movies!.title,

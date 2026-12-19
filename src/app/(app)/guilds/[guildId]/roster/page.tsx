@@ -117,9 +117,14 @@ export default async function RosterPage({ params }: Props) {
         description={`${guild.critics.length} critics`}
         actions={
           drafted ? (
-            <Button asChild size="sm" variant="outline">
-              <Link href={`/guilds/${guildId}/draft`}>Draft results</Link>
-            </Button>
+            <div className="flex gap-2">
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/guilds/${guildId}/trades`}>Trade history</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/guilds/${guildId}/draft`}>Draft results</Link>
+              </Button>
+            </div>
           ) : undefined
         }
       />
@@ -148,6 +153,13 @@ export default async function RosterPage({ params }: Props) {
               criticName={roster.critic_id === user?.id ? "Your" : roster.profiles?.display_name ?? "Critic"}
               isMine={roster.critic_id === user?.id}
               seasonPoints={seasonPoints.get(roster.critic_id) ?? 0}
+              action={
+                drafted && user && roster.critic_id !== user.id ? (
+                  <Button asChild size="sm" variant="outline" className="h-7 px-2 text-xs">
+                    <Link href={`/guilds/${guildId}/trades?with=${roster.critic_id}`}>Trade</Link>
+                  </Button>
+                ) : undefined
+              }
               movies={moviesByRoster.get(roster.id) ?? []}
               talent={(talentByRoster.get(roster.id) ?? []).map((t) => ({
                 person_id: t.person_id,

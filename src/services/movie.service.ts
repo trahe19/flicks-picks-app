@@ -68,7 +68,8 @@ export function withStats(row: MovieJoinRow): MovieWithStats {
  * Raise or lower POOL_MIN_POPULARITY to tighten or loosen the pool.
  */
 export const POOL_MIN_POPULARITY = 3;
-export const POOL_LANGUAGE_FILTER = "original_language.eq.en,original_language.is.null";
+/** English-language releases only (no Bollywood, anime, foreign-language films). */
+export const POOL_LANGUAGE_FILTER = "original_language.eq.en";
 
 export async function getDraftPool(draftId: string, seasonYear: number, now: Date = new Date()): Promise<MovieWithStats[]> {
   if (USE_MOCK_SUPPORTING_DATA) {
