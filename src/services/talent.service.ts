@@ -1,3 +1,4 @@
+import { guildNow, simGuildIds } from "@/services/clock.service";
 /**
  * Talent lineups and scoring helpers. SERVER-ONLY.
  *
@@ -114,6 +115,7 @@ export interface TalentSlotView {
 
 /** Talent slots per month for the My Team page. */
 export async function getTalentLineup(guildId: string, criticId: string): Promise<{ enabled: boolean; months: TalentSlotView[]; roster: RosterTalent[] }> {
+  const now = await guildNow(guildId);
   const admin = createAdminClient();
   const { data: guild } = await admin
     .from("guilds")
@@ -146,7 +148,7 @@ export async function getTalentLineup(guildId: string, criticId: string): Promis
         month,
         role,
         slots,
-        locked: talentLocked(talent, month, role, guild.season_year),
+        locked: talentLocked(talent, month, role, guild.season_year, now),
         starters: starters.map((t) => ({ person_id: t.person_id, name: t.name, profile_url: t.profile_url, movies: creditsInMonth(t, month, guild.season_year) })),
         candidates: candidates.map((t) => ({ person_id: t.person_id, name: t.name, movies: creditsInMonth(t, month, guild.season_year) })),
       });
@@ -172,7 +174,7 @@ export async function setTalentLineup(guildId: string, criticId: string, month: 
     .maybeSingle();
   if (!roster) throw new Error("You don't have a roster yet.");
   const talent = (await loadRosterTalent(admin, [roster.id])).get(roster.id) ?? [];
-  if (talentLocked(talent, month, role, guild.season_year)) throw new Error("This month's talent lineup is locked: a candidate's movie already opened.");
+  if (talentLocked(talent, month, role, guild.season_year, await guildNow(guildId, admin))) throw new Error("This month's talent lineup is locked: a candidate's movie already opened.");
   for (const id of ids) {
     const t = talent.find((x) => x.person_id === id && x.role === role);
     if (!t) throw new Error("That person isn't on your team.");
@@ -183,14 +185,21 @@ export async function setTalentLineup(guildId: string, criticId: string, month: 
 }
 
 /** Daily: once a month's talent lineup locks, freeze the automatic choices so they can't shift. */
-export async function freezeTalentStarts(seasonYear: number): Promise<number> {
+export async function freezeTalentStarts(
+  seasonYear: number,
+  opts: { now?: Date; guildId?: string } = {}
+): Promise<number> {
   const admin = createAdminClient();
-  const { data: rosters } = await admin
+  const now = opts.now ?? new Date();
+  let rq = admin
     .from("rosters")
-    .select("id, guilds!inner(talent_enabled, actor_slots, director_slots)")
+    .select("id, guild_id, guilds!inner(talent_enabled, actor_slots, director_slots)")
     .eq("season_year", seasonYear);
-  type R = { id: string; guilds: { talent_enabled: boolean; actor_slots: number; director_slots: number } };
-  const list = ((rosters ?? []) as unknown as R[]).filter((r) => r.guilds.talent_enabled !== false);
+  if (opts.guildId) rq = rq.eq("guild_id", opts.guildId);
+  const { data: rosters } = await rq;
+  const sims = opts.guildId ? new Set<string>() : await simGuildIds(admin);
+  type R = { id: string; guild_id: string; guilds: { talent_enabled: boolean; actor_slots: number; director_slots: number } };
+  const list = ((rosters ?? []) as unknown as R[]).filter((r) => r.guilds.talent_enabled !== false && !sims.has(r.guild_id));
   if (!list.length) return 0;
   const talentMap = await loadRosterTalent(admin, list.map((r) => r.id));
   const { data: starts } = await admin.from("talent_starts").select("roster_id, month, role, person_id").in("roster_id", list.map((r) => r.id));
@@ -201,7 +210,7 @@ export async function freezeTalentStarts(seasonYear: number): Promise<number> {
     for (const { month } of seasonMonths()) {
       for (const role of ["actor", "director"] as const) {
         const slots = role === "actor" ? r.guilds.actor_slots : r.guilds.director_slots;
-        if (slots <= 0 || !talentLocked(talent, month, role, seasonYear)) continue;
+        if (slots <= 0 || !talentLocked(talent, month, role, seasonYear, now)) continue;
         const explicit = (starts ?? []).filter((s) => s.roster_id === r.id && s.month === month && s.role === role);
         if (explicit.length) continue;
         const auto = talentStarters(talent, [], month, role, slots, seasonYear);

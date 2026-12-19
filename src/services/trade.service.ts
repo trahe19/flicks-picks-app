@@ -1,3 +1,4 @@
+import { guildNow, simGuildIds } from "@/services/clock.service";
 /**
  * Trades: propose a swap → the other critic accepts → 24-hour review window
  * where the guild owner can veto → the trade goes through.
@@ -42,7 +43,7 @@ export async function proposeTrade(
   await assertMember(admin, guildId, proposerId);
   await assertMember(admin, guildId, recipientId);
   const guild = await getGuildSettings(admin, guildId);
-  await validateSides(admin, guildId, guild.season_year, proposerId, give, recipientId, get);
+  await validateSides(admin, guildId, guild.season_year, proposerId, give, recipientId, get, await guildNow(guildId, admin));
 
   const { data: trade, error } = await admin
     .from("trades")
@@ -69,14 +70,15 @@ async function validateSides(
   aId: string,
   aMovies: string[],
   bId: string,
-  bMovies: string[]
+  bMovies: string[],
+  now: Date = new Date()
 ): Promise<{ aRoster: string; bRoster: string }> {
   const [a, b] = await Promise.all([loadRoster(admin, guildId, aId, season), loadRoster(admin, guildId, bId, season)]);
   const check = (roster: typeof a, ids: string[], who: string) => {
     for (const id of ids) {
       const rm = roster.movies.find((m) => m.movie_id === id);
       if (!rm) throw new Error(`${who} no longer has one of those movies.`);
-      if (isMovieLocked(rm.movies!.release_date)) throw new Error(`"${rm.movies!.title}" is in theaters and locked until its month is final.`);
+      if (isMovieLocked(rm.movies!.release_date, now)) throw new Error(`"${rm.movies!.title}" is in theaters and locked until its month is final.`);
     }
   };
   check(a, aMovies, "The proposer");
@@ -99,7 +101,7 @@ export async function respondToTrade(guildId: string, userId: string, tradeId: s
   if (accept) {
     const give = trade.trade_items.filter((i) => i.from_critic_id === trade.proposer_id).map((i) => i.movie_id);
     const get = trade.trade_items.filter((i) => i.from_critic_id === trade.recipient_id).map((i) => i.movie_id);
-    await validateSides(admin, guildId, trade.season_year, trade.proposer_id, give, trade.recipient_id, get);
+    await validateSides(admin, guildId, trade.season_year, trade.proposer_id, give, trade.recipient_id, get, await guildNow(guildId, admin));
   }
   const now = new Date().toISOString();
   await admin
@@ -133,19 +135,27 @@ export async function vetoTrade(guildId: string, userId: string, tradeId: string
 }
 
 /** Executes accepted trades whose review window has passed. Pass a guildId to limit to one guild. */
-export async function processDueTrades(guildId?: string, now: Date = new Date()): Promise<number> {
+export async function processDueTrades(
+  guildId?: string,
+  now: Date = new Date(),
+  opts: { skipReview?: boolean } = {}
+): Promise<number> {
   const admin = createAdminClient();
   const cutoff = new Date(now.getTime() - TRADE_REVIEW_HOURS * 3_600_000).toISOString();
-  let q = admin.from("trades").select("*, trade_items(*)").eq("status", "accepted").lte("accepted_at", cutoff);
+  let q = admin.from("trades").select("*, trade_items(*)").eq("status", "accepted");
+  // The simulator runs on its own calendar, so accepted trades there go through on the next advance.
+  if (!opts.skipReview) q = q.lte("accepted_at", cutoff);
   if (guildId) q = q.eq("guild_id", guildId);
-  const { data } = await q;
+  const { data: fetched } = await q;
+  const sims = guildId ? new Set<string>() : await simGuildIds(admin);
+  const data = (fetched ?? []).filter((t) => !sims.has(t.guild_id));
   let done = 0;
   for (const trade of (data ?? []) as unknown as Array<TradeRow & { trade_items: Array<{ movie_id: string; from_critic_id: string }> }>) {
     const stamp = new Date().toISOString();
     try {
       const give = trade.trade_items.filter((i) => i.from_critic_id === trade.proposer_id).map((i) => i.movie_id);
       const get = trade.trade_items.filter((i) => i.from_critic_id === trade.recipient_id).map((i) => i.movie_id);
-      const { aRoster, bRoster } = await validateSides(admin, trade.guild_id, trade.season_year, trade.proposer_id, give, trade.recipient_id, get);
+      const { aRoster, bRoster } = await validateSides(admin, trade.guild_id, trade.season_year, trade.proposer_id, give, trade.recipient_id, get, now);
       // Claim the trade first so two runs can't both execute it.
       const { data: claimed } = await admin
         .from("trades").update({ status: "completed", resolved_at: stamp })
@@ -153,7 +163,7 @@ export async function processDueTrades(guildId?: string, now: Date = new Date())
       if (!claimed?.length) continue;
       // Delete then re-insert so the one-roster-per-movie trigger never sees a duplicate.
       const { data: rel } = await admin.from("movies").select("id, release_date").in("id", [...give, ...get]);
-      const startFlag = (id: string) => (isReleased(rel?.find((m) => m.id === id)?.release_date ?? null) ? false : null);
+      const startFlag = (id: string) => (isReleased(rel?.find((m) => m.id === id)?.release_date ?? null, now) ? false : null);
       await admin.from("roster_movies").delete().eq("roster_id", aRoster).in("movie_id", give);
       await admin.from("roster_movies").delete().eq("roster_id", bRoster).in("movie_id", get);
       const { error } = await admin.from("roster_movies").insert([

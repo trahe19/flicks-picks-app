@@ -1,3 +1,4 @@
+import { simGuildIds } from "@/services/clock.service";
 /**
  * Scoring.
  *
@@ -74,17 +75,17 @@ function summarize(criticId: string, breakdown: MovieScoreBreakdown[]): CriticSc
 export async function scoreMonth(
   seasonYear: number,
   month: number,
-  opts: { final: boolean } = { final: false }
+  opts: { final: boolean; guildId?: string } = { final: false }
 ): Promise<{ scored: number; failed: Array<{ matchupId: string; error: string }> }> {
   if (USE_MOCK) return { scored: 0, failed: [] };
   const admin = createAdminClient();
 
-  const { data: matchups, error } = await admin
-    .from("matchups")
-    .select("*")
-    .eq("season_year", seasonYear)
-    .eq("month", month)
-    .eq("is_final", false);
+  let mq = admin.from("matchups").select("*").eq("season_year", seasonYear).eq("month", month).eq("is_final", false);
+  if (opts.guildId) mq = mq.eq("guild_id", opts.guildId); // the simulator scores just its own guild
+  const { data: fetched, error } = await mq;
+  // Without a guildId (the nightly job), simulation guilds are skipped: they score when advanced.
+  const sims = opts.guildId ? new Set<string>() : await simGuildIds(admin);
+  const matchups = (fetched ?? []).filter((m) => !sims.has(m.guild_id));
   if (error) throw new Error(error.message);
   if (!matchups?.length) return { scored: 0, failed: [] };
 

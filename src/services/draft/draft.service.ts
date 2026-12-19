@@ -1,3 +1,5 @@
+import { guildNow } from "@/services/clock.service";
+import { monthsRemaining } from "@/utils/lineup";
 import { createClient } from "@/lib/supabase/server";
 import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -156,18 +158,19 @@ export async function recordPick(
   const talent = parseTalentKey(movieId);
   const admin = createAdminClient();
   const needs = await remainingNeeds(draft, criticId);
+  const now = await guildNow(draft.guild_id, admin);
   if (talent) {
     if (needs[talent.role] <= 0) {
       throw new Error(talent.role === "actor" ? "You've drafted all your actors." : "You've drafted all your directors.");
     }
-    if (!(await isTalentInPool(draft.season_year, talent.role, talent.personId))) {
+    if (!(await isTalentInPool(draft.season_year, talent.role, talent.personId, now))) {
       throw new Error("That person doesn't have a qualifying movie in this draft's pool.");
     }
   } else {
     if (needs.movie <= 0) throw new Error("Your movie spots are full. Pick an actor or director.");
     // The movie must be in this draft's pool (this season, not yet opened when the pool starts).
     const { data: movie } = await admin.from("movies").select("release_date").eq("id", movieId).maybeSingle();
-    const poolFrom = draftPoolStart(draft.season_year);
+    const poolFrom = draftPoolStart(draft.season_year, now);
     if (!movie?.release_date || movie.release_date < poolFrom || movie.release_date > seasonWindow(draft.season_year).to) {
       throw new Error("That movie isn't in this draft's pool.");
     }
@@ -330,6 +333,7 @@ async function addTalentToRoster(guildId: string, criticId: string, seasonYear: 
 async function chooseAutoPick(draft: Draft, criticId: string, seasonYear: number, randomTop: number): Promise<string | null> {
   const admin = createAdminClient();
   const needs = await remainingNeeds(draft, criticId);
+  const now = await guildNow(draft.guild_id, admin);
   const { data: picked } = await admin.from("draft_picks").select("movie_id, person_id, talent_role").eq("draft_id", draft.id);
   const taken = new Set(
     (picked ?? []).map((p) => (p.person_id ? talentKey(p.talent_role as TalentRole, p.person_id) : (p.movie_id as string)))
@@ -344,7 +348,7 @@ async function chooseAutoPick(draft: Draft, criticId: string, seasonYear: number
     const { data: movies } = await admin
       .from("movies")
       .select("id")
-      .gte("release_date", draftPoolStart(seasonYear))
+      .gte("release_date", draftPoolStart(seasonYear, now))
       .lte("release_date", seasonWindow(seasonYear).to)
       // Same filters as the draft pool so auto-picks never take a hidden movie
       .gte("popularity", POOL_MIN_POPULARITY)
@@ -355,7 +359,7 @@ async function chooseAutoPick(draft: Draft, criticId: string, seasonYear: number
     if (id) return id;
   }
   if (needs.actor > 0 || needs.director > 0) {
-    const pool = await getTalentPool(seasonYear);
+    const pool = await getTalentPool(seasonYear, now);
     const role: TalentRole = needs.actor >= needs.director ? "actor" : "director";
     const id = pick(pool.filter((t) => t.talent.role === role)) ?? pick(pool.filter((t) => needs[t.talent.role] > 0));
     if (id) return id;
@@ -401,7 +405,16 @@ async function completeDraft(draft: Draft): Promise<void> {
     .update({ status: "completed", completed_at: new Date().toISOString() })
     .eq("id", draft.id);
 
-  await generateMatchupSchedule(draft.guild_id, [...draft.draft_order], draft.season_year, admin);
+  // Simulation guilds schedule from their own date, not today's.
+  const now = await guildNow(draft.guild_id, admin);
+  const { data: g } = await admin.from("guilds").select("is_simulation").eq("id", draft.guild_id).maybeSingle();
+  await generateMatchupSchedule(
+    draft.guild_id,
+    [...draft.draft_order],
+    draft.season_year,
+    admin,
+    g?.is_simulation ? { months: monthsRemaining(draft.season_year, now) } : {}
+  );
   await logActivity(draft.guild_id, null, "draft_completed", "The draft is complete. Set your lineups, and good luck this season!");
 
   // After the response is sent: load stats for the drafted movies, set this
@@ -413,7 +426,7 @@ async function completeDraft(draft: Draft): Promise<void> {
       const movieIds = (picks ?? []).map((p) => p.movie_id).filter((id): id is string => !!id);
       await refreshMovieStats(movieIds);
       await ensureSnapshots(currentPeriodStart(), movieIds);
-      await scoreMonth(draft.season_year, new Date().getUTCMonth() + 1, { final: false });
+      await scoreMonth(draft.season_year, now.getUTCMonth() + 1, { final: false, guildId: draft.guild_id });
     } catch (e) {
       console.error("[draft] post-draft scoring failed", e);
     }

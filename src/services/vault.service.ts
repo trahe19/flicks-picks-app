@@ -1,3 +1,4 @@
+import { guildNow, simGuildIds } from "@/services/clock.service";
 /**
  * The Vault: every season movie nobody owns.
  *
@@ -94,7 +95,8 @@ export async function getVault(guildId: string, criticId: string, search?: strin
   const season = guild.season_year;
   const { from, to } = seasonWindow(season);
   // Only movies that open after the next settlement can be won and still start.
-  const winnable = firstWinnableRelease();
+  const now = await guildNow(guildId, admin);
+  const winnable = firstWinnableRelease(now);
   const start = winnable > from ? winnable : from;
 
   let query = admin
@@ -172,7 +174,7 @@ export async function getVault(guildId: string, criticId: string, search?: strin
     pendingTotal: (bids ?? []).reduce((n, b) => n + b.amount, 0),
     rosterCount: roster.movies.length,
     rosterLimit: guild.max_roster_size,
-    nextBidRun: nextBidRun(),
+    nextBidRun: nextBidRun(now),
   };
 }
 
@@ -181,11 +183,11 @@ async function assertDraftDone(admin: Admin, guildId: string): Promise<void> {
   if (data?.[0]?.status !== "completed") throw new Error("The Vault opens after your guild's draft.");
 }
 
-function checkDrop(roster: Awaited<ReturnType<typeof loadRoster>>, dropId: string | null | undefined) {
+function checkDrop(roster: Awaited<ReturnType<typeof loadRoster>>, dropId: string | null | undefined, now: Date = new Date()) {
   if (!dropId) return;
   const rm = roster.movies.find((m) => m.movie_id === dropId);
   if (!rm) throw new Error("The movie you're dropping isn't on your roster.");
-  if (isMovieLocked(rm.movies!.release_date)) throw new Error("You can't drop a movie while it's in theaters and its month is still scoring.");
+  if (isMovieLocked(rm.movies!.release_date, now)) throw new Error("You can't drop a movie while it's in theaters and its month is still scoring.");
 }
 
 /** Place (or replace) a blind bid on a Vault movie. */
@@ -207,7 +209,7 @@ export async function placeBid(
   const { data: movie } = await admin.from("movies").select("id, release_date").eq("id", addId).single();
   const { from, to } = seasonWindow(season);
   if (!movie?.release_date || movie.release_date < from || movie.release_date > to) throw new Error("That movie isn't part of this season.");
-  if (movie.release_date < firstWinnableRelease()) {
+  if (movie.release_date < firstWinnableRelease(await guildNow(guildId, admin))) {
     throw new Error("That movie opens before bids settle, so it couldn't score for you. Pick one opening later.");
   }
 
@@ -218,7 +220,7 @@ export async function placeBid(
   ]);
   if (rostered.has(addId)) throw new Error("Someone already has that movie.");
   if (!roster.rosterId) throw new Error("You don't have a roster yet.");
-  checkDrop(roster, dropId);
+  checkDrop(roster, dropId, await guildNow(guildId, admin));
   if (!dropId && roster.movies.length >= guild.max_roster_size) throw new Error("Your roster is full. Pick a movie to drop if you win.");
   if (bid > guild.vault_budget - spent) throw new Error(`You only have $${guild.vault_budget - spent} Vault Bucks left.`);
 
@@ -258,7 +260,7 @@ export async function dropMovie(guildId: string, criticId: string, dropId: strin
   await assertMember(admin, guildId, criticId);
   const guild = await getGuildSettings(admin, guildId);
   const roster = await loadRoster(admin, guildId, criticId, guild.season_year);
-  checkDrop(roster, dropId);
+  checkDrop(roster, dropId, await guildNow(guildId, admin));
   const { error } = await admin.from("roster_movies").delete().eq("roster_id", roster.rosterId!).eq("movie_id", dropId);
   if (error) throw new Error(error.message);
   await logDrop(guildId, criticId, dropId);
@@ -302,13 +304,19 @@ async function priorityOrder(admin: Admin, guildId: string, season: number): Pro
 export async function processAllBids(now: Date = new Date()): Promise<{ guilds: number; awarded: number }> {
   const admin = createAdminClient();
   const { data } = await admin.from("vault_bids").select("guild_id, season_year").eq("status", "pending");
-  const keys = [...new Set((data ?? []).map((g) => `${g.guild_id}|${g.season_year}`))];
+  const sims = await simGuildIds(admin);
+  const keys = [...new Set((data ?? []).filter((g) => !sims.has(g.guild_id)).map((g) => `${g.guild_id}|${g.season_year}`))];
   let awarded = 0;
   for (const k of keys) {
     const [guildId, s] = k.split("|");
     awarded += await processGuildBids(admin, guildId, Number(s), now);
   }
   return { guilds: keys.length, awarded };
+}
+
+/** Settles one guild's pending bids now (the simulator calls this on its own Wednesdays). */
+export async function processBidsForGuild(guildId: string, season: number, now: Date): Promise<number> {
+  return processGuildBids(createAdminClient(), guildId, season, now);
 }
 
 async function processGuildBids(admin: Admin, guildId: string, season: number, now: Date): Promise<number> {
@@ -339,9 +347,9 @@ async function processGuildBids(admin: Admin, guildId: string, season: number, n
     const { data: movie } = await admin.from("movies").select("release_date").eq("id", bid.add_movie_id).single();
     let ok = !rostered.has(bid.add_movie_id) && !!roster.rosterId && bid.amount <= guild.vault_budget - spent;
     // A movie that opened before the bids settled can't score for a new owner.
-    ok = ok && !isReleased(movie?.release_date ?? null);
+    ok = ok && !isReleased(movie?.release_date ?? null, now);
     try {
-      checkDrop(roster, bid.drop_movie_id);
+      checkDrop(roster, bid.drop_movie_id, now);
     } catch {
       ok = false;
     }

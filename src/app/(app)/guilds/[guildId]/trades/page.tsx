@@ -1,3 +1,4 @@
+import { clockFor } from "@/utils/clock";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -23,7 +24,8 @@ export default async function TradesPage({ params }: Props) {
   if (!user) redirect("/login");
 
   // Finish any trades whose 24-hour review is over without waiting for the nightly job.
-  await processDueTrades(guildId);
+  const now = clockFor(guild.sim_date);
+  await processDueTrades(guildId, now);
 
   const admin = createAdminClient();
   const [trades, { data: rosters }] = await Promise.all([
@@ -44,7 +46,7 @@ export default async function TradesPage({ params }: Props) {
     name: r.critic_id === user.id ? "You" : r.profiles?.display_name ?? "Critic",
     movies: r.roster_movies
       .filter((rm) => rm.movies)
-      .map((rm) => ({ ...rm.movies!, locked: isMovieLocked(rm.movies!.release_date) }))
+      .map((rm) => ({ ...rm.movies!, locked: isMovieLocked(rm.movies!.release_date, now) }))
       .sort((a, b) => (a.release_date ?? "9").localeCompare(b.release_date ?? "9")),
   }));
 

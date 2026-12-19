@@ -203,6 +203,8 @@ export type GuildRow = {
   vault_budget?: number;            // Vault Bucks per critic per season (default 100)
   owner_note?: string | null;       // the owner's message on guild Home
   talent_enabled?: boolean;         // draft actors + directors
+  is_simulation?: boolean;          // admin season-simulator sandbox
+  sim_date?: string | null;         // a simulation guild's own calendar date
   actor_slots?: number;             // actor slots that score each month (default 1)
   director_slots?: number;          // director slots each month (default 1)
   actor_picks?: number;             // actors each critic drafts (default 3)

@@ -87,7 +87,7 @@ export async function getTalentPool(seasonYear: number, now: Date = new Date()):
 }
 
 /** Is this person a valid talent pick for the draft right now? */
-export async function isTalentInPool(seasonYear: number, role: TalentRole, personId: string): Promise<boolean> {
+export async function isTalentInPool(seasonYear: number, role: TalentRole, personId: string, now: Date = new Date()): Promise<boolean> {
   const admin = createAdminClient();
   const { data } = await admin
     .from("movie_credits")
@@ -95,7 +95,7 @@ export async function isTalentInPool(seasonYear: number, role: TalentRole, perso
     .eq("person_id", personId)
     .eq("role", role)
     .lte("billing", SCORING_BILLING_MAX)
-    .gte("movies.release_date", draftPoolStart(seasonYear))
+    .gte("movies.release_date", draftPoolStart(seasonYear, now))
     .lte("movies.release_date", seasonWindow(seasonYear).to)
     .limit(1);
   return !!data?.length;

@@ -1,3 +1,4 @@
+import { guildNow, simGuildIds } from "@/services/clock.service";
 /**
  * Lineups: who starts each month, plus the daily housekeeping that freezes
  * lineups at release and captures each movie's 28-day stats.
@@ -97,6 +98,7 @@ export async function getLineup(guildId: string, criticId: string): Promise<Line
   const admin = createAdminClient();
   const guild = await getGuildSettings(admin, guildId);
   const { rosterId, movies } = await loadRoster(admin, guildId, criticId, guild.season_year);
+  const now = await guildNow(guildId, admin);
   const lineupInput: LineupMovie[] = movies.map((rm) => ({
     movie_id: rm.movie_id,
     release_date: rm.movies!.release_date,
@@ -108,7 +110,7 @@ export async function getLineup(guildId: string, criticId: string): Promise<Line
     movie: withStats(rm.movies!),
     is_starter: rm.is_starter,
     starting,
-    locked: isMovieLocked(rm.movies!.release_date),
+    locked: isMovieLocked(rm.movies!.release_date, now),
     acquired_via: rm.acquired_via,
   });
 
@@ -145,7 +147,7 @@ export async function setStarter(guildId: string, criticId: string, movieId: str
   const { rosterId, movies } = await loadRoster(admin, guildId, criticId, guild.season_year);
   const target = movies.find((rm) => rm.movie_id === movieId);
   if (!rosterId || !target) throw new Error("That movie isn't on your roster.");
-  if (isReleased(target.movies!.release_date)) throw new Error("This movie is already in theaters — its spot is locked.");
+  if (isReleased(target.movies!.release_date, await guildNow(guildId, admin))) throw new Error("This movie is already in theaters — its spot is locked.");
   const month = releaseMonth(target.movies!.release_date, guild.season_year);
   if (month === null) throw new Error("This movie has no release date in this season, so it can't start.");
 
@@ -168,12 +170,21 @@ export async function setStarter(guildId: string, criticId: string, movieId: str
 // ── Daily housekeeping ───────────────────────────────────────────────────────
 
 /** Turns "automatic" into a fixed start/bench for every movie that has released. */
-export async function freezeReleasedLineups(seasonYear: number): Promise<number> {
+export async function freezeReleasedLineups(
+  seasonYear: number,
+  opts: { now?: Date; guildId?: string } = {}
+): Promise<number> {
   const admin = createAdminClient();
-  const { data } = await admin
+  const now = opts.now ?? new Date();
+  let rq = admin
     .from("rosters")
     .select("id, guild_id, roster_movies(movie_id, is_starter, movies(release_date, popularity))")
     .eq("season_year", seasonYear);
+  if (opts.guildId) rq = rq.eq("guild_id", opts.guildId);
+  const { data: fetched } = await rq;
+  // The nightly job leaves simulation guilds alone; they move on their own clock.
+  const sims = opts.guildId ? new Set<string>() : await simGuildIds(admin);
+  const data = (fetched ?? []).filter((r) => !sims.has(r.guild_id));
   // (all rows share seasonYear)
   type Row = {
     id: string;
@@ -192,7 +203,7 @@ export async function freezeReleasedLineups(seasonYear: number): Promise<number>
     const input: LineupMovie[] = r.roster_movies
       .filter((rm) => rm.movies)
       .map((rm) => ({ movie_id: rm.movie_id, release_date: rm.movies!.release_date, popularity: rm.movies!.popularity, is_starter: rm.is_starter }));
-    const toFreeze = input.filter((m) => m.is_starter == null && isReleased(m.release_date));
+    const toFreeze = input.filter((m) => m.is_starter == null && isReleased(m.release_date, now));
     if (!toFreeze.length) continue;
     const months = [...new Set(toFreeze.map((m) => releaseMonth(m.release_date, seasonYear)).filter((x): x is number => x !== null))];
     for (const month of months) {

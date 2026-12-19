@@ -216,7 +216,8 @@ export async function generateMatchupSchedule(
   guildId: string,
   criticIds: string[],
   seasonYear: number,
-  client?: SupabaseClientLike
+  client?: SupabaseClientLike,
+  opts: { months?: number[] } = {}
 ): Promise<void> {
   if (USE_MOCK) return;
   if (criticIds.length < 2) return;
@@ -232,9 +233,12 @@ export async function generateMatchupSchedule(
 
   // Only months that haven't ended yet — a guild that drafts in December
   // plays December → March; earlier months can't be scored fairly.
-  const months = seasonMonths()
-    .map((m) => m.month)
-    .filter((month) => !isSeasonMonthOver(seasonYear, month));
+  // (The admin simulator passes its own months to replay a past season.)
+  const months =
+    opts.months ??
+    seasonMonths()
+      .map((m) => m.month)
+      .filter((month) => !isSeasonMonthOver(seasonYear, month));
   if (months.length === 0) return;
   const BYE = "__bye__";
   const rotation = criticIds.length % 2 === 0 ? [...criticIds] : [...criticIds, BYE];

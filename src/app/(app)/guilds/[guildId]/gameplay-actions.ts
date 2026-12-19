@@ -1,5 +1,6 @@
 "use server";
 
+import { guildNow } from "@/services/clock.service";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -181,7 +182,7 @@ export async function updateLeagueRulesAction(
           .single();
         await admin
           .from("drafts")
-          .update({ rounds: rosterSizeFor(guild.season_year, new Date(), fresh?.bench_size ?? 3) + talentRounds(fresh ?? {}) })
+          .update({ rounds: rosterSizeFor(guild.season_year, await guildNow(guildId, admin), fresh?.bench_size ?? 3) + talentRounds(fresh ?? {}) })
           .eq("guild_id", guildId)
           .eq("status", "pending");
       }
@@ -194,9 +195,9 @@ export async function updateLeagueRulesAction(
           .eq("guild_id", guildId)
           .eq("season_year", guild.season_year)
           .eq("is_final", false);
-        const today = new Date().toISOString().slice(0, 10);
+        const today = (await guildNow(guildId, admin)).toISOString().slice(0, 10);
         for (const month of [...new Set((open ?? []).map((m) => m.month))]) {
-          if (periodStartFor(guild.season_year, month) <= today) await scoreMonth(guild.season_year, month, { final: false });
+          if (periodStartFor(guild.season_year, month) <= today) await scoreMonth(guild.season_year, month, { final: false, guildId });
         }
       }
     },

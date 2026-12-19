@@ -1,0 +1,360 @@
+/**
+ * Season simulator: a sandbox guild that replays a season from any start month
+ * on its own calendar (guilds.sim_date), using real movie data. You play as a
+ * real member against bots: draft live in the normal draft room (or auto-draft),
+ * then move the calendar forward from the sim bar. Each jump settles Vault bids,
+ * runs trades, locks lineups and scores the months that have happened.
+ * The nightly job ignores simulation guilds. SERVER-ONLY.
+ *
+ * Caveats (it's a practice tool): bots draft with hindsight (today's popularity),
+ * and stats are today's numbers, not what they were on the simulated date.
+ */
+import { randomUUID } from "crypto";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { addBotsToGuild } from "@/services/bot.service";
+import { generateMatchupSchedule } from "@/services/matchup.service";
+import { refreshMovieStats } from "@/services/catalog.service";
+import { captureWindowStats, freezeReleasedLineups } from "@/services/lineup.service";
+import { scoreMonth } from "@/services/scoring.service";
+import { runPlayoffs } from "@/services/playoff.service";
+import { getTalentPool } from "@/services/draft/talent-pool.service";
+import { loadRosterTalent, creditsInMonth, freezeTalentStarts } from "@/services/talent.service";
+import { processBidsForGuild, BID_DAY_UTC, BID_RUN_HOUR_UTC } from "@/services/vault.service";
+import { processDueTrades } from "@/services/trade.service";
+import { logActivity } from "@/services/activity.service";
+import { POOL_LANGUAGE_FILTER, POOL_MIN_POPULARITY } from "@/services/movie.service";
+import { DEFAULT_SCORING_CONFIG } from "@/types/database";
+import { draftPoolStart, seasonWindow, seasonMonths, MONTH_NAMES, periodStartFor } from "@/utils/season";
+import { isMonthFinal, DEFAULT_BENCH_SIZE } from "@/utils/lineup";
+import { DEFAULT_TALENT, parseTalentKey, type TalentRole } from "@/utils/talent";
+import { addDays, clockFor, isoDay } from "@/utils/clock";
+
+type Admin = ReturnType<typeof createAdminClient>;
+
+export interface SimulationInput {
+  ownerId: string;
+  season: number;
+  startMonth: number; // 4–12
+  bots: number;       // 1–11
+  talent: boolean;
+  draft: "live" | "auto";
+}
+
+/** A simulation opens on the 1st of its start month (that month counts; the pool starts the 2nd). */
+function startDate(season: number, startMonth: number): string {
+  return isoDay(new Date(Date.UTC(season, startMonth - 1, 1, 12)));
+}
+
+/** Last day a simulation can reach: today (no data from the future), and never past the season. */
+export function simLimit(season: number): string {
+  const today = isoDay(new Date());
+  const end = seasonWindow(season).to;
+  return today < end ? today : end;
+}
+
+async function moviePool(admin: Admin, season: number, now: Date) {
+  const { data } = await admin
+    .from("movies")
+    .select("id, popularity")
+    .gte("release_date", draftPoolStart(season, now))
+    .lte("release_date", seasonWindow(season).to)
+    .gte("popularity", POOL_MIN_POPULARITY)
+    .or(POOL_LANGUAGE_FILTER)
+    .order("popularity", { ascending: false })
+    .limit(500);
+  return data ?? [];
+}
+
+/** Creates a simulation guild with you + bots. Returns its id; live drafts start from the Draft tab. */
+export async function createSimulation(input: SimulationInput): Promise<string> {
+  const admin = createAdminClient();
+  const { season, startMonth } = input;
+  if (startMonth < 4 || startMonth > 12) throw new Error("Start month must be April–December.");
+  const simDate = startDate(season, startMonth);
+  if (simDate >= simLimit(season)) throw new Error("That start month hasn't happened yet. Pick an earlier one.");
+  const botCount = Math.max(1, Math.min(11, Math.floor(input.bots)));
+  const now = clockFor(simDate);
+
+  const months = seasonMonths().map((m) => m.month).filter((m) => m >= startMonth);
+  const movieRounds = months.length + DEFAULT_BENCH_SIZE;
+  const critics = botCount + 1;
+  const movies = await moviePool(admin, season, now);
+  if (movies.length < movieRounds * critics) {
+    throw new Error(
+      `Only ${movies.length} ${season} movies from ${MONTH_NAMES[startMonth - 1]} on are loaded; this needs ${movieRounds * critics}. Use fewer bots or a later start.`
+    );
+  }
+
+  const { data: guild, error } = await admin
+    .from("guilds")
+    .insert({
+      name: `Sim · ${MONTH_NAMES[startMonth - 1]} ${season}`,
+      description: `Practice season starting ${MONTH_NAMES[startMonth - 1]} ${season}. Use the sim bar to move the calendar.`,
+      season_year: season,
+      draft_format: "snake",
+      max_roster_size: movieRounds,
+      owner_id: input.ownerId,
+      invite_code: `SIM-${randomUUID().slice(0, 6).toUpperCase()}`,
+      is_active: true,
+      is_simulation: true,
+      sim_date: simDate,
+      talent_enabled: input.talent,
+      scoring_config: DEFAULT_SCORING_CONFIG,
+    })
+    .select("id")
+    .single();
+  if (error || !guild) throw new Error(error?.message ?? "Couldn't create the simulation.");
+  const guildId = guild.id;
+  const { error: mErr } = await admin.from("guild_critics").insert({ guild_id: guildId, critic_id: input.ownerId, role: "owner" });
+  if (mErr) throw new Error(mErr.message);
+  const bots = await addBotsToGuild(guildId, botCount);
+  if (bots.error && bots.added === 0) throw new Error(bots.error);
+
+  const { data: members } = await admin.from("guild_critics").select("critic_id").eq("guild_id", guildId);
+  const order = (members ?? []).map((m) => m.critic_id).sort(() => Math.random() - 0.5);
+  const actorPicks = input.talent ? DEFAULT_TALENT.actorPicks : 0;
+  const directorPicks = input.talent ? DEFAULT_TALENT.directorPicks : 0;
+  const rounds = movieRounds + actorPicks + directorPicks;
+
+  if (input.draft === "live") {
+    // A normal pending draft: start it from the Draft tab and pick against the bots.
+    const { error: dErr } = await admin.from("drafts").insert({
+      guild_id: guildId,
+      season_year: season,
+      draftable_type: "movie",
+      format: "snake",
+      status: "pending",
+      draft_order: order,
+      rounds,
+      time_per_pick_seconds: 120,
+      scheduled_at: new Date().toISOString(),
+      started_at: null,
+      completed_at: null,
+    });
+    if (dErr) throw new Error(dErr.message);
+    return guildId;
+  }
+
+  await autoDraft(admin, { guildId, season, now, order, movieRounds, actorPicks, directorPicks, rounds, months, movies });
+  return guildId;
+}
+
+async function autoDraft(
+  admin: Admin,
+  p: {
+    guildId: string; season: number; now: Date; order: string[]; months: number[];
+    movieRounds: number; actorPicks: number; directorPicks: number; rounds: number;
+    movies: Array<{ id: string }>;
+  }
+): Promise<void> {
+  const talentPool = p.actorPicks + p.directorPicks > 0 ? await getTalentPool(p.season, p.now) : [];
+  const actors = talentPool.filter((t) => t.talent.role === "actor");
+  const directors = talentPool.filter((t) => t.talent.role === "director");
+
+  const taken = new Set<string>();
+  const need = new Map(p.order.map((id) => [id, { movie: p.movieRounds, actor: p.actorPicks, director: p.directorPicks }]));
+  const pickFrom = <T extends { id: string }>(list: T[]) => {
+    const open = list.filter((x) => !taken.has(x.id)).slice(0, 8);
+    return open.length ? open[Math.floor(Math.random() * open.length)].id : null;
+  };
+  const picks: Array<{ critic_id: string; target: string; round: number; pick_number: number }> = [];
+  for (let r = 0; r < p.rounds; r++) {
+    for (const critic of r % 2 === 0 ? p.order : [...p.order].reverse()) {
+      const n = need.get(critic)!;
+      const talentFirst = n.movie > 0 && (n.actor > 0 || n.director > 0) && Math.random() < 0.25;
+      let id: string | null = null;
+      if (n.movie > 0 && !talentFirst) id = pickFrom(p.movies);
+      if (!id && (n.actor > 0 || n.director > 0)) {
+        const role: TalentRole = n.actor >= n.director ? "actor" : "director";
+        id = pickFrom(role === "actor" ? actors : directors);
+      }
+      if (!id && n.movie > 0) id = pickFrom(p.movies);
+      if (!id) continue;
+      taken.add(id);
+      const t = parseTalentKey(id);
+      if (t) n[t.role]--;
+      else n.movie--;
+      picks.push({ critic_id: critic, target: id, round: r + 1, pick_number: picks.length + 1 });
+    }
+  }
+
+  const stamp = new Date().toISOString();
+  const { data: draft, error } = await admin
+    .from("drafts")
+    .insert({
+      guild_id: p.guildId,
+      season_year: p.season,
+      draftable_type: "movie",
+      format: "snake",
+      status: "completed",
+      draft_order: p.order,
+      rounds: p.rounds,
+      time_per_pick_seconds: 120,
+      scheduled_at: stamp,
+      started_at: stamp,
+      completed_at: stamp,
+    })
+    .select("id")
+    .single();
+  if (error || !draft) throw new Error(error?.message ?? "Couldn't save the draft.");
+  await admin.from("draft_picks").insert(
+    picks.map((x) => {
+      const t = parseTalentKey(x.target);
+      return {
+        draft_id: draft.id,
+        critic_id: x.critic_id,
+        movie_id: t ? null : x.target,
+        person_id: t?.personId ?? null,
+        talent_role: t?.role ?? null,
+        round: x.round,
+        pick_number: x.pick_number,
+      };
+    })
+  );
+  const { data: rosters } = await admin
+    .from("rosters")
+    .insert(p.order.map((critic_id) => ({ guild_id: p.guildId, critic_id, season_year: p.season })))
+    .select("id, critic_id");
+  const rosterOf = new Map((rosters ?? []).map((r) => [r.critic_id, r.id]));
+  const moviePicks = picks.filter((x) => !parseTalentKey(x.target));
+  const talentPicks = picks.filter((x) => parseTalentKey(x.target));
+  if (moviePicks.length) {
+    await admin.from("roster_movies").insert(
+      moviePicks.map((x) => ({ roster_id: rosterOf.get(x.critic_id)!, movie_id: x.target, acquired_via: "draft" as const, is_starter: null }))
+    );
+  }
+  if (talentPicks.length) {
+    await admin.from("roster_people").insert(
+      talentPicks.map((x) => {
+        const t = parseTalentKey(x.target)!;
+        return { roster_id: rosterOf.get(x.critic_id)!, person_id: t.personId, role: t.role, acquired_via: "draft" };
+      })
+    );
+  }
+  await generateMatchupSchedule(p.guildId, p.order, p.season, admin, { months: p.months });
+  await logActivity(p.guildId, null, "draft_completed", "The draft is complete. Set your lineups, then use the sim bar to play the season.");
+  await syncStats(admin, p.guildId, p.season, clockFor(addDays(isoDay(p.now), 40)));
+}
+
+/** Loads real stats for this guild's movies (and its actors'/directors' movies) that open by `until`. */
+async function syncStats(admin: Admin, guildId: string, season: number, until: Date): Promise<number> {
+  const { data: rosters } = await admin.from("rosters").select("id").eq("guild_id", guildId).eq("season_year", season);
+  const rosterIds = (rosters ?? []).map((r) => r.id);
+  if (!rosterIds.length) return 0;
+  const { data: rm } = await admin.from("roster_movies").select("movie_id").in("roster_id", rosterIds);
+  const talentMap = await loadRosterTalent(admin, rosterIds);
+  const talentMovies = [...talentMap.values()]
+    .flat()
+    .flatMap((t) => seasonMonths().flatMap(({ month }) => creditsInMonth(t, month, season).map((c) => c.movie_id)));
+  const ids = [...new Set([...(rm ?? []).map((r) => r.movie_id), ...talentMovies])];
+  if (!ids.length) return 0;
+
+  // Only movies that have opened, and whose stats are missing or more than a day old.
+  const limit = isoDay(until);
+  const [{ data: movies }, { data: stats }] = await Promise.all([
+    admin.from("movies").select("id, release_date").in("id", ids).lte("release_date", limit),
+    admin.from("movie_stats").select("movie_id, updated_at").in("movie_id", ids),
+  ]);
+  const fresh = new Set(
+    (stats ?? []).filter((s) => Date.now() - new Date(s.updated_at).getTime() < 86_400_000).map((s) => s.movie_id)
+  );
+  const due = (movies ?? []).map((m) => m.id).filter((id) => !fresh.has(id));
+  if (due.length) await refreshMovieStats(due);
+  await captureWindowStats(ids);
+  return due.length;
+}
+
+/** First bid settlement (Wednesday 10:00 UTC) after `from` and on or before `to`, if any. */
+function bidRunBetween(from: string, to: string): Date | null {
+  for (let d = addDays(from, 1); d <= to; d = addDays(d, 1)) {
+    const day = new Date(`${d}T12:00:00Z`);
+    if (day.getUTCDay() === BID_DAY_UTC) return new Date(`${d}T${String(BID_RUN_HOUR_UTC).padStart(2, "0")}:30:00Z`);
+  }
+  return null;
+}
+
+export type AdvanceStep = "week" | "month" | "end";
+
+/** Moves a simulation forward and plays out everything that happens on the way. */
+export async function advanceSimulation(guildId: string, userId: string, step: AdvanceStep): Promise<{ date: string; note: string }> {
+  const admin = createAdminClient();
+  const { data: guild } = await admin.from("guilds").select("owner_id, season_year, is_simulation, sim_date").eq("id", guildId).single();
+  if (!guild?.is_simulation || !guild.sim_date) throw new Error("This isn't a simulation.");
+  if (guild.owner_id !== userId) throw new Error("Only the person running this simulation can move its calendar.");
+  const { data: drafts } = await admin.from("drafts").select("status").eq("guild_id", guildId).order("created_at", { ascending: false }).limit(1);
+  if (drafts?.[0]?.status !== "completed") throw new Error("Finish the draft first.");
+
+  const season = guild.season_year;
+  const from = guild.sim_date.slice(0, 10);
+  const max = simLimit(season);
+  if (from >= max) throw new Error(max === seasonWindow(season).to ? "The regular season is over." : "You've caught up to today. Real results only go this far.");
+  let to: string;
+  if (step === "week") to = addDays(from, 7);
+  else if (step === "month") {
+    const d = new Date(`${from}T12:00:00Z`);
+    to = isoDay(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1, 12)));
+  } else to = max;
+  if (to > max) to = max;
+  const now = clockFor(to);
+
+  // 1. Vault bids settle on the first Wednesday along the way.
+  const bidRun = bidRunBetween(from, to);
+  let awarded = 0;
+  if (bidRun) awarded = await processBidsForGuild(guildId, season, bidRun);
+  // 2. Accepted trades go through (no 24-hour wait on a simulated calendar).
+  const traded = await processDueTrades(guildId, now, { skipReview: true });
+  // 3. Real numbers for everything that has opened, then lock lineups for what's in theaters.
+  await syncStats(admin, guildId, season, now);
+  await freezeReleasedLineups(season, { now, guildId });
+  await freezeTalentStarts(season, { now, guildId });
+  // 4. Score every scheduled month that has started; lock the ones that are over.
+  const { data: open } = await admin.from("matchups").select("month").eq("guild_id", guildId).eq("season_year", season).eq("is_final", false);
+  let finals = 0;
+  for (const month of [...new Set((open ?? []).map((m) => m.month))].sort((a, b) => a - b)) {
+    if (periodStartFor(season, month) > to) continue;
+    const final = isMonthFinal(season, month, now);
+    await scoreMonth(season, month, { final, guildId });
+    if (final) finals++;
+  }
+  // 5. Playoffs, once the whole regular season is final.
+  await runPlayoffs(now, guildId);
+
+  await admin.from("guilds").update({ sim_date: to }).eq("id", guildId);
+  const parts = [`Moved to ${new Date(`${to}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}.`];
+  if (bidRun) parts.push(`Vault bids settled (${awarded} won).`);
+  if (traded) parts.push(`${traded} trade${traded === 1 ? "" : "s"} went through.`);
+  if (finals) parts.push(`${finals} month${finals === 1 ? "" : "s"} locked in.`);
+  const note = parts.join(" ");
+  await logActivity(guildId, null, "note", `Simulation: ${note}`);
+  return { date: to, note };
+}
+
+/** Deletes a simulation guild and its bots. */
+export async function deleteSimulation(guildId: string, userId: string, isAdmin = false): Promise<void> {
+  const admin = createAdminClient();
+  const { data: g } = await admin.from("guilds").select("is_simulation, owner_id").eq("id", guildId).single();
+  if (!g?.is_simulation) throw new Error("Only simulations can be deleted here.");
+  if (g.owner_id !== userId && !isAdmin) throw new Error("Only the person running this simulation can delete it.");
+  const { data: botRows } = await admin
+    .from("guild_critics")
+    .select("critic_id, profiles!inner(is_bot)")
+    .eq("guild_id", guildId)
+    .eq("profiles.is_bot", true);
+  const { error } = await admin.from("guilds").delete().eq("id", guildId);
+  if (error) throw new Error(error.message);
+  for (const b of botRows ?? []) await admin.auth.admin.deleteUser(b.critic_id);
+}
+
+/** All simulations, newest first (admin page). */
+export async function listSimulations() {
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from("guilds")
+    .select("id, name, season_year, sim_date, created_at, owner_id, profiles:owner_id(display_name)")
+    .eq("is_simulation", true)
+    .order("created_at", { ascending: false });
+  return (data ?? []) as unknown as Array<{
+    id: string; name: string; season_year: number; sim_date: string | null; created_at: string; owner_id: string;
+    profiles: { display_name: string } | null;
+  }>;
+}

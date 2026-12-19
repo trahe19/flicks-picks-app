@@ -108,8 +108,8 @@ export async function runDailyJob(opts: { forceCatalog?: boolean; forceBids?: bo
   }
   try {
     for (const s of activeSeasons) {
-      result.lineupsFrozen += await freezeReleasedLineups(s);
-      result.lineupsFrozen += await freezeTalentStarts(s);
+      result.lineupsFrozen += await freezeReleasedLineups(s, { now });
+      result.lineupsFrozen += await freezeTalentStarts(s, { now });
     }
   } catch (e) {
     result.errors.push(`lineups: ${msg(e)}`);

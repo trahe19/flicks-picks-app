@@ -1,3 +1,4 @@
+import { clockFor, addDays } from "../src/utils/clock";
 /* Quick rules check: npx tsx scripts/rules.test.ts */
 import { moviePoints, profitPoints, parseRules, DEFAULT_RULES } from "../src/utils/scoring-rules";
 import { draftPoolStart } from "../src/utils/season";
@@ -89,6 +90,14 @@ eq("talent scores in each month with a release", creditsInMonth(team[1], 11, 202
 // Draft pool
 eq("pool starts tomorrow mid-season", draftPoolStart(2026, new Date("2026-12-18T12:00Z")), "2026-12-19");
 eq("pool for next season starts Apr 1", draftPoolStart(2027, new Date("2026-12-18T12:00Z")), "2027-04-01");
+
+// Simulation clocks
+eq("sim clock is noon UTC on its date", clockFor("2026-06-01").toISOString(), "2026-06-01T12:00:00.000Z");
+eq("addDays crosses months", addDays("2026-06-28", 7), "2026-07-05");
+eq("June 1 sim draft pools from June 2", draftPoolStart(2026, clockFor("2026-06-01")), "2026-06-02");
+eq("June sim: 7 months to play", monthsRemaining(2026, clockFor("2026-06-01")).length, 7);
+eq("June movie locked on a June 20 sim date", isMovieLocked("2026-06-12", clockFor("2026-06-20")), true);
+eq("same movie unlocked before it opens", isMovieLocked("2026-06-12", clockFor("2026-06-01")), false);
 
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");
 process.exit(fails ? 1 : 0);

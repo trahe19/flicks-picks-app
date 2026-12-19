@@ -91,7 +91,8 @@ export async function createGuild(ownerId: string, input: CreateGuildInput): Pro
   const existing = await getGuildsForCritic(ownerId);
   const { data: profile } = await supabase.from("profiles").select("guild_limit").eq("id", ownerId).single();
   const limit = profile?.guild_limit ?? FREE_TIER_GUILD_LIMIT;
-  if (existing.length >= limit) {
+  // Practice simulations don't count toward the limit.
+  if (existing.filter((g) => !g.is_simulation).length >= limit) {
     throw new Error(`Guild limit reached (max ${limit} guilds on free tier)`);
   }
 

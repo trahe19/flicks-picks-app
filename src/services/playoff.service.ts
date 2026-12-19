@@ -1,3 +1,4 @@
+import { simGuildIds } from "@/services/clock.service";
 /**
  * Playoffs — awards season (January–March).
  *
@@ -108,14 +109,17 @@ async function awardsFor(admin: Admin, movieIds: string[]): Promise<Map<string, 
 }
 
 /** Creates brackets, scores open playoff matchups and advances winners. Call daily. */
-export async function runPlayoffs(now: Date = new Date()): Promise<{ created: number; scored: number }> {
+export async function runPlayoffs(now: Date = new Date(), guildId?: string): Promise<{ created: number; scored: number }> {
   const admin = createAdminClient();
+  // One guild (the simulator), or every real guild (the nightly job).
+  const sims = await simGuildIds(admin);
+  const inScope = (id: string) => (guildId ? id === guildId : !sims.has(id));
   let created = 0;
   let scored = 0;
 
   // 1. Create brackets for guild seasons whose regular season is fully final.
   const { data: seasons } = await admin.from("matchups").select("guild_id, season_year");
-  const keys = [...new Set((seasons ?? []).map((m) => `${m.guild_id}|${m.season_year}`))];
+  const keys = [...new Set((seasons ?? []).filter((m) => inScope(m.guild_id)).map((m) => `${m.guild_id}|${m.season_year}`))];
   for (const k of keys) {
     const [guildId, s] = k.split("|");
     const season = Number(s);
@@ -145,7 +149,7 @@ export async function runPlayoffs(now: Date = new Date()): Promise<{ created: nu
   // 2. Score open playoff matchups (semifinals first so finals can be created in the same run).
   for (const round of ["semifinal", "final"] as const) {
     const { data: open } = await admin.from("playoff_matchups").select("*").eq("round", round).eq("is_final", false);
-    for (const m of (open ?? []) as PlayoffMatchupRow[]) {
+    for (const m of ((open ?? []) as PlayoffMatchupRow[]).filter((x) => inScope(x.guild_id))) {
       const { data: guild } = await admin.from("guilds").select("max_starters_per_month").eq("id", m.guild_id).single();
       const maxStarters = guild?.max_starters_per_month ?? DEFAULT_MAX_STARTERS;
       const [aIds, bIds] = await Promise.all([
@@ -173,7 +177,7 @@ export async function runPlayoffs(now: Date = new Date()): Promise<{ created: nu
       // Advance: both semis final and no final yet → create the final.
       const { data: semis } = await admin.from("playoff_matchups").select("*").eq("round", "semifinal").eq("is_final", true);
       const byGuild = new Map<string, PlayoffMatchupRow[]>();
-      for (const sm of (semis ?? []) as PlayoffMatchupRow[]) {
+      for (const sm of ((semis ?? []) as PlayoffMatchupRow[]).filter((x) => inScope(x.guild_id))) {
         const key = `${sm.guild_id}|${sm.season_year}`;
         byGuild.set(key, [...(byGuild.get(key) ?? []), sm]);
       }

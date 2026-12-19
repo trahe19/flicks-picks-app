@@ -19,6 +19,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           { href: "/awards", label: "Awards" },
           { href: "/guilds", label: "Guilds" },
           { href: "/critics", label: "Critics" },
+          { href: "/simulate", label: "Simulator" },
         ]}
       />
       {children}

@@ -1,3 +1,4 @@
+import { clockFor } from "@/utils/clock";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -68,7 +69,8 @@ export default async function GuildPage({ params }: Props) {
   const botCount = criticProfiles.filter((p) => p.is_bot).length;
 
   // This month's scoreboard (or the nearest scheduled month).
-  const thisMonth = new Date().getUTCMonth() + 1;
+  const clock = clockFor(guild.sim_date);
+  const thisMonth = clock.getUTCMonth() + 1;
   const months = [...new Set(allMatchups.map((m) => m.month))].sort((a, b) => a - b);
   const boardMonth = months.includes(thisMonth) ? thisMonth : months.find((m) => m > thisMonth) ?? months[months.length - 1];
   const scoreboard = boardMonth ? (await getMatchupByMonth(guildId, guild.season_year, boardMonth)).filter((m) => !m.is_bye) : [];
@@ -76,7 +78,7 @@ export default async function GuildPage({ params }: Props) {
   // My team card
   const myIdx = standings.standings.findIndex((r) => r.critic_id === currentUserId);
   const me = myIdx >= 0 ? standings.standings[myIdx] : null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = clock.toISOString().slice(0, 10);
   const upcoming =
     drafted && currentUserId && !USE_MOCK
       ? (await getLineup(guildId, currentUserId)).months

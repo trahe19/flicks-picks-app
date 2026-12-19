@@ -1,3 +1,4 @@
+import { clockFor } from "@/utils/clock";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTalentPool } from "@/services/draft/talent-pool.service";
@@ -73,8 +74,8 @@ export default async function DraftPage({ params }: Props) {
   const talentOn = guild.talent_enabled !== false && talentRounds(guild) > 0;
   const [picks, moviePool, talentPool] = await Promise.all([
     getPicksWithMovies(draft.id),
-    getDraftPool(draft.id, seasonYear),
-    talentOn && draft.status === "active" ? getTalentPool(seasonYear) : Promise.resolve([]),
+    getDraftPool(draft.id, seasonYear, clockFor(guild.sim_date)),
+    talentOn && draft.status === "active" ? getTalentPool(seasonYear, clockFor(guild.sim_date)) : Promise.resolve([]),
   ]);
   // Drafted talent stays out of the pool (getDraftPool already drops drafted movies).
   const draftedKeys = new Set(picks.map((p) => p.movie?.id));

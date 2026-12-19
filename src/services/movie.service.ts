@@ -70,14 +70,14 @@ export function withStats(row: MovieJoinRow): MovieWithStats {
 export const POOL_MIN_POPULARITY = 3;
 export const POOL_LANGUAGE_FILTER = "original_language.eq.en,original_language.is.null";
 
-export async function getDraftPool(draftId: string, seasonYear: number): Promise<MovieWithStats[]> {
+export async function getDraftPool(draftId: string, seasonYear: number, now: Date = new Date()): Promise<MovieWithStats[]> {
   if (USE_MOCK_SUPPORTING_DATA) {
     const [movies, stats] = await Promise.all([getMockMovies(), getMockStats()]);
     return movies.map((m) => ({ ...m, stats: stats.find((st) => st.movie_id === m.id) ?? null }));
   }
   const supabase = await createClient();
   const { to } = seasonWindow(seasonYear);
-  const from = draftPoolStart(seasonYear);
+  const from = draftPoolStart(seasonYear, now);
 
   const [{ data: picked }, { data: movies }] = await Promise.all([
     supabase.from("draft_picks").select("movie_id").eq("draft_id", draftId),

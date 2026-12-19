@@ -1,3 +1,4 @@
+import { clockFor } from "@/utils/clock";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -61,7 +62,7 @@ export default async function GuildSettingsPage({ params }: Props) {
   const bench = guild.bench_size ?? DEFAULT_BENCH_SIZE;
   const starters = guild.max_starters_per_month ?? DEFAULT_MAX_STARTERS;
   const draftStarted = draft?.status === "completed" || draft?.status === "active";
-  const rosterSize = draftStarted ? guild.max_roster_size : rosterSizeFor(guild.season_year, new Date(), bench);
+  const rosterSize = draftStarted ? guild.max_roster_size : rosterSizeFor(guild.season_year, clockFor(guild.sim_date), bench);
   const pick = draft ? (draft.time_per_pick_seconds < 60 ? `${draft.time_per_pick_seconds} seconds` : `${draft.time_per_pick_seconds / 60} min`) : "—";
   const { data: ownerProfile } = await supabase.from("profiles").select("display_name").eq("id", guild.owner_id).maybeSingle();
 
@@ -116,7 +117,7 @@ export default async function GuildSettingsPage({ params }: Props) {
           guildId={guildId}
           bench={bench}
           starters={starters}
-          monthsLeft={draftStarted ? Math.max(0, guild.max_roster_size - bench) : monthsRemaining(guild.season_year).length}
+          monthsLeft={draftStarted ? Math.max(0, guild.max_roster_size - bench) : monthsRemaining(guild.season_year, clockFor(guild.sim_date)).length}
           locked={!isOwner || draftStarted}
         />
         <Row label="Lineup lock" value="Each movie locks when it opens in theaters" />

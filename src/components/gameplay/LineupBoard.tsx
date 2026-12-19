@@ -13,6 +13,7 @@ import type { TalentSlotView } from "@/services/talent.service";
 import { TalentSlots } from "@/components/gameplay/TalentSlots";
 
 interface Props {
+  today?: string; // the guild's date (simulation guilds run on their own calendar)
   guildId: string;
   view: LineupView;
   talent?: TalentSlotView[];
@@ -20,7 +21,7 @@ interface Props {
   pastMonths: number[];
 }
 
-export function LineupBoard({ guildId, view, talent = [], currentMonth, pastMonths }: Props) {
+export function LineupBoard({ guildId, view, talent = [], currentMonth, pastMonths, today }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -83,7 +84,7 @@ export function LineupBoard({ guildId, view, talent = [], currentMonth, pastMont
             ) : (
               <ul className="space-y-2">
                 {m.entries.map((e) => (
-                  <EntryRow
+                  <EntryRow today={today}
                     key={e.movie.id}
                     entry={e}
                     busy={pending && busyId === e.movie.id}
@@ -108,7 +109,7 @@ export function LineupBoard({ guildId, view, talent = [], currentMonth, pastMont
           <p className="mb-2 text-xs text-muted-foreground">No release date, or the studio moved it out of April–December. These can&apos;t score, so think about dropping them.</p>
           <ul className="space-y-2">
             {view.undated.map((e) => (
-              <EntryRow key={e.movie.id} entry={e} busy={false} onDrop={() => act(e.movie.id, () => dropMovieAction(guildId, e.movie.id))} />
+              <EntryRow today={today} key={e.movie.id} entry={e} busy={false} onDrop={() => act(e.movie.id, () => dropMovieAction(guildId, e.movie.id))} />
             ))}
           </ul>
         </section>
@@ -123,7 +124,7 @@ export function LineupBoard({ guildId, view, talent = [], currentMonth, pastMont
                 <p className="mb-1 text-sm font-medium">{m.label}</p>
                 <ul className="space-y-2">
                   {m.entries.map((e) => (
-                    <EntryRow key={e.movie.id} entry={e} busy={false} />
+                    <EntryRow today={today} key={e.movie.id} entry={e} busy={false} />
                   ))}
                 </ul>
               </div>
@@ -140,14 +141,16 @@ function EntryRow({
   busy,
   onToggle,
   onDrop,
+  today,
 }: {
   entry: LineupEntry;
+  today?: string;
   busy: boolean;
   onToggle?: () => void;
   onDrop?: () => void;
 }) {
   const { movie, starting, locked, is_starter } = entry;
-  const released = !!movie.release_date && movie.release_date <= new Date().toISOString().slice(0, 10);
+  const released = !!movie.release_date && movie.release_date <= (today ?? new Date().toISOString().slice(0, 10));
   return (
     <li className={cn("flex items-center gap-3 rounded-lg p-2", starting ? "bg-primary/10" : "bg-muted/30")}>
       <MiniPoster src={movie.poster_url} title={movie.title} />

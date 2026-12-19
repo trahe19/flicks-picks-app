@@ -19,6 +19,7 @@ import { getTalentPool } from "@/services/draft/talent-pool.service";
 import { draftRoundsFor } from "@/services/lineup.service";
 import { DEFAULT_BENCH_SIZE } from "@/utils/lineup";
 import { getDraftPool } from "@/services/movie.service";
+import { guildNow } from "@/services/clock.service";
 import { addBotsToGuild, removeBotsFromGuild } from "@/services/bot.service";
 import type { UpdateGuildFormValues, CreateDraftFormValues } from "@/lib/schemas/guild.schema";
 
@@ -114,7 +115,7 @@ export async function createDraftAction(
     ? [...criticIds].sort(() => Math.random() - 0.5)
     : criticIds;
 
-  const movieRounds = draftRoundsFor(seasonYear, guild.bench_size ?? DEFAULT_BENCH_SIZE);
+  const movieRounds = draftRoundsFor(seasonYear, guild.bench_size ?? DEFAULT_BENCH_SIZE, await guildNow(guildId));
   if (movieRounds === 0) return { error: `The ${seasonYear} regular season is over. Start a new guild for the next season.` };
   const rounds = movieRounds + talentRounds(guild);
   const draft = await createDraft({
@@ -182,11 +183,12 @@ async function startDraftNow(guildId: string, draftId: string): Promise<{ error?
   ];
   if (syncedOrder.length < 2) return { error: "You need at least 2 critics in the guild to draft." };
   // Roster size depends on how many months are left when the draft starts.
-  const movieRounds = draftRoundsFor(guildRow.season_year, guildRow.bench_size ?? DEFAULT_BENCH_SIZE);
+  const now = await guildNow(guildId, admin);
+  const movieRounds = draftRoundsFor(guildRow.season_year, guildRow.bench_size ?? DEFAULT_BENCH_SIZE, now);
   if (movieRounds === 0) return { error: "This season's regular season is over." };
   const rounds = movieRounds + talentRounds(guildRow);
 
-  const pool = await getDraftPool(draftId, guildRow.season_year);
+  const pool = await getDraftPool(draftId, guildRow.season_year, now);
   const picksNeeded = movieRounds * syncedOrder.length;
   if (pool.length < picksNeeded) {
     return {
@@ -194,7 +196,7 @@ async function startDraftNow(guildId: string, draftId: string): Promise<{ error?
     };
   }
   if (talentRounds(guildRow) > 0) {
-    const talent = await getTalentPool(guildRow.season_year);
+    const talent = await getTalentPool(guildRow.season_year, now);
     const actors = talent.filter((t) => t.talent.role === "actor").length;
     const directors = talent.filter((t) => t.talent.role === "director").length;
     const needA = (guildRow.actor_picks ?? 3) * syncedOrder.length;

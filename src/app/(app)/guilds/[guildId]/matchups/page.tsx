@@ -1,3 +1,4 @@
+import { clockFor } from "@/utils/clock";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -28,7 +29,7 @@ export default async function MatchupsPage({ params, searchParams }: Props) {
   const allMatchups = await getMatchupsForGuild(guildId, seasonYear);
   const completedMonths = [...new Set(allMatchups.filter((m) => m.is_final).map((m) => m.month))];
   const scheduledMonths = new Set(allMatchups.map((m) => m.month));
-  const thisMonth = new Date().getMonth() + 1;
+  const thisMonth = clockFor(guild.sim_date).getUTCMonth() + 1;
   const parsed = monthParam ? parseInt(monthParam, 10) : NaN;
   const selectedMonth =
     parsed >= 1 && parsed <= 12

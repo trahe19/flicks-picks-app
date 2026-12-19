@@ -3,7 +3,16 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
-### Template
+### 2026-12-18 — Season simulator (practice leagues on their own calendar)
+
+- **Why:** you can't start a real league in December, and people need a way to learn the game. A simulation replays a season from any month with real movies and box office.
+- **How it works:** `guilds.is_simulation` + `guilds.sim_date` (migration `20261218200000_simulations.sql`, applied). A sim guild's "now" is its `sim_date` (`utils/clock.ts` `clockFor`, `services/clock.service.ts` `guildNow`). Every guild-scoped rule now takes that clock: draft pool + pick validation + auto-picks, roster/round sizing, lineup locks, talent locks, Vault winnable window and drops, trade locks, and the guild pages (layout, Home, My Team, Matchups, Settings, Trades).
+- **The nightly job ignores sims** (`simGuildIds`): scoreMonth without a guildId, lineup/talent freezes, Vault bids, trades and playoffs all skip them. `scoreMonth(..., { guildId })` and `runPlayoffs(now, guildId)` handle one guild.
+- **Flow:** Admin → Simulator (`/admin/simulate`): season, start month, bots, talent, draft live or auto. Live = a pending draft in the normal draft room against bots. Then the **Sim bar** (`components/guild/SimBar.tsx`, owner only) moves the date (+1 week / next month / jump to today). Each jump: settle bids on the first Wednesday passed, run accepted trades (no 24h wait), load real stats, freeze lineups, score started months (final when past), run playoffs (`services/simulation.service.ts` `advanceSimulation`).
+- Sims start on the 1st of the month, can't go past today (no future data), don't count toward guild limits (trigger + `createGuild`), and delete with their bots.
+- Known gaps: bots draft with hindsight; stats are today's numbers; bots don't bid or trade. Only admins can create sims for now.
+
+## Template
 ```
 ## YYYY-MM-DD — <who> (<human>'s Claude) — <branch / PR>
 **Did:** …

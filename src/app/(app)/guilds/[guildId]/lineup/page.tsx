@@ -1,3 +1,4 @@
+import { clockFor } from "@/utils/clock";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -71,10 +72,10 @@ export default async function LineupPage({ params }: Props) {
     .maybeSingle();
   // Last finished and current matchup for the clubhouse header
   const mine = matchups.filter((m) => !m.is_bye && (m.critic_a_id === user.id || m.critic_b_id === user.id));
-  const nowMonth = new Date().getUTCMonth() + 1;
+  const now = clockFor(guild.sim_date);
+  const nowMonth = now.getUTCMonth() + 1;
   const currentMatch = mine.find((m) => m.month === nowMonth && !m.is_final);
   const lastMatch = [...mine].filter((m) => m.is_final).sort((a, b) => b.month - a.month)[0];
-  const now = new Date();
   const currentMonth = now.getUTCMonth() + 1;
   const order = seasonMonths().map((m) => m.month);
   const thisYear = now.getUTCFullYear();
@@ -140,7 +141,7 @@ export default async function LineupPage({ params }: Props) {
               </div>
             </div>
           )}
-          <LineupBoard guildId={guildId} view={view} talent={talentLineup.months} currentMonth={currentMonth} pastMonths={pastMonths} />
+          <LineupBoard guildId={guildId} view={view} talent={talentLineup.months} currentMonth={currentMonth} pastMonths={pastMonths} today={now.toISOString().slice(0, 10)} />
         </>
       )}
     </div>
