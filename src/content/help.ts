@@ -1,0 +1,117 @@
+/**
+ * Short answers for search + the Help widget. Keep each answer to 1–3 sentences
+ * and link to the page that explains it fully. Source of truth for rules is
+ * /how-to-play — update both when rules change.
+ */
+export interface HelpArticle {
+  id: string;
+  question: string;
+  answer: string;
+  href: string;
+  /** Extra words people might type (synonyms, slang). */
+  keywords: string[];
+}
+
+export const HELP_ARTICLES: HelpArticle[] = [
+  {
+    id: "what-is",
+    question: "What is FlicksPicks?",
+    answer: "Fantasy football, but you draft movies. You and your friends draft upcoming releases, start them in the month they come out, and score points on box office, profit, critics and audience scores.",
+    href: "/how-to-play",
+    keywords: ["start", "new", "basics", "how", "play", "explain", "begin", "rules"],
+  },
+  {
+    id: "guild",
+    question: "What's a guild and how do I join one?",
+    answer: "A guild is your private league. Create one and share its invite code, or enter a friend's code from My Guilds. You can be in up to 2 guilds.",
+    href: "/guilds/join",
+    keywords: ["league", "join", "invite", "code", "create", "friends", "group"],
+  },
+  {
+    id: "draft",
+    question: "How does the draft work?",
+    answer: "The guild owner runs a live snake draft. You draft one movie for each month left in the season plus 3 bench spots. If your clock runs out, you get your top queued movie, or the most anticipated one left.",
+    href: "/how-to-play",
+    keywords: ["draft", "snake", "pick", "clock", "queue", "auto", "timer", "order"],
+  },
+  {
+    id: "lineup",
+    question: "How do lineups and starters work?",
+    answer: "A movie plays in the month it releases. Up to 3 of your movies from that month start and score; the rest sit on your bench. Set starters before a movie hits theaters, or we start your most anticipated ones for you.",
+    href: "/how-to-play",
+    keywords: ["lineup", "start", "starter", "bench", "month", "sit", "set", "roster"],
+  },
+  {
+    id: "scoring",
+    question: "How are points scored?",
+    answer: "Starters score on their first 4 weeks in US theaters: 1 pt per $2M gross (1 per $10M after $100M), +15 every time they double their budget, critics (RT + Metacritic − 50) ÷ 2, and audience (IMDb − 6) × 5.",
+    href: "/how-to-play",
+    keywords: ["points", "score", "scoring", "box office", "gross", "money", "profit", "budget", "critics", "rotten", "metacritic", "imdb", "audience"],
+  },
+  {
+    id: "negative",
+    question: "Can a movie score negative points?",
+    answer: "Yes. A big-budget bomb that earns back less than its budget loses profit points, and bad reviews subtract critic and audience points. A cheap breakout can beat a superhero movie.",
+    href: "/how-to-play",
+    keywords: ["negative", "minus", "bomb", "flop", "lose"],
+  },
+  {
+    id: "talent",
+    question: "How do actors and directors score?",
+    answer: "You draft a few actors and directors and start one of each per month. They earn a share of their movie's points: top-billed actor 50%, #2-billed actor 30%, director 50%.",
+    href: "/how-to-play",
+    keywords: ["actor", "actress", "director", "talent", "cast", "star", "people"],
+  },
+  {
+    id: "matchups",
+    question: "How do matchups work?",
+    answer: "Every month, April–December, you face one guild-mate head to head. Higher score wins. Best records after December make the playoffs.",
+    href: "/how-to-play",
+    keywords: ["matchup", "versus", "vs", "opponent", "win", "week", "head to head", "standings", "record"],
+  },
+  {
+    id: "vault",
+    question: "What is the Vault?",
+    answer: "The Vault is free agency: every movie nobody owns that hasn't opened yet. You get $100 Vault Bucks a season to bid blind. Bids settle every Wednesday and you only pay if you win.",
+    href: "/how-to-play",
+    keywords: ["vault", "free agent", "waiver", "bid", "bucks", "pickup", "add", "drop"],
+  },
+  {
+    id: "playoffs",
+    question: "How do playoffs work?",
+    answer: "Top 4 records make it. Semifinal scores Golden Globe wins (3) and Oscar nominations (2). The final scores Oscar wins (5) plus 15 for Best Picture. Only movies you started in their release month count.",
+    href: "/how-to-play",
+    keywords: ["playoff", "oscar", "globe", "award", "final", "semifinal", "champion", "best picture"],
+  },
+  {
+    id: "delays",
+    question: "What if a movie gets delayed?",
+    answer: "Release dates move, like injuries in fantasy football. The movie plays in its new release month. If it leaves the season, it scores nothing, so keep an eye on the news.",
+    href: "/news",
+    keywords: ["delay", "delayed", "moved", "postponed", "date", "release", "streaming"],
+  },
+  {
+    id: "practice",
+    question: "Can I practice before a real season?",
+    answer: "Yes. A simulation replays a past season against bots with real movies and box office, and you can skip ahead a week or a month at a time.",
+    href: "/how-to-play",
+    keywords: ["practice", "sim", "simulate", "simulation", "test", "bots", "try", "demo"],
+  },
+  {
+    id: "ratings",
+    question: "How do ratings work?",
+    answer: "Rate any movie, actor or director from 1.0 to 10.0. The FlicksPicks score is everyone's average. Ratings don't affect fantasy points.",
+    href: "/top",
+    keywords: ["rate", "rating", "review", "score", "flickspicks score", "top rated", "stars"],
+  },
+  {
+    id: "season",
+    question: "When does the season run?",
+    answer: "Movies released in US theaters April through December count, with playoffs during awards season.",
+    href: "/how-to-play",
+    keywords: ["season", "when", "calendar", "april", "december", "year", "dates"],
+  },
+];
+
+/** Questions shown as one-tap chips in the Help widget. */
+export const SUGGESTED_HELP_IDS = ["what-is", "scoring", "lineup", "vault", "practice"];

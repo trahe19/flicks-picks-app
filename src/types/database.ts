@@ -96,6 +96,12 @@ export interface Database {
         Update: Partial<RatingRow>;
         Relationships: [];
       };
+      feedback: {
+        Row: FeedbackRow;
+        Insert: Omit<FeedbackRow, "id" | "created_at">;
+        Update: Partial<FeedbackRow>;
+        Relationships: [];
+      };
       follows: {
         Row: FollowRow;
         Insert: Omit<FollowRow, "created_at">;
@@ -519,6 +525,16 @@ export type RatingRow = {
   review: string | null;
   created_at: string;
   updated_at: string;
+};
+
+export type FeedbackRow = {
+  id: string;
+  user_id: string | null;
+  kind: "question" | "bug" | "idea" | "other";
+  message: string;
+  email: string | null;
+  page: string | null;
+  created_at: string;
 };
 
 export type FollowRow = {
