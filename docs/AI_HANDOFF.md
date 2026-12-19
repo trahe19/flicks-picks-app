@@ -3,12 +3,14 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
-## 2026-12-19 — Grant's Claude — `grant/profile-photo` (PR open)
-**Did:** profile photo upload from camera roll / computer. Tap the avatar on `/profile` → phone offers Photo Library or Take Photo. The browser center-crops to a 512px square JPEG, then server action `app/actions/avatar.ts` → `services/avatar.service.ts` uploads to Storage bucket `avatars/<userId>/` and sets `profiles.avatar_url`. Old photos for that user are removed.
-**State:** needs migration `20261219010000_avatars_bucket.sql` applied (public `avatars` bucket, 2 MB limit, users can only write their own folder). Until then uploads show "Upload failed".
-**Watch out:** only touched `profile/page.tsx` (swapped the static Avatar for `AvatarUploader`). Didn't touch your ratings/profile work otherwise.
+## 2026-12-19 — Grant's Claude — `grant/all-features` (PR open, replaces #6 #7 #8)
+One PR with everything from Grant's side tonight. **3 migrations to apply:** `20261219010000_avatars_bucket.sql`, `20261219020000_feedback.sql`, `20261219030000_crew_rating_weight.sql`.
+- **Profile photo:** tap the avatar on `/profile` → Photo Library / camera. Browser crops to 512px JPEG → `app/actions/avatar.ts` → `services/avatar.service.ts` → Storage `avatars/<userId>/`, sets `profiles.avatar_url`.
+- **Search (header, ⌘K):** movies, actors/directors (with their movies), rules answers. `services/search.service.ts`, `GET /api/search`, `components/search/GlobalSearch.tsx`.
+- **Help chat (bottom right, hidden in draft room):** instant answers from `content/help.ts` (keep in sync with /how-to-play); "Send to the team" → `feedback` table (service role, RLS on, no policies).
+- **Arcade tab** (`/arcade`): GOAT Draft — all-time draft, genre slots + 2 FLEX, each pick spins a decade/studio/director/star (≤8 choices), 25s clock, 1 re-spin; Daily (seeded), Versus, vs Bot. `/arcade/greats` = All-Time Greats hall of fame. Data hand-entered + approximate in `content/all-time-movies.ts`; logic `utils/goat.ts`; posters via TMDB search (`services/all-time.service.ts`).
+- **About** shorter/personal. **News** = wide magazine layout (`components/news/NewsFeed.tsx`): lead story, "From the crew" cards (`content/editorial.ts` articles at `/news/[slug]` + admin reviews from `services/crew-reviews.service.ts`), image feed, sidebar. Crew (is_admin) ratings count 3× in `movie_rating_stats`.
 
-### 2026-12-19 — Ratings, follows, Top Rated, and Wrapped
 ### 2026-12-19 — English-language only; trades move into League
 
 - **No Bollywood / foreign-language films:** TMDB discover now asks for `with_original_language=en`; `POOL_LANGUAGE_FILTER` is English only (NULL no longer passes). The catalog sync looks up the language for older rows missing it. Talent pool, talent eligibility and talent scoring only count English-language movies (`loadRosterTalent` filters credits). Non-English rows stay in the table (nothing deleted); 5 are still on rosters in the "Your mom" guild from before the filter.
