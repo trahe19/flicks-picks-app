@@ -9,7 +9,8 @@ import { simGuildIds } from "@/services/clock.service";
  */
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Json, MovieStatsRow, MovieWindowStatsRow } from "@/types/database";
-import { effectiveStarters, DEFAULT_MAX_STARTERS } from "@/utils/lineup";
+import { effectiveStarters, DEFAULT_MAX_STARTERS, isReleased, isWindowClosed } from "@/utils/lineup";
+import { clockFor } from "@/utils/clock";
 import { moviePoints, parseRules } from "@/utils/scoring-rules";
 import { loadRosterTalent, creditsInMonth, talentStarters } from "@/services/talent.service";
 import { talentShare } from "@/utils/talent";
@@ -91,7 +92,7 @@ export async function scoreMonth(
 
   const guildIds = [...new Set(matchups.map((m) => m.guild_id))];
   const [{ data: guilds }, { data: rosters }] = await Promise.all([
-    admin.from("guilds").select("id, max_starters_per_month, scoring_config, talent_enabled, actor_slots, director_slots").in("id", guildIds),
+    admin.from("guilds").select("id, max_starters_per_month, scoring_config, talent_enabled, actor_slots, director_slots, is_simulation, sim_date").in("id", guildIds),
     admin
       .from("rosters")
       .select("id, guild_id, critic_id, roster_movies(movie_id, is_starter, movies(id, title, release_date, popularity))")
@@ -141,6 +142,18 @@ export async function scoreMonth(
       const guild = guilds?.find((g) => g.id === m.guild_id);
       const maxStarters = guild?.max_starters_per_month ?? DEFAULT_MAX_STARTERS;
       const rules = parseRules(guild?.scoring_config);
+      // A simulation only knows what had happened by its own date: unreleased movies score 0,
+      // and 4-week numbers are frozen only once that window has closed on its calendar.
+      const simNow = guild?.is_simulation ? clockFor(guild.sim_date) : null;
+      const statsFor = (movieId: string, release: string | null) => {
+        const frozen = windowStats.get(movieId);
+        if (simNow) {
+          if (!isReleased(release, simNow)) return { stats: null, frozen: false };
+          if (frozen && isWindowClosed(release, simNow)) return { stats: frozen, frozen: true };
+          return { stats: current.get(movieId) ?? frozen ?? null, frozen: false };
+        }
+        return { stats: frozen ?? current.get(movieId) ?? null, frozen: !!frozen };
+      };
 
       const results: CriticScoreResult[] = [];
       for (const criticId of [m.critic_a_id, m.critic_b_id]) {
@@ -159,8 +172,8 @@ export async function scoreMonth(
           .map((rm) => {
             const movie = rm.movies!;
             // First 4 weeks: frozen numbers once the window (plus data grace) closes, live numbers before that.
-            const frozen = windowStats.get(movie.id);
-            const p = moviePoints(frozen ?? current.get(movie.id) ?? null, !!frozen, rules);
+            const st = statsFor(movie.id, movie.release_date);
+            const p = moviePoints(st.stats, st.frozen, rules);
             return {
               movie_id: movie.id,
               title: movie.title,
@@ -181,8 +194,8 @@ export async function scoreMonth(
             const explicit = (talentStartRows ?? []).filter((r) => r.roster_id === roster.id && r.role === role).map((r) => r.person_id);
             for (const t of talentStarters(talent, explicit, month, role, slots, seasonYear)) {
               for (const c of creditsInMonth(t, month, seasonYear)) {
-                const frozen = windowStats.get(c.movie_id);
-                const p = moviePoints(frozen ?? current.get(c.movie_id) ?? null, !!frozen, rules);
+                const st = statsFor(c.movie_id, c.release_date);
+                const p = moviePoints(st.stats, st.frozen, rules);
                 const share = talentShare(role, c.billing);
                 breakdown.push({
                   movie_id: `${t.person_id}:${c.movie_id}`,
