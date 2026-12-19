@@ -5,6 +5,13 @@
  * Lines marked TODO are placeholder ("fluff") copy to rewrite later.
  */
 
+/** The short, personal intro at the top of /about. TODO(grant): make it sound exactly like you. */
+export const LETTER = [
+  "Hey, we're Tyler, Grant, Josh and Will.",
+  "Back in 2023 we were roommates who couldn't leave a movie theater without arguing about which film would win the box office and which one would flop. So we made it a game: an Apple Note, then a Google Sheet, a few punishments and a lot of trash talk.",
+  "Three seasons later the sheet got too big to run by hand, so we built FlicksPicks. It's the same game we play with each other, cleaned up so you can play it with your friends.",
+];
+
 export const MISSION = "To create a community of competitive film fans to enrich the movie experience.";
 
 export const STORY: Array<{ heading: string; body: string }> = [

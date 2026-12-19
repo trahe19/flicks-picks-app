@@ -21,12 +21,14 @@ export async function SiteHeader() {
   const items: NavItem[] = user
     ? [
         { href: "/dashboard", label: "My Guilds" },
+        { href: "/arcade", label: "Arcade" },
         { href: "/top", label: "Top Rated" },
         { href: "/people", label: "Friends" },
         { href: "/news", label: "News" },
         { href: "/how-to-play", label: "How to Play" },
       ]
     : [
+        { href: "/arcade", label: "Arcade" },
         { href: "/top", label: "Top Rated" },
         { href: "/news", label: "News" },
         { href: "/about", label: "About" },
