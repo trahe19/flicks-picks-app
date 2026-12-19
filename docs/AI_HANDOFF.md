@@ -3,6 +3,11 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
+## 2026-12-19 — Grant's Claude — `grant/profile-photo` (PR open)
+**Did:** profile photo upload from camera roll / computer. Tap the avatar on `/profile` → phone offers Photo Library or Take Photo. The browser center-crops to a 512px square JPEG, then server action `app/actions/avatar.ts` → `services/avatar.service.ts` uploads to Storage bucket `avatars/<userId>/` and sets `profiles.avatar_url`. Old photos for that user are removed.
+**State:** needs migration `20261219010000_avatars_bucket.sql` applied (public `avatars` bucket, 2 MB limit, users can only write their own folder). Until then uploads show "Upload failed".
+**Watch out:** only touched `profile/page.tsx` (swapped the static Avatar for `AvatarUploader`). Didn't touch your ratings/profile work otherwise.
+
 ### 2026-12-19 — Ratings, follows, Top Rated, and Wrapped
 
 - **Ratings** (`ratings` table, migration `20261219000000_ratings_social.sql`, applied): 1.0–10.0 in tenths (`utils/rating.ts`). A rating is for a movie (`role='movie'`) or an actor's / director's work in a movie (`role` + `person_id`). One per user per target. Rating opens on release day (`canRate`). Ratings never affect fantasy scoring (Tyler's call).
