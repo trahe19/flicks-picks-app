@@ -15,13 +15,13 @@ export interface NavItem {
  */
 export const SIGNED_IN_NAV: NavItem[] = [
   { href: "/dashboard", label: "My League", icon: Home, match: ["/guilds", "/matchups"] },
-  { href: "/top", label: "Movies", icon: Film, match: ["/movies", "/arcade"] },
+  { href: "/top", label: "Movies", icon: Film, match: ["/movies", "/arcade", "/talent"] },
   { href: "/news", label: "News", icon: Newspaper },
 ];
 
 export const SIGNED_OUT_NAV: NavItem[] = [
   { href: "/how-to-play", label: "How it works", icon: Info },
-  { href: "/top", label: "Movies", icon: Film, match: ["/movies", "/arcade"] },
+  { href: "/top", label: "Movies", icon: Film, match: ["/movies", "/arcade", "/talent"] },
   { href: "/news", label: "News", icon: Newspaper },
 ];
 

@@ -3,6 +3,10 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
+## 2026-12-19 — Grant's Claude — `grant/all-features` (actor/director pages, same PR #9)
+- **`/talent`**: top 200 actors + top 50 directors (TMDB popularity) with a scoring credit (billed #1/#2, or director). **`/talent/[id]`**: season fantasy points (movie points × talent share, same rules as `utils/talent.ts`), released/upcoming counts, fan score from `person_rating_stats`, credit poster grid. Service: `services/talent-pages.service.ts` (index cached 1h). Linked from Movies hub + search results.
+- **News tabs** only show a category with 4+ stories (Fantasy impact 2+, Crew if any).
+
 ## 2026-12-19 — Grant's Claude — `grant/all-features` (de-AI design pass + league-first, same PR #9)
 - **Palette:** dark theme is now warm charcoal + one gold accent (`globals.css` `.dark`). The old `--neon-*` vars still exist but all map to that palette, and `.cinematic-glow`/`.neon-edge-*`/`.glass-card`/`.card-lift` are toned down to plain borders/shadows. Blue→cyan gradient buttons replaced with `bg-primary` everywhere. Logo glow is a soft warm light, not cyan.
 - **Type:** page `h1`s use Fraunces (`--font-display`, loaded in root layout); UI stays Geist. Fewer uppercase eyebrow labels, no emoji in UI chrome.

@@ -151,7 +151,7 @@ export function GlobalSearch() {
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-medium">{p.name}</p>
+                      <Link href={`/talent/${p.id}`} onClick={() => setOpen(false)} className="text-sm font-medium hover:underline">{p.name}</Link>
                       <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1">
                         {p.credits.length === 0 && <span className="text-xs text-muted-foreground">No movies this season</span>}
                         {p.credits.map((c) => (

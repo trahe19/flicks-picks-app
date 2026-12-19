@@ -57,6 +57,14 @@ export function NewsFeed({
     return [...seen.values()].sort((a, b) => b.count - a.count).slice(0, 6);
   }, [items]);
 
+  // Only show a tab when it has enough stories to be worth a tap; thin categories stay under "All".
+  const visibleFilters = FILTERS.filter((f) => {
+    if (f === "All") return true;
+    if (f === "Crew") return posts.length + reviews.length > 0;
+    if (f === "Fantasy impact") return items.filter((i) => i.movie).length >= 2;
+    return items.filter((i) => i.category === f).length >= 4;
+  });
+
   const lead = filter === "All" ? (items.find((i) => i.imageUrl) ?? items[0]) : null;
   const feed = stories.filter((s) => s !== lead);
   const crewCount = posts.length + reviews.length;
@@ -89,7 +97,7 @@ export function NewsFeed({
       {/* ── Tabs ─────────────────────────────────────────────────────────── */}
       <div className="sticky top-14 z-30 -mx-4 overflow-x-auto border-y border-white/10 bg-background/85 px-4 backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex gap-2 py-2.5">
-          {FILTERS.map((f) => (
+          {visibleFilters.map((f) => (
             <button
               key={f}
               onClick={() => {
