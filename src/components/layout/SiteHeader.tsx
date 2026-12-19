@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { SiteNav, type NavItem } from "@/components/layout/SiteNav";
 import { createClient } from "@/lib/supabase/server";
+import { GlobalSearch } from "@/components/search/GlobalSearch";
 
 /** One header for the whole site. Signed in: your guilds front and center. Signed out: learn + sign in. */
 export async function SiteHeader() {
@@ -42,7 +43,8 @@ export async function SiteHeader() {
           <Logo width={120} priority />
         </Link>
         <SiteNav items={items} />
-        <div className="ml-auto flex items-center">
+        <div className="ml-auto flex items-center gap-2 sm:gap-3">
+          <GlobalSearch />
           {user ? (
             <Link href="/profile" aria-label="Your profile" className="rounded-full ring-offset-background transition hover:ring-2 hover:ring-primary/60">
               <Avatar className="size-8">
