@@ -26,6 +26,7 @@ import { freezeTalentStarts, getTalentMovieIds } from "@/services/talent.service
 import { processAllBids, BID_DAY_UTC } from "@/services/vault.service";
 import { processDueTrades } from "@/services/trade.service";
 import { runPlayoffs } from "@/services/playoff.service";
+import { runChallengeJob } from "@/services/challenge.service";
 import { currentSeasonYear, currentPeriodStart, periodStartFor, seasonWindow } from "@/utils/season";
 import { isMonthFinal } from "@/utils/lineup";
 
@@ -39,6 +40,7 @@ export interface DailyJobResult {
   tradesExecuted: number;
   vaultBids?: { guilds: number; awarded: number };
   playoffs?: { created: number; scored: number };
+  challenge?: { pool: string; scored: string[] };
   live: Array<{ season: number; month: number; scored: number }>;
   finalized: Array<{ season: number; month: number; scored: number }>;
   errors: string[];
@@ -151,6 +153,13 @@ export async function runDailyJob(opts: { forceCatalog?: boolean; forceBids?: bo
     result.playoffs = await runPlayoffs(now);
   } catch (e) {
     result.errors.push(`playoffs: ${msg(e)}`);
+  }
+
+  // Arcade Monthly Challenge: next month's pool, and scores for months still settling.
+  try {
+    result.challenge = await runChallengeJob(now);
+  } catch (e) {
+    result.errors.push(`challenge: ${msg(e)}`);
   }
 
   return result;

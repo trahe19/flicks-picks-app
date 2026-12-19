@@ -1,3 +1,4 @@
+import { salaryFor, lockTime, openMonth, challengeStatus, validateLineup } from "../src/utils/challenge";
 import { parseScore, canRate } from "../src/utils/rating";
 import { wrappedWindow, isWrappedOut, latestWrappedYear } from "../src/services/wrapped.service";
 import { clockFor, addDays } from "../src/utils/clock";
@@ -112,6 +113,26 @@ eq("Wrapped 2027 window starts Dec 1 2026", wrappedWindow(2027).from, "2026-12-0
 eq("Wrapped 2026 is out Dec 18", isWrappedOut(2026, new Date("2026-12-18T12:00Z")), true);
 eq("Wrapped not out Dec 2", isWrappedOut(2026, new Date("2026-12-02T12:00Z")), false);
 eq("latest Wrapped in November is last year's", latestWrappedYear(new Date("2027-11-20T12:00Z")), 2026);
+
+// Monthly Challenge
+eq("top movie costs $12,000", salaryFor("movie", 0, 40), 12000);
+eq("cheapest movie costs $3,000", salaryFor("movie", 39, 40), 3000);
+eq("salaries fall with buzz", salaryFor("actor", 5, 30) > salaryFor("actor", 20, 30), true);
+eq("January locks midnight ET Jan 1", lockTime("2027-01").toISOString(), "2027-01-01T05:00:00.000Z");
+eq("Dec 19: open month is January", openMonth(new Date("2026-12-19T12:00Z")), "2027-01");
+eq("January is open on Dec 31", challengeStatus("2027-01", new Date("2026-12-31T23:00Z")), "open");
+eq("January is live on Jan 10", challengeStatus("2027-01", new Date("2027-01-10T12:00Z")), "live");
+eq("January final in early March", challengeStatus("2027-01", new Date("2027-03-10T12:00Z")), "final");
+{
+  const sal = (k: string) => ({ "movie:a": 12000, "movie:b": 11000, "movie:c": 10000, "actor:x": 9000, "director:y": 8000, "movie:d": 5000 } as Record<string, number>)[k];
+  const lineup = [
+    { slot: "movie1", key: "movie:a" }, { slot: "movie2", key: "movie:b" }, { slot: "movie3", key: "movie:c" },
+    { slot: "actor", key: "actor:x" }, { slot: "director", key: "director:y" }, { slot: "flex", key: "movie:d" },
+  ] as const;
+  eq("over the cap is rejected", validateLineup([...lineup], sal)?.includes("over"), true);
+  eq("actor can't fill a movie slot", validateLineup([{ slot: "movie1", key: "actor:x" }, ...lineup.slice(1)], sal)?.includes("can't go"), true);
+  eq("valid lineup passes", validateLineup([...lineup.slice(0, 5), { slot: "flex", key: "movie:d" }], (k) => (sal(k) ?? 0) / 2), null);
+}
 
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");
 process.exit(fails ? 1 : 0);

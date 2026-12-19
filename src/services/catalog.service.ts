@@ -43,9 +43,13 @@ export interface CatalogSyncResult {
 
 const RELEASE_CHECK_BATCH = 150;
 
-export async function syncSeasonCatalog(seasonYear: number): Promise<CatalogSyncResult> {
+export async function syncSeasonCatalog(
+  seasonYear: number,
+  /** Any date range instead of the April–December season (the Monthly Challenge runs all year). */
+  window?: { from: string; to: string }
+): Promise<CatalogSyncResult> {
   const admin = createAdminClient();
-  const { from, to } = seasonWindow(seasonYear);
+  const { from, to } = window ?? seasonWindow(seasonYear);
   const genres = await getGenreMap();
   const errors: string[] = [];
 
@@ -176,7 +180,7 @@ export async function syncSeasonCatalog(seasonYear: number): Promise<CatalogSync
   detailErrors.forEach((e) => errors.push(`details ${e.item.tmdb_id}: ${e.error}`));
 
   // Top-billed cast + directors for any season movie still missing them (talent draft).
-  const credits = await syncSeasonCredits(seasonYear);
+  const credits = await syncSeasonCredits(seasonYear, window);
   errors.push(...credits.errors.slice(0, 10));
 
   return { discovered: rows.length, upserted, detailsFilled: results.length, errors };

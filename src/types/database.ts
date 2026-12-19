@@ -102,6 +102,18 @@ export interface Database {
         Update: Partial<FeedbackRow>;
         Relationships: [];
       };
+      challenge_pool: {
+        Row: ChallengePoolRow;
+        Insert: Omit<ChallengePoolRow, "created_at" | "points"> & { points?: number };
+        Update: Partial<ChallengePoolRow>;
+        Relationships: [];
+      };
+      challenge_entries: {
+        Row: ChallengeEntryRow;
+        Insert: Omit<ChallengeEntryRow, "id" | "created_at" | "updated_at" | "points" | "rank"> & { updated_at?: string; points?: number; rank?: number | null };
+        Update: Partial<ChallengeEntryRow>;
+        Relationships: [];
+      };
       follows: {
         Row: FollowRow;
         Insert: Omit<FollowRow, "created_at">;
@@ -541,4 +553,28 @@ export type FollowRow = {
   follower_id: string;
   followee_id: string;
   created_at: string;
+};
+
+export type ChallengePoolRow = {
+  month: string; // "YYYY-MM"
+  item_key: string;
+  kind: "movie" | "actor" | "director";
+  movie_id: string | null;
+  person_id: string | null;
+  salary: number;
+  popularity: number;
+  points: number;
+  created_at: string;
+};
+
+export type ChallengeEntryRow = {
+  id: string;
+  month: string;
+  user_id: string;
+  picks: Json;
+  salary_used: number;
+  points: number;
+  rank: number | null;
+  created_at: string;
+  updated_at: string;
 };

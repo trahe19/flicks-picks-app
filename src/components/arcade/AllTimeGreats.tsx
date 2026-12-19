@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { Award } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Award, Search, X } from "lucide-react";
+import { fuzzyRank } from "@/utils/fuzzy";
 import { GENRE_LABEL, type AllTimeMovie, type GoatGenre } from "@/content/all-time-movies";
 import type { GoatBreakdown } from "@/utils/goat";
 import { Poster } from "@/components/arcade/GoatDraft";
@@ -14,9 +15,17 @@ const PAGE = 25;
 export function AllTimeGreats({ movies, posters }: { movies: Ranked[]; posters: Record<string, string> }) {
   const [genre, setGenre] = useState<GoatGenre | "all">("all");
   const [shown, setShown] = useState(PAGE);
+  const [query, setQuery] = useState("");
   const list = genre === "all" ? movies : movies.filter((m) => m.genres.includes(genre));
+  // Searching keeps each movie's real rank in the current list (all genres or the chosen one).
+  const rankOf = useMemo(() => new Map(list.map((m, i) => [m.id, i + 1])), [list]);
+  const q = query.trim();
+  const matches = q
+    ? fuzzyRank(list, q, (m) => [m.title, String(m.year), m.director, m.lead, m.studio]).map((r) => r.item)
+    : [];
   const podium = list.slice(0, 3);
-  const rest = list.slice(3, shown);
+  const rest = q ? matches.slice(0, shown) : list.slice(3, shown);
+  const total = q ? matches.length : list.length;
 
   return (
     <div className="space-y-8">
@@ -35,7 +44,33 @@ export function AllTimeGreats({ movies, posters }: { movies: Ranked[]; posters: 
         ))}
       </div>
 
+      <div className="relative mx-auto max-w-md">
+        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <input
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setShown(PAGE);
+          }}
+          placeholder="Search a title, year, director or star"
+          className="w-full rounded-full border bg-background py-2 pl-9 pr-9 text-sm"
+          aria-label="Search the All-Time Greats"
+        />
+        {query && (
+          <button onClick={() => setQuery("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label="Clear search">
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
+
+      {q && (
+        <p className="text-center text-sm text-muted-foreground">
+          {matches.length ? `${matches.length} match${matches.length === 1 ? "" : "es"}` : `No movies match "${q}". It might not be on the list yet.`}
+        </p>
+      )}
+
       {/* Podium */}
+      {!q && (
       <div className="grid grid-cols-3 items-end gap-3 sm:gap-6">
         {[podium[1], podium[0], podium[2]].map((m, i) =>
           m ? (
@@ -54,12 +89,14 @@ export function AllTimeGreats({ movies, posters }: { movies: Ranked[]; posters: 
           ),
         )}
       </div>
+      )}
 
       {/* List */}
+      {rest.length > 0 && (
       <ol className="divide-y rounded-2xl border">
-        {rest.map((m, i) => (
+        {rest.map((m) => (
           <li key={m.id} className="flex items-center gap-3 px-3 py-2.5 sm:gap-4 sm:px-4">
-            <span className="w-7 text-right text-sm font-bold tabular-nums text-muted-foreground">{i + 4}</span>
+            <span className="w-7 text-right text-sm font-bold tabular-nums text-muted-foreground">{rankOf.get(m.id)}</span>
             <Poster src={posters[m.id]} title={m.title} className="h-14 w-10 shrink-0" />
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">
@@ -80,7 +117,8 @@ export function AllTimeGreats({ movies, posters }: { movies: Ranked[]; posters: 
           </li>
         ))}
       </ol>
-      {shown < list.length && (
+      )}
+      {(q ? shown < total : shown < list.length) && (
         <button onClick={() => setShown((s) => s + PAGE)} className="mx-auto block rounded-full border px-4 py-2 text-sm hover:border-primary/60">
           Show more
         </button>

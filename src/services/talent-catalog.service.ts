@@ -45,9 +45,12 @@ export async function saveCredits(admin: Admin, movieId: string, d: TmdbMovieDet
 }
 
 /** Fills credits for season movies that don't have them yet (most anticipated first). */
-export async function syncSeasonCredits(seasonYear: number): Promise<{ filled: number; errors: string[] }> {
+export async function syncSeasonCredits(
+  seasonYear: number,
+  window?: { from: string; to: string }
+): Promise<{ filled: number; errors: string[] }> {
   const admin = createAdminClient();
-  const { from, to } = seasonWindow(seasonYear);
+  const { from, to } = window ?? seasonWindow(seasonYear);
   const { data: missing } = await admin
     .from("movies")
     .select("id, tmdb_id")

@@ -4,6 +4,7 @@ import { Users } from "lucide-react";
 import { getFeed } from "@/services/ratings.service";
 import { latestWrappedYear, isWrappedOut } from "@/services/wrapped.service";
 import { RatingFeed } from "@/components/ratings/RatingFeed";
+import { monthLabel, openMonth } from "@/utils/challenge";
 import { SectionLabel } from "@/components/layout/SectionLabel";
 import { GuildCard } from "@/components/guild/GuildCard";
 import { Button } from "@/components/ui/button";
@@ -90,7 +91,19 @@ export default async function DashboardPage() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold">While you wait for release day</h2>
-        <DailyStreakCard className="max-w-md" />
+        <div className="grid gap-4 md:grid-cols-2">
+          <DailyStreakCard className="max-w-md" />
+          <Link
+            href="/arcade/monthly"
+            className="block max-w-md rounded-2xl border border-primary/40 bg-primary/5 p-5 transition hover:border-primary"
+          >
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Monthly Challenge</p>
+            <p className="mt-1 text-xl font-black">{monthLabel(openMonth())}: $50,000 to spend</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Pick 3 movies, an actor, a director and a flex under the cap. Beat your friends and everyone else.
+            </p>
+          </Link>
+        </div>
       </section>
 
       {showWrapped && (

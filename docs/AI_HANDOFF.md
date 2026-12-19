@@ -3,6 +3,12 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
+## 2026-12-19 — Arcade Monthly Challenge + All-Time Greats search
+
+- **All-Time Greats search:** typo-tolerant search box (title, year, director, star, studio) on `/arcade/greats`; results keep their real rank; works with the genre filter.
+- **Monthly Challenge** (`/arcade/monthly` → the open month; `/arcade/monthly/YYYY-MM`): salary-cap contest on each calendar month's releases, all year. $50,000 cap; 3 movies + actor + director + flex (`utils/challenge.ts`). Pool = top 40 English US releases that month + their top-2 billed actors and directors; salaries by popularity rank ($3k–12k movies, $2.5k–9k actors, $2k–8k directors), frozen once set (`challenge_pool`). Lineups (`challenge_entries`) lock at midnight ET on the 1st; secret until then. Scoring = league fantasy points (talent 50/30/50%), nothing before release; final 35 days after the month ends. Leaderboards: Everyone + Friends (people you follow); tap a player to see their lineup after lock; share link to challenge friends. Daily job (`runChallengeJob`) builds next month's pool and re-scores months still settling. Months outside April–December get their catalog loaded on demand (`syncSeasonCatalog(year, window)`). Migration `20261219040000_monthly_challenge.sql` (applied).
+- Dashboard has a Monthly Challenge card next to the Daily GOAT card.
+
 ## 2026-12-19 — Grant's Claude — `grant/all-features` (actor/director pages, same PR #9)
 - **`/talent`**: top 200 actors + top 50 directors (TMDB popularity) with a scoring credit (billed #1/#2, or director). **`/talent/[id]`**: season fantasy points (movie points × talent share, same rules as `utils/talent.ts`), released/upcoming counts, fan score from `person_rating_stats`, credit poster grid. Service: `services/talent-pages.service.ts` (index cached 1h). Linked from Movies hub + search results.
 - **News tabs** only show a category with 4+ stories (Fantasy impact 2+, Crew if any).

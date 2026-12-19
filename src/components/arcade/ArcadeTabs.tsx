@@ -2,12 +2,13 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 const TABS = [
+  { key: "monthly", href: "/arcade/monthly", label: "Monthly Challenge" },
   { key: "draft", href: "/arcade", label: "GOAT Draft" },
   { key: "greats", href: "/arcade/greats", label: "All-Time Greats" },
 ];
 
 /** Sub-navigation for the Arcade tab. */
-export function ArcadeTabs({ active }: { active: "draft" | "greats" }) {
+export function ArcadeTabs({ active }: { active: "monthly" | "draft" | "greats" }) {
   return (
     <nav className="mx-auto flex w-fit gap-1 rounded-full border p-1">
       {TABS.map((t) => (
