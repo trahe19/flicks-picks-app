@@ -3,6 +3,12 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
+## 2026-12-19 — Grant's Claude — `grant/profile-photo` (PR open)
+**Did:** profile photo upload from camera roll / computer. Tap the avatar on `/profile` → phone offers Photo Library or Take Photo. The browser center-crops to a 512px square JPEG, then server action `app/actions/avatar.ts` → `services/avatar.service.ts` uploads to Storage bucket `avatars/<userId>/` and sets `profiles.avatar_url`. Old photos for that user are removed.
+**State:** needs migration `20261219010000_avatars_bucket.sql` applied (public `avatars` bucket, 2 MB limit, users can only write their own folder). Until then uploads show "Upload failed".
+**Watch out:** only touched `profile/page.tsx` (swapped the static Avatar for `AvatarUploader`). Didn't touch your ratings/profile work otherwise.
+
+### 2026-12-19 — Ratings, follows, Top Rated, and Wrapped
 ### 2026-12-19 — English-language only; trades move into League
 
 - **No Bollywood / foreign-language films:** TMDB discover now asks for `with_original_language=en`; `POOL_LANGUAGE_FILTER` is English only (NULL no longer passes). The catalog sync looks up the language for older rows missing it. Talent pool, talent eligibility and talent scoring only count English-language movies (`loadRosterTalent` filters credits). Non-English rows stay in the table (nothing deleted); 5 are still on rosters in the "Your mom" guild from before the filter.

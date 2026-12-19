@@ -6,7 +6,7 @@ import { SignOutButton } from "@/components/layout/SignOutButton";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ProfileForm } from "@/components/profile/ProfileForm";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarUploader } from "@/components/profile/AvatarUploader";
 import { Badge } from "@/components/ui/badge";
 import { getProfileById, updateProfile } from "@/services/auth.service";
 import { createClient } from "@/lib/supabase/server";
@@ -44,10 +44,7 @@ export default async function ProfilePage() {
       {/* Profile header */}
       <Card>
         <CardContent className="pt-6 flex items-start gap-4">
-          <Avatar className="size-16">
-            <AvatarImage src={profile.avatar_url ?? undefined} />
-            <AvatarFallback className="text-xl">{initials}</AvatarFallback>
-          </Avatar>
+          <AvatarUploader src={profile.avatar_url} initials={initials} />
           <div className="flex-1 min-w-0">
             <p className="text-lg font-bold">{profile.display_name}</p>
             {userEmail && (
