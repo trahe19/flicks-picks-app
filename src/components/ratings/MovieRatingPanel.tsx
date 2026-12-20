@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
-import { ScoreBadge } from "@/components/ratings/ScoreBadge";
 import { RatingSlider } from "@/components/ratings/RatingSlider";
+import { RatingBar } from "@/components/ratings/RatingBar";
 import { formatScore, scoreTone } from "@/utils/rating";
 import { cn } from "@/lib/utils";
 import type { MovieRatingPanel as Panel } from "@/services/ratings.service";
@@ -17,36 +17,19 @@ function Face({ src, name }: { src: string | null; name: string }) {
 }
 
 /** Ratings on a movie page: the FlicksPicks score, yours, the cast & director, and people you follow. */
-export function MovieRatingPanel({ movieId, panel, signedIn }: { movieId: string; panel: Panel; signedIn: boolean }) {
+export function MovieRatingPanel({ movieId, panel, signedIn, distribution }: { movieId: string; panel: Panel; signedIn: boolean; distribution: number[] }) {
   return (
     <section className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold">Ratings</h2>
-          <p className="text-sm text-muted-foreground">Rate it 1.0 to 10.0. The FlicksPicks score is everyone&apos;s average.</p>
-        </div>
-        {panel.site ? (
-          <div className="text-right">
-            <ScoreBadge avg={panel.site.avg} count={panel.site.count} size="lg" />
-            <p className="mt-1 text-xs text-muted-foreground">FlicksPicks score</p>
-          </div>
-        ) : (
-          panel.canRate && <p className="text-sm text-muted-foreground">No ratings yet. Be the first.</p>
-        )}
-      </div>
-
-      <div className="rounded-xl border p-4">
-        <p className="mb-2 text-sm font-medium">Your rating</p>
-        <RatingSlider
-          movieId={movieId}
-          role="movie"
-          initial={panel.mine?.score ?? null}
-          initialReview={panel.mine?.review ?? null}
-          signedIn={signedIn}
-          canRate={panel.canRate}
-          withReview
-        />
-      </div>
+      <h2 className="text-xl font-bold">Ratings</h2>
+      <RatingBar
+        movieId={movieId}
+        initial={panel.mine?.score ?? null}
+        initialReview={panel.mine?.review ?? null}
+        distribution={distribution}
+        site={panel.site}
+        signedIn={signedIn}
+        canRate={panel.canRate}
+      />
 
       {panel.credits.length > 0 && panel.canRate && (
         <div className="space-y-2">

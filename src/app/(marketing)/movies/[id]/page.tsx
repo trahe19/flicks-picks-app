@@ -11,6 +11,7 @@ import { getMovieRatingPanel } from "@/services/ratings.service";
 import { RatingsStrip } from "@/components/movie/detail/RatingsStrip";
 import { WhereToWatch } from "@/components/movie/detail/WhereToWatch";
 import { cameosFor } from "@/content/cameos";
+import { getRatingDistribution } from "@/services/rating-distribution.service";
 import { movieHof } from "@/utils/hall-of-fame";
 import { MovieRatingPanel } from "@/components/ratings/MovieRatingPanel";
 import { ScoreBadge } from "@/components/ratings/ScoreBadge";
@@ -34,7 +35,10 @@ export default async function MoviePage({ params }: Props) {
   const { movie, anticipationRank, trailerUrl, credits, studios } = detail;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const panel = await getMovieRatingPanel(movie.id, movie.release_date, user?.id ?? null);
+  const [panel, distribution] = await Promise.all([
+    getMovieRatingPanel(movie.id, movie.release_date, user?.id ?? null),
+    getRatingDistribution(movie.id),
+  ]);
 
   return (
     <main className="pb-16">
@@ -69,7 +73,7 @@ export default async function MoviePage({ params }: Props) {
             </section>
           )}
 
-          <MovieRatingPanel movieId={movie.id} panel={panel} signedIn={!!user} />
+          <MovieRatingPanel movieId={movie.id} panel={panel} signedIn={!!user} distribution={distribution} />
 
           <MovieCastGrid cast={credits.cast} cameos={cameosFor(movie.title, movie.release_year ?? (movie.release_date ? Number(movie.release_date.slice(0, 4)) : null))} />
         </div>

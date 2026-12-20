@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { saveRating, removeRating, setFollow } from "@/services/ratings.service";
+import { ensureMovieFromTmdb } from "@/services/movie-import.service";
 import type { RatingRole } from "@/types/database";
 
 async function me(): Promise<string> {
@@ -52,5 +53,24 @@ export async function followAction(userId: string, follow: boolean): Promise<{ e
     return {};
   } catch (e) {
     return fail(e, "Couldn't update.");
+  }
+}
+
+/**
+ * Rate a movie we don't track yet (e.g. a classic on a /film page): adds it to the
+ * catalog first, then saves the rating. Returns the new movie id so the page can
+ * move to /movies/<id>.
+ */
+export async function rateTmdbAction(input: { tmdbId: number; score: number; review?: string | null }): Promise<{ movieId?: string; error?: string }> {
+  try {
+    const userId = await me();
+    if (!Number.isInteger(input.tmdbId) || input.tmdbId <= 0) throw new Error("Unknown movie.");
+    const movieId = await ensureMovieFromTmdb(input.tmdbId);
+    await saveRating(userId, { movieId, role: "movie", score: input.score, review: input.review });
+    revalidatePath(`/film/${input.tmdbId}`);
+    revalidatePath(`/u/${userId}`);
+    return { movieId };
+  } catch (e) {
+    return fail(e, "Couldn't save your rating.");
   }
 }
