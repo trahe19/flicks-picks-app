@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getPublicProfile, getUserRatings, getMovieScores, type UserRating } from "@/services/ratings.service";
 import { getWatchlist, getTopFour, type LibraryMovie } from "@/services/library.service";
 import { getCareer, monthShort } from "@/services/career.service";
+import { getPredictor } from "@/services/predictions.service";
 import { FollowButton } from "@/components/ratings/FollowButton";
 import { ScoreBadge } from "@/components/ratings/ScoreBadge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -103,7 +104,7 @@ export default async function UserPage({ params, searchParams }: Props) {
     );
   }
 
-  const [all, watchlist, topFour, career] = await Promise.all([getUserRatings(id), getWatchlist(id), getTopFour(id), getCareer(id)]);
+  const [all, watchlist, topFour, career, calls] = await Promise.all([getUserRatings(id), getWatchlist(id), getTopFour(id), getCareer(id), getPredictor(id)]);
   const year = new Date().getUTCFullYear();
   const movies = all.filter((r) => r.role === "movie");
   const thisYear = movies.filter((r) => r.created_at.startsWith(String(year)) || r.created_at.startsWith(String(year - 1) + "-12"));
@@ -156,7 +157,12 @@ export default async function UserPage({ params, searchParams }: Props) {
           {career.challenge.best && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/8 px-3 py-1 text-sm">Best Monthly Challenge finish: #{career.challenge.best}</span>
           )}
-          {!career.cups.length && !career.razzies.length && !career.challenge.best && (
+          {calls.badges.map((b) => (
+            <span key={b.key} title={b.description} className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 px-3 py-1 text-sm font-medium text-primary">
+              🎯 {b.label}
+            </span>
+          ))}
+          {!career.cups.length && !career.razzies.length && !career.challenge.best && !calls.badges.length && (
             <p className="text-sm text-muted-foreground">No hardware yet. Win a league to earn the Flicks Cup.</p>
           )}
         </div>
@@ -166,6 +172,15 @@ export default async function UserPage({ params, searchParams }: Props) {
           <Stat label="Best month" value={career.bestMonth ? career.bestMonth.points.toFixed(1) : "—"} sub={career.bestMonth ? `${monthShort(career.bestMonth.month)} ${career.bestMonth.season} · ${career.bestMonth.guild}` : undefined} />
           <Stat label="Best pick ever" value={career.bestPick ? career.bestPick.points.toFixed(1) : "—"} sub={career.bestPick?.title} />
         </div>
+        {calls.stats.calls > 0 && (
+          <p className="text-sm text-muted-foreground">
+            <Link href="/arcade/box-office" className="font-medium text-foreground hover:text-primary">Box Office Call</Link>:{" "}
+            {calls.stats.scored
+              ? `${calls.stats.average!.toFixed(1)}% average accuracy over ${calls.stats.scored} scored call${calls.stats.scored === 1 ? "" : "s"}${calls.rank ? ` (#${calls.rank} of ${calls.players})` : ""}`
+              : `${calls.stats.calls} call${calls.stats.calls === 1 ? "" : "s"} waiting on opening weekends`}
+            .
+          </p>
+        )}
         {career.bestSteal && (
           <p className="text-sm text-muted-foreground">
             Best draft steal: <span className="font-medium text-foreground">{career.bestSteal.title}</span>, a round {career.bestSteal.round} pick that scored {career.bestSteal.points.toFixed(1)}.

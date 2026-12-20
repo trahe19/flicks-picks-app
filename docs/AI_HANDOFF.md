@@ -427,3 +427,8 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Talent Vault (`talent-vault.service.ts`, `TalentVault.tsx` on the Vault page): only talent with a scoring credit opening after settlement; same blind bids and Wednesday settlement (`processTalentBids` runs with movie bids).
 - `bankFinishedRoster` (daily + simulator): movies bank when their month is final or they opened benched; talent banks while every season credit's month is final; movies dated out of the season go to Post-Production. Banked/Post-Production don't take a spot (`activeMovies`).
 - `/guilds/[id]/history`: champions, Razzies, records per season (link on League page).
+
+## 2026-12-20 — Arcade: Box Office Call (opening-weekend predictions)
+- Migration `20261220300000_box_office_predictions.sql` (applied): `box_office_predictions` (one call per user per movie, editable until midnight ET on release day) and `opening_weekends` (admin-entered US Fri–Sun actuals at /admin/openings; no automatic source yet).
+- `utils/predictions.ts`: accuracy = 100 − % off (floor 0); rating = average with 5 calls of 50% folded in (volume beats luck); badges: Box Office Oracle (#1, 10+), Top 5% (10+), Top 20% (5+), Bullseye (within 2%), Veteran (25 scored).
+- `/arcade/box-office` (new Arcade tab): next 4 weeks of openings, your stats, leaderboard, your calls. Profiles show average accuracy, call count, rank and badges.

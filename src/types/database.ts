@@ -114,6 +114,18 @@ export interface Database {
         Update: Partial<ChallengeEntryRow>;
         Relationships: [];
       };
+      opening_weekends: {
+        Row: { movie_id: string; actual_usd: number; entered_at: string };
+        Insert: { movie_id: string; actual_usd: number; entered_at?: string };
+        Update: Partial<{ movie_id: string; actual_usd: number; entered_at: string }>;
+        Relationships: [];
+      };
+      box_office_predictions: {
+        Row: { id: string; user_id: string; movie_id: string; predicted_usd: number; created_at: string; updated_at: string };
+        Insert: { user_id: string; movie_id: string; predicted_usd: number; updated_at?: string };
+        Update: Partial<{ predicted_usd: number; updated_at: string }>;
+        Relationships: [];
+      };
       award_results: {
         Row: AwardResultRow;
         Insert: Omit<AwardResultRow, "id" | "created_at">;

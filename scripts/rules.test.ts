@@ -1,3 +1,4 @@
+import { accuracy, rating, statsFor, badgesFor, isLocked } from "../src/utils/predictions";
 import { bracketPlan, awardValue, pickWinner, pickLoser } from "../src/utils/playoffs";
 import { priceItems, movieValue, SALARY_CAP, lockTime, openMonth, challengeStatus, validateLineup } from "../src/utils/challenge";
 import { parseScore, canRate } from "../src/utils/rating";
@@ -158,6 +159,16 @@ eq("Oscar nominations count in the Globes round", awardValue("oscars", "craft", 
 eq("tie goes to higher seed", pickWinner([{ id: "a", seed: 3, score: 10 }, { id: "b", seed: 1, score: 10 }, { id: "c", seed: 2, score: 4 }]), "b");
 eq("razzie tie goes against lower seed", pickLoser([{ id: "a", seed: 9, score: 5 }, { id: "b", seed: 10, score: 5 }]), "b");
 eq("auto-fill off leaves spots empty", effectiveStarters([{ movie_id: "x", release_date: "2026-05-10", popularity: 50, is_starter: null }], 5, 3, 2026, false).size, 0);
+
+// Box Office Call
+eq("exact call is 100%", accuracy(50e6, 50e6), 100);
+eq("10% off is 90%", accuracy(55e6, 50e6), 90);
+eq("way off floors at 0", accuracy(200e6, 50e6), 0);
+eq("one lucky 100% call rates below a steady 90% x20", rating([100]) < rating(Array(20).fill(90)), true);
+eq("#1 with 10+ calls is the Oracle", badgesFor(statsFor(Array(12).fill(80), 0), 1, 30, 0).map((b) => b.key), ["oracle"]);
+eq("bullseye badge", badgesFor(statsFor([99], 0), 3, 3, 1).map((b) => b.key), ["bullseye"]);
+eq("locked on release day", isLocked("2027-01-15", new Date("2027-01-15T12:00Z")), true);
+eq("open the day before", isLocked("2027-01-15", new Date("2027-01-14T20:00Z")), false);
 
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");
 process.exit(fails ? 1 : 0);

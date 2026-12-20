@@ -17,6 +17,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         tabs={[
           { href: "/movies", label: "Movies and scores" },
           { href: "/awards", label: "Awards" },
+          { href: "/openings", label: "Openings" },
           { href: "/guilds", label: "Guilds" },
           { href: "/critics", label: "Critics" },
           { href: "/simulate", label: "Simulator" },
