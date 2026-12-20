@@ -100,3 +100,48 @@ export async function runReleaseNudges(now: Date = new Date()): Promise<number> 
   await notify(out, admin);
   return out.length;
 }
+
+/**
+ * Leagues with auto-fill off: a few days before each month, remind critics whose lineup
+ * for that month still has open spots (they'd score nothing). Once per critic per month.
+ */
+export async function runLineupReminders(now: Date = new Date()): Promise<number> {
+  const admin = createAdminClient();
+  const soon = new Date(now.getTime() + 4 * 86_400_000);
+  if (soon.getUTCMonth() === now.getUTCMonth()) return 0; // only in the last few days of a month
+  const month = soon.getUTCMonth() + 1;
+  const season = soon.getUTCFullYear();
+  if (month < 4 || month > 12) return 0; // regular season is April–December
+  const { data: guilds } = await admin
+    .from("guilds")
+    .select("id, name, max_starters_per_month")
+    .eq("auto_fill", false)
+    .eq("season_year", season)
+    .or("is_simulation.is.null,is_simulation.eq.false");
+  if (!guilds?.length) return 0;
+  const { data: rosters } = await admin
+    .from("rosters")
+    .select("guild_id, critic_id, roster_movies(is_starter, movies(release_date))")
+    .eq("season_year", season)
+    .in("guild_id", guilds.map((g) => g.id));
+  type R = { guild_id: string; critic_id: string; roster_movies: Array<{ is_starter: boolean | null; movies: { release_date: string | null } | null }> };
+  const prefix = `${season}-${String(month).padStart(2, "0")}`;
+  const out: NotifyInput[] = [];
+  for (const r of (rosters ?? []) as unknown as R[]) {
+    const g = guilds.find((x) => x.id === r.guild_id)!;
+    const inMonth = r.roster_movies.filter((rm) => rm.movies?.release_date?.startsWith(prefix));
+    const chosen = inMonth.filter((rm) => rm.is_starter === true).length;
+    const want = Math.min(g.max_starters_per_month ?? 3, inMonth.length);
+    if (chosen >= want || inMonth.length === 0) continue;
+    out.push({
+      userId: r.critic_id,
+      kind: "lineup",
+      title: `Set your lineup for ${new Date(`${prefix}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" })}`,
+      body: `${g.name} doesn't auto-fill. Open spots score nothing.`,
+      href: `/guilds/${g.id}/lineup`,
+      dedupeKey: `lineup:${g.id}:${prefix}`,
+    });
+  }
+  await notify(out, admin);
+  return out.length;
+}

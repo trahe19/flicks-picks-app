@@ -92,7 +92,7 @@ export async function scoreMonth(
 
   const guildIds = [...new Set(matchups.map((m) => m.guild_id))];
   const [{ data: guilds }, { data: rosters }] = await Promise.all([
-    admin.from("guilds").select("id, max_starters_per_month, scoring_config, talent_enabled, actor_slots, director_slots, is_simulation, sim_date").in("id", guildIds),
+    admin.from("guilds").select("id, max_starters_per_month, scoring_config, talent_enabled, actor_slots, director_slots, is_simulation, sim_date, auto_fill").in("id", guildIds),
     admin
       .from("rosters")
       .select("id, guild_id, critic_id, roster_movies(movie_id, is_starter, movies(id, title, release_date, popularity))")
@@ -165,7 +165,7 @@ export async function scoreMonth(
           popularity: rm.movies!.popularity,
           is_starter: rm.is_starter,
         }));
-        const starters = effectiveStarters(lineup, month, maxStarters, seasonYear);
+        const starters = effectiveStarters(lineup, month, maxStarters, seasonYear, guild?.auto_fill ?? true);
 
         const breakdown: MovieScoreBreakdown[] = rows
           .filter((rm) => starters.has(rm.movie_id))
@@ -192,7 +192,7 @@ export async function scoreMonth(
             const slots = role === "actor" ? guild?.actor_slots ?? 1 : guild?.director_slots ?? 1;
             if (slots <= 0) continue;
             const explicit = (talentStartRows ?? []).filter((r) => r.roster_id === roster.id && r.role === role).map((r) => r.person_id);
-            for (const t of talentStarters(talent, explicit, month, role, slots, seasonYear)) {
+            for (const t of talentStarters(talent, explicit, month, role, slots, seasonYear, guild?.auto_fill ?? true)) {
               for (const c of creditsInMonth(t, month, seasonYear)) {
                 const st = statsFor(c.movie_id, c.release_date);
                 const p = moviePoints(st.stats, st.frozen, rules);

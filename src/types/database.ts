@@ -114,6 +114,12 @@ export interface Database {
         Update: Partial<ChallengeEntryRow>;
         Relationships: [];
       };
+      award_results: {
+        Row: AwardResultRow;
+        Insert: Omit<AwardResultRow, "id" | "created_at">;
+        Update: Partial<AwardResultRow>;
+        Relationships: [];
+      };
       watchlist: {
         Row: { user_id: string; movie_id: string; created_at: string };
         Insert: { user_id: string; movie_id: string };
@@ -259,6 +265,9 @@ export type GuildRow = {
   vault_budget?: number;            // Vault Bucks per critic per season (default 100)
   owner_note?: string | null;       // the owner's message on guild Home
   talent_enabled?: boolean;         // draft actors + directors
+  auto_fill?: boolean;              // fill empty starting spots by buzz (off by default for new leagues)
+  razzie_enabled?: boolean;         // last place gets the Razzie
+  trade_bucks?: boolean;            // Vault Bucks can be part of trades
   is_simulation?: boolean;          // admin season-simulator sandbox
   sim_date?: string | null;         // a simulation guild's own calendar date
   actor_slots?: number;             // actor slots that score each month (default 1)
@@ -321,7 +330,9 @@ export type RosterMovieRow = {
   movie_id: string;
   acquired_via: "draft" | "waiver" | "trade";
   added_at: string;
-  is_starter?: boolean | null;   // null = automatic; frozen at release
+  is_starter?: boolean | null;   // null = not chosen (auto-fill leagues pick by buzz); frozen at release
+  banked_at?: string | null;     // done scoring: kept for history/playoffs, no longer takes a roster spot
+  post_production?: boolean;     // delayed out of the season: kept, but doesn't take a roster spot
 };
 
 export type MovieWindowStatsRow = {
@@ -367,6 +378,7 @@ export type RosterPersonRow = {
   role: "actor" | "director";
   acquired_via: string;
   added_at: string;
+  banked_at?: string | null;
 };
 
 export type TalentStartRow = {
@@ -402,14 +414,17 @@ export type PlayoffMatchupRow = {
   id: string;
   guild_id: string;
   season_year: number;
-  round: "semifinal" | "final";
+  round: "semifinal" | "final" | "razzie";
   slot: number;
   critic_a_id: string;
-  critic_b_id: string;
+  critic_b_id: string | null;
+  critic_c_id?: string | null;   // three-way Oscar final
   seed_a: number;
-  seed_b: number;
+  seed_b: number | null;
+  seed_c?: number | null;
   score_a: number | null;
   score_b: number | null;
+  score_c?: number | null;
   winner_id: string | null;
   is_final: boolean;
   created_at: string;
@@ -607,5 +622,17 @@ export type NotificationRow = {
   href: string | null;
   dedupe_key: string | null;
   read_at: string | null;
+  created_at: string;
+};
+
+export type AwardResultRow = {
+  id: string;
+  season_year: number;
+  show: "globes" | "oscars";
+  category: string;
+  tier: "major" | "craft" | "picture";
+  movie_id: string;
+  person_id: string | null;
+  won: boolean;
   created_at: string;
 };

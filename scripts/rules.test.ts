@@ -1,3 +1,4 @@
+import { bracketPlan, awardValue, pickWinner, pickLoser } from "../src/utils/playoffs";
 import { priceItems, movieValue, SALARY_CAP, lockTime, openMonth, challengeStatus, validateLineup } from "../src/utils/challenge";
 import { parseScore, canRate } from "../src/utils/rating";
 import { wrappedWindow, isWrappedOut, latestWrappedYear } from "../src/services/wrapped.service";
@@ -144,6 +145,19 @@ eq("January final in early March", challengeStatus("2027-01", new Date("2027-03-
   eq("actor can't fill a movie slot", validateLineup([{ slot: "movie1", key: "actor:x" }, ...lineup.slice(1)], sal)?.includes("can't go"), true);
   eq("valid lineup passes", validateLineup([...lineup], (k) => (sal(k) ?? 0) / 2), null);
 }
+
+// Playoffs
+eq("10 critics: #3 v #4, three-way final, razzie 9 v 10", bracketPlan(10, true), { playoffTeams: 4, semifinal: [3, 4], finalSeeds: [1, 2], finalSize: 3, razzie: [9, 10] });
+eq("6 critics: #2 v #3, #1 bye", bracketPlan(6, true), { playoffTeams: 3, semifinal: [2, 3], finalSeeds: [1], finalSize: 2, razzie: [5, 6] });
+eq("4 critics: no razzie (one left over)", bracketPlan(4, true)?.razzie, null);
+eq("razzie off", bracketPlan(10, false)?.razzie, null);
+eq("2 critics: straight to Oscar Night", bracketPlan(2, true)?.semifinal, null);
+eq("Oscar win beats nomination", awardValue("oscars", "major", true, "final") > awardValue("oscars", "major", false, "final"), true);
+eq("Globes don't count on Oscar Night", awardValue("globes", "picture", true, "final"), 0);
+eq("Oscar nominations count in the Globes round", awardValue("oscars", "craft", false, "semifinal") > 0, true);
+eq("tie goes to higher seed", pickWinner([{ id: "a", seed: 3, score: 10 }, { id: "b", seed: 1, score: 10 }, { id: "c", seed: 2, score: 4 }]), "b");
+eq("razzie tie goes against lower seed", pickLoser([{ id: "a", seed: 9, score: 5 }, { id: "b", seed: 10, score: 5 }]), "b");
+eq("auto-fill off leaves spots empty", effectiveStarters([{ movie_id: "x", release_date: "2026-05-10", popularity: 50, is_starter: null }], 5, 3, 2026, false).size, 0);
 
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");
 process.exit(fails ? 1 : 0);

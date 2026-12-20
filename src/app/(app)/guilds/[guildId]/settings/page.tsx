@@ -14,8 +14,9 @@ import { getGuildWithCritics } from "@/services/guild.service";
 import { getDraftByGuild } from "@/services/draft/draft.service";
 import { getInvitationsForGuild } from "@/services/invitation.service";
 import { createClient } from "@/lib/supabase/server";
-import { PLAYOFF_POINTS, parseRules } from "@/utils/scoring-rules";
-import { RosterRulesEditor, ScoringRulesEditor, TalentRulesEditor } from "@/components/guild/LeagueRulesEditor";
+import { parseRules } from "@/utils/scoring-rules";
+import { LeagueSwitch, RosterRulesEditor, ScoringRulesEditor, TalentRulesEditor } from "@/components/guild/LeagueRulesEditor";
+import { playoffFormat } from "@/utils/playoffs";
 import { DEFAULT_TALENT, talentRounds } from "@/utils/talent";
 import { DEFAULT_BENCH_SIZE, DEFAULT_MAX_STARTERS, rosterSizeFor, monthsRemaining } from "@/utils/lineup";
 
@@ -121,7 +122,14 @@ export default async function GuildSettingsPage({ params }: Props) {
           locked={!isOwner || draftStarted}
         />
         <Row label="Lineup lock" value="Each movie locks when it opens in theaters" />
-        <Row label="Auto lineup" value="If you don't choose, your most anticipated movies start" />
+        <LeagueSwitch
+          guildId={guildId}
+          setting="auto_fill"
+          label="Auto-fill empty spots"
+          description="On: if a critic doesn't set a lineup, their most anticipated movies and talent start. Off: an empty spot scores nothing (critics get a reminder before each month)."
+          initial={guild.auto_fill ?? true}
+          canEdit={isOwner}
+        />
       </Section>
 
       <Section title="Actors & directors">
@@ -156,17 +164,33 @@ export default async function GuildSettingsPage({ params }: Props) {
       <Section title="Vault & trades">
         <Row label="Vault Bucks" value={`$${guild.vault_budget ?? 100} per critic per season`} />
         <Row label="Bids" value="Blind. Settle every Wednesday morning. Ties go to the lower-ranked critic" />
-        <Row label="Eligible movies" value="Only movies that haven't opened yet" />
-        <Row label="Trades" value="1–3 movies each side, same number both ways" />
+        <Row label="Pickups" value="Movies that haven't opened yet, and actors or directors with a movie still to come this season" />
+        <Row label="Trades" value="Movies, actors and directors, uneven trades allowed if both rosters have room" />
+        <LeagueSwitch
+          guildId={guildId}
+          setting="trade_bucks"
+          label="Vault Bucks in trades"
+          description="Critics can add Vault Bucks to sweeten a trade."
+          initial={guild.trade_bucks ?? true}
+          canEdit={isOwner}
+        />
         <Row label="Trade review" value="24 hours after acceptance; the commissioner can veto" />
       </Section>
 
       <Section title="Playoffs">
-        <Row label="Teams" value="Top 4 by record (top 2 in guilds under 6 critics)" />
-        <Row label="Semifinal" value={`Globes & Noms: Golden Globe win ${PLAYOFF_POINTS.globeWin}, Oscar nomination ${PLAYOFF_POINTS.oscarNomination}`} />
-        <Row label="Final" value={`Oscar Night: Oscar win ${PLAYOFF_POINTS.oscarWin}, Best Picture +${PLAYOFF_POINTS.bestPictureWin}`} />
-        <Row label="Eligible movies" value="Only movies that started in their release month" />
+        <Row label="Format" value={playoffFormat(guild.critics.length)} />
+        <Row label="Globes round" value="Golden Globe nominations and wins, plus Oscar nominations" />
+        <Row label="Oscar Night" value="Oscar nominations and wins (wins count more, Best Picture most)" />
+        <Row label="Who scores" value="Movies that started in their release month, plus your actors and directors. An acting or directing award also gives the movie's owner a share." />
         <Row label="Tie breaker" value="Higher seed" />
+        <LeagueSwitch
+          guildId={guildId}
+          setting="razzie_enabled"
+          label="The Razzie"
+          description="The bottom two play a consolation final on Oscar Night. The loser takes home the Razzie."
+          initial={guild.razzie_enabled ?? true}
+          canEdit={isOwner}
+        />
       </Section>
 
       {isOwner ? (

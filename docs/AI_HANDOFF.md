@@ -415,3 +415,9 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Supabase joins: alias them to the shapes in `src/types` (e.g. `movie:movies(*)`), and
   normalize `movie_stats` with `withStats()` in `movie.service.ts`.
 **Next:** ROADMAP #1, then #2.
+
+## 2026-12-20 — Batch 3a: playoffs v2, awards by category, auto-fill switch
+- Migration `20261220200000_gameplay_v2.sql` (applied): guild switches `auto_fill` / `razzie_enabled` / `trade_bucks`, roster `banked_at` / `post_production`, three-way playoff seats + `razzie` round, `award_results`, trade bucks + talent trade items, talent Vault bids.
+- Lineups: `effectiveStarters` / `talentStarters` take `autoFill` (default true). New leagues default OFF; existing leagues were set ON. Off = empty spots score nothing; `runLineupReminders` bells critics in the last days of the month.
+- Playoffs (`utils/playoffs.ts` holds format + point values; not shown on site): 8+ critics top 4 (#1/#2 byes, #3 v #4 Globes round, three-way Oscar Night); 3–7 top 3 (#1 bye); Razzie = bottom two on Oscar Night, loser takes it. Flicks Cup naming, notifications on results.
+- Awards: admins enter per-category nominations/winners at /admin/awards (every category, tiers major/craft/picture). Person awards: full to person owner, half to movie owner. Movie awards: full to movie owner + talent shares. Seasons with no entries fall back to `movie_awards` totals.

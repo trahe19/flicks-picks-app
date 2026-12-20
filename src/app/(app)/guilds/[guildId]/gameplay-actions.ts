@@ -127,6 +127,7 @@ export async function updateLeagueRulesAction(
     bench_size?: number;
     max_starters_per_month?: number;
     talent?: { enabled: boolean; actor_slots: number; director_slots: number; actor_picks: number; director_picks: number };
+    switches?: Partial<Record<"auto_fill" | "razzie_enabled" | "trade_bucks", boolean>>;
   }
 ) {
   return run(
@@ -153,6 +154,11 @@ export async function updateLeagueRulesAction(
         if (input.max_starters_per_month !== undefined) {
           if (input.max_starters_per_month < 1 || input.max_starters_per_month > 5) throw new Error("Starters must be 1–5 per month.");
           patch.max_starters_per_month = Math.round(input.max_starters_per_month);
+        }
+      }
+      if (input.switches) {
+        for (const [k, v] of Object.entries(input.switches)) {
+          if (["auto_fill", "razzie_enabled", "trade_bucks"].includes(k) && typeof v === "boolean") patch[k] = v;
         }
       }
       if (input.talent) {

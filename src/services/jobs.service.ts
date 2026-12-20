@@ -27,7 +27,7 @@ import { processAllBids, BID_DAY_UTC } from "@/services/vault.service";
 import { processDueTrades } from "@/services/trade.service";
 import { runPlayoffs } from "@/services/playoff.service";
 import { runChallengeJob } from "@/services/challenge.service";
-import { runReleaseNudges } from "@/services/notifications.service";
+import { runReleaseNudges, runLineupReminders } from "@/services/notifications.service";
 import { currentSeasonYear, currentPeriodStart, periodStartFor, seasonWindow } from "@/utils/season";
 import { isMonthFinal } from "@/utils/lineup";
 
@@ -159,7 +159,7 @@ export async function runDailyJob(opts: { forceCatalog?: boolean; forceBids?: bo
 
   // Notification bell: release-day nudges and "rate it" reminders.
   try {
-    result.nudges = await runReleaseNudges(now);
+    result.nudges = (await runReleaseNudges(now)) + (await runLineupReminders(now));
   } catch (e) {
     result.errors.push(`nudges: ${msg(e)}`);
   }

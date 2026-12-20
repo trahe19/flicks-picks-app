@@ -86,11 +86,15 @@ export function isMovieLocked(releaseDate: string | null, now: Date = new Date()
 }
 
 /** The movies that start for a given month (ids), honoring explicit choices first, then popularity. */
-export function effectiveStarters(movies: LineupMovie[], month: number, maxStarters: number, seasonYear: number): Set<string> {
+/**
+ * Who starts in a month: the critic's own picks first; when the league has auto-fill on,
+ * open spots go to the most anticipated unchosen movies. With auto-fill off, an empty spot stays empty.
+ */
+export function effectiveStarters(movies: LineupMovie[], month: number, maxStarters: number, seasonYear: number, autoFill = true): Set<string> {
   const inMonth = movies.filter((m) => releaseMonth(m.release_date, seasonYear) === month && m.is_starter !== false);
   const byPop = (a: LineupMovie, b: LineupMovie) => (b.popularity ?? 0) - (a.popularity ?? 0);
   const chosen = inMonth.filter((m) => m.is_starter === true).sort(byPop);
-  const auto = inMonth.filter((m) => m.is_starter == null).sort(byPop);
+  const auto = autoFill ? inMonth.filter((m) => m.is_starter == null).sort(byPop) : [];
   return new Set([...chosen, ...auto].slice(0, maxStarters).map((m) => m.movie_id));
 }
 

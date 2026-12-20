@@ -89,12 +89,13 @@ export function talentStarters(
   month: number,
   role: TalentRole,
   slots: number,
-  seasonYear: number
+  seasonYear: number,
+  autoFill = true
 ): RosterTalent[] {
   const eligible = talent.filter((t) => t.role === role && creditsInMonth(t, month, seasonYear).length > 0);
   const hype = (t: RosterTalent) => Math.max(...creditsInMonth(t, month, seasonYear).map((c) => c.popularity));
   const chosen = eligible.filter((t) => explicit.includes(t.person_id));
-  const auto = eligible.filter((t) => !explicit.includes(t.person_id)).sort((a, b) => hype(b) - hype(a));
+  const auto = autoFill ? eligible.filter((t) => !explicit.includes(t.person_id)).sort((a, b) => hype(b) - hype(a)) : [];
   return [...chosen, ...auto].slice(0, slots);
 }
 
@@ -120,7 +121,7 @@ export async function getTalentLineup(guildId: string, criticId: string): Promis
   const admin = createAdminClient();
   const { data: guild } = await admin
     .from("guilds")
-    .select("season_year, talent_enabled, actor_slots, director_slots")
+    .select("season_year, talent_enabled, actor_slots, director_slots, auto_fill")
     .eq("id", guildId)
     .single();
   if (!guild || guild.talent_enabled === false) return { enabled: false, months: [], roster: [] };
@@ -143,7 +144,7 @@ export async function getTalentLineup(guildId: string, criticId: string): Promis
       const slots = role === "actor" ? guild.actor_slots ?? DEFAULT_TALENT.actorSlots : guild.director_slots ?? DEFAULT_TALENT.directorSlots;
       if (slots <= 0) continue;
       const explicit = (starts ?? []).filter((s) => s.month === month && s.role === role).map((s) => s.person_id);
-      const starters = talentStarters(talent, explicit, month, role, slots, guild.season_year);
+      const starters = talentStarters(talent, explicit, month, role, slots, guild.season_year, guild.auto_fill ?? true);
       const candidates = talent.filter((t) => t.role === role && creditsInMonth(t, month, guild.season_year).length > 0);
       months.push({
         month,
@@ -194,13 +195,14 @@ export async function freezeTalentStarts(
   const now = opts.now ?? new Date();
   let rq = admin
     .from("rosters")
-    .select("id, guild_id, guilds!inner(talent_enabled, actor_slots, director_slots)")
+    .select("id, guild_id, guilds!inner(talent_enabled, actor_slots, director_slots, auto_fill)")
     .eq("season_year", seasonYear);
   if (opts.guildId) rq = rq.eq("guild_id", opts.guildId);
   const { data: rosters } = await rq;
   const sims = opts.guildId ? new Set<string>() : await simGuildIds(admin);
-  type R = { id: string; guild_id: string; guilds: { talent_enabled: boolean; actor_slots: number; director_slots: number } };
-  const list = ((rosters ?? []) as unknown as R[]).filter((r) => r.guilds.talent_enabled !== false && !sims.has(r.guild_id));
+  type R = { id: string; guild_id: string; guilds: { talent_enabled: boolean; actor_slots: number; director_slots: number; auto_fill: boolean | null } };
+  // Leagues with auto-fill off keep only what critics chose; nothing to freeze.
+  const list = ((rosters ?? []) as unknown as R[]).filter((r) => r.guilds.talent_enabled !== false && r.guilds.auto_fill !== false && !sims.has(r.guild_id));
   if (!list.length) return 0;
   const talentMap = await loadRosterTalent(admin, list.map((r) => r.id));
   const { data: starts } = await admin.from("talent_starts").select("roster_id, month, role, person_id").in("roster_id", list.map((r) => r.id));

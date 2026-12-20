@@ -52,7 +52,7 @@ export interface LineupView {
 export async function getGuildSettings(admin: Admin, guildId: string) {
   const { data } = await admin
     .from("guilds")
-    .select("id, owner_id, season_year, max_roster_size, bench_size, max_starters_per_month, vault_budget")
+    .select("id, owner_id, season_year, max_roster_size, bench_size, max_starters_per_month, vault_budget, auto_fill")
     .eq("id", guildId)
     .single();
   if (!data) throw new Error("Guild not found");
@@ -61,6 +61,7 @@ export async function getGuildSettings(admin: Admin, guildId: string) {
     bench_size: data.bench_size ?? DEFAULT_BENCH_SIZE,
     max_starters_per_month: data.max_starters_per_month ?? DEFAULT_MAX_STARTERS,
     vault_budget: data.vault_budget ?? 100,
+    auto_fill: data.auto_fill ?? true,
   };
 }
 
@@ -119,7 +120,7 @@ export async function getLineup(guildId: string, criticId: string): Promise<Line
   });
 
   const months: LineupMonth[] = seasonMonths().map(({ month, label }) => {
-    const starters = effectiveStarters(lineupInput, month, guild.max_starters_per_month, guild.season_year);
+    const starters = effectiveStarters(lineupInput, month, guild.max_starters_per_month, guild.season_year, guild.auto_fill);
     const entries = movies
       .filter((rm) => releaseMonth(rm.movies!.release_date, guild.season_year) === month)
       .map((rm) => toEntry(rm, starters.has(rm.movie_id)))
@@ -199,8 +200,9 @@ export async function freezeReleasedLineups(
   if (!rows.length) return 0;
 
   const guildIds = [...new Set(rows.map((r) => r.guild_id))];
-  const { data: guilds } = await admin.from("guilds").select("id, max_starters_per_month").in("id", guildIds);
+  const { data: guilds } = await admin.from("guilds").select("id, max_starters_per_month, auto_fill").in("id", guildIds);
   const maxFor = new Map((guilds ?? []).map((g) => [g.id, g.max_starters_per_month ?? DEFAULT_MAX_STARTERS]));
+  const fillFor = new Map((guilds ?? []).map((g) => [g.id, g.auto_fill ?? true]));
 
   let frozen = 0;
   for (const r of rows) {
@@ -211,7 +213,7 @@ export async function freezeReleasedLineups(
     if (!toFreeze.length) continue;
     const months = [...new Set(toFreeze.map((m) => releaseMonth(m.release_date, seasonYear)).filter((x): x is number => x !== null))];
     for (const month of months) {
-      const starters = effectiveStarters(input, month, maxFor.get(r.guild_id) ?? DEFAULT_MAX_STARTERS, seasonYear);
+      const starters = effectiveStarters(input, month, maxFor.get(r.guild_id) ?? DEFAULT_MAX_STARTERS, seasonYear, fillFor.get(r.guild_id) ?? true);
       for (const m of toFreeze.filter((x) => releaseMonth(x.release_date, seasonYear) === month)) {
         const start = starters.has(m.movie_id);
         await admin.from("roster_movies").update({ is_starter: start }).eq("roster_id", r.id).eq("movie_id", m.movie_id);

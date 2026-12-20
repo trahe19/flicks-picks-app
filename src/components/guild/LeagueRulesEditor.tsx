@@ -241,3 +241,48 @@ export function TalentRulesEditor({
     </div>
   );
 }
+
+type SwitchKey = "auto_fill" | "razzie_enabled" | "trade_bucks";
+
+/** A single league on/off setting the commissioner can flip any time (saves right away). */
+export function LeagueSwitch({
+  guildId,
+  setting,
+  label,
+  description,
+  initial,
+  canEdit,
+}: {
+  guildId: string;
+  setting: SwitchKey;
+  label: string;
+  description: string;
+  initial: boolean;
+  canEdit: boolean;
+}) {
+  const [on, setOn] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const flip = () => {
+    const next = !on;
+    setOn(next);
+    setError(null);
+    start(async () => {
+      const res = await updateLeagueRulesAction(guildId, { switches: { [setting]: next } });
+      if (res?.error) {
+        setOn(!next);
+        setError(res.error);
+      }
+    });
+  };
+  return (
+    <div className="flex items-center gap-3 border-b py-2.5 text-sm last:border-0">
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">{label}</p>
+        <p className="text-xs text-muted-foreground">{description}</p>
+        {error && <p className="text-xs text-destructive">{error}</p>}
+      </div>
+      <Toggle on={on} label={label} disabled={!canEdit || pending} onClick={canEdit ? flip : undefined} />
+    </div>
+  );
+}
