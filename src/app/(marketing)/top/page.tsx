@@ -4,7 +4,7 @@ import Image from "next/image";
 import { getTopRated } from "@/services/ratings.service";
 import { formatScore, scoreTone } from "@/utils/rating";
 import { cn } from "@/lib/utils";
-import { Crown, Gamepad2, UserRound, Sprout } from "lucide-react";
+import { CalendarRange, Crown, Gamepad2, UserRound, Sprout } from "lucide-react";
 import { PosterGrid } from "@/components/movie/PosterGrid";
 import { getUpcomingPosterMovies } from "@/services/movie.service";
 
@@ -20,7 +20,10 @@ const TABS = [
 export default async function TopPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab = "movie" } = await searchParams;
   const kind = TABS.find((t) => t.key === tab)?.key ?? "movie";
-  const [rows, upcoming] = await Promise.all([getTopRated(kind, 2, 100), getUpcomingPosterMovies(21).catch(() => [])]);
+  const [strict, upcoming] = await Promise.all([getTopRated(kind, 2, 100), getUpcomingPosterMovies(21).catch(() => [])]);
+  // Early on, few movies have two ratings: show single ratings too until the board fills up.
+  const early = strict.length < 5;
+  const rows = early ? await getTopRated(kind, 1, 100) : strict;
 
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-4 pb-16 pt-8">
@@ -43,7 +46,14 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
         </div>
         <span className="hidden text-sm font-semibold text-emerald-300 sm:block">Explore →</span>
       </Link>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Link href="/arcade/monthly" className="group flex items-start gap-3 rounded-2xl bg-card p-5 ring-1 ring-primary/40 transition hover:ring-primary">
+          <CalendarRange className="mt-0.5 size-5 text-primary" />
+          <div>
+            <p className="font-semibold group-hover:underline">Monthly Challenge</p>
+            <p className="text-sm text-muted-foreground">$50,000 to build next month&apos;s best lineup. Play friends or everyone.</p>
+          </div>
+        </Link>
         <Link href="/talent" className="group flex items-start gap-3 rounded-2xl bg-card p-5 ring-1 ring-white/8 transition hover:ring-primary/50">
           <UserRound className="mt-0.5 size-5 text-primary" />
           <div>
@@ -69,7 +79,7 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
       <header>
         <h2 className="text-xl font-bold">Top rated by players</h2>
         <p className="text-sm text-muted-foreground">
-          FlicksPicks scores: everyone&apos;s ratings averaged on a 1.0–10.0 scale. Two or more ratings to qualify.
+          FlicksPicks scores: everyone&apos;s ratings averaged on a 1.0–10.0 scale. {early ? "Early days: every rated movie shows until more ratings come in." : "Two or more ratings to qualify."}
         </p>
       </header>
       <nav className="flex gap-1 border-b">

@@ -100,7 +100,7 @@ export default async function MatchupsPage({ params, searchParams }: Props) {
               <p className="text-xs text-muted-foreground">
                 {selected.is_final ? "Final" : "Live: updates daily. Profit counts once each movie's 4 weeks are final."}
               </p>
-              <BoxScore matchup={selected} />
+              <BoxScore matchup={selected} today={clockFor(guild.sim_date).toISOString().slice(0, 10)} />
             </div>
           )}
           {byes.length > 0 && (

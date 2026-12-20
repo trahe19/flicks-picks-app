@@ -27,6 +27,19 @@ export function isWrappedOut(year: number, now: Date = new Date()): boolean {
   return now.toISOString().slice(0, 10) >= wrappedReleaseDate(year);
 }
 
+/** Did this person rate any movie in that Wrapped's window? (No ratings, no Wrapped banner.) */
+export async function hasWrappedRatings(userId: string, year: number): Promise<boolean> {
+  const { from, to } = wrappedWindow(year);
+  const { count } = await createAdminClient()
+    .from("ratings")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("role", "movie")
+    .gte("created_at", from)
+    .lt("created_at", to);
+  return (count ?? 0) > 0;
+}
+
 export interface WrappedPick {
   id: string;
   title: string;

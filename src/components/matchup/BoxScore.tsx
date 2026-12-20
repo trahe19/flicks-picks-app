@@ -11,7 +11,8 @@ function money(n: number | null | undefined) {
 type Side = { name: string; manager: string; total: number; rows: MovieScoreBreakdown[] };
 
 /** ESPN-style box score: both lineups side by side with each starter's stat line. */
-export async function BoxScore({ matchup }: { matchup: MatchupWithScores }) {
+export async function BoxScore({ matchup, today }: { matchup: MatchupWithScores; today?: string }) {
+  const day = today ?? new Date().toISOString().slice(0, 10);
   const sides: Side[] = (["a", "b"] as const).map((k) => {
     const critic = k === "a" ? matchup.critic_a : matchup.critic_b;
     const score = k === "a" ? matchup.score_a : matchup.score_b;
@@ -76,7 +77,8 @@ export async function BoxScore({ matchup }: { matchup: MatchupWithScores }) {
                     );
                   }
                   const m = movie(r.movie_id);
-                  const s = stat(r.movie_id);
+                  const opened = !!m?.release_date && m.release_date <= day;
+                  const s = opened ? stat(r.movie_id) : undefined;
                   const critic =
                     s && (s.rt_score !== null || s.meta_score !== null)
                       ? Math.round(([s.rt_score, s.meta_score].filter((x) => x !== null) as number[]).reduce((a, b) => a + b, 0) / [s.rt_score, s.meta_score].filter((x) => x !== null).length)
@@ -88,8 +90,14 @@ export async function BoxScore({ matchup }: { matchup: MatchupWithScores }) {
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium">{r.title}</p>
                           <p className="text-xs text-muted-foreground">
-                            {formatRelease(m?.release_date ?? null)} · {money(s?.box_office_usd)}
-                            {s?.budget_usd ? ` on ${money(s.budget_usd)}` : ""} · Critics {critic ?? "—"} · IMDb {s?.imdb_rating ?? "—"}
+                            {opened ? (
+                              <>
+                                {formatRelease(m?.release_date ?? null)} · {money(s?.box_office_usd)}
+                                {s?.budget_usd ? ` on ${money(s.budget_usd)}` : ""} · Critics {critic ?? "—"} · IMDb {s?.imdb_rating ?? "—"}
+                              </>
+                            ) : (
+                              <>Opens {formatRelease(m?.release_date ?? null)}</>
+                            )}
                           </p>
                           {(r.bonuses?.length || r.profit_pending) && (
                             <p className="text-xs text-primary">

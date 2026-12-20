@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Users } from "lucide-react";
 import { getFeed } from "@/services/ratings.service";
-import { latestWrappedYear, isWrappedOut } from "@/services/wrapped.service";
+import { latestWrappedYear, isWrappedOut, hasWrappedRatings } from "@/services/wrapped.service";
+import { clockFor } from "@/utils/clock";
 import { RatingFeed } from "@/components/ratings/RatingFeed";
 import { monthLabel, openMonth } from "@/utils/challenge";
 import { SectionLabel } from "@/components/layout/SectionLabel";
@@ -34,9 +35,10 @@ export default async function DashboardPage() {
   const guilds = await getGuildsForCritic(userId);
 
   // Your record and rank in each guild, and this month's matchup there.
-  const thisMonth = new Date().getMonth() + 1;
   const perGuild = await Promise.all(
     guilds.map(async (g) => {
+      // Practice simulations run on their own calendar.
+      const thisMonth = clockFor(g.sim_date).getUTCMonth() + 1;
       const [standings, monthMatchups] = await Promise.all([
         getSeasonStandings(g.id, g.season_year),
         getMatchupByMonth(g.id, g.season_year, thisMonth),
@@ -56,7 +58,7 @@ export default async function DashboardPage() {
   const canAddGuild = guilds.filter((g) => !g.is_simulation).length < MAX_GUILDS;
   const [feed, upcoming] = await Promise.all([USE_MOCK ? [] : getFeed(userId, 6), getUpcomingPosterMovies(14)]);
   const wrappedYear = latestWrappedYear();
-  const showWrapped = new Date().getUTCMonth() === 11 && isWrappedOut(wrappedYear);
+  const showWrapped = new Date().getUTCMonth() === 11 && isWrappedOut(wrappedYear) && !USE_MOCK && (await hasWrappedRatings(userId, wrappedYear));
 
   return (
     <div className="space-y-8">
@@ -109,11 +111,11 @@ export default async function DashboardPage() {
       {showWrapped && (
         <Link
           href={`/wrapped/${userId}/${wrappedYear}`}
-          className="block rounded-2xl bg-linear-to-r from-[#0a2a4a] to-[#0e6e86] p-5 text-white transition hover:opacity-95"
+          className="block rounded-2xl bg-card p-5 ring-1 ring-primary/40 transition hover:ring-primary"
         >
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-300">It&apos;s here</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary">It&apos;s here</p>
           <p className="text-2xl font-black">Your FlicksPicks Wrapped {wrappedYear}</p>
-          <p className="text-sm text-white/75">Your top movies, performances and directors of the year. Made to share.</p>
+          <p className="text-sm text-muted-foreground">Your top movies, performances and directors of the year. Made to share.</p>
         </Link>
       )}
 

@@ -39,7 +39,7 @@ export function MovieRatingPanel({ movieId, panel, signedIn, distribution }: { m
               <li key={`${c.role}:${c.person_id}`} className="flex flex-wrap items-center gap-3 p-3">
                 <Face src={c.profile_url} name={c.name} />
                 <div className="min-w-0 flex-1">
-                  <Link href={`/top?tab=${c.role}`} className="block truncate text-sm font-medium">{c.name}</Link>
+                  <Link href={`/talent/${c.person_id}`} className="block truncate text-sm font-medium hover:underline">{c.name}</Link>
                   <p className="text-xs text-muted-foreground">
                     {c.role === "director" ? "Director" : c.billing === 0 ? "Lead" : c.billing === 1 ? "Co-lead" : "Supporting"}
                     {c.site && (

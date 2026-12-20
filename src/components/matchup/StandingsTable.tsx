@@ -33,7 +33,8 @@ export function StandingsTable({ standings }: StandingsTableProps) {
         <tbody>
           {standings.standings.map((row, i) => {
             const initials = row.display_name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
-            const isFirst = i === 0;
+            const played = standings.standings.some((r) => r.wins + r.losses + (r.ties ?? 0) > 0);
+            const isFirst = i === 0 && played;
 
             return (
               <tr key={row.critic_id} className={cn("border-b last:border-0 transition-colors hover:bg-accent/30", isFirst && "bg-primary/5")}>
@@ -52,7 +53,7 @@ export function StandingsTable({ standings }: StandingsTableProps) {
                     </span>
                   </div>
                 </td>
-                <td className="px-4 py-3 text-center font-semibold text-green-500">{row.wins}</td>
+                <td className={cn("px-4 py-3 text-center font-semibold", row.wins > 0 ? "text-green-500" : "text-muted-foreground")}>{row.wins}</td>
                 <td className="px-4 py-3 text-center text-muted-foreground">{row.losses}</td>
                 {showTies && <td className="px-4 py-3 text-center text-muted-foreground">{row.ties ?? 0}</td>}
                 <td className="px-4 py-3 text-right tabular-nums">{row.points_for.toFixed(1)}</td>

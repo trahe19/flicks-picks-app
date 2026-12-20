@@ -3,6 +3,15 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
+## 2026-12-20 — Polish pass from a live walkthrough
+
+- Box scores show "Opens <date>" instead of stats for movies that haven't opened (on the league's calendar), so sims don't leak future numbers.
+- Standings: no trophy and no green "0" until someone has played a month.
+- Dashboard: each league's "This month" uses its own calendar (sims); Wrapped banner only shows if you rated something in that Wrapped's window (`hasWrappedRatings`), restyled to the charcoal/gold look.
+- Sim activity log only mentions Vault bids when someone won one.
+- Rating rows on movie pages link to the person's `/talent` page.
+- Movies hub: Monthly Challenge card; Top Rated shows single-rating movies until 5 movies have 2+ ratings ("Early days").
+
 ## 2026-12-20 — Test login for Grant's Claude (merged PR #10 first)
 
 - Merged PR #10 (actor/director pages, follows, search, FlicksPicks 100, indie, where to watch). Applied `20261220000000_talent_follows.sql`.
