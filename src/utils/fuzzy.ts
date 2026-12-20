@@ -12,7 +12,24 @@ export function normalize(s: string): string {
     .replace(/&/g, " and ")
     .replace(/[^a-z0-9 ]+/g, " ")
     .replace(/\s+/g, " ")
-    .trim();
+    .trim()
+    .split(" ")
+    .map((w) => NUMBER_WORDS[w] ?? w)
+    .join(" ");
+}
+
+const NUMBER_WORDS: Record<string, string> = {
+  one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10",
+  ii: "2", iii: "3", iv: "4",
+};
+
+const STOP_WORDS = new Set(["the", "a", "an", "of", "and", "movie", "film"]);
+
+/** Normalized text without filler words, so "the tuner movie" ≈ "Tuner". Falls back to the full text if nothing's left. */
+export function coreWords(s: string): string {
+  const n = normalize(s);
+  const core = n.split(" ").filter((w) => !STOP_WORDS.has(w)).join(" ");
+  return core || n;
 }
 
 /** Edit distance with swapped letters counted as one typo ("stroy" → "story"), stopping early past `max`. */
@@ -54,8 +71,8 @@ export function wordMatches(q: string, t: string): boolean {
  * so contained matches always win.
  */
 export function fuzzyScore(query: string, target: string): number {
-  const q = normalize(query);
-  const t = normalize(target);
+  const q = coreWords(query);
+  const t = coreWords(target);
   if (!q || !t) return 0;
   if (t === q) return 1;
   if (t.includes(q)) return 0.95 - Math.min(0.2, (t.length - q.length) / 200);
@@ -63,14 +80,33 @@ export function fuzzyScore(query: string, target: string): number {
   if (t.replace(/ /g, "").includes(q.replace(/ /g, ""))) return 0.9;
   const qw = q.split(" ");
   const tw = t.split(" ");
-  let hit = 0;
-  for (const w of qw) if (tw.some((x) => wordMatches(w, x))) hit++;
-  if (hit === 0) {
+  // Each query word earns up to 1: exact 1, prefix 0.9, typo 1 - 0.15 per typo.
+  let earned = 0;
+  const used = new Set<number>();
+  for (const w of qw) {
+    let best = 0;
+    let bestIdx = -1;
+    tw.forEach((x, i) => {
+      let v = 0;
+      if (x === w) v = 1;
+      else if (x.startsWith(w) && w.length >= 2) v = 0.9;
+      else if (wordMatches(w, x)) v = 1 - 0.15 * editDistance(w, x, allowedTypos(w.length));
+      if (v > best) {
+        best = v;
+        bestIdx = i;
+      }
+    });
+    earned += best;
+    if (bestIdx >= 0) used.add(bestIdx);
+  }
+  if (earned === 0) {
     // Last resort: whole-string typo distance for short titles.
     const d = editDistance(q.replace(/ /g, ""), t.replace(/ /g, ""), allowedTypos(q.length));
     return d <= allowedTypos(q.length) ? 0.6 : 0;
   }
-  return 0.85 * (hit / qw.length);
+  // Prefer titles where the query covers most of the words ("Tuner" over "Turner & Hooch").
+  const coverage = used.size / tw.length;
+  return 0.75 * (earned / qw.length) + 0.1 * coverage;
 }
 
 /** Rank items by fuzzy score against one or more text fields. */

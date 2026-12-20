@@ -35,7 +35,7 @@ export default function LandingPage() {
             </p>
             <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
               <Button size="lg" asChild className="h-12 px-7 text-base font-semibold">
-                <Link href="/login?next=/guilds/new">Start a free league</Link>
+                <Link href="/guilds/new">Start a free league</Link>
               </Button>
               <Button size="lg" variant="ghost" asChild className="h-12 px-5 text-base text-muted-foreground hover:text-foreground">
                 <Link href="#how-it-works">How it works</Link>
@@ -81,7 +81,7 @@ export default function LandingPage() {
               <p className="mt-1 text-muted-foreground">Make it official. Leagues are free.</p>
             </div>
             <Button size="lg" asChild className="h-12 shrink-0 px-7 text-base font-semibold">
-              <Link href="/login?next=/guilds/new">Start a free league</Link>
+              <Link href="/guilds/new">Start a free league</Link>
             </Button>
           </div>
           <p className="mt-8 text-sm">

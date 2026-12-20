@@ -21,6 +21,8 @@ import type { Movie, MovieWithStats } from "@/types";
  */
 
 export interface CastMember {
+  /** TMDB person id, used to link to /talent/<id>. */
+  tmdbId: number;
   name: string;
   character: string;
   photoUrl: string | null;
@@ -29,6 +31,7 @@ export interface CastMember {
 export interface MovieCredits {
   cast: CastMember[];
   directors: string[];
+  directorPeople: { tmdbId: number; name: string }[];
 }
 
 export interface MovieDetail {
@@ -41,7 +44,7 @@ export interface MovieDetail {
   studios: string[];
 }
 
-const NO_CREDITS: MovieCredits = { cast: [], directors: [] };
+const NO_CREDITS: MovieCredits = { cast: [], directors: [], directorPeople: [] };
 
 export async function getCredits(tmdbId: number | null, castLimit = 12): Promise<MovieCredits> {
   if (!tmdbId || USE_MOCK_SUPPORTING_DATA || !process.env.TMDB_TOKEN) return NO_CREDITS;
@@ -52,11 +55,13 @@ export async function getCredits(tmdbId: number | null, castLimit = 12): Promise
         .sort((a, b) => a.order - b.order)
         .slice(0, castLimit)
         .map((c) => ({
+          tmdbId: c.id,
           name: c.name,
           character: c.character,
           photoUrl: c.profile_path ? tmdbProfileUrl(c.profile_path) : null,
         })),
       directors: credits.crew.filter((c) => c.job === "Director").map((c) => c.name),
+      directorPeople: credits.crew.filter((c) => c.job === "Director").map((c) => ({ tmdbId: c.id, name: c.name })),
     };
   } catch {
     return NO_CREDITS;

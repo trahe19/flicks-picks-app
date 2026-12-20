@@ -31,7 +31,7 @@ export function MobileTabBar({ signedIn, avatar }: { signedIn: boolean; avatar: 
             </Link>
           );
         })}
-        <Link href={signedIn ? "/profile" : "/login?next=/guilds/new"} className="flex flex-col items-center justify-center gap-1">
+        <Link href={signedIn ? "/profile" : "/guilds/new"} className="flex flex-col items-center justify-center gap-1">
           <span className={cn("flex h-7 w-12 items-center justify-center rounded-full", meActive && "bg-primary/20")}>
             {signedIn && avatar ? (
               // eslint-disable-next-line @next/next/no-img-element

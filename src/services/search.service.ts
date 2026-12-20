@@ -1,7 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { fuzzyRank } from "@/utils/fuzzy";
+import { fuzzyRank, coreWords } from "@/utils/fuzzy";
 import { USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
 import { searchMovies } from "@/services/movie.service";
 import { searchHelp } from "@/utils/help-search";
@@ -84,7 +84,9 @@ function rankWithPopularity<T extends { popularity: number }>(ranked: { item: T;
 
 async function findMovies(q: string): Promise<{ hits: SearchMovieHit[]; fuzzy: boolean }> {
   try {
-    const exact = (await searchMovies(q)).slice(0, 6).map((m) => ({
+    // Try the words people actually mean: "the tuner" → "tuner".
+    const core = coreWords(q);
+    const exact = (await searchMovies(core.length >= 2 ? core : q)).slice(0, 6).map((m) => ({
       id: m.id,
       title: m.title,
       poster_url: m.poster_url ?? null,
@@ -110,7 +112,7 @@ async function findPeople(q: string): Promise<{ hits: SearchPersonHit[]; fuzzy: 
     const { data: exact } = await supabase
       .from("people")
       .select("id, name, profile_url, popularity")
-      .ilike("name", `%${q}%`)
+      .ilike("name", `%${q.trim()}%`)
       .order("popularity", { ascending: false })
       .limit(4);
     let people: PersonIndexRow[] = (exact ?? []).map((p) => ({ ...p, popularity: Number(p.popularity ?? 0) }));

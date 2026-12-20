@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { Building2, Calendar, Clock, Clapperboard, Flame } from "lucide-react";
 import type { MovieWithStats } from "@/types";
 
@@ -6,6 +7,8 @@ interface MovieDetailHeroProps {
   movie: MovieWithStats;
   anticipationRank: number | null;
   directors: string[];
+  /** With TMDB ids, so each director links to their page. */
+  directorPeople?: { tmdbId: number; name: string }[];
   studios?: string[];
 }
 
@@ -30,7 +33,7 @@ function wideBackdrop(url: string | null) {
   return url?.replace("/t/p/w500/", "/t/p/w1280/") ?? null;
 }
 
-export function MovieDetailHero({ movie, anticipationRank, directors, studios = [] }: MovieDetailHeroProps) {
+export function MovieDetailHero({ movie, anticipationRank, directors, directorPeople = [], studios = [] }: MovieDetailHeroProps) {
   const backdrop = wideBackdrop(movie.backdrop_url);
   const runtime = formatRuntime(movie.runtime_minutes);
 
@@ -73,7 +76,15 @@ export function MovieDetailHero({ movie, anticipationRank, directors, studios = 
             )}
             {directors.length > 0 && (
               <span className="flex items-center gap-1.5">
-                <Clapperboard className="size-4" /> Directed by {directors.join(" & ")}
+                <Clapperboard className="size-4" /> Directed by{" "}
+                {directorPeople.length
+                  ? directorPeople.map((d, i) => (
+                      <span key={d.tmdbId}>
+                        {i > 0 && " & "}
+                        <Link href={`/talent/${d.tmdbId}`} className="underline-offset-2 hover:text-primary hover:underline">{d.name}</Link>
+                      </span>
+                    ))
+                  : directors.join(" & ")}
               </span>
             )}
           </div>

@@ -3,6 +3,13 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
+## 2026-12-19 — Grant's Claude — `grant/talent-search-about` (PR open)
+- **Actor/director pages like movie pages:** `/talent/[id]` now takes our people.id OR a TMDB person id, so every cast member and director on a movie page links to a page (`MovieCastGrid`, `MovieDetailHero`). Page: big photo + bio summary (TMDB, full bio expandable), born/from/movie count, Fantasy outlook (season points, released/upcoming, fan score, season credits with "earns 50%"), Known for, Highest rated (TMDB rating, 300+ votes). New TMDB helpers `getPersonDetails`, `getPersonMovieCredits` (cached 1 day). `MovieCredits` gained `directorPeople` and cast `tmdbId`.
+- **Gentler search:** `utils/fuzzy.ts` ignores filler words (the/a/of/movie), maps number words (two→2), scores per-word typos and prefers titles the query covers ("tunner" → Tuner over Turner & Hooch). DB lookup uses the cleaned words first.
+- **About:** every OG season pick by pick (from the old sheet), 2025 transaction log + opening-weekend bets, full house rules, napkin ideas, and the Apple Note/Sheets screenshots full width (tap for full size).
+- **Landing page:** logo always goes to `/`; avatar menu has "FlicksPicks home page". "Start a league" buttons link to `/guilds/new` (signed-out users bounce through login and come back).
+No migrations.
+
 ## 2026-12-19 — Arcade Monthly Challenge + All-Time Greats search
 
 - **All-Time Greats search:** typo-tolerant search box (title, year, director, star, studio) on `/arcade/greats`; results keep their real rank; works with the genre filter.

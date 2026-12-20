@@ -106,13 +106,15 @@ export const YEAR_ONE: Array<{ critic: string; movies: string[]; score: string }
 /** A few of the original house rules (the "Official Rules" tab). */
 export const HOUSE_RULES = [
   "Score = 30-day domestic box office minus production budget.",
-  "Draft order is set by a movie trivia quiz. Most right answers picks first.",
+  "Draft order is set by a movie trivia quiz: 30 seconds per question, write it down, read answers aloud. Most right picks first.",
   "No researching projected profits or budgets before the draft.",
-  "Closest opening-weekend prediction for your first pick earns a $50M bonus.",
+  "Everyone predicts opening weekend for their first pick. Closest earns $50M.",
   "Budget under $20M? 1.5× profit.",
   "IMDb above 8.2 earns $25M.",
-  "Swap in your sixth man for a $20M penalty. A second swap costs $40M.",
-  "One trade per year, deadline August 1.",
+  "If a movie doesn't release, your sixth man steps in for a $20M penalty. If the sixth man doesn't release either, it's $40M.",
+  "Swap a movie for your sixth man for $20M. A second swap costs $40M.",
+  "One waiver add/drop per year, for the sixth man only, before the new movie releases.",
+  "One trade per year, deadline August 1. Always keep five movies starting.",
 ];
 
 /** "Before the app": how the league was run by hand. Images live in /public/about/. */
@@ -133,3 +135,92 @@ export const CELEBRATION = {
   // TODO(grant): confirm the event and who's pictured
   caption: "Celebrating the 2025 season.",
 };
+
+/**
+ * Every OG season, pick by pick, from our old Google Sheet. Profit = 30-day domestic
+ * box office minus budget, in $M. `final` is the score as recorded (after penalties
+ * and bonuses). `note` explains anything odd.
+ */
+export interface OgPick { movie: string; profit: number | null; note?: string }
+export interface OgTeam { critic: string; picks: OgPick[]; final: number; extras?: string }
+export interface OgSeason { year: number; label: string; summary: string; champion: string; teams: OgTeam[] }
+
+export const OG_SEASONS: OgSeason[] = [
+  {
+    year: 2025,
+    label: "Year 3",
+    summary: "Opening-weekend bets, a transaction log, and Tyler losing $100M to movies that never came out.",
+    champion: "Grant",
+    teams: [
+      { critic: "Grant", final: 749, extras: "+$50M opening-weekend bonus, −$20M swap",
+        picks: [{ movie: "Wicked: For Good", profit: 156 }, { movie: "Superman", profit: 104 }, { movie: "A Minecraft Movie", profit: 244 }, { movie: "Five Nights at Freddy's 2", profit: 89, note: "swapped in for 28 Years Later" }, { movie: "Sinners", profit: 146 }] },
+      { critic: "Will", final: 170, extras: "−$20M penalty",
+        picks: [{ movie: "Elio", profit: -82 }, { movie: "Dog Man", profit: 43 }, { movie: "Lilo & Stitch", profit: 284 }, { movie: "Jurassic World Rebirth", profit: 44 }, { movie: "Karate Kid: Legends", profit: -99 }] },
+      { critic: "Tyler", final: 326, extras: "−$100M in penalties",
+        picks: [{ movie: "Avatar: Fire and Ash", profit: 92 }, { movie: "Zootopia 2", profit: 158 }, { movie: "The Conjuring: Last Rites", profit: 118 }, { movie: "Fantastic Four: First Steps", profit: 58 }, { movie: "Michael", profit: null, note: "didn't release" }] },
+      { critic: "Josh", final: -155,
+        picks: [{ movie: "Captain America: Brave New World", profit: 4 }, { movie: "How to Train Your Dragon", profit: 87 }, { movie: "Mickey 17", profit: -73 }, { movie: "Frankenstein", profit: -100 }, { movie: "The Running Man", profit: -73 }] },
+    ],
+  },
+  {
+    year: 2024,
+    label: "Year 2",
+    summary: "Sixth men and swap penalties arrive. Josh goes from last place to champion.",
+    champion: "Josh",
+    teams: [
+      { critic: "Josh", final: 364.48,
+        picks: [{ movie: "Kingdom of the Planet of the Apes", profit: -11.9 }, { movie: "Garfield", profit: 24.21 }, { movie: "Beetlejuice Beetlejuice", profit: 162.56 }, { movie: "Wicked", profit: 229.34 }, { movie: "The Ministry of Ungentlemanly Warfare", profit: -39.73 }, { movie: "Borderlands (sixth man)", profit: -99.52 }] },
+      { critic: "Grant", final: 321.71, extras: "−$20M penalty",
+        picks: [{ movie: "Deadpool & Wolverine", profit: 371.89 }, { movie: "Spider-Verse 3", profit: null, note: "didn't release" }, { movie: "Furiosa", profit: -102.35 }, { movie: "Challengers", profit: -8.98 }, { movie: "A Quiet Place: Day One", profit: 66.47 }, { movie: "Civil War (sixth man)", profit: 14.68 }] },
+      { critic: "Tyler", final: 219.64,
+        picks: [{ movie: "Inside Out 2", profit: 366.2 }, { movie: "Mufasa", profit: 2.02 }, { movie: "Gladiator II", profit: -87.53 }, { movie: "The Fall Guy", profit: -50.9 }, { movie: "IF", profit: -10.15 }, { movie: "Wolfs (sixth man)", profit: -187.86 }] },
+      { critic: "Will", final: 121.16, extras: "−$20M penalty",
+        picks: [{ movie: "Moana 2", profit: 226.41 }, { movie: "Despicable Me 4", profit: 202.72 }, { movie: "Joker: Folie à Deux", profit: -141.84 }, { movie: "Red One", profit: -158.66 }, { movie: "The Karate Kid", profit: null, note: "didn't release" }, { movie: "Venom: The Last Dance (sixth man)", profit: 12.53 }] },
+    ],
+  },
+  {
+    year: 2023,
+    label: "Year 1",
+    summary: "Five movies each, profit only. Will wins the first title; Josh's summer blockbusters sink him.",
+    champion: "Will",
+    teams: [
+      { critic: "Will", final: 529,
+        picks: [{ movie: "Spider-Man: Across the Spider-Verse", profit: 240 }, { movie: "Oppenheimer", profit: 186 }, { movie: "Guardians of the Galaxy Vol. 3", profit: 74 }, { movie: "TMNT: Mutant Mayhem", profit: 29 }, { movie: "John Wick: Chapter 4", profit: 70 }] },
+      { critic: "Grant", final: 458,
+        picks: [{ movie: "The Super Mario Bros. Movie", profit: 400 }, { movie: "Dune: Part Two", profit: 15, note: "pushed to 2024" }, { movie: "Creed III", profit: 75 }, { movie: "Air", profit: -32 }, { movie: "The Little Mermaid", profit: 15 }] },
+      { critic: "Tyler", final: 3,
+        picks: [{ movie: "Wonka", profit: 53 }, { movie: "Barbie", profit: 206 }, { movie: "Transformers: Rise of the Beasts", profit: -54 }, { movie: "Beau Is Afraid", profit: -27 }, { movie: "Big George Foreman", profit: -29 }] },
+      { critic: "Josh", final: -363,
+        picks: [{ movie: "Mission: Impossible – Dead Reckoning", profit: -132 }, { movie: "Indiana Jones and the Dial of Destiny", profit: -130 }, { movie: "The Hunger Games: Songbirds & Snakes", profit: 45 }, { movie: "Fast X", profit: -195 }, { movie: "Evil Dead Rise", profit: 49 }] },
+    ],
+  },
+];
+
+/** 2025's transaction log, straight from the sheet. */
+export const OG_MOVES_2025 = [
+  { date: "Jan 16", who: "Will", what: "Adds Dog Man", cost: 0 },
+  { date: "Aug 18", who: "Tyler", what: "Swaps Michael for Mission: Impossible – The Final Reckoning", cost: 20 },
+  { date: "Aug 18", who: "Tyler", what: "Adds The Conjuring: Last Rites, drops Mission: Impossible", cost: 0 },
+  { date: "Aug 18", who: "Tyler", what: "Swaps Conjuring for Spider-Man: Beyond the Spider-Verse", cost: 40 },
+  { date: "Dec 31", who: "Tyler", what: "Michael and Beyond the Spider-Verse both miss the year", cost: 40 },
+  { date: "Dec 31", who: "Will", what: "Moana doesn't release; Dog Man auto-swaps in", cost: 20 },
+  { date: "Jan 17", who: "Grant", what: "Swaps 28 Years Later for Five Nights at Freddy's 2", cost: 20 },
+];
+
+/** 2025 opening-weekend bets on each critic's first pick ($M). Closest won $50M. */
+export const OG_OPENING_BETS_2025 = [
+  { critic: "Grant", movie: "Wicked: For Good", guess: 150, actual: 147 },
+  { critic: "Josh", movie: "Captain America: Brave New World", guess: 135, actual: 89 },
+  { critic: "Will", movie: "Elio", guess: 80, actual: 21 },
+  { critic: "Tyler", movie: "Avatar: Fire and Ash", guess: 155, actual: 89 },
+];
+
+/** Napkin ideas from the sheet that became the app. */
+export const OG_IDEAS = [
+  "“Goal: maintain engagement throughout the year.”",
+  "Genres as positions: drama at QB, horror at kicker, animated on defense.",
+  "Split the year into seasons with a draft each, and head-to-head matchups.",
+  "A dashboard with a leaderboard, top pickups and league activity.",
+  "A waiver wire you can search by actor and genre.",
+  "A hall of fame.",
+];

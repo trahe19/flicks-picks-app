@@ -6,6 +6,7 @@ import { withStats } from "@/services/movie.service";
 import type { Movie, MovieStats, MovieWithStats } from "@/types";
 import { talentShare, roleLabel, type TalentRole } from "@/utils/talent";
 import { currentSeasonYear, seasonWindow } from "@/utils/season";
+import { getPersonDetails, getPersonMovieCredits, tmdbPosterUrl, tmdbProfileUrl, type TmdbPersonMovieCredit } from "@/lib/tmdb/client";
 
 /**
  * Actor & director pages. The index is the top 200 actors and top 50 directors
@@ -40,7 +41,29 @@ export interface TalentCreditRow {
   inSeason: boolean;
 }
 
+export interface FilmographyItem {
+  tmdbId: number;
+  title: string;
+  year: string | null;
+  posterUrl: string | null;
+  rating: number; // TMDB audience score out of 10
+  votes: number;
+  /** Our movie page, when the movie is in our catalog. */
+  href: string | null;
+  role: string | null;
+}
+
 export interface TalentProfile {
+  /** Our people.id when the person is in our catalog, else null (TMDB-only page). */
+  personId: string | null;
+  tmdbId: number | null;
+  biography: string | null;
+  born: string | null;
+  died: string | null;
+  birthplace: string | null;
+  movieCount: number;
+  knownFor: FilmographyItem[];
+  highestRated: FilmographyItem[];
   id: string;
   name: string;
   profile_url: string | null;
@@ -100,28 +123,50 @@ export async function getTalentIndex(): Promise<{ actors: TalentCard[]; director
   }
 }
 
-export async function getTalentProfile(personId: string): Promise<TalentProfile | null> {
-  if (!canQuery() || !/^[0-9a-f-]{36}$/.test(personId)) return null;
-  const admin = createAdminClient();
-  const { data: person } = await admin.from("people").select("id, name, profile_url").eq("id", personId).maybeSingle();
-  if (!person) return null;
+/** Accepts our people.id (uuid) or a TMDB person id (digits), so cast lists can link to anyone. */
+export async function getTalentProfile(idOrTmdb: string): Promise<TalentProfile | null> {
+  const isUuid = /^[0-9a-f-]{36}$/.test(idOrTmdb);
+  const isTmdb = /^\d{1,10}$/.test(idOrTmdb);
+  if (!isUuid && !isTmdb) return null;
+  const hasDb = canQuery();
+  const hasTmdb = !USE_MOCK_SUPPORTING_DATA && !!process.env.TMDB_TOKEN;
+  if (!hasDb && !hasTmdb) return null;
+
+  const admin = hasDb ? createAdminClient() : null;
+  let person: { id: string; name: string; profile_url: string | null; tmdb_id: number | null } | null = null;
+  if (admin) {
+    const q = admin.from("people").select("id, name, profile_url, tmdb_id");
+    const { data } = await (isUuid ? q.eq("id", idOrTmdb) : q.eq("tmdb_id", Number(idOrTmdb))).maybeSingle();
+    person = data;
+  }
+  if (isUuid && !person) return null;
+  const tmdbId = person?.tmdb_id ?? (isTmdb ? Number(idOrTmdb) : null);
+
+  const [tmdb, filmography] = await Promise.all([
+    hasTmdb && tmdbId ? getPersonDetails(tmdbId).catch(() => null) : null,
+    hasTmdb && tmdbId ? getPersonMovieCredits(tmdbId).catch(() => null) : null,
+  ]);
+  if (!person && !tmdb) return null;
 
   const seasonYear = currentSeasonYear();
   const { from, to } = seasonWindow(seasonYear);
-  const [{ data: credits }, index, { data: fan }] = await Promise.all([
-    admin.from("movie_credits").select("movie_id, role, billing").eq("person_id", personId),
+  const [creditsRes, index, fanRes] = await Promise.all([
+    admin && person ? admin.from("movie_credits").select("movie_id, role, billing").eq("person_id", person.id) : { data: [] },
     getTalentIndex(),
-    admin.from("person_rating_stats").select("role, avg_score, ratings").eq("person_id", personId),
+    admin && person ? admin.from("person_rating_stats").select("role, avg_score, ratings").eq("person_id", person.id) : { data: [] },
   ]);
-  const movieIds = [...new Set((credits ?? []).map((c) => c.movie_id))];
-  const { data: movies } = movieIds.length
+  const credits = (creditsRes.data ?? []) as { movie_id: string; role: TalentRole; billing: number }[];
+  const fan = (fanRes.data ?? []) as { role: string; avg_score: number; ratings: number }[];
+
+  const movieIds = [...new Set(credits.map((c) => c.movie_id))];
+  const { data: movies } = admin && movieIds.length
     ? await admin.from("movies").select("*, movie_stats(*)").in("id", movieIds)
     : { data: [] };
   type JoinRow = Movie & { movie_stats?: MovieStats | MovieStats[] | null };
   const byId = new Map<string, MovieWithStats>(((movies ?? []) as unknown as JoinRow[]).map((m) => [m.id, withStats(m)]));
 
   const today = new Date().toISOString().slice(0, 10);
-  const rows: TalentCreditRow[] = ((credits ?? []) as { movie_id: string; role: TalentRole; billing: number }[])
+  const rows: TalentCreditRow[] = credits
     .filter((c) => byId.has(c.movie_id))
     .map((c) => {
       const m = byId.get(c.movie_id)!;
@@ -146,16 +191,58 @@ export async function getTalentProfile(personId: string): Promise<TalentProfile 
   const season = rows.filter((r) => r.inSeason && r.share > 0);
   const scored = season.filter((r) => r.talentPoints !== null);
   const directing = rows.filter((r) => r.role === "director").length;
-  const primaryRole: TalentRole = directing > rows.length / 2 ? "director" : "actor";
+  const primaryRole: TalentRole =
+    rows.length > 0 ? (directing > rows.length / 2 ? "director" : "actor") : tmdb?.known_for_department === "Directing" ? "director" : "actor";
   const list = primaryRole === "actor" ? index.actors : index.directors;
-  const fanRow = (fan ?? []).find((f) => f.role === primaryRole) ?? (fan ?? [])[0];
+  const fanRow = fan.find((f) => f.role === primaryRole) ?? fan[0];
+
+  // Filmography from TMDB: what they're known for (most votes) and their best-rated movies.
+  const raw: TmdbPersonMovieCredit[] = filmography
+    ? primaryRole === "director"
+      ? filmography.crew.filter((c) => c.job === "Director")
+      : filmography.cast
+    : [];
+  const unique = [...new Map(raw.filter((m) => m.release_date && m.release_date <= today).map((m) => [m.id, m])).values()];
+  const ourIds = new Map<number, string>();
+  if (admin && unique.length) {
+    const { data } = await admin.from("movies").select("id, tmdb_id").in("tmdb_id", unique.map((m) => m.id).slice(0, 300));
+    for (const r of data ?? []) if (r.tmdb_id) ourIds.set(r.tmdb_id, r.id);
+  }
+  const toItem = (m: TmdbPersonMovieCredit): FilmographyItem => ({
+    tmdbId: m.id,
+    title: m.title,
+    year: m.release_date?.slice(0, 4) ?? null,
+    posterUrl: m.poster_path ? tmdbPosterUrl(m.poster_path, "w342") : null,
+    rating: Math.round(m.vote_average * 10) / 10,
+    votes: m.vote_count,
+    href: ourIds.has(m.id) ? `/movies/${ourIds.get(m.id)}` : null,
+    role: m.character || m.job || null,
+  });
+  const knownFor = [...unique].sort((a, b) => b.vote_count - a.vote_count).slice(0, 10).map(toItem);
+  const highestRated = unique
+    .filter((m) => m.vote_count >= 300)
+    .sort((a, b) => b.vote_average - a.vote_average)
+    .slice(0, 10)
+    .map(toItem);
+
+  const name = person?.name ?? tmdb!.name;
+  const photo = tmdb?.profile_path ? tmdbProfileUrl(tmdb.profile_path, "h632") : person?.profile_url ?? null;
 
   return {
-    id: person.id,
-    name: person.name,
-    profile_url: person.profile_url,
+    id: person?.id ?? String(tmdbId),
+    personId: person?.id ?? null,
+    tmdbId,
+    name,
+    profile_url: photo,
+    biography: tmdb?.biography?.trim() || null,
+    born: tmdb?.birthday ?? null,
+    died: tmdb?.deathday ?? null,
+    birthplace: tmdb?.place_of_birth ?? null,
+    movieCount: unique.length,
+    knownFor,
+    highestRated,
     primaryRole,
-    rank: list.find((t) => t.id === person.id)?.rank ?? null,
+    rank: person ? (list.find((t) => t.id === person!.id)?.rank ?? null) : null,
     seasonYear,
     credits: rows,
     seasonPoints: Math.round(scored.reduce((s, r) => s + (r.talentPoints ?? 0), 0) * 10) / 10,

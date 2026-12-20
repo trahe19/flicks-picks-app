@@ -38,6 +38,7 @@ export default async function MoviePage({ params }: Props) {
         movie={movie}
         anticipationRank={anticipationRank}
         directors={credits.directors}
+        directorPeople={credits.directorPeople}
         studios={studios}
       />
 
@@ -66,7 +67,7 @@ export default async function MoviePage({ params }: Props) {
           )}
           <MovieFantasyStats stats={movie.stats} anticipationRank={anticipationRank} />
 {!user && (
-          <div className="rounded-xl border border-cyan-300/30 bg-cyan-300/5 p-5 text-center">
+          <div className="rounded-xl border border-primary/30 bg-primary/5 p-5 text-center">
             <p className="mb-3 text-sm">Want {movie.title} on your roster?</p>
             <Button
               asChild

@@ -29,7 +29,7 @@ export async function SiteHeader() {
     <>
       <header className="sticky top-0 z-40 w-full border-b border-white/8 bg-background/75 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 sm:gap-4 sm:px-6">
-          <Link href={user ? "/dashboard" : "/"} className="mr-1 flex shrink-0 items-center sm:mr-4" aria-label="FlicksPicks home">
+          <Link href="/" className="mr-1 flex shrink-0 items-center sm:mr-4" aria-label="FlicksPicks home page">
             <Logo width={120} priority />
           </Link>
           <SiteNav signedIn={!!user} />
@@ -41,7 +41,7 @@ export async function SiteHeader() {
               <>
                 <Link href="/login" className="hidden text-sm text-muted-foreground hover:text-foreground sm:block">Sign in</Link>
                 <Button size="sm" asChild className="font-semibold">
-                  <Link href="/login?next=/guilds/new">Start a league</Link>
+                  <Link href="/guilds/new">Start a league</Link>
                 </Button>
               </>
             )}

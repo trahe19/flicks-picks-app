@@ -191,3 +191,43 @@ export interface TmdbVideoResult {
   type: string;
   official: boolean;
 }
+
+// ── People (actor / director pages) ─────────────────────────────────────────
+
+export interface TmdbPerson {
+  id: number;
+  name: string;
+  biography: string;
+  birthday: string | null;
+  deathday: string | null;
+  place_of_birth: string | null;
+  known_for_department: string;
+  profile_path: string | null;
+}
+
+export interface TmdbPersonMovieCredit {
+  id: number;
+  title: string;
+  release_date?: string;
+  poster_path: string | null;
+  vote_average: number;
+  vote_count: number;
+  popularity: number;
+  character?: string;
+  job?: string;
+  order?: number;
+}
+
+/** Bio + basics for a person. Cached for a day. */
+export async function getPersonDetails(tmdbId: number): Promise<TmdbPerson> {
+  const res = await fetch(`${BASE_URL}/person/${tmdbId}?language=en-US`, { headers: getHeaders(), next: { revalidate: 86400 } });
+  if (!res.ok) throw new Error(`TMDB error ${res.status}`);
+  return res.json() as Promise<TmdbPerson>;
+}
+
+/** Every movie a person acted in or worked on. Cached for a day. */
+export async function getPersonMovieCredits(tmdbId: number): Promise<{ cast: TmdbPersonMovieCredit[]; crew: TmdbPersonMovieCredit[] }> {
+  const res = await fetch(`${BASE_URL}/person/${tmdbId}/movie_credits?language=en-US`, { headers: getHeaders(), next: { revalidate: 86400 } });
+  if (!res.ok) throw new Error(`TMDB error ${res.status}`);
+  return res.json();
+}
