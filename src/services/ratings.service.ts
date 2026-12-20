@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getMovieDetails } from "@/lib/tmdb/client";
 import { saveCredits } from "@/services/talent-catalog.service";
 import { canRate, parseScore } from "@/utils/rating";
+import { notify } from "@/services/notifications.service";
 import type { RatingRole } from "@/types/database";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -106,6 +107,8 @@ export async function setFollow(followerId: string, followeeId: string, follow: 
   if (follow) {
     const { error } = await admin.from("follows").upsert({ follower_id: followerId, followee_id: followeeId }, { onConflict: "follower_id,followee_id" });
     if (error) throw new Error(error.message);
+    const { data: who } = await admin.from("profiles").select("display_name").eq("id", followerId).maybeSingle();
+    await notify({ userId: followeeId, kind: "follow", title: `${who?.display_name ?? "Someone"} followed you`, href: `/u/${followerId}`, dedupeKey: `follow:${followerId}` }, admin);
   } else {
     await admin.from("follows").delete().eq("follower_id", followerId).eq("followee_id", followeeId);
   }
@@ -238,11 +241,12 @@ export interface PublicProfile {
   followers: number;
   following: number;
   viewerFollows: boolean;
+  isPublic: boolean;
 }
 
 export async function getPublicProfile(userId: string, viewerId: string | null): Promise<PublicProfile | null> {
   const admin = createAdminClient();
-  const { data: p } = await admin.from("profiles").select("id, display_name, avatar_url, bio, is_bot").eq("id", userId).maybeSingle();
+  const { data: p } = await admin.from("profiles").select("id, display_name, avatar_url, bio, is_bot, is_public").eq("id", userId).maybeSingle();
   if (!p || p.is_bot) return null;
   const [{ count: followers }, { count: following }, { data: mine }] = await Promise.all([
     admin.from("follows").select("follower_id", { count: "exact", head: true }).eq("followee_id", userId),
@@ -259,6 +263,7 @@ export async function getPublicProfile(userId: string, viewerId: string | null):
     followers: followers ?? 0,
     following: following ?? 0,
     viewerFollows: (mine ?? []).length > 0,
+    isPublic: p.is_public !== false,
   };
 }
 

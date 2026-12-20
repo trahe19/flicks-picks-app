@@ -11,6 +11,9 @@ import { Badge } from "@/components/ui/badge";
 import { getProfileById, updateProfile } from "@/services/auth.service";
 import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
+import { getUserRatings } from "@/services/ratings.service";
+import { getTopFour } from "@/services/library.service";
+import { PrivacyToggle, TopFourPicker } from "@/components/profile/ProfileExtras";
 
 export const metadata: Metadata = { title: "My Profile" };
 
@@ -26,6 +29,7 @@ export default async function ProfilePage() {
   }
 
   const profile = await getProfileById(userId);
+  const [rated, topFour] = USE_MOCK ? [[], [null, null, null, null]] : await Promise.all([getUserRatings(userId), getTopFour(userId)]);
 
   if (!profile) redirect("/login");
 
@@ -70,10 +74,16 @@ export default async function ProfilePage() {
       </Card>
 
       <div className="flex flex-wrap gap-2">
-        <Link href={`/u/${userId}`} className="rounded-md border px-3 py-1.5 text-sm font-medium hover:border-primary/60">My ratings (public profile)</Link>
+        <Link href={`/u/${userId}`} className="rounded-md border px-3 py-1.5 text-sm font-medium hover:border-primary/60">View my profile</Link>
         <Link href="/wrapped" className="rounded-md border px-3 py-1.5 text-sm font-medium hover:border-primary/60">My Wrapped</Link>
         <Link href="/people" className="rounded-md border px-3 py-1.5 text-sm font-medium hover:border-primary/60">Find friends</Link>
       </div>
+
+      <PrivacyToggle initial={profile.is_public !== false} />
+      <TopFourPicker
+        options={[...new Map(rated.filter((r) => r.role === "movie").map((r) => [r.movie.id, { id: r.movie.id, title: r.movie.title }])).values()].sort((a, b) => a.title.localeCompare(b.title))}
+        initial={topFour.map((m) => m?.id ?? null)}
+      />
 
       {/* Edit form */}
       <Card>

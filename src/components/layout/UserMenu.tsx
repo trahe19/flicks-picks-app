@@ -3,19 +3,21 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
-import { UserRound, Users, Sparkles, BellRing, Info, LogOut, Star, Gamepad2, Home } from "lucide-react";
+import { UserRound, Users, Sparkles, BellRing, Info, LogOut, Star, Gamepad2, Home, Bookmark, Settings } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { createClient } from "@/lib/supabase/client";
 
 const ITEMS = [
   { href: "/", label: "FlicksPicks home page", icon: Home },
-  { href: "/profile", label: "Profile", icon: UserRound },
-  { href: "/u/me", label: "My ratings", icon: Star },
+  { href: "/u/me", label: "My profile", icon: UserRound },
+  { href: "/u/me?tab=diary", label: "My diary & ratings", icon: Star },
+  { href: "/u/me?tab=watchlist", label: "Watchlist", icon: Bookmark },
   { href: "/following", label: "Following", icon: BellRing },
   { href: "/people", label: "Friends", icon: Users },
   { href: "/wrapped", label: "My Wrapped", icon: Sparkles },
   { href: "/arcade", label: "Arcade games", icon: Gamepad2 },
   { href: "/how-to-play", label: "How to play", icon: Info },
+  { href: "/profile", label: "Settings", icon: Settings },
 ];
 
 /** Avatar menu: everything personal lives here so the main nav stays short. */

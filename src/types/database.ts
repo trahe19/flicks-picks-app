@@ -114,6 +114,24 @@ export interface Database {
         Update: Partial<ChallengeEntryRow>;
         Relationships: [];
       };
+      watchlist: {
+        Row: { user_id: string; movie_id: string; created_at: string };
+        Insert: { user_id: string; movie_id: string };
+        Update: Partial<{ user_id: string; movie_id: string }>;
+        Relationships: [];
+      };
+      top_four: {
+        Row: { user_id: string; slot: number; movie_id: string };
+        Insert: { user_id: string; slot: number; movie_id: string };
+        Update: Partial<{ user_id: string; slot: number; movie_id: string }>;
+        Relationships: [];
+      };
+      notifications: {
+        Row: NotificationRow;
+        Insert: Omit<NotificationRow, "id" | "created_at" | "read_at"> & { read_at?: string | null };
+        Update: Partial<NotificationRow>;
+        Relationships: [];
+      };
       follows: {
         Row: FollowRow;
         Insert: Omit<FollowRow, "created_at">;
@@ -223,6 +241,7 @@ export type ProfileRow = {
   guild_limit: number;      // default 2 (free tier)
   is_admin: boolean;
   is_bot: boolean;          // practice bot (no login, auto-drafts)
+  is_public?: boolean;      // public profile (default) or private
   created_at: string;
   updated_at: string;
 };
@@ -577,4 +596,16 @@ export type ChallengeEntryRow = {
   rank: number | null;
   created_at: string;
   updated_at: string;
+};
+
+export type NotificationRow = {
+  id: string;
+  user_id: string;
+  kind: string; // release | rate_reminder | follow | lineup | champion | ...
+  title: string;
+  body: string | null;
+  href: string | null;
+  dedupe_key: string | null;
+  read_at: string | null;
+  created_at: string;
 };

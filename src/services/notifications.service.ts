@@ -1,0 +1,102 @@
+/**
+ * The in-site notification bell. Anything can call notify(); the daily job adds
+ * release-day nudges and "rate it" reminders. SERVER-ONLY.
+ */
+import { createAdminClient } from "@/lib/supabase/admin";
+import { addDays, isoDay } from "@/utils/clock";
+import type { NotificationRow } from "@/types/database";
+
+type Admin = ReturnType<typeof createAdminClient>;
+
+export interface NotifyInput {
+  userId: string;
+  kind: string;
+  title: string;
+  body?: string | null;
+  href?: string | null;
+  /** Same key twice for the same person = one notification. */
+  dedupeKey?: string | null;
+}
+
+export async function notify(input: NotifyInput | NotifyInput[], admin: Admin = createAdminClient()): Promise<void> {
+  const list = Array.isArray(input) ? input : [input];
+  if (!list.length) return;
+  const rows = list.map((n) => ({
+    user_id: n.userId,
+    kind: n.kind,
+    title: n.title.slice(0, 200),
+    body: n.body?.slice(0, 500) ?? null,
+    href: n.href ?? null,
+    dedupe_key: n.dedupeKey ?? null,
+  }));
+  // Rows with a dedupe key skip quietly if the person already has one.
+  const keyed = rows.filter((r) => r.dedupe_key);
+  const plain = rows.filter((r) => !r.dedupe_key);
+  if (keyed.length) await admin.from("notifications").upsert(keyed, { onConflict: "user_id,dedupe_key", ignoreDuplicates: true });
+  if (plain.length) await admin.from("notifications").insert(plain);
+}
+
+export async function getNotifications(userId: string, limit = 30): Promise<{ items: NotificationRow[]; unread: number }> {
+  const admin = createAdminClient();
+  const [{ data }, { count }] = await Promise.all([
+    admin.from("notifications").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(limit),
+    admin.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", userId).is("read_at", null),
+  ]);
+  return { items: data ?? [], unread: count ?? 0 };
+}
+
+export async function unreadCount(userId: string): Promise<number> {
+  const { count } = await createAdminClient()
+    .from("notifications")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .is("read_at", null);
+  return count ?? 0;
+}
+
+export async function markAllRead(userId: string): Promise<void> {
+  await createAdminClient().from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", userId).is("read_at", null);
+}
+
+/**
+ * Daily: "X is out today" for movies on your watchlist or a fantasy roster, and a
+ * "Seen X yet? Rate it" nudge 10 days later if you haven't rated it.
+ */
+export async function runReleaseNudges(now: Date = new Date()): Promise<number> {
+  const admin = createAdminClient();
+  const today = isoDay(now);
+  const tenAgo = addDays(today, -10);
+  const { data: movies } = await admin.from("movies").select("id, title, release_date").in("release_date", [today, tenAgo]);
+  if (!movies?.length) return 0;
+  const ids = movies.map((m) => m.id);
+  const [{ data: watch }, { data: rostered }] = await Promise.all([
+    admin.from("watchlist").select("user_id, movie_id").in("movie_id", ids),
+    admin.from("roster_movies").select("movie_id, rosters!inner(critic_id, guilds!inner(is_simulation))").in("movie_id", ids).eq("rosters.guilds.is_simulation", false),
+  ]);
+  type R = { movie_id: string; rosters: { critic_id: string } };
+  const pairs = new Map<string, { userId: string; movieId: string }>();
+  for (const w of watch ?? []) pairs.set(`${w.user_id}|${w.movie_id}`, { userId: w.user_id, movieId: w.movie_id });
+  for (const r of (rostered ?? []) as unknown as R[]) pairs.set(`${r.rosters.critic_id}|${r.movie_id}`, { userId: r.rosters.critic_id, movieId: r.movie_id });
+  if (!pairs.size) return 0;
+
+  const users = [...new Set([...pairs.values()].map((p) => p.userId))];
+  const [{ data: bots }, { data: rated }] = await Promise.all([
+    admin.from("profiles").select("id").in("id", users).eq("is_bot", true),
+    admin.from("ratings").select("user_id, movie_id").in("movie_id", ids).in("user_id", users).eq("role", "movie"),
+  ]);
+  const botSet = new Set((bots ?? []).map((b) => b.id));
+  const ratedSet = new Set((rated ?? []).map((r) => `${r.user_id}|${r.movie_id}`));
+  const byId = new Map(movies.map((m) => [m.id, m]));
+  const out: NotifyInput[] = [];
+  for (const [key, p] of pairs) {
+    if (botSet.has(p.userId)) continue;
+    const m = byId.get(p.movieId)!;
+    if (m.release_date === today) {
+      out.push({ userId: p.userId, kind: "release", title: `${m.title} is in theaters today`, body: "Seen it? Rate it when you do.", href: `/movies/${m.id}`, dedupeKey: `release:${m.id}` });
+    } else if (!ratedSet.has(key)) {
+      out.push({ userId: p.userId, kind: "rate_reminder", title: `Seen ${m.title} yet?`, body: "Rate it 1.0 to 10.0. It goes in your diary and your Wrapped.", href: `/movies/${m.id}`, dedupeKey: `rate:${m.id}` });
+    }
+  }
+  await notify(out, admin);
+  return out.length;
+}

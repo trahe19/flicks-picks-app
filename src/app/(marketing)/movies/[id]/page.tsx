@@ -16,6 +16,8 @@ import { movieHof } from "@/utils/hall-of-fame";
 import { MovieRatingPanel } from "@/components/ratings/MovieRatingPanel";
 import { ScoreBadge } from "@/components/ratings/ScoreBadge";
 import { createClient } from "@/lib/supabase/server";
+import { isOnWatchlist } from "@/services/library.service";
+import { WatchlistButton } from "@/components/ratings/WatchlistButton";
 
 // Public page: anyone can open it from the homepage poster strip.
 
@@ -35,9 +37,10 @@ export default async function MoviePage({ params }: Props) {
   const { movie, anticipationRank, trailerUrl, credits, studios } = detail;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const [panel, distribution] = await Promise.all([
+  const [panel, distribution, onWatchlist] = await Promise.all([
     getMovieRatingPanel(movie.id, movie.release_date, user?.id ?? null),
     getRatingDistribution(movie.id),
+    user ? isOnWatchlist(user.id, movie.id) : Promise.resolve(false),
   ]);
 
   return (
@@ -79,6 +82,7 @@ export default async function MoviePage({ params }: Props) {
         </div>
 
         <aside className="space-y-4 md:pt-0">
+          <WatchlistButton movieId={movie.id} initial={onWatchlist} signedIn={!!user} />
           {panel.site && (
             <div className="rounded-xl border p-5 text-center">
               <ScoreBadge avg={panel.site.avg} count={panel.site.count} size="lg" />

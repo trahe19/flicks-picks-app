@@ -27,6 +27,7 @@ import { processAllBids, BID_DAY_UTC } from "@/services/vault.service";
 import { processDueTrades } from "@/services/trade.service";
 import { runPlayoffs } from "@/services/playoff.service";
 import { runChallengeJob } from "@/services/challenge.service";
+import { runReleaseNudges } from "@/services/notifications.service";
 import { currentSeasonYear, currentPeriodStart, periodStartFor, seasonWindow } from "@/utils/season";
 import { isMonthFinal } from "@/utils/lineup";
 
@@ -41,6 +42,7 @@ export interface DailyJobResult {
   vaultBids?: { guilds: number; awarded: number };
   playoffs?: { created: number; scored: number };
   challenge?: { pool: string; scored: string[] };
+  nudges?: number;
   live: Array<{ season: number; month: number; scored: number }>;
   finalized: Array<{ season: number; month: number; scored: number }>;
   errors: string[];
@@ -153,6 +155,13 @@ export async function runDailyJob(opts: { forceCatalog?: boolean; forceBids?: bo
     result.playoffs = await runPlayoffs(now);
   } catch (e) {
     result.errors.push(`playoffs: ${msg(e)}`);
+  }
+
+  // Notification bell: release-day nudges and "rate it" reminders.
+  try {
+    result.nudges = await runReleaseNudges(now);
+  } catch (e) {
+    result.errors.push(`nudges: ${msg(e)}`);
   }
 
   // Arcade Monthly Challenge: next month's pool, and scores for months still settling.

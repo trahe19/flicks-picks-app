@@ -3,6 +3,15 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
+## 2026-12-20 — Batch 2: Log a movie, watchlist, Top Four, privacy, trophy case, notification bell
+
+- Migration `20261220100000_profiles_watchlist_notifications.sql` (applied): `profiles.is_public`, `watchlist`, `top_four`, `notifications`.
+- **Log a movie** (`components/ratings/LogMovieButton.tsx`, header "+ Log"): search any movie (ours, or TMDB via `/api/search`), slide 1.0–10.0, optional review → `rateAction` / `rateTmdbAction`; or add to watchlist (`watchlistAction`, imports TMDB movies on demand).
+- **Watchlist** button on movie pages; **Top Four** + **public/private** in Settings (`/profile`, `components/profile/ProfileExtras.tsx`).
+- **Profile** `/u/[id]` rebuilt: Top Four, trophy case (Flicks Cups, Razzies, best Monthly Challenge finish), fantasy career (all-time record, best month, best pick ever, best draft steal; `services/career.service.ts`, real guilds only), tabs Diary · Ranked · Watchlist · Actors · Directors. Private profiles show only name/avatar to others.
+- **Notification bell** (`components/layout/NotificationBell.tsx`, `services/notifications.service.ts`): `notify()` with dedupe keys; daily job `runReleaseNudges` ("X is in theaters today" for watchlist/roster movies, "Seen X yet?" 10 days later if unrated); new-follower notifications. Opening the bell marks all read.
+- Avatar menu: My profile, Diary & ratings, Watchlist, Settings. Phone "Me" tab → profile.
+
 ## 2026-12-20 — Batch 1 from Tyler's brainstorm (see the decisions list in Tyler's notes)
 
 - **Landing page, signed in:** "Your leagues" strip at the top + "Go to my leagues" as the main button ("Start another league" secondary).

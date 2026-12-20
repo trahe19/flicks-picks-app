@@ -2,138 +2,248 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
+import { Lock, Trophy } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { getPublicProfile, getUserRatings, getMovieScores } from "@/services/ratings.service";
+import { getPublicProfile, getUserRatings, getMovieScores, type UserRating } from "@/services/ratings.service";
+import { getWatchlist, getTopFour, type LibraryMovie } from "@/services/library.service";
+import { getCareer, monthShort } from "@/services/career.service";
 import { FollowButton } from "@/components/ratings/FollowButton";
 import { ScoreBadge } from "@/components/ratings/ScoreBadge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { formatScore, scoreTone } from "@/utils/rating";
 import { cn } from "@/lib/utils";
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; sort?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  if (id === "me") return { title: "Your ratings" };
+  if (id === "me") return { title: "Your profile" };
   const p = await getPublicProfile(id, null);
-  return { title: p ? `${p.display_name}'s ratings` : "Profile" };
+  return { title: p ? `${p.display_name} on FlicksPicks` : "Profile" };
 }
 
 const TABS = [
-  { key: "movie", label: "Movies" },
+  { key: "diary", label: "Diary" },
+  { key: "ranked", label: "Ranked" },
+  { key: "watchlist", label: "Watchlist" },
   { key: "actor", label: "Actors" },
   { key: "director", label: "Directors" },
 ] as const;
 
+function Poster({ m, className }: { m: LibraryMovie | UserRating["movie"] | null; className?: string }) {
+  if (!m) return <div className={cn("aspect-[2/3] rounded-lg border border-dashed border-white/15", className)} />;
+  return (
+    <Link href={`/movies/${m.id}`} className={cn("block overflow-hidden rounded-lg ring-1 ring-white/10 transition hover:ring-primary/60", className)} title={m.title}>
+      {m.poster_url ? (
+        <Image src={m.poster_url} alt={m.title} width={200} height={300} className="aspect-[2/3] w-full object-cover" unoptimized />
+      ) : (
+        <div className="flex aspect-[2/3] items-center justify-center bg-muted p-2 text-center text-xs">{m.title}</div>
+      )}
+    </Link>
+  );
+}
+
+function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="rounded-xl bg-card p-3 ring-1 ring-white/8">
+      <p className="text-xl font-bold tabular-nums">{value}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      {sub && <p className="truncate text-[11px] text-muted-foreground">{sub}</p>}
+    </div>
+  );
+}
+
 export default async function UserPage({ params, searchParams }: Props) {
   const { id } = await params;
-  const { tab = "movie", sort = "score" } = await searchParams;
+  const { tab = "diary" } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (id === "me") redirect(user ? `/u/${user.id}` : "/login");
+  if (id === "me") redirect(user ? `/u/${user.id}${tab !== "diary" ? `?tab=${tab}` : ""}` : "/login");
 
   const profile = await getPublicProfile(id, user?.id ?? null);
   if (!profile) notFound();
-  const all = await getUserRatings(id);
-  const role = TABS.some((t) => t.key === tab) ? tab : "movie";
-  let list = all.filter((r) => r.role === role);
-  if (sort === "recent") list = [...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
-  const site = await getMovieScores(list.filter((r) => r.role === "movie").map((r) => r.movie.id));
-  const counts = Object.fromEntries(TABS.map((t) => [t.key, all.filter((r) => r.role === t.key).length]));
-  const movies = all.filter((r) => r.role === "movie");
-  const avg = movies.length ? movies.reduce((n, r) => n + r.score, 0) / movies.length : null;
   const isMe = user?.id === id;
   const initials = profile.display_name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
-  const qs = (t: string, s: string) => `/u/${id}?tab=${t}${s === "recent" ? "&sort=recent" : ""}`;
+
+  const header = (
+    <header className="flex flex-wrap items-center gap-4">
+      <Avatar className="size-20">
+        <AvatarImage src={profile.avatar_url ?? undefined} className="object-cover" />
+        <AvatarFallback className="text-2xl">{initials}</AvatarFallback>
+      </Avatar>
+      <div className="min-w-0 flex-1">
+        <h1 className="text-3xl font-bold">{profile.display_name}</h1>
+        {profile.bio && <p className="text-sm text-muted-foreground">{profile.bio}</p>}
+        <p className="mt-1 text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">{profile.followers}</span> followers ·{" "}
+          <span className="font-medium text-foreground">{profile.following}</span> following
+        </p>
+      </div>
+      <div className="flex gap-2">
+        {isMe ? (
+          <>
+            <Link href="/profile" className="rounded-md border px-3 py-1.5 text-sm font-medium hover:border-primary/60">Edit profile</Link>
+            <Link href="/wrapped" className="rounded-md border px-3 py-1.5 text-sm font-medium hover:border-primary/60">My Wrapped</Link>
+          </>
+        ) : user ? (
+          <FollowButton userId={id} following={profile.viewerFollows} />
+        ) : null}
+      </div>
+    </header>
+  );
+
+  if (!profile.isPublic && !isMe) {
+    return (
+      <main className="mx-auto max-w-4xl space-y-8 px-4 pb-16 pt-8">
+        {header}
+        <div className="flex items-center gap-3 rounded-xl border p-6 text-muted-foreground">
+          <Lock className="size-5" /> This profile is private.
+        </div>
+      </main>
+    );
+  }
+
+  const [all, watchlist, topFour, career] = await Promise.all([getUserRatings(id), getWatchlist(id), getTopFour(id), getCareer(id)]);
+  const year = new Date().getUTCFullYear();
+  const movies = all.filter((r) => r.role === "movie");
+  const thisYear = movies.filter((r) => r.created_at.startsWith(String(year)) || r.created_at.startsWith(String(year - 1) + "-12"));
+  const active = TABS.some((t) => t.key === tab) ? tab : "diary";
+  const site = await getMovieScores(movies.map((r) => r.movie.id));
+
+  let list: UserRating[] = [];
+  if (active === "diary") list = [...movies].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  else if (active === "ranked") list = movies;
+  else if (active === "actor" || active === "director") list = all.filter((r) => r.role === active);
+
+  const record = `${career.wins}–${career.losses}${career.ties ? `–${career.ties}` : ""}`;
 
   return (
     <main className="mx-auto max-w-4xl space-y-8 px-4 pb-16 pt-8">
-      <header className="flex flex-wrap items-center gap-4">
-        <Avatar className="size-16">
-          <AvatarImage src={profile.avatar_url ?? undefined} />
-          <AvatarFallback className="text-xl">{initials}</AvatarFallback>
-        </Avatar>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold">{profile.display_name}</h1>
-          {profile.bio && <p className="text-sm text-muted-foreground">{profile.bio}</p>}
-          <p className="mt-1 text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">{movies.length}</span> movies rated ·{" "}
-            <span className="font-medium text-foreground">{profile.followers}</span> followers ·{" "}
-            <span className="font-medium text-foreground">{profile.following}</span> following
-            {avg != null && (
-              <>
-                {" · "}averages <span className={cn("font-medium", scoreTone(avg))}>{formatScore(avg)}</span>
-              </>
-            )}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          {isMe ? (
-            <Link href="/wrapped" className="rounded-md border px-3 py-1.5 text-sm font-medium hover:border-primary/60">
-              My Wrapped
-            </Link>
-          ) : user ? (
-            <FollowButton userId={id} following={profile.viewerFollows} />
-          ) : null}
-        </div>
-      </header>
-
-      <nav className="flex flex-wrap items-center gap-1 border-b">
-        {TABS.map((t) => (
-          <Link
-            key={t.key}
-            href={qs(t.key, sort)}
-            className={cn("-mb-px border-b-2 px-3 py-2 text-sm font-medium", role === t.key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
-          >
-            {t.label} <span className="text-xs text-muted-foreground">{counts[t.key]}</span>
-          </Link>
-        ))}
-        <div className="ml-auto flex gap-2 pb-1 text-xs">
-          <Link href={qs(role, "score")} className={sort !== "recent" ? "font-semibold" : "text-muted-foreground"}>Ranked</Link>
-          <Link href={qs(role, "recent")} className={sort === "recent" ? "font-semibold" : "text-muted-foreground"}>Recent</Link>
-        </div>
-      </nav>
-
-      {list.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {isMe ? "Nothing rated yet. Open any released movie and give it a score." : "Nothing rated here yet."}
-        </p>
-      ) : (
-        <ol className="space-y-2">
-          {list.map((r, i) => (
-            <li key={r.id} className="flex items-center gap-3 rounded-lg bg-muted/30 p-2">
-              {sort !== "recent" && <span className="w-7 text-right text-sm font-semibold tabular-nums text-muted-foreground">{i + 1}</span>}
-              {(r.person?.profile_url ?? r.movie.poster_url) ? (
-                <Image
-                  src={(r.role === "movie" ? r.movie.poster_url : r.person?.profile_url) ?? r.movie.poster_url!}
-                  alt=""
-                  width={40}
-                  height={60}
-                  className={cn("shrink-0 object-cover", r.role === "movie" ? "h-15 w-10 rounded" : "size-10 rounded-full")}
-                  unoptimized
-                />
-              ) : (
-                <span className="h-15 w-10 shrink-0 rounded bg-muted" />
-              )}
-              <div className="min-w-0 flex-1">
-                <Link href={`/movies/${r.movie.id}`} className="block truncate text-sm font-medium hover:underline">
-                  {r.role === "movie" ? r.movie.title : r.person?.name}
-                </Link>
-                <p className="truncate text-xs text-muted-foreground">
-                  {r.role === "movie" ? r.movie.release_date?.slice(0, 4) : `in ${r.movie.title}`}
-                  {r.review && <> · &ldquo;{r.review}&rdquo;</>}
-                </p>
-              </div>
-              {r.role === "movie" && site.get(r.movie.id) && (
-                <span className="hidden text-xs text-muted-foreground sm:inline">
-                  site <ScoreBadge avg={site.get(r.movie.id)!.avg} />
-                </span>
-              )}
-              <span className={cn("w-12 text-right text-lg font-bold tabular-nums", scoreTone(r.score))}>{formatScore(r.score)}</span>
-            </li>
-          ))}
-        </ol>
+      {header}
+      {isMe && !profile.isPublic && (
+        <p className="flex items-center gap-2 text-xs text-muted-foreground"><Lock className="size-3.5" /> Your profile is private. Only you can see this page. Change it in Edit profile.</p>
       )}
+
+      {/* Top Four */}
+      <section className="space-y-2">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Top four</h2>
+          {isMe && <Link href="/profile#top-four" className="text-xs text-primary hover:underline">Pick yours</Link>}
+        </div>
+        {topFour.some(Boolean) || isMe ? (
+          <div className="grid grid-cols-4 gap-2 sm:gap-3">
+            {topFour.map((m, i) => <Poster key={i} m={m} />)}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">No favorites picked yet.</p>
+        )}
+      </section>
+
+      {/* Trophy case + fantasy career */}
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Trophy case</h2>
+        <div className="flex flex-wrap gap-2">
+          {career.cups.map((c, i) => (
+            <span key={`c${i}`} className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1 text-sm font-medium text-primary" title={`${c.guild}, ${c.season}`}>
+              <Trophy className="size-4" /> Flicks Cup · {c.guild} {c.season}
+            </span>
+          ))}
+          {career.razzies.map((r, i) => (
+            <span key={`r${i}`} className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/15 px-3 py-1 text-sm font-medium text-rose-300" title={`${r.guild}, ${r.season}`}>
+              🍇 Razzie · {r.guild} {r.season}
+            </span>
+          ))}
+          {career.challenge.best && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/8 px-3 py-1 text-sm">Best Monthly Challenge finish: #{career.challenge.best}</span>
+          )}
+          {!career.cups.length && !career.razzies.length && !career.challenge.best && (
+            <p className="text-sm text-muted-foreground">No hardware yet. Win a league to earn the Flicks Cup.</p>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Stat label="Flicks Cups" value={String(career.cups.length)} sub={career.razzies.length ? `${career.razzies.length} Razzie${career.razzies.length === 1 ? "" : "s"}` : undefined} />
+          <Stat label="All-time record" value={record} sub={`${career.guilds} league${career.guilds === 1 ? "" : "s"}`} />
+          <Stat label="Best month" value={career.bestMonth ? career.bestMonth.points.toFixed(1) : "—"} sub={career.bestMonth ? `${monthShort(career.bestMonth.month)} ${career.bestMonth.season} · ${career.bestMonth.guild}` : undefined} />
+          <Stat label="Best pick ever" value={career.bestPick ? career.bestPick.points.toFixed(1) : "—"} sub={career.bestPick?.title} />
+        </div>
+        {career.bestSteal && (
+          <p className="text-sm text-muted-foreground">
+            Best draft steal: <span className="font-medium text-foreground">{career.bestSteal.title}</span>, a round {career.bestSteal.round} pick that scored {career.bestSteal.points.toFixed(1)}.
+          </p>
+        )}
+      </section>
+
+      {/* Ratings, diary, watchlist */}
+      <section className="space-y-3">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Movies</h2>
+          <p className="text-xs text-muted-foreground">{thisYear.length} rated this year · {movies.length} all time · {watchlist.length} on watchlist</p>
+        </div>
+        <nav className="flex gap-1 overflow-x-auto border-b">
+          {TABS.map((t) => (
+            <Link
+              key={t.key}
+              href={`/u/${id}?tab=${t.key}`}
+              className={cn("-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium", active === t.key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
+            >
+              {t.label}
+            </Link>
+          ))}
+        </nav>
+
+        {active === "watchlist" ? (
+          watchlist.length ? (
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {watchlist.map((m) => <Poster key={m.id} m={m} />)}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">{isMe ? "Nothing saved. Tap Log, find a movie and hit Watchlist." : "Nothing on the watchlist."}</p>
+          )
+        ) : list.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{isMe ? "Nothing here yet. Tap Log in the header to rate a movie you've seen." : "Nothing here yet."}</p>
+        ) : (
+          <ol className="space-y-2">
+            {list.map((r, i) => (
+              <li key={r.id} className="flex items-center gap-3 rounded-lg bg-muted/30 p-2">
+                {active === "ranked" || active === "actor" || active === "director" ? (
+                  <span className="w-7 text-right text-sm font-semibold tabular-nums text-muted-foreground">{i + 1}</span>
+                ) : (
+                  <span className="w-12 text-right text-xs tabular-nums text-muted-foreground">
+                    {new Date(r.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                  </span>
+                )}
+                {(r.role === "movie" ? r.movie.poster_url : r.person?.profile_url) ? (
+                  <Image
+                    src={(r.role === "movie" ? r.movie.poster_url : r.person?.profile_url)!}
+                    alt=""
+                    width={40}
+                    height={60}
+                    className={cn("shrink-0 object-cover", r.role === "movie" ? "h-15 w-10 rounded" : "size-10 rounded-full")}
+                    unoptimized
+                  />
+                ) : (
+                  <span className="h-15 w-10 shrink-0 rounded bg-muted" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <Link href={`/movies/${r.movie.id}`} className="block truncate text-sm font-medium hover:underline">
+                    {r.role === "movie" ? r.movie.title : r.person?.name}
+                  </Link>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {r.role === "movie" ? r.movie.release_date?.slice(0, 4) : `in ${r.movie.title}`}
+                    {r.review && <> · &ldquo;{r.review}&rdquo;</>}
+                  </p>
+                </div>
+                {r.role === "movie" && site.get(r.movie.id) && (
+                  <span className="hidden text-xs text-muted-foreground sm:inline">
+                    site <ScoreBadge avg={site.get(r.movie.id)!.avg} />
+                  </span>
+                )}
+                <span className={cn("w-12 text-right text-lg font-bold tabular-nums", scoreTone(r.score))}>{formatScore(r.score)}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
     </main>
   );
 }

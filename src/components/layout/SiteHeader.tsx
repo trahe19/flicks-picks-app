@@ -6,6 +6,9 @@ import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { UserMenu } from "@/components/layout/UserMenu";
 import { createClient } from "@/lib/supabase/server";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
+import { NotificationBell } from "@/components/layout/NotificationBell";
+import { LogMovieButton } from "@/components/ratings/LogMovieButton";
+import { unreadCount } from "@/services/notifications.service";
 
 /**
  * One header for the whole site: logo, 4 destinations, search, and an avatar
@@ -18,6 +21,7 @@ export async function SiteHeader() {
 
   let name = "";
   let avatar: string | null = null;
+  const unread = user ? await unreadCount(user.id).catch(() => 0) : 0;
   if (user) {
     const { data } = await supabase.from("profiles").select("display_name, avatar_url").eq("id", user.id).maybeSingle();
     name = data?.display_name ?? user.email ?? "";
@@ -36,7 +40,11 @@ export async function SiteHeader() {
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <GlobalSearch />
             {user ? (
-              <UserMenu name={name} avatar={avatar} initials={initials} />
+              <>
+                <LogMovieButton />
+                <NotificationBell initialUnread={unread} />
+                <UserMenu name={name} avatar={avatar} initials={initials} />
+              </>
             ) : (
               <>
                 <Link href="/login" className="hidden text-sm text-muted-foreground hover:text-foreground sm:block">Sign in</Link>
