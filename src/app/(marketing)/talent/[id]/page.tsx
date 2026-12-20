@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Star } from "lucide-react";
+import { TalentFollowButton } from "@/components/talent/TalentFollowButton";
+import { createClient } from "@/lib/supabase/server";
+import { isFollowingTalent, getFollowerCount } from "@/services/talent-follows.service";
 import { getTalentProfile, type FilmographyItem, type TalentCreditRow } from "@/services/talent-pages.service";
 import { cn } from "@/lib/utils";
 import { HallOfFameBadge, tierFrame, tierText } from "@/components/brand/HallOfFameBadge";
@@ -44,6 +47,9 @@ export default async function TalentPage({ params }: { params: Promise<{ id: str
   const p = await getTalentProfile((await params).id);
   if (!p) notFound();
   const roleWord = p.primaryRole === "director" ? "Director" : "Actor";
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const [following, followers] = await Promise.all([isFollowingTalent(user?.id ?? null, p.tmdbId), getFollowerCount(p.tmdbId)]);
   const hof = personHof(p.name, p.primaryRole);
   const season = p.credits.filter((c) => c.inSeason);
   const bio = p.biography ? summary(p.biography) : null;
@@ -77,6 +83,19 @@ export default async function TalentPage({ params }: { params: Promise<{ id: str
             {hof && <HallOfFameBadge entry={hof} className="mt-2" />}
             <h1 className={cn("mt-1 text-5xl font-semibold leading-tight sm:text-6xl", tierText(hof?.tier))}>{p.name}</h1>
             {facts.length > 0 && <p className="mt-3 text-sm text-muted-foreground">{facts.join(" · ")}</p>}
+            {p.tmdbId && (
+              <div className="mt-4">
+                <TalentFollowButton
+                  tmdbId={p.tmdbId}
+                  name={p.name}
+                  profileUrl={p.profile_url}
+                  role={p.primaryRole}
+                  following={following}
+                  followers={followers}
+                  signedIn={!!user}
+                />
+              </div>
+            )}
             {bio && <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-foreground/85">{bio.short}</p>}
             {bio?.rest && (
               <details className="mt-2 max-w-2xl text-left">

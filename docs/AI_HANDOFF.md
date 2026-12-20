@@ -21,7 +21,10 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 - **Easter egg:** `content/cameos.ts` adds crew cameos to a movie's cast (Grant as an extra in The Alto Knights), tagged "FlicksPicks co-founder" and linking to /about.
 - Ratings for every movie: classics on `/film/<tmdbId>` can be rated; the first rating adds the movie to `movies` (old date → never in a draft pool) via `ensureMovieFromTmdb` + `rateTmdbAction`, then sends you to `/movies/<id>`.
 - New `RatingBar` replaces the "Rate" button on movie pages: the 1–10 ratings chart *is* the control (tap a column, drag for tenths, −/+ to fine-tune, arrow keys), your bar highlighted, review optional. Distribution from `getRatingDistribution` (bots excluded).
-No migrations.
+- Follow actors & directors: Follow button on every `/talent` page (follower count), new `/following` page (avatar menu → Following) listing their upcoming movies by month. Table `talent_follows` keyed by TMDB person id.
+
+**⚠️ Migration to apply: `supabase/migrations/20261220000000_talent_follows.sql`** (new table only, nothing changed or dropped). Until it's applied, Follow shows an error and /following is empty; nothing else breaks.
+
 
 ## 2026-12-19 — Arcade Monthly Challenge + All-Time Greats search
 
