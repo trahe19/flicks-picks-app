@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getMovieDetails, getTrailerForTmdb, tmdbPosterUrl, tmdbProfileUrl, usTheatricalDate } from "@/lib/tmdb/client";
 import { MovieTrailer } from "@/components/movie/detail/MovieTrailer";
 import { WhereToWatch } from "@/components/movie/detail/WhereToWatch";
+import { cameosFor } from "@/content/cameos";
 import { USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
 import { RatingsStrip } from "@/components/movie/detail/RatingsStrip";
 import { HallOfFameBadge, tierFrame, tierText } from "@/components/brand/HallOfFameBadge";
@@ -45,6 +46,7 @@ export default async function FilmPage({ params }: { params: Promise<{ tmdbId: s
   const upcoming = !date || date > new Date().toISOString().slice(0, 10);
   const hof = movieHof(m.title, date ? Number(date.slice(0, 4)) : null);
   const trailer = await getTrailerForTmdb(m.id);
+  const cameos = cameosFor(m.title, date ? Number(date.slice(0, 4)) : null);
   const greats = allTimeEntry(m.title, date ? Number(date.slice(0, 4)) : null);
 
   return (
@@ -139,7 +141,7 @@ export default async function FilmPage({ params }: { params: Promise<{ tmdbId: s
             <p className="max-w-3xl leading-relaxed text-muted-foreground">{m.overview}</p>
           </section>
         )}
-        {cast.length > 0 && (
+        {(cast.length > 0 || cameos.length > 0) && (
           <section className="space-y-4">
             <h2 className="text-xl font-bold">Cast</h2>
             <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
@@ -153,6 +155,19 @@ export default async function FilmPage({ params }: { params: Promise<{ tmdbId: s
                       )}
                     </div>
                     <span className="truncate text-sm font-medium group-hover:underline">{c.name}</span>
+                  </Link>
+                </li>
+              ))}
+              {cameos.map((c) => (
+                <li key={c.name}>
+                  <Link href={c.href} className="group flex items-center gap-3">
+                    <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-black text-primary-foreground">
+                      {c.name.split(" ").map((w) => w[0]).join("")}
+                    </div>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium group-hover:underline">{c.name}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{c.character} · <span className="text-primary">{c.tag}</span></span>
+                    </span>
                   </Link>
                 </li>
               ))}

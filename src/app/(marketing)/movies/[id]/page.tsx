@@ -10,6 +10,7 @@ import { getMovieDetail } from "@/services/movie-detail.service";
 import { getMovieRatingPanel } from "@/services/ratings.service";
 import { RatingsStrip } from "@/components/movie/detail/RatingsStrip";
 import { WhereToWatch } from "@/components/movie/detail/WhereToWatch";
+import { cameosFor } from "@/content/cameos";
 import { movieHof } from "@/utils/hall-of-fame";
 import { MovieRatingPanel } from "@/components/ratings/MovieRatingPanel";
 import { ScoreBadge } from "@/components/ratings/ScoreBadge";
@@ -70,7 +71,7 @@ export default async function MoviePage({ params }: Props) {
 
           <MovieRatingPanel movieId={movie.id} panel={panel} signedIn={!!user} />
 
-          <MovieCastGrid cast={credits.cast} />
+          <MovieCastGrid cast={credits.cast} cameos={cameosFor(movie.title, movie.release_year ?? (movie.release_date ? Number(movie.release_date.slice(0, 4)) : null))} />
         </div>
 
         <aside className="space-y-4 md:pt-0">
