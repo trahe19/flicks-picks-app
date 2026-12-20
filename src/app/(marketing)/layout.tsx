@@ -5,7 +5,9 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex flex-col min-h-screen bg-background">
       <SiteHeader />
-      {children}
+      {/* A plain block wrapper: a page's "mx-auto" main fills the width instead of shrinking to its content
+          (in the flex column it could grow past a phone screen). */}
+      <div className="w-full flex-1">{children}</div>
       <SiteFooter />
     </div>
   );

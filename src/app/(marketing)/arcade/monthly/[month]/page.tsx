@@ -99,7 +99,7 @@ export default async function MonthlyChallengePage({ params, searchParams }: Pro
               <ChevronLeft className="size-4" />
             </Link>
           )}
-          <h1 className="text-4xl font-black tracking-tight sm:text-5xl">
+          <h1 className="text-3xl font-black tracking-tight sm:text-5xl">
             {monthLabel(month).split(" ")[0].toUpperCase()} <span className="text-primary">CHALLENGE</span>
           </h1>
           {next <= latest && (
