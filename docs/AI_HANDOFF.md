@@ -3,6 +3,12 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
+## 2026-12-20 — Phone layout + bots answer trades
+
+- **Phones never scroll sideways:** global `.grid > * { min-width: 0 }` and `select { max-width: 100% }` in `globals.css` (grid items were growing to fit long titles/selects: My Team, dashboard, Vault, League, Monthly Challenge, FlicksPicks 100 were 100–250px too wide at 390px). Arcade tabs use short labels on phones. Sim bar hides its explainer line on phones.
+- **Matchup cards:** the 💵 ⭐ 🏅 split and "profit pending" only show once something has scored / opened.
+- **Bots answer trades instantly** (`botAnswer` in `trade.service.ts`): accept if the movies they get are worth ≥ 90% of what they give by TMDB popularity, otherwise decline. Trade page copy explains this in practice leagues.
+
 ## 2026-12-20 — Polish pass from a live walkthrough
 
 - Box scores show "Opens <date>" instead of stats for movies that haven't opened (on the league's calendar), so sims don't leak future numbers.

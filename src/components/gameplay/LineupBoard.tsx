@@ -65,11 +65,11 @@ export function LineupBoard({ guildId, view, talent = [], currentMonth, pastMont
 
       {error && <p className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {upcoming.map((m) => (
           <section
             key={m.month}
-            className={cn("rounded-xl border p-4", m.month === currentMonth && "ring-1 ring-primary/50")}
+            className={cn("min-w-0 rounded-xl border p-4", m.month === currentMonth && "ring-1 ring-primary/50")}
           >
             <header className="mb-3 flex items-center justify-between">
               <h3 className="font-semibold">

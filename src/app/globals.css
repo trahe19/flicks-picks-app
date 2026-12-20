@@ -135,6 +135,13 @@
 }
 
 @layer base {
+  /* Grid children may shrink below their content (long titles, selects), so phones never scroll sideways. */
+  .grid > * {
+    min-width: 0;
+  }
+  select {
+    max-width: 100%;
+  }
   * {
     @apply border-border outline-ring/50;
   }

@@ -64,7 +64,7 @@ export async function BoxScore({ matchup, today }: { matchup: MatchupWithScores;
                               {r.talent_role === "director" ? "Director" : r.billing === 0 ? "Lead" : "Co-lead"} · {r.movie_title} ·{" "}
                               {Math.round((r.share ?? 0) * 100)}% of its points
                             </p>
-                            {(r.bonuses?.length || r.profit_pending) && (
+                            {r.total_points !== 0 && (r.bonuses?.length || r.profit_pending) && (
                               <p className="text-xs text-primary">
                                 {r.bonuses?.join(" · ")}
                                 {r.profit_pending && <span className="text-muted-foreground">{r.bonuses?.length ? " · " : ""}profit pending</span>}
@@ -99,7 +99,7 @@ export async function BoxScore({ matchup, today }: { matchup: MatchupWithScores;
                               <>Opens {formatRelease(m?.release_date ?? null)}</>
                             )}
                           </p>
-                          {(r.bonuses?.length || r.profit_pending) && (
+                          {opened && (r.bonuses?.length || r.profit_pending) && (
                             <p className="text-xs text-primary">
                               {r.bonuses?.join(" · ")}
                               {r.profit_pending && <span className="text-muted-foreground">{r.bonuses?.length ? " · " : ""}profit pending</span>}

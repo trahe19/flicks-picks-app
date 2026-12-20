@@ -45,7 +45,7 @@ export function TalentSlots({ guildId, views }: { guildId: string; views: Talent
                     </span>
                   ) : (
                     <select
-                      className="h-8 min-w-0 flex-1 rounded-md border bg-transparent px-2 text-sm"
+                      className="h-8 w-0 min-w-0 flex-1 truncate rounded-md border bg-transparent px-2 text-sm"
                       value={current?.person_id ?? ""}
                       disabled={pending}
                       onChange={(e) => {

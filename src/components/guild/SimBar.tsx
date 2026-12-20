@@ -64,7 +64,7 @@ export function SimBar({ guildId, simDate, drafted, isOwner }: Props) {
       {pending && <p className="mt-2 text-xs text-muted-foreground">Playing out the days (loading real box office can take a minute)…</p>}
       {msg && <p className={`mt-2 text-xs ${msg.error ? "text-destructive" : "text-muted-foreground"}`}>{msg.text}</p>}
       {isOwner && drafted && (
-        <p className="mt-2 text-xs text-muted-foreground">
+        <p className="mt-2 hidden text-xs text-muted-foreground sm:block">
           Between jumps, set your lineup, bid in the Vault and make trades like a real season. Bids settle on each Wednesday you pass, and a movie&apos;s lineup locks when it opens.
         </p>
       )}

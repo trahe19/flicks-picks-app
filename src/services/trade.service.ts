@@ -60,7 +60,25 @@ export async function proposeTrade(
     await admin.from("trades").delete().eq("id", trade.id);
     throw new Error(itemErr.message);
   }
+  // Practice bots answer right away, so trading can be tried against them.
+  const { data: bot } = await admin.from("profiles").select("is_bot").eq("id", recipientId).maybeSingle();
+  if (bot?.is_bot) await botAnswer(admin, guildId, trade.id, recipientId, give, get);
   return trade.id;
+}
+
+/**
+ * A bot takes a trade when what it gets is worth about as much as what it gives
+ * (by buzz: TMDB popularity, the same signal bots draft by).
+ */
+async function botAnswer(admin: Admin, guildId: string, tradeId: string, botId: string, theyGet: string[], theyGive: string[]): Promise<void> {
+  const { data: movies } = await admin.from("movies").select("id, popularity").in("id", [...theyGet, ...theyGive]);
+  const value = (ids: string[]) => ids.reduce((n, id) => n + Number(movies?.find((m) => m.id === id)?.popularity ?? 0), 0);
+  const accept = value(theyGive) === 0 || value(theyGet) >= value(theyGive) * 0.9;
+  try {
+    await respondToTrade(guildId, botId, tradeId, accept);
+  } catch {
+    // Leave it open; the person can cancel.
+  }
 }
 
 async function validateSides(

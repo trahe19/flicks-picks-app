@@ -38,11 +38,14 @@ function CriticSide({
       </span>
       {score && (
         <div className="w-full space-y-2">
-          <div className="flex justify-center gap-3 text-[11px] text-muted-foreground">
-            <span title="Box office">💵 {Number(score.box_office_score).toFixed(1)}</span>
-            <span title="Reviews">⭐ {Number(score.ratings_score).toFixed(1)}</span>
-            <span title="Bonuses">🏅 {Number(score.awards_score).toFixed(1)}</span>
-          </div>
+          {/* Category split only once something has scored (all zeros before release is just noise). */}
+          {Number(score.total_score) !== 0 && (
+            <div className="flex justify-center gap-3 text-[11px] text-muted-foreground">
+              <span title="Box office">💵 {Number(score.box_office_score).toFixed(1)}</span>
+              <span title="Reviews">⭐ {Number(score.ratings_score).toFixed(1)}</span>
+              <span title="Bonuses">🏅 {Number(score.awards_score).toFixed(1)}</span>
+            </div>
+          )}
           <TopMovies breakdown={score.breakdown} />
         </div>
       )}
@@ -63,7 +66,7 @@ function TopMovies({ breakdown }: { breakdown: unknown }) {
           <span className="min-w-0 truncate text-muted-foreground">
             {b.title}
             {b.bonuses?.length ? <span className="text-primary"> · {b.bonuses.join(", ")}</span> : null}
-            {b.profit_pending ? <span className="opacity-70"> · profit pending</span> : null}
+            {b.profit_pending && b.total_points !== 0 ? <span className="opacity-70"> · profit pending</span> : null}
           </span>
           <span className="tabular-nums">{b.total_points.toFixed(1)}</span>
         </li>
