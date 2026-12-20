@@ -15,6 +15,8 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 - **All-Time Greats:** Movies / Directors / Actors views (`?view=directors|actors`), ranked by combined GOAT score of their movies; photos + links via TMDB person search.
 - **Hall of Fame gold:** top 10 of All-Time Greats (movies, directors, actors; `utils/hall-of-fame.ts`) get a gold frame, gold title and a "Hall of Fame #N" badge (`components/brand/HallOfFameBadge.tsx`) on movie, film and talent pages, and gold rows in the All-Time lists.
 - **Ratings strip** on every movie page (`components/movie/detail/RatingsStrip.tsx`): Rotten Tomatoes, Metacritic, IMDb, FlicksPicks, and a Letterboxd link (letterboxd.com/tmdb/<id>; Letterboxd has no public API, so no score), with one line explaining which count for fantasy points. `/film` pages show TMDB audience score + links.
+- **All-Time data, round 2:** ~75 more movies in `content/all-time-movies.ts` (fuller filmographies for Tarantino, Nolan, Scorsese, Hitchcock, Kubrick, Fincher, Coens…, plus women directors and leading women), an optional **colead** column (+ `COLEADS` map for older rows; co-leads count 60% in people lists) and a `WOMEN` name set.
+- **Eras + women lists:** All-Time Greats has era chips (All time / Golden Era before 1980 / New Gen 1980 on) and views Movies, Directors, Actors, **Women directors**, **Leading women**. Hall of Fame (gold) = top 10 per era for movies/directors/actors + top 10 of each women list; badges say which list (e.g. "New Gen Hall of Fame #3"). `utils/hall-of-fame.ts` now returns `HofEntry` objects.
 No migrations.
 
 ## 2026-12-19 — Arcade Monthly Challenge + All-Time Greats search

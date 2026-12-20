@@ -7,10 +7,13 @@ export function AllTimePeople({
   people,
   photos,
   kind,
+  blurb,
 }: {
   people: RankedPerson[];
   photos: Record<string, { photo: string | null; tmdbId: number }>;
   kind: "director" | "actor";
+  /** Short line explaining this list. */
+  blurb?: string;
 }) {
   const top = people.slice(0, 3);
   const rest = people.slice(3, 50);
@@ -19,7 +22,7 @@ export function AllTimePeople({
   return (
     <div className="space-y-8">
       <p className="text-center text-sm text-muted-foreground">
-        Ranked by the combined score of their movies on the All-Time list{kind === "actor" ? " where they're the lead" : ""}.
+        {blurb ?? `Ranked by the combined score of their movies on the All-Time list${kind === "actor" ? " (co-lead roles count 60%)" : ""}.`}
       </p>
       <div className="grid grid-cols-3 items-end gap-4">
         {[top[1], top[0], top[2]].map((p, i) =>

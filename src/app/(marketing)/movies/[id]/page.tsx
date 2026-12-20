@@ -9,7 +9,7 @@ import { MovieFantasyStats } from "@/components/movie/detail/MovieFantasyStats";
 import { getMovieDetail } from "@/services/movie-detail.service";
 import { getMovieRatingPanel } from "@/services/ratings.service";
 import { RatingsStrip } from "@/components/movie/detail/RatingsStrip";
-import { movieHofRank } from "@/utils/hall-of-fame";
+import { movieHof } from "@/utils/hall-of-fame";
 import { MovieRatingPanel } from "@/components/ratings/MovieRatingPanel";
 import { ScoreBadge } from "@/components/ratings/ScoreBadge";
 import { createClient } from "@/lib/supabase/server";
@@ -41,7 +41,7 @@ export default async function MoviePage({ params }: Props) {
         anticipationRank={anticipationRank}
         directors={credits.directors}
         directorPeople={credits.directorPeople}
-        hofRank={movieHofRank(movie.title, movie.release_year ?? (movie.release_date ? Number(movie.release_date.slice(0, 4)) : null))}
+        hof={movieHof(movie.title, movie.release_year ?? (movie.release_date ? Number(movie.release_date.slice(0, 4)) : null))}
         studios={studios}
       />
 

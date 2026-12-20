@@ -7,7 +7,7 @@ import { getMovieDetails, tmdbPosterUrl, tmdbProfileUrl, usTheatricalDate } from
 import { USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
 import { RatingsStrip } from "@/components/movie/detail/RatingsStrip";
 import { HallOfFameBadge, HOF_FRAME } from "@/components/brand/HallOfFameBadge";
-import { movieHofRank } from "@/utils/hall-of-fame";
+import { movieHof } from "@/utils/hall-of-fame";
 
 export const revalidate = 86400;
 
@@ -41,7 +41,7 @@ export default async function FilmPage({ params }: { params: Promise<{ tmdbId: s
   const cast = [...(m.credits?.cast ?? [])].sort((a, b) => a.order - b.order).slice(0, 12);
   const studio = m.production_companies?.[0]?.name;
   const upcoming = !date || date > new Date().toISOString().slice(0, 10);
-  const hof = movieHofRank(m.title, date ? Number(date.slice(0, 4)) : null);
+  const hof = movieHof(m.title, date ? Number(date.slice(0, 4)) : null);
 
   return (
     <main className="pb-20">
@@ -61,7 +61,7 @@ export default async function FilmPage({ params }: { params: Promise<{ tmdbId: s
             )}
           </div>
           <div className="min-w-0 flex-1 text-center sm:text-left">
-            {hof && <HallOfFameBadge rank={hof} className="mb-2" />}
+            {hof && <HallOfFameBadge entry={hof} className="mb-2" />}
             {studio && <p className="text-sm text-primary">{studio}</p>}
             <h1 className="mt-1 text-5xl font-semibold leading-tight">{m.title}</h1>
             <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm text-muted-foreground sm:justify-start">

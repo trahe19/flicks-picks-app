@@ -1,4 +1,4 @@
-import { ALL_TIME_MOVIES, GENRE_LABEL, type AllTimeMovie, type GoatGenre } from "@/content/all-time-movies";
+import { ALL_TIME_MOVIES, GENRE_LABEL, WOMEN, type AllTimeMovie, type GoatGenre } from "@/content/all-time-movies";
 
 // ── Scoring ─────────────────────────────────────────────────────────────────
 // Same ingredients as the season game (box office, critics, audience, awards),
@@ -30,8 +30,18 @@ export const GOAT_RULES = [
   { label: "Awards", detail: "3 per Oscar win, +10 for Best Picture" },
 ];
 
-export function rankedAllTime(): (AllTimeMovie & { score: GoatBreakdown })[] {
-  return ALL_TIME_MOVIES.map((m) => ({ ...m, score: goatScore(m) })).sort((a, b) => b.score.total - a.score.total);
+// ── Eras ────────────────────────────────────────────────────────────────────
+/** Golden Era = before 1980; New Gen = 1980 on (Raging Bull, Empire and the blockbuster age onward). */
+export const ERA_SPLIT_YEAR = 1980;
+export type Era = "all" | "golden" | "newgen";
+export const ERA_LABEL: Record<Exclude<Era, "all">, string> = { golden: "Golden Era", newgen: "New Gen" };
+export const eraOf = (year: number): Exclude<Era, "all"> => (year < ERA_SPLIT_YEAR ? "golden" : "newgen");
+const inEra = (year: number, era: Era) => era === "all" || eraOf(year) === era;
+
+export function rankedAllTime(era: Era = "all"): (AllTimeMovie & { score: GoatBreakdown })[] {
+  return ALL_TIME_MOVIES.filter((m) => inEra(m.year, era))
+    .map((m) => ({ ...m, score: goatScore(m) }))
+    .sort((a, b) => b.score.total - a.score.total);
 }
 
 // ── Roster slots ────────────────────────────────────────────────────────────
@@ -169,27 +179,42 @@ export function seededRandom(seed: string): () => number {
 
 export interface RankedPerson {
   name: string;
-  /** Sum of GOAT scores across their movies in the All-Time list. */
+  /** Sum of GOAT scores across their movies (co-lead roles count 60%). */
   total: number;
   movies: { id: string; title: string; year: number; score: number }[];
+  /** Golden Era or New Gen, by the average year of their movies on the list. */
+  era: Exclude<Era, "all">;
+  woman: boolean;
 }
 
+const COLEAD_SHARE = 0.6;
+
 /**
- * Directors (or lead actors) ranked by the combined GOAT score of their movies on
- * the All-Time list. Rewards both quality and a body of work.
+ * Directors (or stars) ranked by the combined GOAT score of their movies on the
+ * All-Time list. Rewards both quality and a body of work. Filter by era (by the
+ * average year of their movies) or to women only.
  */
-export function rankedAllTimePeople(kind: "director" | "actor"): RankedPerson[] {
-  const by = new Map<string, RankedPerson>();
-  for (const m of ALL_TIME_MOVIES) {
-    // Co-directing credits like "Russo Brothers" stay as one entry, which is how people know them.
-    const name = kind === "director" ? m.director : m.lead;
+export function rankedAllTimePeople(kind: "director" | "actor", opts: { era?: Era; women?: boolean } = {}): RankedPerson[] {
+  const by = new Map<string, { name: string; total: number; movies: RankedPerson["movies"] }>();
+  const add = (name: string, m: AllTimeMovie, share: number) => {
     const score = goatScore(m).total;
     const cur = by.get(name) ?? { name, total: 0, movies: [] };
-    cur.total = r1(cur.total + score);
+    cur.total = r1(cur.total + score * share);
     cur.movies.push({ id: m.id, title: m.title, year: m.year, score });
     by.set(name, cur);
+  };
+  for (const m of ALL_TIME_MOVIES) {
+    if (kind === "director") add(m.director, m, 1);
+    else {
+      add(m.lead, m, 1);
+      if (m.colead) add(m.colead, m, COLEAD_SHARE);
+    }
   }
   return [...by.values()]
-    .map((p) => ({ ...p, movies: p.movies.sort((a, b) => b.score - a.score) }))
+    .map((p) => {
+      const mid = p.movies.reduce((sum, x) => sum + x.year, 0) / p.movies.length; // average year of their listed movies
+      return { ...p, movies: p.movies.sort((a, b) => b.score - a.score), era: eraOf(mid), woman: WOMEN.has(p.name) };
+    })
+    .filter((p) => (!opts.era || opts.era === "all" || p.era === opts.era) && (!opts.women || p.woman))
     .sort((a, b) => b.total - a.total || b.movies.length - a.movies.length);
 }

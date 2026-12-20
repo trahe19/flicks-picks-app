@@ -5,7 +5,7 @@ import { Star } from "lucide-react";
 import { getTalentProfile, type FilmographyItem, type TalentCreditRow } from "@/services/talent-pages.service";
 import { cn } from "@/lib/utils";
 import { HallOfFameBadge, HOF_FRAME } from "@/components/brand/HallOfFameBadge";
-import { personHofRank } from "@/utils/hall-of-fame";
+import { personHof } from "@/utils/hall-of-fame";
 
 export const revalidate = 3600;
 
@@ -44,7 +44,8 @@ export default async function TalentPage({ params }: { params: Promise<{ id: str
   const p = await getTalentProfile((await params).id);
   if (!p) notFound();
   const roleWord = p.primaryRole === "director" ? "Director" : "Actor";
-  const hof = personHofRank(p.name, p.primaryRole);
+  const hofs = personHof(p.name, p.primaryRole);
+  const hof = hofs[0] ?? null;
   const season = p.credits.filter((c) => c.inSeason);
   const bio = p.biography ? summary(p.biography) : null;
   const facts = [
@@ -74,7 +75,11 @@ export default async function TalentPage({ params }: { params: Promise<{ id: str
             <Link href={`/talent?role=${p.primaryRole}`} className="text-sm text-primary hover:underline">
               {roleWord}{p.rank ? ` · #${p.rank} most popular` : ""}
             </Link>
-            {hof && <HallOfFameBadge rank={hof} kind={p.primaryRole === "director" ? "directors" : "actors"} className="mt-2" />}
+            {hofs.length > 0 && (
+              <div className="mt-2 flex flex-wrap justify-center gap-2 sm:justify-start">
+                {hofs.map((h) => <HallOfFameBadge key={h.view + h.label} entry={h} />)}
+              </div>
+            )}
             <h1 className={cn("mt-1 text-5xl font-semibold leading-tight sm:text-6xl", hof && "bg-linear-to-r from-amber-200 via-yellow-300 to-amber-400 bg-clip-text text-transparent")}>{p.name}</h1>
             {facts.length > 0 && <p className="mt-3 text-sm text-muted-foreground">{facts.join(" · ")}</p>}
             {bio && <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-foreground/85">{bio.short}</p>}

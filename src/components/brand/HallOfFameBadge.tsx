@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { Crown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { HofEntry } from "@/utils/hall-of-fame";
 
 /** Gold "Hall of Fame #N" pill. Links to the All-Time Greats list it comes from. */
-export function HallOfFameBadge({ rank, kind = "movies", className }: { rank: number; kind?: "movies" | "directors" | "actors"; className?: string }) {
-  const href = kind === "movies" ? "/arcade/greats" : `/arcade/greats?view=${kind}`;
+export function HallOfFameBadge({ entry, className }: { entry: HofEntry; className?: string }) {
+  const params = new URLSearchParams();
+  if (entry.view !== "movies") params.set("view", entry.view);
+  if (entry.era) params.set("era", entry.era);
+  const href = `/arcade/greats${params.size ? `?${params}` : ""}`;
   return (
     <Link
       href={href}
@@ -13,7 +17,7 @@ export function HallOfFameBadge({ rank, kind = "movies", className }: { rank: nu
         className,
       )}
     >
-      <Crown className="size-3.5" /> Hall of Fame #{rank}
+      <Crown className="size-3.5" /> {entry.label} Hall of Fame #{entry.rank}
     </Link>
   );
 }

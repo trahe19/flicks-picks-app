@@ -6,7 +6,7 @@
  *  - rt  = Rotten Tomatoes critics %, imdb = IMDb rating, wins = Oscar wins, bp = won Best Picture
  * Posters come from TMDB at render time (services/all-time.service.ts).
  *
- * Row format: title|year|genres|studio|director|lead|adj|rt|imdb|wins|bp
+ * Row format: title|year|genres|studio|director|lead|adj|rt|imdb|wins|bp[|colead]
  * genres: action, comedy, drama, horror (incl. thriller), scifi (incl. fantasy), family (animated & family)
  */
 
@@ -20,6 +20,8 @@ export interface AllTimeMovie {
   studio: string;
   director: string;
   lead: string;
+  /** Second-billed star, when they share the movie (counts at 60% in the people lists). */
+  colead?: string;
   adj: number;
   rt: number;
   imdb: number;
@@ -185,8 +187,8 @@ Inside Out|2015|family,comedy|Pixar|Pete Docter|Amy Poehler|440|98|8.1|1|0
 Inside Out 2|2024|family,comedy|Pixar|Kelsey Mann|Amy Poehler|680|91|7.5|0|0
 Up|2009|family|Pixar|Pete Docter|Ed Asner|420|98|8.3|2|0
 Coco|2017|family|Pixar|Lee Unkrich|Anthony Gonzalez|280|97|8.4|2|0
-Frozen|2013|family|Disney|Chris Buck|Kristen Bell|560|90|7.4|2|0
-Frozen II|2019|family|Disney|Chris Buck|Kristen Bell|540|77|6.8|0|0
+Frozen|2013|family|Disney|Chris Buck & Jennifer Lee|Kristen Bell|560|90|7.4|2|0
+Frozen II|2019|family|Disney|Chris Buck & Jennifer Lee|Kristen Bell|540|77|6.8|0|0
 Zootopia|2016|family,comedy|Disney|Byron Howard|Ginnifer Goodwin|440|98|8.0|1|0
 Moana|2016|family|Disney|Ron Clements|Auliʻi Cravalho|320|95|7.6|0|0
 Aladdin|1992|family,comedy|Disney|Ron Clements|Robin Williams|450|95|8.0|2|0
@@ -200,7 +202,133 @@ Despicable Me 2|2013|family,comedy|Universal|Pierre Coffin|Steve Carell|490|75|7
 The Super Mario Bros. Movie|2023|family,comedy|Universal|Aaron Horvath|Chris Pratt|620|59|7.0|0|0
 Spider-Man: Into the Spider-Verse|2018|family,action|Sony|Bob Persichetti|Shameik Moore|240|97|8.4|1|0
 Lilo & Stitch|2025|family,comedy|Disney|Dean Fleischer Camp|Maia Kealoha|430|70|7.0|0|0
+Inglourious Basterds|2009|action,drama|The Weinstein Company|Quentin Tarantino|Brad Pitt|170|89|8.4|1|0|Mélanie Laurent
+Django Unchained|2012|action,drama|The Weinstein Company|Quentin Tarantino|Jamie Foxx|230|87|8.5|2|0|Christoph Waltz
+Once Upon a Time in Hollywood|2019|drama,comedy|Sony|Quentin Tarantino|Leonardo DiCaprio|170|85|7.6|2|0|Brad Pitt
+Reservoir Dogs|1992|drama|Miramax|Quentin Tarantino|Harvey Keitel|6|90|8.3|0|0
+Kill Bill: Vol. 2|2004|action|Miramax|Quentin Tarantino|Uma Thurman|110|84|8.0|0|0
+The Dark Knight Rises|2012|action,drama|Warner Bros.|Christopher Nolan|Christian Bale|620|87|8.4|0|0|Anne Hathaway
+Batman Begins|2005|action|Warner Bros.|Christopher Nolan|Christian Bale|330|85|8.2|0|0
+Dunkirk|2017|action,drama|Warner Bros.|Christopher Nolan|Fionn Whitehead|240|92|7.8|3|0
+The Prestige|2006|drama,scifi|Warner Bros.|Christopher Nolan|Hugh Jackman|85|76|8.5|0|0|Christian Bale
+Memento|2000|drama,horror|Newmarket|Christopher Nolan|Guy Pearce|45|94|8.4|0|0
+Taxi Driver|1976|drama,horror|Columbia|Martin Scorsese|Robert De Niro|160|89|8.2|0|0|Jodie Foster
+Raging Bull|1980|drama|United Artists|Martin Scorsese|Robert De Niro|70|92|8.1|2|0
+Killers of the Flower Moon|2023|drama|Apple|Martin Scorsese|Leonardo DiCaprio|70|93|7.6|0|0|Lily Gladstone
+A Clockwork Orange|1971|scifi,drama|Warner Bros.|Stanley Kubrick|Malcolm McDowell|170|86|8.3|0|0
+Full Metal Jacket|1987|drama,action|Warner Bros.|Stanley Kubrick|Matthew Modine|110|91|8.3|0|0
+Vertigo|1958|horror,drama|Paramount|Alfred Hitchcock|James Stewart|70|93|8.2|0|0|Kim Novak
+Rear Window|1954|horror|Paramount|Alfred Hitchcock|James Stewart|300|98|8.5|0|0|Grace Kelly
+North by Northwest|1959|action,horror|MGM|Alfred Hitchcock|Cary Grant|130|97|8.3|0|0|Eva Marie Saint
+The Birds|1963|horror|Universal|Alfred Hitchcock|Tippi Hedren|100|91|7.6|0|0
+Fight Club|1999|drama|20th Century Fox|David Fincher|Brad Pitt|65|81|8.8|0|0|Edward Norton
+Gone Girl|2014|horror,drama|20th Century Fox|David Fincher|Ben Affleck|220|88|8.1|0|0|Rosamund Pike
+The Social Network|2010|drama|Columbia|David Fincher|Jesse Eisenberg|140|96|7.8|3|0
+Fargo|1996|drama,comedy|Gramercy|Coen Brothers|Frances McDormand|50|94|8.1|2|0
+No Country for Old Men|2007|horror,drama|Miramax|Coen Brothers|Josh Brolin|110|93|8.2|4|1|Javier Bardem
+Apocalypse Now|1979|drama,action|United Artists|Francis Ford Coppola|Martin Sheen|330|91|8.4|2|0
+Blade Runner|1982|scifi|Warner Bros.|Ridley Scott|Harrison Ford|85|89|8.1|0|0
+The Martian|2015|scifi,drama|20th Century Fox|Ridley Scott|Matt Damon|300|91|8.0|0|0
+Thelma & Louise|1991|drama|MGM|Ridley Scott|Susan Sarandon|100|88|7.6|1|0|Geena Davis
+The Terminator|1984|action,scifi|Orion|James Cameron|Arnold Schwarzenegger|110|100|8.1|0|0|Linda Hamilton
+Aliens|1986|scifi,action|20th Century Fox|James Cameron|Sigourney Weaver|190|97|8.4|2|0
+Catch Me If You Can|2002|drama,comedy|DreamWorks|Steven Spielberg|Leonardo DiCaprio|260|96|8.1|0|0|Tom Hanks
+Little Women|2019|drama|Sony|Greta Gerwig|Saoirse Ronan|150|95|7.8|1|0|Florence Pugh
+Lady Bird|2017|comedy,drama|A24|Greta Gerwig|Saoirse Ronan|65|99|7.4|0|0
+The Hurt Locker|2009|drama,action|Summit|Kathryn Bigelow|Jeremy Renner|25|97|7.5|6|1
+Zero Dark Thirty|2012|drama|Columbia|Kathryn Bigelow|Jessica Chastain|125|91|7.4|1|0
+Point Break|1991|action|20th Century Fox|Kathryn Bigelow|Keanu Reeves|95|71|7.3|0|0|Patrick Swayze
+Lost in Translation|2003|drama,comedy|Focus Features|Sofia Coppola|Bill Murray|70|95|7.7|1|0|Scarlett Johansson
+Sleepless in Seattle|1993|comedy,drama|TriStar|Nora Ephron|Tom Hanks|280|75|6.8|0|0|Meg Ryan
+You've Got Mail|1998|comedy|Warner Bros.|Nora Ephron|Tom Hanks|220|69|6.7|0|0|Meg Ryan
+Big|1988|comedy,family|20th Century Fox|Penny Marshall|Tom Hanks|260|97|7.3|0|0
+A League of Their Own|1992|comedy,drama|Columbia|Penny Marshall|Geena Davis|230|81|7.3|0|0|Tom Hanks
+Clueless|1995|comedy|Paramount|Amy Heckerling|Alicia Silverstone|120|81|6.9|0|0
+Fast Times at Ridgemont High|1982|comedy|Universal|Amy Heckerling|Sean Penn|85|77|7.1|0|0
+Nomadland|2020|drama|Searchlight|Chloé Zhao|Frances McDormand|5|93|7.3|3|1
+Promising Young Woman|2020|horror,drama|Focus Features|Emerald Fennell|Carey Mulligan|8|90|7.5|1|0
+The Substance|2024|horror|Mubi|Coralie Fargeat|Demi Moore|20|89|7.3|1|0|Margaret Qualley
+Past Lives|2023|drama|A24|Celine Song|Greta Lee|12|95|7.8|0|0
+Selma|2014|drama|Paramount|Ava DuVernay|David Oyelowo|65|99|7.5|1|0
+The Piano|1993|drama|Miramax|Jane Campion|Holly Hunter|80|90|7.5|3|0
+Something's Gotta Give|2003|comedy|Columbia|Nancy Meyers|Jack Nicholson|180|71|6.7|0|0|Diane Keaton
+What Women Want|2000|comedy|Paramount|Nancy Meyers|Mel Gibson|300|54|6.4|0|0|Helen Hunt
+Twilight|2008|scifi,drama|Summit|Catherine Hardwicke|Kristen Stewart|300|49|5.3|0|0|Robert Pattinson
+Pitch Perfect 2|2015|comedy|Universal|Elizabeth Banks|Anna Kendrick|240|65|6.4|0|0
+Mamma Mia!|2008|comedy,family|Universal|Phyllida Lloyd|Meryl Streep|230|55|6.5|0|0|Amanda Seyfried
+Pretty Woman|1990|comedy,drama|Touchstone|Garry Marshall|Julia Roberts|400|64|7.1|0|0|Richard Gere
+Erin Brockovich|2000|drama|Universal|Steven Soderbergh|Julia Roberts|200|85|7.4|1|0
+Notting Hill|1999|comedy|Universal|Roger Michell|Julia Roberts|190|83|7.2|0|0|Hugh Grant
+The Devil Wears Prada|2006|comedy|20th Century Fox|David Frankel|Meryl Streep|200|75|6.9|0|0|Anne Hathaway
+Kramer vs. Kramer|1979|drama|Columbia|Robert Benton|Dustin Hoffman|430|88|7.8|5|1|Meryl Streep
+Breakfast at Tiffany's|1961|comedy,drama|Paramount|Blake Edwards|Audrey Hepburn|110|88|7.6|2|0
+Roman Holiday|1953|comedy|Paramount|William Wyler|Audrey Hepburn|110|96|8.0|3|0|Gregory Peck
+My Fair Lady|1964|drama,family|Warner Bros.|George Cukor|Audrey Hepburn|380|94|7.8|8|1|Rex Harrison
+La La Land|2016|drama,comedy|Lionsgate|Damien Chazelle|Emma Stone|190|91|8.0|6|0|Ryan Gosling
+Poor Things|2023|comedy,scifi|Searchlight|Yorgos Lanthimos|Emma Stone|40|92|7.8|4|0
+Black Swan|2010|horror,drama|Fox Searchlight|Darren Aronofsky|Natalie Portman|150|85|8.0|1|0
+Hereditary|2018|horror|A24|Ari Aster|Toni Collette|50|90|7.3|0|0
+Everything Everywhere All at Once|2022|scifi,comedy|A24|Daniels|Michelle Yeoh|85|94|7.8|7|1|Ke Huy Quan
+Captain Marvel|2019|action,scifi|Disney|Anna Boden & Ryan Fleck|Brie Larson|500|79|6.8|0|0
+Sister Act|1992|comedy|Touchstone|Emile Ardolino|Whoopi Goldberg|300|77|6.5|0|0
+Legally Blonde|2001|comedy|MGM|Robert Luketic|Reese Witherspoon|160|71|6.4|0|0
+Mean Girls|2004|comedy|Paramount|Mark Waters|Lindsay Lohan|160|84|7.1|0|0|Rachel McAdams
 `;
+
+/** Second leads for rows entered before the colead column existed. */
+const COLEADS: Record<string, string> = {
+  Titanic: "Kate Winslet",
+  "Gone with the Wind": "Vivien Leigh",
+  Casablanca: "Ingrid Bergman",
+  "Forrest Gump": "Robin Wright",
+  Speed: "Sandra Bullock",
+  "Raiders of the Lost Ark": "Karen Allen",
+  "Dune: Part Two": "Zendaya",
+  Barbie: "Ryan Gosling",
+  Gravity: "George Clooney",
+  "The Hunger Games": "Josh Hutcherson",
+  "The Hunger Games: Catching Fire": "Josh Hutcherson",
+  Wicked: "Ariana Grande",
+  "The Silence of the Lambs": "Anthony Hopkins",
+  "Star Wars": "Carrie Fisher",
+  "The Empire Strikes Back": "Carrie Fisher",
+  "Return of the Jedi": "Carrie Fisher",
+  "Mad Max: Fury Road": "Charlize Theron",
+  "The Sound of Music": "Christopher Plummer",
+  Rocky: "Talia Shire",
+  Avatar: "Zoe Saldaña",
+  "Jurassic World": "Bryce Dallas Howard",
+  Bridesmaids: "Maya Rudolph",
+  "The Godfather": "Al Pacino",
+  "Good Will Hunting": "Robin Williams",
+  Batman: "Jack Nicholson",
+  "Pirates of the Caribbean: The Curse of the Black Pearl": "Keira Knightley",
+  "Star Wars: The Force Awakens": "John Boyega",
+};
+
+/**
+ * Women in the lists (directors and stars), for the Women directors / Leading women views.
+ * Keep in sync when adding rows. Co-directing credits that include a woman count.
+ */
+export const WOMEN = new Set([
+  // directors
+  "Greta Gerwig", "Kathryn Bigelow", "Patty Jenkins", "Sofia Coppola", "Nora Ephron", "Penny Marshall", "Amy Heckerling",
+  "Chloé Zhao", "Emerald Fennell", "Coralie Fargeat", "Celine Song", "Ava DuVernay", "Jane Campion", "Nancy Meyers",
+  "Catherine Hardwicke", "Elizabeth Banks", "Phyllida Lloyd", "Chris Buck & Jennifer Lee", "Anna Boden & Ryan Fleck", "The Wachowskis",
+  // stars
+  "Kate Winslet", "Vivien Leigh", "Ingrid Bergman", "Robin Wright", "Sandra Bullock", "Karen Allen", "Zendaya", "Margot Robbie",
+  "Jennifer Lawrence", "Cynthia Erivo", "Ariana Grande", "Jodie Foster", "Carrie Fisher", "Charlize Theron", "Talia Shire",
+  "Zoe Saldaña", "Bryce Dallas Howard", "Maya Rudolph", "Keira Knightley", "Julie Andrews", "Judy Garland", "Kristen Bell",
+  "Auliʻi Cravalho", "Ginnifer Goodwin", "Amy Poehler", "Adriana Caselotti", "Paige O'Hara", "Sigourney Weaver", "Uma Thurman",
+  "Gal Gadot", "Marilyn Monroe", "Kristen Wiig", "Cameron Diaz", "Ellen Burstyn", "Emily Blunt", "Jamie Lee Curtis", "Neve Campbell",
+  "Vera Farmiga", "Heather Donahue", "Katie Featherston", "Naomi Watts", "JoBeth Williams", "Daisy Ridley", "Lady Gaga",
+  "Maia Kealoha", "Mélanie Laurent", "Anne Hathaway", "Lily Gladstone", "Kim Novak", "Grace Kelly", "Eva Marie Saint",
+  "Tippi Hedren", "Rosamund Pike", "Frances McDormand", "Susan Sarandon", "Geena Davis", "Linda Hamilton", "Saoirse Ronan",
+  "Florence Pugh", "Jessica Chastain", "Scarlett Johansson", "Meg Ryan", "Alicia Silverstone", "Carey Mulligan", "Demi Moore",
+  "Margaret Qualley", "Greta Lee", "Holly Hunter", "Diane Keaton", "Helen Hunt", "Kristen Stewart", "Anna Kendrick",
+  "Meryl Streep", "Amanda Seyfried", "Julia Roberts", "Audrey Hepburn", "Emma Stone", "Natalie Portman", "Toni Collette",
+  "Michelle Yeoh", "Brie Larson", "Whoopi Goldberg", "Reese Witherspoon", "Lindsay Lohan", "Rachel McAdams",
+]);
 
 function slug(s: string): string {
   return s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -209,7 +337,7 @@ function slug(s: string): string {
 export const ALL_TIME_MOVIES: AllTimeMovie[] = ROWS.trim()
   .split("\n")
   .map((line) => {
-    const [title, year, genres, studio, director, lead, adj, rt, imdb, wins, bp] = line.split("|");
+    const [title, year, genres, studio, director, lead, adj, rt, imdb, wins, bp, colead] = line.split("|");
     return {
       id: slug(`${title}-${year}`),
       title,
@@ -218,6 +346,7 @@ export const ALL_TIME_MOVIES: AllTimeMovie[] = ROWS.trim()
       studio,
       director,
       lead,
+      colead: colead || COLEADS[title] || undefined,
       adj: Number(adj),
       rt: Number(rt),
       imdb: Number(imdb),

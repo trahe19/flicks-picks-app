@@ -12,7 +12,8 @@ type Ranked = AllTimeMovie & { score: GoatBreakdown };
 const FILTERS: (GoatGenre | "all")[] = ["all", "action", "comedy", "drama", "horror", "scifi", "family"];
 const PAGE = 25;
 
-export function AllTimeGreats({ movies, posters }: { movies: Ranked[]; posters: Record<string, string> }) {
+export function AllTimeGreats({ movies, posters, hofIds = [] }: { movies: Ranked[]; posters: Record<string, string>; hofIds?: string[] }) {
+  const hof = useMemo(() => new Set(hofIds), [hofIds]);
   const [genre, setGenre] = useState<GoatGenre | "all">("all");
   const [shown, setShown] = useState(PAGE);
   const [query, setQuery] = useState("");
@@ -76,7 +77,7 @@ export function AllTimeGreats({ movies, posters }: { movies: Ranked[]; posters: 
           m ? (
             <div key={m.id} className={cn("text-center", i === 1 ? "order-2" : i === 0 ? "order-1" : "order-3")}>
               <div className="relative mx-auto" style={{ maxWidth: i === 1 ? 220 : 170 }}>
-                <Poster src={posters[m.id]} title={m.title} className={cn("aspect-[2/3] w-full shadow-2xl", genre === "all" && "ring-2 ring-amber-300/90 shadow-[0_0_30px_rgba(251,191,36,0.3)]")} />
+                <Poster src={posters[m.id]} title={m.title} className={cn("aspect-[2/3] w-full shadow-2xl", hof.has(m.id) && "ring-2 ring-amber-300/90 shadow-[0_0_30px_rgba(251,191,36,0.3)]")} />
                 <span className={cn("absolute -left-2 -top-2 flex size-9 items-center justify-center rounded-full text-sm font-black text-black", i === 1 ? "bg-[oklch(0.82_0.16_80)]" : "bg-muted-foreground")}>
                   {i === 1 ? 1 : i === 0 ? 2 : 3}
                 </span>
@@ -95,7 +96,7 @@ export function AllTimeGreats({ movies, posters }: { movies: Ranked[]; posters: 
       {rest.length > 0 && (
       <ol className="divide-y rounded-2xl border">
         {rest.map((m) => (
-          <li key={m.id} className={cn("flex items-center gap-3 px-3 py-2.5 sm:gap-4 sm:px-4", genre === "all" && (rankOf.get(m.id) ?? 99) <= 10 && "bg-amber-300/[0.07]")}>
+          <li key={m.id} className={cn("flex items-center gap-3 px-3 py-2.5 sm:gap-4 sm:px-4", hof.has(m.id) && "bg-amber-300/[0.07]")}>
             <span className="w-7 text-right text-sm font-bold tabular-nums text-muted-foreground">{rankOf.get(m.id)}</span>
             <Poster src={posters[m.id]} title={m.title} className="h-14 w-10 shrink-0" />
             <div className="min-w-0 flex-1">
