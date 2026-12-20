@@ -1,53 +1,62 @@
-import { rankedAllTime, rankedAllTimePeople, ERA_LABEL, eraOf, type Era } from "@/utils/goat";
+import { rankedAllTime, rankedAllTimePeople, tierFor, type Tier } from "@/utils/goat";
 import { normalize } from "@/utils/fuzzy";
 
 /**
- * Hall of Fame = the top 10 of the All-Time Greats in each era (Golden Era before
- * 1980, New Gen after), for movies, directors and stars, plus the top 10 women
- * directors and leading women. Anything in it gets the gold treatment.
+ * Hall of Fame tiers from the FlicksPicks 100 (all eras):
+ *   Platinum = top 10, Gold = 11–25, for movies, directors and stars.
+ *   Women in Film: the top 10 of the women lists also get Gold if not already tiered.
+ * Anything with a tier gets the platinum/gold treatment across the site.
  */
-export const HALL_OF_FAME_SIZE = 10;
-
 export interface HofEntry {
   rank: number;
-  /** e.g. "Golden Era", "New Gen", "Women directors" */
-  label: string;
-  /** Which All-Time list to link to. */
-  view: "movies" | "directors" | "actors" | "women-directors" | "women-actors";
-  era?: Exclude<Era, "all">;
+  tier: Exclude<Tier, null>;
+  /** e.g. "Movies", "Directors", "Women in Film" */
+  list: string;
+  /** Which All-Time view to link to. */
+  view: "movies" | "directors" | "actors" | "women";
 }
 
 const key = (title: string, year?: number | null) => `${normalize(title)}|${year ?? ""}`;
 
 const MOVIES = new Map<string, HofEntry>();
-for (const era of ["golden", "newgen"] as const) {
-  rankedAllTime(era)
-    .slice(0, HALL_OF_FAME_SIZE)
-    .forEach((m, i) => MOVIES.set(key(m.title, m.year), { rank: i + 1, label: ERA_LABEL[era], view: "movies", era }));
-}
+rankedAllTime().forEach((m, i) => {
+  const tier = tierFor(i + 1);
+  if (tier) MOVIES.set(key(m.title, m.year), { rank: i + 1, tier, list: "Movies", view: "movies" });
+});
 
-const PEOPLE = new Map<string, HofEntry[]>();
-const addPeople = (k: "director" | "actor", entries: { name: string }[], make: (i: number) => HofEntry) =>
-  entries.slice(0, HALL_OF_FAME_SIZE).forEach((p, i) => {
-    const id = `${k}|${normalize(p.name)}`;
-    PEOPLE.set(id, [...(PEOPLE.get(id) ?? []), make(i)]);
+const PEOPLE = new Map<string, HofEntry>();
+const setPerson = (kind: "director" | "actor", name: string, e: HofEntry) => {
+  const id = `${kind}|${normalize(name)}`;
+  if (!PEOPLE.has(id)) PEOPLE.set(id, e);
+};
+for (const kind of ["director", "actor"] as const) {
+  rankedAllTimePeople(kind).forEach((p, i) => {
+    const tier = tierFor(i + 1);
+    if (tier) setPerson(kind, p.name, { rank: i + 1, tier, list: kind === "director" ? "Directors" : "Actors", view: kind === "director" ? "directors" : "actors" });
   });
-for (const era of ["golden", "newgen"] as const) {
-  addPeople("director", rankedAllTimePeople("director", { era }), (i) => ({ rank: i + 1, label: ERA_LABEL[era], view: "directors", era }));
-  addPeople("actor", rankedAllTimePeople("actor", { era }), (i) => ({ rank: i + 1, label: ERA_LABEL[era], view: "actors", era }));
 }
-addPeople("director", rankedAllTimePeople("director", { women: true }), (i) => ({ rank: i + 1, label: "Women directors", view: "women-directors" }));
-addPeople("actor", rankedAllTimePeople("actor", { women: true }), (i) => ({ rank: i + 1, label: "Leading women", view: "women-actors" }));
+for (const kind of ["director", "actor"] as const) {
+  rankedAllTimePeople(kind, { women: true })
+    .slice(0, 10)
+    .forEach((p, i) => setPerson(kind, p.name, { rank: i + 1, tier: "gold", list: "Women in Film", view: "women" }));
+}
 
-/** Hall of Fame entry for a movie, matched on title + release year (±1 for date quirks). */
+/** Tier for a movie, matched on title + release year (±1 for date quirks). */
 export function movieHof(title: string, year: number | null | undefined): HofEntry | null {
   if (!year) return null;
   return MOVIES.get(key(title, year)) ?? MOVIES.get(key(title, year - 1)) ?? MOVIES.get(key(title, year + 1)) ?? null;
 }
 
-/** Every Hall of Fame list a director or star is in (best rank first). */
-export function personHof(name: string, kind: "director" | "actor"): HofEntry[] {
-  return [...(PEOPLE.get(`${kind}|${normalize(name)}`) ?? [])].sort((a, b) => a.rank - b.rank);
+/** Tier for a director or star. */
+export function personHof(name: string, kind: "director" | "actor"): HofEntry | null {
+  return PEOPLE.get(`${kind}|${normalize(name)}`) ?? null;
 }
 
-export { eraOf };
+/** The movie's spot on the FlicksPicks 100 (with its numbers), if it's on the list. */
+export function allTimeEntry(title: string, year: number | null | undefined) {
+  if (!year) return null;
+  const list = rankedAllTime();
+  const k = (t: string) => normalize(t);
+  const i = list.findIndex((m) => k(m.title) === k(title) && Math.abs(m.year - year) <= 1);
+  return i < 0 ? null : { movie: list[i], rank: i + 1 };
+}

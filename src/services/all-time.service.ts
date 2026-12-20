@@ -2,14 +2,19 @@ import { ALL_TIME_MOVIES } from "@/content/all-time-movies";
 import { searchMovies as tmdbSearch, searchPeople, tmdbPosterUrl, tmdbProfileUrl } from "@/lib/tmdb/client";
 import { USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
 
+export interface AllTimeLookup {
+  poster: string | null;
+  tmdbId: number;
+}
+
 /**
- * Poster URLs for the all-time movie list, looked up on TMDB by title + year.
- * TMDB fetches are cached by Next (1h), so this is cheap after the first load.
- * Missing posters just fall back to a styled title card in the UI.
+ * TMDB poster + id for every all-time movie (title + year search). TMDB fetches are
+ * cached by Next (1h), so this is cheap after the first load. The id lets every movie
+ * on the list link to its page (/film/<tmdbId>, which redirects to /movies/<id> when we track it).
  */
-export async function getAllTimePosters(): Promise<Record<string, string>> {
+export async function getAllTimeLookup(): Promise<Record<string, AllTimeLookup>> {
   if (USE_MOCK_SUPPORTING_DATA || !process.env.TMDB_TOKEN) return {};
-  const out: Record<string, string> = {};
+  const out: Record<string, AllTimeLookup> = {};
   const BATCH = 20;
   for (let i = 0; i < ALL_TIME_MOVIES.length; i += BATCH) {
     const batch = ALL_TIME_MOVIES.slice(i, i + BATCH);
@@ -17,13 +22,19 @@ export async function getAllTimePosters(): Promise<Record<string, string>> {
       batch.map(async (m) => {
         const title = m.title.replace(/ \(\d{4}\)$/, "");
         const hits = await tmdbSearch(title, m.year);
-        const hit = hits.find((h) => h.poster_path) ?? null;
-        return hit?.poster_path ? ([m.id, tmdbPosterUrl(hit.poster_path, "w342")] as const) : null;
+        const hit = hits.find((h) => h.poster_path) ?? hits[0] ?? null;
+        return hit ? ([m.id, { poster: hit.poster_path ? tmdbPosterUrl(hit.poster_path, "w342") : null, tmdbId: hit.id }] as const) : null;
       }),
     );
     for (const r of results) if (r.status === "fulfilled" && r.value) out[r.value[0]] = r.value[1];
   }
   return out;
+}
+
+/** Just the posters (used by the GOAT Draft). */
+export async function getAllTimePosters(): Promise<Record<string, string>> {
+  const lookup = await getAllTimeLookup();
+  return Object.fromEntries(Object.entries(lookup).filter(([, v]) => v.poster).map(([k, v]) => [k, v.poster!]));
 }
 
 /** Photo + TMDB id for each name (so All-Time people link to their pages). Cached by TMDB fetch. */

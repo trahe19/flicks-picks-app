@@ -6,8 +6,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getMovieDetails, tmdbPosterUrl, tmdbProfileUrl, usTheatricalDate } from "@/lib/tmdb/client";
 import { USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
 import { RatingsStrip } from "@/components/movie/detail/RatingsStrip";
-import { HallOfFameBadge, HOF_FRAME } from "@/components/brand/HallOfFameBadge";
-import { movieHof } from "@/utils/hall-of-fame";
+import { HallOfFameBadge, tierFrame, tierText } from "@/components/brand/HallOfFameBadge";
+import { movieHof, allTimeEntry } from "@/utils/hall-of-fame";
 
 export const revalidate = 86400;
 
@@ -42,6 +42,7 @@ export default async function FilmPage({ params }: { params: Promise<{ tmdbId: s
   const studio = m.production_companies?.[0]?.name;
   const upcoming = !date || date > new Date().toISOString().slice(0, 10);
   const hof = movieHof(m.title, date ? Number(date.slice(0, 4)) : null);
+  const greats = allTimeEntry(m.title, date ? Number(date.slice(0, 4)) : null);
 
   return (
     <main className="pb-20">
@@ -52,7 +53,7 @@ export default async function FilmPage({ params }: { params: Promise<{ tmdbId: s
         )}
         <div className="absolute inset-0 bg-linear-to-t from-background via-background/80 to-background/30" />
         <div className="relative mx-auto flex max-w-5xl flex-col gap-8 px-4 py-10 sm:flex-row sm:items-end sm:px-6 sm:py-14">
-          <div className={`mx-auto aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-2xl bg-white/5 shadow-2xl sm:mx-0 sm:w-52 ${hof ? HOF_FRAME : "ring-1 ring-white/10"}`}>
+          <div className={`mx-auto aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-2xl bg-white/5 shadow-2xl sm:mx-0 sm:w-52 ${hof ? tierFrame(hof.tier) : "ring-1 ring-white/10"}`}>
             {m.poster_path ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={tmdbPosterUrl(m.poster_path, "w500")} alt={m.title} className="size-full object-cover" />
@@ -63,7 +64,7 @@ export default async function FilmPage({ params }: { params: Promise<{ tmdbId: s
           <div className="min-w-0 flex-1 text-center sm:text-left">
             {hof && <HallOfFameBadge entry={hof} className="mb-2" />}
             {studio && <p className="text-sm text-primary">{studio}</p>}
-            <h1 className="mt-1 text-5xl font-semibold leading-tight">{m.title}</h1>
+            <h1 className={`mt-1 text-5xl font-semibold leading-tight ${tierText(hof?.tier)}`}>{m.title}</h1>
             <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm text-muted-foreground sm:justify-start">
               <span className="flex items-center gap-1.5">
                 <CalendarDays className="size-4" />
@@ -93,7 +94,39 @@ export default async function FilmPage({ params }: { params: Promise<{ tmdbId: s
           </p>
         )}
         {!upcoming && (
-          <RatingsStrip rt={null} meta={null} imdb={null} site={null} tmdbId={m.id} imdbId={m.imdb_id} tmdbScore={m.vote_count && m.vote_count > 20 ? m.vote_average ?? null : null} />
+          <RatingsStrip
+            rt={greats?.movie.rt ?? null}
+            meta={null}
+            imdb={greats?.movie.imdb ?? null}
+            site={null}
+            tmdbId={m.id}
+            imdbId={m.imdb_id}
+            tmdbScore={!greats && m.vote_count && m.vote_count > 20 ? (m.vote_average ?? null) : null}
+          />
+        )}
+        {greats && (
+          <section className="rounded-2xl bg-card p-5 ring-1 ring-white/8">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-xl font-bold">
+                #{greats.rank} on <Link href="/arcade/greats" className="text-amber-300 hover:underline">The FlicksPicks 100</Link>
+              </h2>
+              <p className="font-[family-name:var(--font-display)] text-3xl font-semibold">{Math.round(greats.movie.score.total)} pts</p>
+            </div>
+            <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+              {[
+                ["Box office", `$${greats.movie.adj.toLocaleString()}M today`, greats.movie.score.boxOffice],
+                ["Critics", `${greats.movie.rt}% RT`, greats.movie.score.critics],
+                ["Audience", `${greats.movie.imdb} IMDb`, greats.movie.score.audience],
+                ["Oscars", `${greats.movie.wins} win${greats.movie.wins === 1 ? "" : "s"}${greats.movie.bp ? " · Best Picture" : ""}`, greats.movie.score.awards],
+              ].map(([label, detail, pts]) => (
+                <div key={label as string}>
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="font-semibold">+{Math.round(pts as number)}</dd>
+                  <dd className="text-xs text-muted-foreground">{detail}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
         )}
         {m.overview && (
           <section className="space-y-2">

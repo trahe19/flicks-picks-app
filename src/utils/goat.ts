@@ -30,18 +30,36 @@ export const GOAT_RULES = [
   { label: "Awards", detail: "3 per Oscar win, +10 for Best Picture" },
 ];
 
-// ── Eras ────────────────────────────────────────────────────────────────────
-/** Golden Era = before 1980; New Gen = 1980 on (Raging Bull, Empire and the blockbuster age onward). */
-export const ERA_SPLIT_YEAR = 1980;
-export type Era = "all" | "golden" | "newgen";
-export const ERA_LABEL: Record<Exclude<Era, "all">, string> = { golden: "Golden Era", newgen: "New Gen" };
-export const eraOf = (year: number): Exclude<Era, "all"> => (year < ERA_SPLIT_YEAR ? "golden" : "newgen");
+// ── The FlicksPicks 100: eras, qualifying bar, tiers ─────────────────────────
+
+/** Three eras of moviegoing. */
+export type Era = "all" | "classic" | "newhollywood" | "modern";
+export const ERAS: { key: Exclude<Era, "all">; label: string; years: string; blurb: string }[] = [
+  { key: "classic", label: "Classic Hollywood", years: "before 1970", blurb: "Studio-system epics, musicals and Hitchcock." },
+  { key: "newhollywood", label: "New Hollywood", years: "1970–1999", blurb: "Auteurs, the first blockbusters and the VHS boom." },
+  { key: "modern", label: "The Modern Era", years: "2000 on", blurb: "Franchises, streaming and the return of the auteur." },
+];
+export const eraOf = (year: number): Exclude<Era, "all"> => (year < 1970 ? "classic" : year < 2000 ? "newhollywood" : "modern");
 const inEra = (year: number, era: Era) => era === "all" || eraOf(year) === era;
 
+/**
+ * The bar to get in, like IMDb's vote minimum: loved by critics AND audiences.
+ * Box office alone can't buy a spot.
+ */
+export const QUALIFY = { rt: 80, imdb: 7.5 };
+export const qualifies = (m: AllTimeMovie) => m.rt >= QUALIFY.rt && m.imdb >= QUALIFY.imdb;
+export const LIST_SIZE = 100;
+
+/** Tiers: Platinum = the 10 best, Gold = 11–25. Everyone else on the list is simply "on the list". */
+export type Tier = "platinum" | "gold" | null;
+export const tierFor = (rank: number): Tier => (rank <= 10 ? "platinum" : rank <= 25 ? "gold" : null);
+
+/** The ranked list (qualifying movies only), optionally for one era. */
 export function rankedAllTime(era: Era = "all"): (AllTimeMovie & { score: GoatBreakdown })[] {
-  return ALL_TIME_MOVIES.filter((m) => inEra(m.year, era))
+  return ALL_TIME_MOVIES.filter((m) => qualifies(m) && inEra(m.year, era))
     .map((m) => ({ ...m, score: goatScore(m) }))
-    .sort((a, b) => b.score.total - a.score.total);
+    .sort((a, b) => b.score.total - a.score.total)
+    .slice(0, LIST_SIZE);
 }
 
 // ── Roster slots ────────────────────────────────────────────────────────────
@@ -179,20 +197,21 @@ export function seededRandom(seed: string): () => number {
 
 export interface RankedPerson {
   name: string;
-  /** Sum of GOAT scores across their movies (co-lead roles count 60%). */
+  /** Sum of GOAT scores across their qualifying movies (co-lead roles count 60%). */
   total: number;
   movies: { id: string; title: string; year: number; score: number }[];
-  /** Golden Era or New Gen, by the average year of their movies on the list. */
+  /** Era by the average year of their movies on the list. */
   era: Exclude<Era, "all">;
   woman: boolean;
 }
 
 const COLEAD_SHARE = 0.6;
+/** You need more than one great movie to make the people lists. */
+export const MIN_PEOPLE_MOVIES = 2;
 
 /**
- * Directors (or stars) ranked by the combined GOAT score of their movies on the
- * All-Time list. Rewards both quality and a body of work. Filter by era (by the
- * average year of their movies) or to women only.
+ * Directors (or stars) ranked by the combined score of their qualifying movies.
+ * Needs at least 2 qualifying movies (1 for the Women in Film lists, which draw on fewer titles).
  */
 export function rankedAllTimePeople(kind: "director" | "actor", opts: { era?: Era; women?: boolean } = {}): RankedPerson[] {
   const by = new Map<string, { name: string; total: number; movies: RankedPerson["movies"] }>();
@@ -203,17 +222,19 @@ export function rankedAllTimePeople(kind: "director" | "actor", opts: { era?: Er
     cur.movies.push({ id: m.id, title: m.title, year: m.year, score });
     by.set(name, cur);
   };
-  for (const m of ALL_TIME_MOVIES) {
+  for (const m of ALL_TIME_MOVIES.filter(qualifies)) {
     if (kind === "director") add(m.director, m, 1);
     else {
       add(m.lead, m, 1);
       if (m.colead) add(m.colead, m, COLEAD_SHARE);
     }
   }
+  const min = opts.women ? 1 : MIN_PEOPLE_MOVIES;
   return [...by.values()]
+    .filter((p) => p.movies.length >= min)
     .map((p) => {
-      const mid = p.movies.reduce((sum, x) => sum + x.year, 0) / p.movies.length; // average year of their listed movies
-      return { ...p, movies: p.movies.sort((a, b) => b.score - a.score), era: eraOf(mid), woman: WOMEN.has(p.name) };
+      const avg = p.movies.reduce((sum, x) => sum + x.year, 0) / p.movies.length;
+      return { ...p, movies: p.movies.sort((a, b) => b.score - a.score), era: eraOf(avg), woman: WOMEN.has(p.name) };
     })
     .filter((p) => (!opts.era || opts.era === "all" || p.era === opts.era) && (!opts.women || p.woman))
     .sort((a, b) => b.total - a.total || b.movies.length - a.movies.length);

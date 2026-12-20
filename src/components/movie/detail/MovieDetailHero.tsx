@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { HallOfFameBadge, HOF_FRAME } from "@/components/brand/HallOfFameBadge";
+import { HallOfFameBadge, tierFrame, tierText } from "@/components/brand/HallOfFameBadge";
 import type { HofEntry } from "@/utils/hall-of-fame";
 import { Building2, Calendar, Clock, Clapperboard, Flame } from "lucide-react";
 import type { MovieWithStats } from "@/types";
@@ -50,7 +50,7 @@ export function MovieDetailHero({ movie, anticipationRank, directors, directorPe
 
       <div className="relative mx-auto flex max-w-5xl flex-col gap-8 px-4 py-12 sm:flex-row sm:items-end sm:py-16">
         {movie.poster_url && (
-          <div className={`relative aspect-2/3 w-44 shrink-0 overflow-hidden rounded-lg sm:w-56 ${hof ? HOF_FRAME : "border border-white/15 shadow-2xl shadow-black/50"}`}>
+          <div className={`relative aspect-2/3 w-44 shrink-0 overflow-hidden rounded-lg sm:w-56 ${hof ? tierFrame(hof.tier) : "border border-white/15 shadow-2xl shadow-black/50"}`}>
             <Image src={movie.poster_url} alt={`${movie.title} poster`} fill priority sizes="224px" className="object-cover" />
           </div>
         )}
@@ -63,7 +63,7 @@ export function MovieDetailHero({ movie, anticipationRank, directors, directorPe
               #{anticipationRank} Most Anticipated
             </span>
           )}
-          <h1 className={`text-3xl font-semibold leading-tight sm:text-5xl ${hof ? "bg-linear-to-r from-amber-200 via-yellow-300 to-amber-400 bg-clip-text text-transparent" : ""}`}>{movie.title}</h1>
+          <h1 className={`text-3xl font-semibold leading-tight sm:text-5xl ${tierText(hof?.tier)}`}>{movie.title}</h1>
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
             <span className="flex items-center gap-1.5">
