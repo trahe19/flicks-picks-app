@@ -50,9 +50,9 @@ export function AllTimePeople({
           return (
             <li key={p.name}>
               {link ? (
-                <Link href={link} className="flex items-center gap-3 px-3 py-2.5 hover:bg-white/[0.03] sm:gap-4 sm:px-4">{row}</Link>
+                <Link href={link} className={cn("flex items-center gap-3 px-3 py-2.5 hover:bg-white/[0.03] sm:gap-4 sm:px-4", i + 4 <= 10 && "bg-amber-300/[0.07]")}>{row}</Link>
               ) : (
-                <div className="flex items-center gap-3 px-3 py-2.5 sm:gap-4 sm:px-4">{row}</div>
+                <div className={cn("flex items-center gap-3 px-3 py-2.5 sm:gap-4 sm:px-4", i + 4 <= 10 && "bg-amber-300/[0.07]")}>{row}</div>
               )}
             </li>
           );
@@ -66,7 +66,7 @@ function Person({ p, rank, photo, href, big }: { p: RankedPerson; rank: number; 
   const body = (
     <div className="text-center">
       <div className="relative mx-auto" style={{ maxWidth: big ? 180 : 140 }}>
-        <Avatar src={photo} name={p.name} className={cn("aspect-square w-full", big && "ring-2 ring-primary")} />
+        <Avatar src={photo} name={p.name} className={cn("aspect-square w-full ring-2 ring-amber-300/90 shadow-[0_0_30px_rgba(251,191,36,0.3)]")} />
         <span className={cn("absolute -left-1 -top-1 flex size-9 items-center justify-center rounded-full text-sm font-black text-black", big ? "bg-primary" : "bg-muted-foreground")}>
           {rank}
         </span>

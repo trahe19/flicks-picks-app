@@ -13,6 +13,8 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 - **Search, round 2:** understands "upcoming movies by A24", "movies with Zendaya", "directed by …"; new **Studios** group (upcoming movies by a studio); people show upcoming movies first; falls back to TMDB for movies/people not in our catalog. New **`/film/[tmdbId]`** page for any TMDB movie (redirects to `/movies/[id]` if we track it), so nothing dead-ends.
 - **Actor pages:** new "Coming up" row (future TMDB credits, incl. not-yet-in-pool movies).
 - **All-Time Greats:** Movies / Directors / Actors views (`?view=directors|actors`), ranked by combined GOAT score of their movies; photos + links via TMDB person search.
+- **Hall of Fame gold:** top 10 of All-Time Greats (movies, directors, actors; `utils/hall-of-fame.ts`) get a gold frame, gold title and a "Hall of Fame #N" badge (`components/brand/HallOfFameBadge.tsx`) on movie, film and talent pages, and gold rows in the All-Time lists.
+- **Ratings strip** on every movie page (`components/movie/detail/RatingsStrip.tsx`): Rotten Tomatoes, Metacritic, IMDb, FlicksPicks, and a Letterboxd link (letterboxd.com/tmdb/<id>; Letterboxd has no public API, so no score), with one line explaining which count for fantasy points. `/film` pages show TMDB audience score + links.
 No migrations.
 
 ## 2026-12-19 — Arcade Monthly Challenge + All-Time Greats search

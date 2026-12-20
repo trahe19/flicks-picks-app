@@ -5,6 +5,9 @@ import { CalendarDays, Clapperboard } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMovieDetails, tmdbPosterUrl, tmdbProfileUrl, usTheatricalDate } from "@/lib/tmdb/client";
 import { USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
+import { RatingsStrip } from "@/components/movie/detail/RatingsStrip";
+import { HallOfFameBadge, HOF_FRAME } from "@/components/brand/HallOfFameBadge";
+import { movieHofRank } from "@/utils/hall-of-fame";
 
 export const revalidate = 86400;
 
@@ -38,6 +41,7 @@ export default async function FilmPage({ params }: { params: Promise<{ tmdbId: s
   const cast = [...(m.credits?.cast ?? [])].sort((a, b) => a.order - b.order).slice(0, 12);
   const studio = m.production_companies?.[0]?.name;
   const upcoming = !date || date > new Date().toISOString().slice(0, 10);
+  const hof = movieHofRank(m.title, date ? Number(date.slice(0, 4)) : null);
 
   return (
     <main className="pb-20">
@@ -48,7 +52,7 @@ export default async function FilmPage({ params }: { params: Promise<{ tmdbId: s
         )}
         <div className="absolute inset-0 bg-linear-to-t from-background via-background/80 to-background/30" />
         <div className="relative mx-auto flex max-w-5xl flex-col gap-8 px-4 py-10 sm:flex-row sm:items-end sm:px-6 sm:py-14">
-          <div className="mx-auto aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-2xl bg-white/5 shadow-2xl ring-1 ring-white/10 sm:mx-0 sm:w-52">
+          <div className={`mx-auto aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-2xl bg-white/5 shadow-2xl sm:mx-0 sm:w-52 ${hof ? HOF_FRAME : "ring-1 ring-white/10"}`}>
             {m.poster_path ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={tmdbPosterUrl(m.poster_path, "w500")} alt={m.title} className="size-full object-cover" />
@@ -57,6 +61,7 @@ export default async function FilmPage({ params }: { params: Promise<{ tmdbId: s
             )}
           </div>
           <div className="min-w-0 flex-1 text-center sm:text-left">
+            {hof && <HallOfFameBadge rank={hof} className="mb-2" />}
             {studio && <p className="text-sm text-primary">{studio}</p>}
             <h1 className="mt-1 text-5xl font-semibold leading-tight">{m.title}</h1>
             <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm text-muted-foreground sm:justify-start">
@@ -86,6 +91,9 @@ export default async function FilmPage({ params }: { params: Promise<{ tmdbId: s
           <p className="rounded-xl bg-card p-4 text-sm text-muted-foreground ring-1 ring-white/8">
             Not in a FlicksPicks draft pool yet. It joins automatically once its US theatrical date lands inside a season.
           </p>
+        )}
+        {!upcoming && (
+          <RatingsStrip rt={null} meta={null} imdb={null} site={null} tmdbId={m.id} imdbId={m.imdb_id} tmdbScore={m.vote_count && m.vote_count > 20 ? m.vote_average ?? null : null} />
         )}
         {m.overview && (
           <section className="space-y-2">

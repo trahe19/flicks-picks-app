@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { HallOfFameBadge, HOF_FRAME } from "@/components/brand/HallOfFameBadge";
 import { Building2, Calendar, Clock, Clapperboard, Flame } from "lucide-react";
 import type { MovieWithStats } from "@/types";
 
@@ -9,6 +10,8 @@ interface MovieDetailHeroProps {
   directors: string[];
   /** With TMDB ids, so each director links to their page. */
   directorPeople?: { tmdbId: number; name: string }[];
+  /** 1–10 when the movie is in the All-Time Hall of Fame: gets the gold treatment. */
+  hofRank?: number | null;
   studios?: string[];
 }
 
@@ -33,7 +36,7 @@ function wideBackdrop(url: string | null) {
   return url?.replace("/t/p/w500/", "/t/p/w1280/") ?? null;
 }
 
-export function MovieDetailHero({ movie, anticipationRank, directors, directorPeople = [], studios = [] }: MovieDetailHeroProps) {
+export function MovieDetailHero({ movie, anticipationRank, directors, directorPeople = [], studios = [], hofRank = null }: MovieDetailHeroProps) {
   const backdrop = wideBackdrop(movie.backdrop_url);
   const runtime = formatRuntime(movie.runtime_minutes);
 
@@ -46,19 +49,20 @@ export function MovieDetailHero({ movie, anticipationRank, directors, directorPe
 
       <div className="relative mx-auto flex max-w-5xl flex-col gap-8 px-4 py-12 sm:flex-row sm:items-end sm:py-16">
         {movie.poster_url && (
-          <div className="relative aspect-2/3 w-44 shrink-0 overflow-hidden rounded-lg border border-cyan-100/40 shadow-[0_0_40px_rgba(34,211,238,0.3)] sm:w-56">
+          <div className={`relative aspect-2/3 w-44 shrink-0 overflow-hidden rounded-lg sm:w-56 ${hofRank ? HOF_FRAME : "border border-white/15 shadow-2xl shadow-black/50"}`}>
             <Image src={movie.poster_url} alt={`${movie.title} poster`} fill priority sizes="224px" className="object-cover" />
           </div>
         )}
 
         <div className="space-y-4">
+          {hofRank && <HallOfFameBadge rank={hofRank} />}
           {anticipationRank && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/60 bg-cyan-300/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-cyan-200">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/50 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
               <Flame className="size-3.5" />
               #{anticipationRank} Most Anticipated
             </span>
           )}
-          <h1 className="text-3xl font-bold leading-tight sm:text-5xl">{movie.title}</h1>
+          <h1 className={`text-3xl font-semibold leading-tight sm:text-5xl ${hofRank ? "bg-linear-to-r from-amber-200 via-yellow-300 to-amber-400 bg-clip-text text-transparent" : ""}`}>{movie.title}</h1>
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
             <span className="flex items-center gap-1.5">

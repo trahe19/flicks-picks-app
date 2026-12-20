@@ -8,6 +8,8 @@ import { MovieCastGrid } from "@/components/movie/detail/MovieCastGrid";
 import { MovieFantasyStats } from "@/components/movie/detail/MovieFantasyStats";
 import { getMovieDetail } from "@/services/movie-detail.service";
 import { getMovieRatingPanel } from "@/services/ratings.service";
+import { RatingsStrip } from "@/components/movie/detail/RatingsStrip";
+import { movieHofRank } from "@/utils/hall-of-fame";
 import { MovieRatingPanel } from "@/components/ratings/MovieRatingPanel";
 import { ScoreBadge } from "@/components/ratings/ScoreBadge";
 import { createClient } from "@/lib/supabase/server";
@@ -39,11 +41,21 @@ export default async function MoviePage({ params }: Props) {
         anticipationRank={anticipationRank}
         directors={credits.directors}
         directorPeople={credits.directorPeople}
+        hofRank={movieHofRank(movie.title, movie.release_year ?? (movie.release_date ? Number(movie.release_date.slice(0, 4)) : null))}
         studios={studios}
       />
 
       <div className="mx-auto grid max-w-5xl gap-10 px-4 md:grid-cols-[1fr_280px]">
         <div className="min-w-0 space-y-10">
+          <RatingsStrip
+            rt={movie.stats?.rt_score ?? null}
+            meta={movie.stats?.meta_score ?? null}
+            imdb={movie.stats?.imdb_rating != null ? Number(movie.stats.imdb_rating) : null}
+            site={panel.site ? { avg: panel.site.avg, count: panel.site.count } : null}
+            tmdbId={movie.tmdb_id ?? null}
+            imdbId={movie.imdb_id ?? null}
+          />
+
           <MovieTrailer url={trailerUrl} title={movie.title} />
 
           {movie.overview && (
