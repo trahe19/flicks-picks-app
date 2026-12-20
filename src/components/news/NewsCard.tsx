@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import type { NewsCategory, NewsItem } from "@/services/news.service";
 
 export const CATEGORY_STYLE: Record<NewsCategory, string> = {
+  Indie: "border-emerald-400/40 bg-emerald-400/10 text-emerald-300",
   "Box Office": "border-[var(--neon-gold)]/40 bg-[var(--neon-gold)]/10 text-[var(--neon-gold)]",
   Awards: "border-[var(--neon-magenta)]/40 bg-[var(--neon-magenta)]/10 text-[var(--neon-magenta)]",
   Trailers: "border-[var(--neon-cyan)]/40 bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)]",

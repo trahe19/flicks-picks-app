@@ -4,7 +4,7 @@ import Image from "next/image";
 import { getTopRated } from "@/services/ratings.service";
 import { formatScore, scoreTone } from "@/utils/rating";
 import { cn } from "@/lib/utils";
-import { Crown, Gamepad2, UserRound } from "lucide-react";
+import { Crown, Gamepad2, UserRound, Sprout } from "lucide-react";
 import { PosterGrid } from "@/components/movie/PosterGrid";
 import { getUpcomingPosterMovies } from "@/services/movie.service";
 
@@ -35,6 +35,14 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
         </div>
         <PosterGrid movies={upcoming} />
       </section>
+      <Link href="/indie" className="group flex items-center gap-4 rounded-2xl bg-emerald-500/10 p-5 ring-1 ring-emerald-400/30 transition hover:ring-emerald-400/70">
+        <Sprout className="size-6 shrink-0 text-emerald-300" />
+        <div className="flex-1">
+          <p className="font-semibold group-hover:underline">Indie Spotlight</p>
+          <p className="text-sm text-muted-foreground">Small movies, breakout hits and new directors. Cheap hits are fantasy gold.</p>
+        </div>
+        <span className="hidden text-sm font-semibold text-emerald-300 sm:block">Explore →</span>
+      </Link>
       <div className="grid gap-3 sm:grid-cols-3">
         <Link href="/talent" className="group flex items-start gap-3 rounded-2xl bg-card p-5 ring-1 ring-white/8 transition hover:ring-primary/50">
           <UserRound className="mt-0.5 size-5 text-primary" />

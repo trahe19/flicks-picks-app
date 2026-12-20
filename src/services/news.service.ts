@@ -13,7 +13,7 @@ import type { Movie } from "@/types";
  *   items in src/mocks/data/news.json, so it never renders empty.
  */
 
-export type NewsCategory = "Box Office" | "Awards" | "Casting" | "Trailers" | "Celebs" | "Industry";
+export type NewsCategory = "Indie" | "Box Office" | "Awards" | "Casting" | "Trailers" | "Celebs" | "Industry";
 
 export interface NewsItem {
   id: string;
@@ -32,11 +32,13 @@ const FEEDS: Array<{ source: string; url: string; defaultCategory: NewsCategory 
   { source: "Variety", url: "https://variety.com/feed/", defaultCategory: "Industry" },
   { source: "Deadline", url: "https://deadline.com/feed/", defaultCategory: "Industry" },
   { source: "The Hollywood Reporter", url: "https://www.hollywoodreporter.com/feed/", defaultCategory: "Industry" },
-  { source: "IndieWire", url: "https://www.indiewire.com/feed/", defaultCategory: "Industry" },
+  { source: "IndieWire", url: "https://www.indiewire.com/feed/", defaultCategory: "Indie" },
   { source: "E! News", url: "https://www.eonline.com/syndication/feeds/rssfeeds/topstories.xml", defaultCategory: "Celebs" },
 ];
 
 const CATEGORY_RULES: Array<{ category: NewsCategory; pattern: RegExp }> = [
+  // Small movies and new voices first: we want to spotlight the little guys.
+  { category: "Indie", pattern: /\bindie\b|independent film|\ba24\b|\bneon\b|searchlight|focus features|blumhouse|\bmubi\b|sundance|\bsxsw\b|tribeca|\btiff\b|cannes|venice film|telluride|festival|micro-?budget|low-?budget|first[- ]time director|feature debut|directorial debut/i },
   { category: "Box Office", pattern: /box office|opening weekend|grosse?s?\b|ticket sales|debut[s]? (to|with) \$/i },
   { category: "Awards", pattern: /oscar|academy award|golden globe|nominat|awards? (race|season)|bafta|sag award|critics choice/i },
   { category: "Trailers", pattern: /trailer|teaser|first look|sneak peek|clip/i },

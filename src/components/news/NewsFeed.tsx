@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Zap, PenLine, Star, ArrowUpRight, Gamepad2, Flame, Trophy, Clapperboard, Users, DollarSign, Building2, Film } from "lucide-react";
+import { Zap, PenLine, Star, ArrowUpRight, Gamepad2, Flame, Trophy, Clapperboard, Users, DollarSign, Building2, Film, Sprout } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CATEGORY_STYLE, timeAgo } from "./NewsCard";
 import type { NewsCategory, NewsItem } from "@/services/news.service";
@@ -10,11 +10,12 @@ import type { EditorialPost } from "@/content/editorial";
 import type { CrewReview } from "@/services/crew-reviews.service";
 
 type Filter = "All" | "Crew" | "Fantasy impact" | NewsCategory;
-const FILTERS: Filter[] = ["All", "Crew", "Fantasy impact", "Box Office", "Awards", "Trailers", "Casting", "Celebs", "Industry"];
+const FILTERS: Filter[] = ["All", "Crew", "Indie", "Fantasy impact", "Box Office", "Awards", "Trailers", "Casting", "Celebs", "Industry"];
 const PAGE = 12;
 
 /** Colorful fallback art when a story has no image. */
 const CATEGORY_ART: Record<NewsCategory, { icon: typeof Film; bg: string }> = {
+  Indie: { icon: Sprout, bg: "from-emerald-900/50 to-stone-900" },
   "Box Office": { icon: DollarSign, bg: "from-amber-700/40 to-stone-900" },
   Awards: { icon: Trophy, bg: "from-rose-900/50 to-stone-900" },
   Trailers: { icon: Clapperboard, bg: "from-slate-700/50 to-stone-900" },
@@ -62,6 +63,7 @@ export function NewsFeed({
     if (f === "All") return true;
     if (f === "Crew") return posts.length + reviews.length > 0;
     if (f === "Fantasy impact") return items.filter((i) => i.movie).length >= 2;
+    if (f === "Indie") return true; // always visible: we spotlight small movies on purpose
     return items.filter((i) => i.category === f).length >= 4;
   });
 
@@ -109,7 +111,7 @@ export function NewsFeed({
                 filter === f ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-white/5 hover:text-foreground",
               )}
             >
-              {f === "Crew" ? "From the crew" : f}
+              {f === "Crew" ? "From the crew" : f === "Indie" ? "Indie & small movies" : f}
             </button>
           ))}
         </div>
@@ -130,6 +132,13 @@ export function NewsFeed({
             </div>
           ) : (
             <>
+              {filter === "Indie" && (
+                <Link href="/indie" className="mb-6 flex items-center gap-3 rounded-2xl bg-emerald-500/10 p-4 ring-1 ring-emerald-400/30 hover:ring-emerald-400/60">
+                  <Sprout className="size-5 text-emerald-300" />
+                  <span className="flex-1 text-sm"><span className="font-semibold">Indie Spotlight:</span> small movies this season, breakout hits and the directors behind them.</span>
+                  <ArrowUpRight className="size-4" />
+                </Link>
+              )}
               <div className="grid gap-6 sm:grid-cols-2">
                 {feed.slice(0, 2).map((item) => <BigCard key={item.id} item={item} />)}
               </div>

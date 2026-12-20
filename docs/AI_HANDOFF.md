@@ -8,6 +8,7 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 - **Gentler search:** `utils/fuzzy.ts` ignores filler words (the/a/of/movie), maps number words (two→2), scores per-word typos and prefers titles the query covers ("tunner" → Tuner over Turner & Hooch). DB lookup uses the cleaned words first.
 - **About:** every OG season pick by pick (from the old sheet), 2025 transaction log + opening-weekend bets, full house rules, napkin ideas, and the Apple Note/Sheets screenshots full width (tap for full size).
 - **Landing page:** logo always goes to `/`; avatar menu has "FlicksPicks home page". "Start a league" buttons link to `/guilds/new` (signed-out users bounce through login and come back).
+- **Indie Spotlight** (`/indie`, linked from Movies + News): small movies this season (budget < $40M or non-major studio, `services/indie.service.ts`), breakout hits by budget multiple with FlicksPicks profit points (padded with famous indie hits from `content/indie-legends.ts` while our stats are thin), directors to watch, indie news. News got an **Indie** category (IndieWire default + festival/A24/Neon/etc keywords) that's always shown as a tab.
 No migrations.
 
 ## 2026-12-19 — Arcade Monthly Challenge + All-Time Greats search
