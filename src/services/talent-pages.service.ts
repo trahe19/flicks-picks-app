@@ -64,6 +64,8 @@ export interface TalentProfile {
   movieCount: number;
   knownFor: FilmographyItem[];
   highestRated: FilmographyItem[];
+  /** Future movies from TMDB, soonest first (including ones not in a draft pool yet). */
+  upcoming: FilmographyItem[];
   id: string;
   name: string;
   profile_url: string | null;
@@ -202,20 +204,25 @@ export async function getTalentProfile(idOrTmdb: string): Promise<TalentProfile 
       ? filmography.crew.filter((c) => c.job === "Director")
       : filmography.cast
     : [];
-  const unique = [...new Map(raw.filter((m) => m.release_date && m.release_date <= today).map((m) => [m.id, m])).values()];
+  const allUnique = [...new Map(raw.map((m) => [m.id, m])).values()];
+  const unique = allUnique.filter((m) => m.release_date && m.release_date <= today);
+  const future = allUnique
+    .filter((m) => !m.release_date || m.release_date > today)
+    .sort((a, b) => (a.release_date || "9999").localeCompare(b.release_date || "9999"))
+    .slice(0, 10);
   const ourIds = new Map<number, string>();
   if (admin && unique.length) {
-    const { data } = await admin.from("movies").select("id, tmdb_id").in("tmdb_id", unique.map((m) => m.id).slice(0, 300));
+    const { data } = await admin.from("movies").select("id, tmdb_id").in("tmdb_id", [...future, ...unique].map((m) => m.id).slice(0, 300));
     for (const r of data ?? []) if (r.tmdb_id) ourIds.set(r.tmdb_id, r.id);
   }
   const toItem = (m: TmdbPersonMovieCredit): FilmographyItem => ({
     tmdbId: m.id,
     title: m.title,
-    year: m.release_date?.slice(0, 4) ?? null,
+    year: m.release_date ? (m.release_date > today ? new Date(`${m.release_date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : m.release_date.slice(0, 4)) : "TBA",
     posterUrl: m.poster_path ? tmdbPosterUrl(m.poster_path, "w342") : null,
     rating: Math.round(m.vote_average * 10) / 10,
     votes: m.vote_count,
-    href: ourIds.has(m.id) ? `/movies/${ourIds.get(m.id)}` : null,
+    href: ourIds.has(m.id) ? `/movies/${ourIds.get(m.id)}` : `/film/${m.id}`,
     role: m.character || m.job || null,
   });
   const knownFor = [...unique].sort((a, b) => b.vote_count - a.vote_count).slice(0, 10).map(toItem);
@@ -241,6 +248,7 @@ export async function getTalentProfile(idOrTmdb: string): Promise<TalentProfile 
     movieCount: unique.length,
     knownFor,
     highestRated,
+    upcoming: future.map(toItem),
     primaryRole,
     rank: person ? (list.find((t) => t.id === person!.id)?.rank ?? null) : null,
     seasonYear,

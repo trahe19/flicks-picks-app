@@ -32,13 +32,13 @@ const FEEDS: Array<{ source: string; url: string; defaultCategory: NewsCategory 
   { source: "Variety", url: "https://variety.com/feed/", defaultCategory: "Industry" },
   { source: "Deadline", url: "https://deadline.com/feed/", defaultCategory: "Industry" },
   { source: "The Hollywood Reporter", url: "https://www.hollywoodreporter.com/feed/", defaultCategory: "Industry" },
-  { source: "IndieWire", url: "https://www.indiewire.com/feed/", defaultCategory: "Indie" },
+  { source: "IndieWire", url: "https://www.indiewire.com/feed/", defaultCategory: "Industry" },
   { source: "E! News", url: "https://www.eonline.com/syndication/feeds/rssfeeds/topstories.xml", defaultCategory: "Celebs" },
 ];
 
 const CATEGORY_RULES: Array<{ category: NewsCategory; pattern: RegExp }> = [
   // Small movies and new voices first: we want to spotlight the little guys.
-  { category: "Indie", pattern: /\bindie\b|independent film|\ba24\b|\bneon\b|searchlight|focus features|blumhouse|\bmubi\b|sundance|\bsxsw\b|tribeca|\btiff\b|cannes|venice film|telluride|festival|micro-?budget|low-?budget|first[- ]time director|feature debut|directorial debut/i },
+  { category: "Indie", pattern: /\bindie\b|independent film|\ba24\b|\bneon\b|searchlight|focus features|blumhouse|\bmubi\b|bleecker street|angel studios|sundance|\bsxsw\b|tribeca|micro-?budget|low-?budget|first[- ]time director|feature debut|directorial debut/i },
   { category: "Box Office", pattern: /box office|opening weekend|grosse?s?\b|ticket sales|debut[s]? (to|with) \$/i },
   { category: "Awards", pattern: /oscar|academy award|golden globe|nominat|awards? (race|season)|bafta|sag award|critics choice/i },
   { category: "Trailers", pattern: /trailer|teaser|first look|sneak peek|clip/i },
@@ -93,8 +93,12 @@ function safeHttpUrl(u: string | null): string | null {
   }
 }
 
+/** Blockbuster franchises never get the Indie tag, even if a festival or A24 is mentioned. */
+const BIG_FRANCHISE = /dune|jumanji|avengers|marvel|spider-?man|batman|superman|star wars|jurassic|avatar|mission: impossible|disney|pixar/i;
+
 function categorize(title: string, fallback: NewsCategory): NewsCategory {
-  return CATEGORY_RULES.find((r) => r.pattern.test(title))?.category ?? fallback;
+  const rules = BIG_FRANCHISE.test(title) ? CATEGORY_RULES.filter((r) => r.category !== "Indie") : CATEGORY_RULES;
+  return rules.find((r) => r.pattern.test(title))?.category ?? fallback;
 }
 
 export function parseRss(xml: string, source: string, defaultCategory: NewsCategory): NewsItem[] {

@@ -1,5 +1,5 @@
 import { ALL_TIME_MOVIES } from "@/content/all-time-movies";
-import { searchMovies as tmdbSearch, tmdbPosterUrl } from "@/lib/tmdb/client";
+import { searchMovies as tmdbSearch, searchPeople, tmdbPosterUrl, tmdbProfileUrl } from "@/lib/tmdb/client";
 import { USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
 
 /**
@@ -19,6 +19,22 @@ export async function getAllTimePosters(): Promise<Record<string, string>> {
         const hits = await tmdbSearch(title, m.year);
         const hit = hits.find((h) => h.poster_path) ?? null;
         return hit?.poster_path ? ([m.id, tmdbPosterUrl(hit.poster_path, "w342")] as const) : null;
+      }),
+    );
+    for (const r of results) if (r.status === "fulfilled" && r.value) out[r.value[0]] = r.value[1];
+  }
+  return out;
+}
+
+/** Photo + TMDB id for each name (so All-Time people link to their pages). Cached by TMDB fetch. */
+export async function getPeoplePhotos(names: string[]): Promise<Record<string, { photo: string | null; tmdbId: number }>> {
+  if (USE_MOCK_SUPPORTING_DATA || !process.env.TMDB_TOKEN) return {};
+  const out: Record<string, { photo: string | null; tmdbId: number }> = {};
+  for (let i = 0; i < names.length; i += 20) {
+    const results = await Promise.allSettled(
+      names.slice(i, i + 20).map(async (n) => {
+        const hit = (await searchPeople(n)).sort((a, b) => b.popularity - a.popularity)[0];
+        return hit ? ([n, { photo: hit.profile_path ? tmdbProfileUrl(hit.profile_path) : null, tmdbId: hit.id }] as const) : null;
       }),
     );
     for (const r of results) if (r.status === "fulfilled" && r.value) out[r.value[0]] = r.value[1];

@@ -42,7 +42,7 @@ export default async function IndiePage() {
         </div>
       </header>
 
-      <Section title="Small movies this season" subtitle="Under $40M or from an independent studio. Draft sleepers live here.">
+      <Section title="Coming soon from the little guys" subtitle="Upcoming movies under $40M or from independent studios like A24, Neon and Searchlight. Draft sleepers live here.">
         {upcoming.length ? <Grid movies={upcoming} mode="upcoming" /> : <Empty />}
       </Section>
 
@@ -57,9 +57,13 @@ export default async function IndiePage() {
               <li key={d.personId}>
                 <Link href={`/talent/${d.personId}`} className="group block text-center">
                   <div className="mx-auto aspect-square w-full overflow-hidden rounded-full bg-white/5 ring-1 ring-white/10 transition group-hover:ring-2 group-hover:ring-emerald-400">
-                    {d.photoUrl && (
+                    {d.photoUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={d.photoUrl} alt={d.name} loading="lazy" className="size-full object-cover" />
+                    ) : (
+                      <span className="flex size-full items-center justify-center text-lg font-semibold text-muted-foreground">
+                        {d.name.split(" ").map((w) => w[0]).join("").slice(0, 2)}
+                      </span>
                     )}
                   </div>
                   <p className="mt-2 line-clamp-1 text-sm font-medium group-hover:underline">{d.name}</p>
@@ -110,9 +114,13 @@ function Grid({ movies, mode }: { movies: IndieMovie[]; mode: "upcoming" | "brea
       {movies.map((m) => (
         <Wrap key={m.id} href={m.href}>
           <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-white/5 ring-1 ring-white/10 transition group-hover:ring-2 group-hover:ring-emerald-400">
-            {m.posterUrl && (
+            {m.posterUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={m.posterUrl} alt={m.title} loading="lazy" className="size-full object-cover" />
+              <img src={m.posterUrl} alt={m.title} loading="lazy" decoding="async" className="size-full object-cover" />
+            ) : (
+              <div className="flex size-full items-center justify-center bg-linear-to-br from-emerald-900/40 to-stone-900 p-3 text-center text-xs font-semibold text-white/70">
+                {m.title}
+              </div>
             )}
             {mode === "breakout" && m.multiple && (
               <span className="absolute left-1.5 top-1.5 rounded-md bg-emerald-500 px-1.5 py-0.5 text-[11px] font-bold text-black">

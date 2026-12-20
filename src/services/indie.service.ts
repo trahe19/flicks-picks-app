@@ -4,11 +4,12 @@ import { USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
 import { currentSeasonYear, seasonWindow } from "@/utils/season";
 import { profitPoints } from "@/utils/scoring-rules";
 import { INDIE_LEGENDS } from "@/content/indie-legends";
-import { searchMovies as tmdbSearch, tmdbPosterUrl } from "@/lib/tmdb/client";
+import { searchMovies as tmdbSearch, tmdbPosterUrl, searchCompanyId, discoverUpcomingByCompanies } from "@/lib/tmdb/client";
 
 /**
  * Indie Spotlight: small movies and the people making them. "Indie" here means
- * a budget under $40M, or a studio outside the big ones. In FlicksPicks these are
+ * a known budget under $40M, or a known independent studio (A24, Neon, Searchlight…),
+ * and never a franchise title or a major studio. In FlicksPicks these are
  * the sleepers: profit is scored as multiples of budget, so a cheap hit can
  * outscore a blockbuster.
  */
@@ -22,6 +23,21 @@ const BIG_STUDIOS = [
 ];
 
 const isBigStudio = (s: string | null) => !!s && BIG_STUDIOS.some((b) => s.toLowerCase().includes(b));
+
+/** Known independent distributors/producers. Without a budget, only these count as indie. */
+const INDIE_STUDIOS = [
+  "a24", "neon", "searchlight", "focus features", "blumhouse", "mubi", "bleecker street", "ifc", "sony pictures classics",
+  "magnolia", "angel studios", "roadside attractions", "utopia", "oscilloscope", "janus", "kino lorber", "topic studios",
+  "annapurna", "plan b", "black bear", "1091", "vertical", "shudder", "fathom", "greenwich", "music box", "strand releasing",
+  "decal", "republic pictures", "row k", "elevation", "brainstorm media", "aura entertainment", "independent film company",
+];
+const isIndieStudio = (s: string | null) => !!s && INDIE_STUDIOS.some((b) => s.toLowerCase().includes(b));
+
+/** Distributors we pull upcoming slates from on TMDB. */
+const INDIE_DISTRIBUTORS = ["A24", "Neon", "Searchlight Pictures", "Focus Features", "Blumhouse Productions", "Bleecker Street", "Angel Studios", "IFC Films", "Mubi", "Sony Pictures Classics"];
+
+/** Franchise titles never count as "small", whatever their metadata says. */
+const FRANCHISE = /dune|jumanji|avengers|marvel|spider-?man|batman|superman|star wars|jurassic|avatar|fast & furious|mission: impossible|toy story|frozen|shrek|minions|despicable|transformers|harry potter|lord of the rings|hobbit|mario|zelda|sonic/i;
 
 export interface IndieMovie {
   id: string;
@@ -83,10 +99,12 @@ function toIndie(r: Row): IndieMovie {
 }
 
 function isIndie(r: Row): boolean {
+  if (FRANCHISE.test(r.title) || isBigStudio(r.studio)) return false;
   const st = Array.isArray(r.movie_stats) ? r.movie_stats[0] : r.movie_stats;
   const budget = st?.budget_usd ? Number(st.budget_usd) : null;
+  // Strict: a known small budget, or a known indie studio. Unknown budget + unknown studio is not enough.
   if (budget) return budget < INDIE_BUDGET_MAX;
-  return !!r.studio && !isBigStudio(r.studio);
+  return isIndieStudio(r.studio);
 }
 
 const load = unstable_cache(
@@ -95,26 +113,46 @@ const load = unstable_cache(
     const seasonYear = currentSeasonYear();
     const { from, to } = seasonWindow(seasonYear);
     const today = new Date().toISOString().slice(0, 10);
-    const select = "id, title, poster_url, release_date, studio, original_language, popularity, movie_stats(budget_usd, box_office_usd)";
+    const select = "id, tmdb_id, title, poster_url, release_date, studio, original_language, popularity, movie_stats(budget_usd, box_office_usd)";
 
     const { data: season } = await admin.from("movies").select(select).gte("release_date", from).lte("release_date", to).not("poster_url", "is", null);
     const seasonIndie = ((season ?? []) as unknown as Row[]).filter((r) => (r.original_language ?? "en") === "en" && isIndie(r));
-    const upcoming = seasonIndie
-      .filter((r) => (r.release_date ?? "") >= today)
-      .sort((a, b) => (a.release_date ?? "").localeCompare(b.release_date ?? ""))
-      .slice(0, 18)
-      .map(toIndie);
+
+    // Everything still to come that we track (this season and beyond)…
+    const { data: future } = await admin.from("movies").select(select).gte("release_date", today).not("poster_url", "is", null);
+    const ours = ((future ?? []) as unknown as Row[]).filter((r) => (r.original_language ?? "en") === "en" && isIndie(r)).map(toIndie);
+    // …plus upcoming releases from indie distributors straight from TMDB, so the list isn't thin.
+    const tmdbIds = new Map(((future ?? []) as unknown as (Row & { tmdb_id?: number })[]).map((r) => [r.tmdb_id, r.id]));
+    const companyIds = (await Promise.all(INDIE_DISTRIBUTORS.map((n) => searchCompanyId(n).catch(() => null)))).filter((x): x is number => !!x);
+    const discovered = (await discoverUpcomingByCompanies(companyIds, today).catch(() => []))
+      .filter((t) => t.poster_path && !FRANCHISE.test(t.title))
+      .map((t): IndieMovie => ({
+        id: `tmdb-${t.id}`,
+        href: tmdbIds.get(t.id) ? `/movies/${tmdbIds.get(t.id)}` : `/film/${t.id}`,
+        title: t.title,
+        posterUrl: tmdbPosterUrl(t.poster_path!, "w342"),
+        releaseDate: t.release_date || null,
+        studio: null,
+        budgetUsd: null,
+        grossUsd: null,
+        multiple: null,
+        profitPts: null,
+      }));
+    const seen = new Set(ours.map((m) => m.title.toLowerCase()));
+    const upcoming = [...ours, ...discovered.filter((d) => !seen.has(d.title.toLowerCase()))]
+      .sort((a, b) => (a.releaseDate || "9999").localeCompare(b.releaseDate || "9999"))
+      .slice(0, 24);
 
     // Breakouts: cheap movies that earned the most times their budget (any year we track).
     const { data: past } = await admin.from("movies").select(select).lte("release_date", today).not("poster_url", "is", null).limit(2000);
     const breakouts = ((past ?? []) as unknown as Row[])
       .map(toIndie)
-      .filter((m) => m.budgetUsd && m.budgetUsd < INDIE_BUDGET_MAX && m.multiple && m.multiple >= 2)
+      .filter((m) => m.budgetUsd && m.budgetUsd < INDIE_BUDGET_MAX && m.multiple && m.multiple >= 2 && !FRANCHISE.test(m.title))
       .sort((a, b) => (b.multiple ?? 0) - (a.multiple ?? 0))
       .slice(0, 12);
 
     // Directors behind this season's indies.
-    const ids = seasonIndie.map((r) => r.id);
+    const ids = [...new Set([...ours.map((m) => m.id), ...seasonIndie.map((r) => r.id)])];
     let directors: IndieDirector[] = [];
     if (ids.length) {
       const { data: credits } = await admin.from("movie_credits").select("person_id, movie_id").eq("role", "director").in("movie_id", ids);
@@ -122,7 +160,7 @@ const load = unstable_cache(
       const { data: people } = personIds.length
         ? await admin.from("people").select("id, name, profile_url").in("id", personIds)
         : { data: [] };
-      const titleById = new Map(seasonIndie.map((r) => [r.id, r.title]));
+      const titleById = new Map([...seasonIndie.map((r) => [r.id, r.title] as const), ...ours.map((m) => [m.id, m.title] as const)]);
       const byId = new Map((people ?? []).map((p) => [p.id, p]));
       const seen = new Set<string>();
       directors = (credits ?? [])

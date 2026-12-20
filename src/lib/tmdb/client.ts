@@ -231,3 +231,47 @@ export async function getPersonMovieCredits(tmdbId: number): Promise<{ cast: Tmd
   if (!res.ok) throw new Error(`TMDB error ${res.status}`);
   return res.json();
 }
+
+export interface TmdbPersonSearchResult {
+  id: number;
+  name: string;
+  profile_path: string | null;
+  popularity: number;
+  known_for_department: string;
+  known_for?: Array<{ id: number; title?: string; name?: string; media_type: string; release_date?: string }>;
+}
+
+/** Find people by name (for search fallback and All-Time photos). Cached for a day. */
+export async function searchPeople(query: string): Promise<TmdbPersonSearchResult[]> {
+  const url = new URL(`${BASE_URL}/search/person`);
+  url.searchParams.set("query", query);
+  url.searchParams.set("include_adult", "false");
+  const res = await fetch(url.toString(), { headers: getHeaders(), next: { revalidate: 86400 } });
+  if (!res.ok) throw new Error(`TMDB error ${res.status}`);
+  return ((await res.json()) as { results: TmdbPersonSearchResult[] }).results;
+}
+
+/** Look up a production company id by name (e.g. "A24"). Cached for a week. */
+export async function searchCompanyId(name: string): Promise<number | null> {
+  const url = new URL(`${BASE_URL}/search/company`);
+  url.searchParams.set("query", name);
+  const res = await fetch(url.toString(), { headers: getHeaders(), next: { revalidate: 604800 } });
+  if (!res.ok) return null;
+  const data = (await res.json()) as { results: Array<{ id: number; name: string }> };
+  const exact = data.results.find((c) => c.name.toLowerCase() === name.toLowerCase());
+  return (exact ?? data.results[0])?.id ?? null;
+}
+
+/** Upcoming movies from any of these companies, most anticipated first. Cached for 12 hours. */
+export async function discoverUpcomingByCompanies(companyIds: number[], fromDate: string): Promise<TmdbSearchResult[]> {
+  if (!companyIds.length) return [];
+  const url = new URL(`${BASE_URL}/discover/movie`);
+  url.searchParams.set("with_companies", companyIds.join("|"));
+  url.searchParams.set("primary_release_date.gte", fromDate);
+  url.searchParams.set("with_original_language", "en");
+  url.searchParams.set("sort_by", "popularity.desc");
+  url.searchParams.set("include_adult", "false");
+  const res = await fetch(url.toString(), { headers: getHeaders(), next: { revalidate: 43200 } });
+  if (!res.ok) return [];
+  return ((await res.json()) as { results: TmdbSearchResult[] }).results;
+}

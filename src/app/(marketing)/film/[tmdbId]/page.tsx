@@ -1,0 +1,119 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { CalendarDays, Clapperboard } from "lucide-react";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getMovieDetails, tmdbPosterUrl, tmdbProfileUrl, usTheatricalDate } from "@/lib/tmdb/client";
+import { USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
+
+export const revalidate = 86400;
+
+/**
+ * Any movie on TMDB, even ones not in a draft pool yet (far-off or limited releases),
+ * so search and actor pages never dead-end. If we track the movie, go to its real page.
+ */
+async function load(tmdbId: string) {
+  if (!/^\d{1,10}$/.test(tmdbId) || USE_MOCK_SUPPORTING_DATA || !process.env.TMDB_TOKEN) return null;
+  if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    const { data } = await createAdminClient().from("movies").select("id").eq("tmdb_id", Number(tmdbId)).maybeSingle();
+    if (data) redirect(`/movies/${data.id}`);
+  }
+  try {
+    return await getMovieDetails(Number(tmdbId));
+  } catch {
+    return null;
+  }
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ tmdbId: string }> }): Promise<Metadata> {
+  const m = await load((await params).tmdbId);
+  return { title: m?.title ?? "Movie", description: m?.overview?.slice(0, 160) };
+}
+
+export default async function FilmPage({ params }: { params: Promise<{ tmdbId: string }> }) {
+  const m = await load((await params).tmdbId);
+  if (!m) notFound();
+  const date = usTheatricalDate(m) ?? m.release_date ?? null;
+  const directors = (m.credits?.crew ?? []).filter((c) => c.job === "Director");
+  const cast = [...(m.credits?.cast ?? [])].sort((a, b) => a.order - b.order).slice(0, 12);
+  const studio = m.production_companies?.[0]?.name;
+  const upcoming = !date || date > new Date().toISOString().slice(0, 10);
+
+  return (
+    <main className="pb-20">
+      <section className="relative overflow-hidden border-b border-white/8">
+        {m.backdrop_path && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={tmdbPosterUrl(m.backdrop_path, "original")} alt="" aria-hidden className="absolute inset-0 size-full object-cover opacity-30" />
+        )}
+        <div className="absolute inset-0 bg-linear-to-t from-background via-background/80 to-background/30" />
+        <div className="relative mx-auto flex max-w-5xl flex-col gap-8 px-4 py-10 sm:flex-row sm:items-end sm:px-6 sm:py-14">
+          <div className="mx-auto aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-2xl bg-white/5 shadow-2xl ring-1 ring-white/10 sm:mx-0 sm:w-52">
+            {m.poster_path ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={tmdbPosterUrl(m.poster_path, "w500")} alt={m.title} className="size-full object-cover" />
+            ) : (
+              <div className="flex size-full items-center justify-center p-3 text-center text-sm text-muted-foreground">{m.title}</div>
+            )}
+          </div>
+          <div className="min-w-0 flex-1 text-center sm:text-left">
+            {studio && <p className="text-sm text-primary">{studio}</p>}
+            <h1 className="mt-1 text-5xl font-semibold leading-tight">{m.title}</h1>
+            <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm text-muted-foreground sm:justify-start">
+              <span className="flex items-center gap-1.5">
+                <CalendarDays className="size-4" />
+                {date ? new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : "Release date TBA"}
+              </span>
+              {directors.length > 0 && (
+                <span className="flex items-center gap-1.5">
+                  <Clapperboard className="size-4" /> Directed by{" "}
+                  {directors.map((d, i) => (
+                    <span key={d.id}>
+                      {i > 0 && " & "}
+                      <Link href={`/talent/${d.id}`} className="hover:text-primary hover:underline">{d.name}</Link>
+                    </span>
+                  ))}
+                </span>
+              )}
+            </div>
+            {m.genres.length > 0 && <p className="mt-2 text-sm text-muted-foreground">{m.genres.map((g) => g.name).join(" · ")}</p>}
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-5xl space-y-10 px-4 pt-10 sm:px-6">
+        {upcoming && (
+          <p className="rounded-xl bg-card p-4 text-sm text-muted-foreground ring-1 ring-white/8">
+            Not in a FlicksPicks draft pool yet. It joins automatically once its US theatrical date lands inside a season.
+          </p>
+        )}
+        {m.overview && (
+          <section className="space-y-2">
+            <h2 className="text-xl font-bold">Summary</h2>
+            <p className="max-w-3xl leading-relaxed text-muted-foreground">{m.overview}</p>
+          </section>
+        )}
+        {cast.length > 0 && (
+          <section className="space-y-4">
+            <h2 className="text-xl font-bold">Cast</h2>
+            <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
+              {cast.map((c) => (
+                <li key={c.id}>
+                  <Link href={`/talent/${c.id}`} className="group flex items-center gap-3">
+                    <div className="size-12 shrink-0 overflow-hidden rounded-full bg-white/5 ring-1 ring-white/10 group-hover:ring-primary">
+                      {c.profile_path && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={tmdbProfileUrl(c.profile_path)} alt={c.name} className="size-full object-cover" />
+                      )}
+                    </div>
+                    <span className="truncate text-sm font-medium group-hover:underline">{c.name}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    </main>
+  );
+}

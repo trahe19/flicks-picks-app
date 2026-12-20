@@ -104,6 +104,7 @@ export default async function TalentPage({ params }: { params: Promise<{ id: str
           {season.length > 0 && <SeasonGrid credits={season} />}
         </section>
 
+        {p.upcoming.length > 0 && <FilmRow title="Coming up" items={p.upcoming} />}
         {p.knownFor.length > 0 && <FilmRow title="Known for" items={p.knownFor} />}
         {p.highestRated.length > 0 && <FilmRow title="Highest rated" items={p.highestRated} showRating />}
       </div>

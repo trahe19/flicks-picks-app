@@ -9,6 +9,10 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 - **About:** every OG season pick by pick (from the old sheet), 2025 transaction log + opening-weekend bets, full house rules, napkin ideas, and the Apple Note/Sheets screenshots full width (tap for full size).
 - **Landing page:** logo always goes to `/`; avatar menu has "FlicksPicks home page". "Start a league" buttons link to `/guilds/new` (signed-out users bounce through login and come back).
 - **Indie Spotlight** (`/indie`, linked from Movies + News): small movies this season (budget < $40M or non-major studio, `services/indie.service.ts`), breakout hits by budget multiple with FlicksPicks profit points (padded with famous indie hits from `content/indie-legends.ts` while our stats are thin), directors to watch, indie news. News got an **Indie** category (IndieWire default + festival/A24/Neon/etc keywords) that's always shown as a tab.
+- **Stricter indie:** only a known budget < $40M or a known indie distributor (allowlist in `indie.service.ts`); franchise titles and major studios never count. Upcoming list = our future catalog + TMDB discover for A24/Neon/Searchlight/Focus/Blumhouse/etc. News "Indie" tag is keyword-only (IndieWire default back to Industry) and skipped for franchise headlines.
+- **Search, round 2:** understands "upcoming movies by A24", "movies with Zendaya", "directed by …"; new **Studios** group (upcoming movies by a studio); people show upcoming movies first; falls back to TMDB for movies/people not in our catalog. New **`/film/[tmdbId]`** page for any TMDB movie (redirects to `/movies/[id]` if we track it), so nothing dead-ends.
+- **Actor pages:** new "Coming up" row (future TMDB credits, incl. not-yet-in-pool movies).
+- **All-Time Greats:** Movies / Directors / Actors views (`?view=directors|actors`), ranked by combined GOAT score of their movies; photos + links via TMDB person search.
 No migrations.
 
 ## 2026-12-19 — Arcade Monthly Challenge + All-Time Greats search

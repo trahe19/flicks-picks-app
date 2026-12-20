@@ -3,12 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Search, Film, User, Clapperboard, HelpCircle, Loader2 } from "lucide-react";
+import { Search, Film, User, Clapperboard, HelpCircle, Loader2, Building2 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { SearchResults } from "@/services/search.service";
 
-const EMPTY: SearchResults = { movies: [], people: [], help: [] };
-const TRY = ["Dune", "how does scoring work", "Vault", "Christopher Nolan", "practice"];
+const EMPTY: SearchResults = { movies: [], people: [], studios: [], help: [] };
+const TRY = ["Dune", "upcoming movies by A24", "movies with Zendaya", "Christopher Nolan", "how does scoring work"];
+
+const shortDate = (iso: string | null) =>
+  iso ? new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : null;
+const isFuture = (iso: string | null) => !!iso && iso > new Date().toISOString().slice(0, 10);
 
 /** Header search: movies, actors & directors, and rules help in one box. ⌘K / Ctrl+K opens it. */
 export function GlobalSearch() {
@@ -60,7 +64,7 @@ export function GlobalSearch() {
     router.push(href);
   }
 
-  const nothing = q.trim().length >= 2 && !loading && !res.movies.length && !res.people.length && !res.help.length;
+  const nothing = q.trim().length >= 2 && !loading && !res.movies.length && !res.people.length && !res.studios.length && !res.help.length;
 
   return (
     <>
@@ -84,7 +88,7 @@ export function GlobalSearch() {
               autoFocus
               value={q}
               onChange={(e) => onChange(e.target.value)}
-              placeholder="Search movies, actors, directors, or ask a rules question…"
+              placeholder="Movies, actors, directors, studios, or a rules question…"
               className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
             {loading && <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />}
@@ -125,7 +129,7 @@ export function GlobalSearch() {
               <Group icon={<Film className="size-3.5" />} label="Movies">
                 <div className="grid grid-cols-3 gap-2 px-1 sm:grid-cols-6">
                   {res.movies.map((m) => (
-                    <button key={m.id} onClick={() => go(`/movies/${m.id}`)} className="group text-left">
+                    <button key={m.id} onClick={() => go(m.href)} className="group text-left">
                       <div className="aspect-[2/3] overflow-hidden rounded-md bg-muted">
                         {m.poster_url && (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -133,7 +137,10 @@ export function GlobalSearch() {
                         )}
                       </div>
                       <p className="mt-1 line-clamp-2 text-[11px] font-medium leading-tight">{m.title}</p>
-                      {m.release_date && <p className="text-[10px] text-muted-foreground">{m.release_date.slice(0, 4)}</p>}
+                      {m.release_date && (
+                        <p className="text-[10px] text-muted-foreground">{isFuture(m.release_date) ? shortDate(m.release_date) : m.release_date.slice(0, 4)}</p>
+                      )}
+                      {m.outsidePool && <p className="text-[10px] text-primary">Not in a pool yet</p>}
                     </button>
                   ))}
                 </div>
@@ -151,13 +158,16 @@ export function GlobalSearch() {
                       )}
                     </div>
                     <div className="min-w-0">
-                      <Link href={`/talent/${p.id}`} onClick={() => setOpen(false)} className="text-sm font-medium hover:underline">{p.name}</Link>
+                      <Link href={p.href} onClick={() => setOpen(false)} className="text-sm font-medium hover:underline">{p.name}</Link>
                       <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1">
-                        {p.credits.length === 0 && <span className="text-xs text-muted-foreground">No movies this season</span>}
+                        {p.credits.length === 0 && (
+                          <Link href={p.href} onClick={() => setOpen(false)} className="text-xs text-muted-foreground hover:underline">See their movies</Link>
+                        )}
                         {p.credits.map((c) => (
-                          <Link key={c.movieId + c.role} href={`/movies/${c.movieId}`} onClick={() => setOpen(false)} className="flex items-center gap-1 text-xs text-primary hover:underline">
+                          <Link key={c.href + c.role} href={c.href} onClick={() => setOpen(false)} className="flex items-center gap-1 text-xs text-primary hover:underline">
                             {c.role === "director" ? <Clapperboard className="size-3" /> : <Film className="size-3" />}
                             {c.title}
+                            {isFuture(c.date) && <span className="text-muted-foreground">({shortDate(c.date)})</span>}
                           </Link>
                         ))}
                       </div>
@@ -166,6 +176,25 @@ export function GlobalSearch() {
                 ))}
               </Group>
             )}
+
+            {res.studios.map((st) => (
+              <Group key={st.name} icon={<Building2 className="size-3.5" />} label={`Coming from ${st.name}`}>
+                <div className="grid grid-cols-3 gap-2 px-1 sm:grid-cols-6">
+                  {st.upcoming.map((m) => (
+                    <button key={m.id} onClick={() => go(m.href)} className="group text-left">
+                      <div className="aspect-[2/3] overflow-hidden rounded-md bg-muted">
+                        {m.poster_url && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={m.poster_url} alt="" className="size-full object-cover transition group-hover:scale-105" />
+                        )}
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-[11px] font-medium leading-tight">{m.title}</p>
+                      <p className="text-[10px] text-muted-foreground">{shortDate(m.release_date)}</p>
+                    </button>
+                  ))}
+                </div>
+              </Group>
+            ))}
 
             {nothing && (
               <p className="p-6 text-center text-sm text-muted-foreground">

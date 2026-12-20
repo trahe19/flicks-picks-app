@@ -164,3 +164,32 @@ export function seededRandom(seed: string): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+// ── All-time people (directors & lead actors) ──────────────────────────────
+
+export interface RankedPerson {
+  name: string;
+  /** Sum of GOAT scores across their movies in the All-Time list. */
+  total: number;
+  movies: { id: string; title: string; year: number; score: number }[];
+}
+
+/**
+ * Directors (or lead actors) ranked by the combined GOAT score of their movies on
+ * the All-Time list. Rewards both quality and a body of work.
+ */
+export function rankedAllTimePeople(kind: "director" | "actor"): RankedPerson[] {
+  const by = new Map<string, RankedPerson>();
+  for (const m of ALL_TIME_MOVIES) {
+    // Co-directing credits like "Russo Brothers" stay as one entry, which is how people know them.
+    const name = kind === "director" ? m.director : m.lead;
+    const score = goatScore(m).total;
+    const cur = by.get(name) ?? { name, total: 0, movies: [] };
+    cur.total = r1(cur.total + score);
+    cur.movies.push({ id: m.id, title: m.title, year: m.year, score });
+    by.set(name, cur);
+  }
+  return [...by.values()]
+    .map((p) => ({ ...p, movies: p.movies.sort((a, b) => b.score - a.score) }))
+    .sort((a, b) => b.total - a.total || b.movies.length - a.movies.length);
+}
