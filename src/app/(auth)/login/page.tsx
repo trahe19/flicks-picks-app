@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GoogleButton } from "@/components/auth/GoogleButton";
+import { TestLoginForm } from "@/components/auth/TestLoginForm";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 
 export const metadata: Metadata = { title: "Sign in" };
 
 interface Props {
-  searchParams: Promise<{ next?: string; error?: string }>;
+  searchParams: Promise<{ next?: string; error?: string; test?: string }>;
 }
 
 export default async function LoginPage({ searchParams }: Props) {
-  const { next, error } = await searchParams;
+  const { next, error, test } = await searchParams;
+  // Test-account form: preview deployments, local dev, or ?test=1 on the live site.
+  const showTest = process.env.VERCEL_ENV !== "production" || test === "1";
 
   return (
     <Card className="card-glow">
@@ -36,6 +39,7 @@ export default async function LoginPage({ searchParams }: Props) {
             Google sign-in only for now
           </span>
         </div>
+        {showTest && <TestLoginForm next={next} />}
         <p className="text-center text-xs text-muted-foreground">
           By signing in you agree to our{" "}
           <Link href="/terms" className="underline underline-offset-2">Terms</Link> and{" "}

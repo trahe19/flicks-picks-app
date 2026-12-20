@@ -3,6 +3,12 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
+## 2026-12-20 — Test login for Grant's Claude (merged PR #10 first)
+
+- Merged PR #10 (actor/director pages, follows, search, FlicksPicks 100, indie, where to watch). Applied `20261220000000_talent_follows.sql`.
+- **Test account sign-in:** `/login` shows a small email + password form under Google on preview deployments (`VERCEL_ENV !== "production"`), local dev, or with `?test=1` on the live site (`components/auth/TestLoginForm.tsx` → `app/(auth)/login/actions.ts` → `signInWithPassword` in `auth.service.ts`). Account: `claude-test@flickspicks.app` (admin, for the Simulator). The password is never stored in the repo.
+- Supabase: Email provider on (confirm email stays on); preview redirect URL `https://flicks-picks-app-git-*-tyler-rahes-projects.vercel.app/**` added.
+
 ## 2026-12-19 — Grant's Claude — `grant/talent-search-about` (PR open)
 - **Actor/director pages like movie pages:** `/talent/[id]` now takes our people.id OR a TMDB person id, so every cast member and director on a movie page links to a page (`MovieCastGrid`, `MovieDetailHero`). Page: big photo + bio summary (TMDB, full bio expandable), born/from/movie count, Fantasy outlook (season points, released/upcoming, fan score, season credits with "earns 50%"), Known for, Highest rated (TMDB rating, 300+ votes). New TMDB helpers `getPersonDetails`, `getPersonMovieCredits` (cached 1 day). `MovieCredits` gained `directorPeople` and cast `tmdbId`.
 - **Gentler search:** `utils/fuzzy.ts` ignores filler words (the/a/of/movie), maps number words (two→2), scores per-word typos and prefers titles the query covers ("tunner" → Tuner over Turner & Hooch). DB lookup uses the cleaned words first.

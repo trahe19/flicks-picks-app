@@ -65,3 +65,13 @@ export async function getAllProfiles(): Promise<Profile[]> {
   const { data } = await supabase.from("profiles").select("*").order("display_name");
   return data ?? [];
 }
+
+/**
+ * Email + password sign-in. Only the test account uses it (the login page shows
+ * the form on preview deployments or with ?test=1); everyone else signs in with Google.
+ */
+export async function signInWithPassword(email: string, password: string): Promise<{ error?: string }> {
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+  return error ? { error: "That email and password didn't work." } : {};
+}
