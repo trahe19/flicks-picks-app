@@ -44,7 +44,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     id: "scoring",
     question: "How are points scored?",
-    answer: "Starters score on their first 4 weeks in US theaters: 1 pt per $2M gross (1 per $10M after $100M), +15 every time they double their budget, critics (RT + Metacritic − 50) ÷ 2, and audience (IMDb − 6) × 5.",
+    answer: "Starters score on their first 4 weeks in US theaters: box office, profit against their budget, critic reviews, audience ratings, and bonuses for standout runs. Big hits score big; bombs can go negative.",
     href: "/how-to-play",
     keywords: ["points", "score", "scoring", "box office", "gross", "money", "profit", "budget", "critics", "rotten", "metacritic", "imdb", "audience"],
   },
@@ -58,7 +58,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     id: "talent",
     question: "How do actors and directors score?",
-    answer: "You draft a few actors and directors and start one of each per month. They earn a share of their movie's points: top-billed actor 50%, #2-billed actor 30%, director 50%.",
+    answer: "You draft a few actors and directors and start them each month. They earn a share of their movie's points: leads and directors the most, co-leads a smaller share. Supporting roles don't score.",
     href: "/how-to-play",
     keywords: ["actor", "actress", "director", "talent", "cast", "star", "people"],
   },

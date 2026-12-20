@@ -109,7 +109,7 @@ export default async function MonthlyChallengePage({ params, searchParams }: Pro
           )}
         </div>
         <p className="mx-auto max-w-2xl text-muted-foreground">
-          {money(SALARY_CAP)} to spend on {monthLabel(month)}&apos;s new releases: 3 movies, an actor, a director and a flex pick.
+          {money(SALARY_CAP)} to spend on {monthLabel(month)}&apos;s new releases: 3 movies, 2 actors and a director.
           The biggest names cost the most, so find the bargains. Scored with the same fantasy points as leagues. Play against friends
           or everyone on FlicksPicks, every month of the year.
         </p>
@@ -207,9 +207,9 @@ export default async function MonthlyChallengePage({ params, searchParams }: Pro
         <summary className="cursor-pointer font-semibold">How it works</summary>
         <ul className="mt-3 list-disc space-y-1 pl-5 text-muted-foreground">
           <li>Every English-language movie opening in US theaters that month is in the pool, plus their top two billed actors and directors.</li>
-          <li>Salaries are set by buzz and never change once the pool opens. Stay under {money(SALARY_CAP)}.</li>
-          <li>Movies score like leagues: box office, profit, critics, audience and bonuses from their first four weeks.</li>
-          <li>Lead actors earn 50% of their movie&apos;s points, co-leads 30%, directors 50%. Two movies that month? Both count.</li>
+          <li>Salaries follow supply and demand: in a stacked month the big names cost less, in a thin month the few stars cost a fortune. You can never afford the dream lineup. Salaries never change once the pool opens.</li>
+          <li>Picks score like leagues: box office, profit, reviews and bonuses from each movie&apos;s first four weeks.</li>
+          <li>Actors and directors earn a share of their movie&apos;s points (leads and directors the most). Two movies that month? Both count.</li>
           <li>Lineups lock as the month starts. Results are final once every movie&apos;s first four weeks are in.</li>
         </ul>
       </details>

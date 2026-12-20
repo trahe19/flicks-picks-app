@@ -20,7 +20,7 @@ const STEPS = [
   },
   {
     title: "Bonus: draft actors & directors",
-    body: "You also draft a few actors and directors (3 of each by default). Each month you get an actor slot and a director slot. Talent scores a share of their movie's points in the month it releases: the top-billed actor earns 50%, the #2-billed actor 30%, and the director 50%, bonuses and bombs included. Supporting roles and cameos don't score. Pick who fills each slot before their movie opens. If you don't, your most anticipated person starts. Commissioners can change the numbers or turn talent off.",
+    body: "You also draft a few actors and directors (3 of each by default). Each month you get an actor slot and a director slot. Talent scores a share of their movie's points in the month it releases: leads and directors earn the biggest share, co-leads a smaller one, bonuses and bombs included. Supporting roles and cameos don't score. Pick who fills each slot before their movie opens. If you don't, your most anticipated person starts. Commissioners can change the numbers or turn talent off.",
   },
   {
     title: "4. Win your monthly matchups",
@@ -37,18 +37,16 @@ const STEPS = [
 ];
 
 const SCORING = [
-  { label: "Gross", points: "1 pt per $2M", detail: "US box office in a starter's first 4 weeks. 1 pt per $2M up to $100M, then 1 pt per $10M after that." },
-  { label: "Profit", points: "+15 per double", detail: "Box office vs. reported budget, counted once the 4 weeks are final. Earn the budget back = 0, double it = +15, earn half of it = −15." },
-  { label: "Critics", points: "−25 to +25", detail: "Average of Rotten Tomatoes and Metacritic: (score − 50) ÷ 2." },
-  { label: "Audience", points: "(IMDb − 6) × 5", detail: "An 8.0 on IMDb = +10. A 5.0 = −5." },
-  ...BONUSES.map((b) => ({ label: b.label, points: `+${b.points} bonus`, detail: `${b.description}.` })),
+  { label: "Box office", detail: "What a starter earns at the US box office in its first 4 weeks." },
+  { label: "Profit", detail: "How it does against its budget. Big hits on small budgets shine; expensive bombs go negative." },
+  { label: "Critics", detail: "Rotten Tomatoes and Metacritic. Raves add points, pans take them away." },
+  { label: "Audience", detail: "IMDb audience rating. Crowd favorites add points, duds subtract." },
+  { label: "Bonuses", detail: BONUSES.map((b) => b.label).join(", ") + "." },
 ];
 
 const PLAYOFF_SCORING = [
-  { label: "Golden Globe win", points: "3 pts", detail: "Semifinal" },
-  { label: "Oscar nomination", points: "2 pts", detail: "Semifinal" },
-  { label: "Oscar win", points: "5 pts", detail: "Final" },
-  { label: "Best Picture win", points: "+15 pts", detail: "Final" },
+  { label: "Golden Globes round", detail: "Nominations and wins from your starters' movies, actors and directors. Wins count a lot more." },
+  { label: "Oscar Night final", detail: "Oscar nominations and wins, with the biggest prize for Best Picture." },
 ];
 
 export default function HowToPlayPage() {
@@ -80,8 +78,7 @@ export default function HowToPlayPage() {
             <tbody>
               {SCORING.map((row) => (
                 <tr key={row.label} className="border-b last:border-0">
-                  <td className="px-4 py-3 font-medium align-top w-28">{row.label}</td>
-                  <td className="px-4 py-3 font-semibold text-primary align-top whitespace-nowrap">{row.points}</td>
+                  <td className="px-4 py-3 font-medium align-top w-32">{row.label}</td>
                   <td className="px-4 py-3 text-muted-foreground">{row.detail}</td>
                 </tr>
               ))}
@@ -99,8 +96,7 @@ export default function HowToPlayPage() {
             <tbody>
               {PLAYOFF_SCORING.map((row) => (
                 <tr key={row.label} className="border-b last:border-0">
-                  <td className="px-4 py-3 font-medium">{row.label}</td>
-                  <td className="px-4 py-3 font-semibold text-primary whitespace-nowrap">{row.points}</td>
+                  <td className="px-4 py-3 font-medium align-top w-44">{row.label}</td>
                   <td className="px-4 py-3 text-muted-foreground">{row.detail}</td>
                 </tr>
               ))}

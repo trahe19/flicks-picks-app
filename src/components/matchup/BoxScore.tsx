@@ -61,8 +61,7 @@ export async function BoxScore({ matchup, today }: { matchup: MatchupWithScores;
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-medium">{r.person_name}</p>
                             <p className="text-xs text-muted-foreground">
-                              {r.talent_role === "director" ? "Director" : r.billing === 0 ? "Lead" : "Co-lead"} · {r.movie_title} ·{" "}
-                              {Math.round((r.share ?? 0) * 100)}% of its points
+                              {r.talent_role === "director" ? "Director" : r.billing === 0 ? "Lead" : "Co-lead"} · {r.movie_title}
                             </p>
                             {r.total_points !== 0 && (r.bonuses?.length || r.profit_pending) && (
                               <p className="text-xs text-primary">

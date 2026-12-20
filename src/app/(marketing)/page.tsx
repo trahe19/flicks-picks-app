@@ -6,8 +6,9 @@ import { JoinCodeForm } from "@/components/hero/JoinCodeForm";
 import { FeatureVideo } from "@/components/hero/FeatureVideo";
 import { Logo } from "@/components/brand/Logo";
 import { currentSeasonYear } from "@/utils/season";
+import { createClient } from "@/lib/supabase/server";
+import { getGuildsForCritic } from "@/services/guild.service";
 
-export const revalidate = 3600; // refresh the poster strip hourly
 
 const FEATURES = [
   { icon: Users,      title: "1. Start a league",    desc: "Create a private league (we call them guilds) and send your friends the invite code." },
@@ -18,9 +19,41 @@ const FEATURES = [
   { icon: Calendar,   title: "Oscar playoffs",       desc: "The top 4 battle through the Golden Globes and Oscar nominations to Oscar Night." },
 ];
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  // Signed in? Your leagues come first, one tap away.
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const guilds = user ? await getGuildsForCritic(user.id).catch(() => []) : [];
+
   return (
     <>
+      {user && (
+        <section className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">Your leagues</h2>
+            <Link href="/dashboard" className="text-sm font-medium text-primary hover:underline">Go to my leagues →</Link>
+          </div>
+          {guilds.length ? (
+            <div className="mt-3 flex gap-3 overflow-x-auto pb-1">
+              {guilds.map((g) => (
+                <Link
+                  key={g.id}
+                  href={`/guilds/${g.id}`}
+                  className="min-w-56 shrink-0 rounded-xl bg-card p-4 ring-1 ring-white/8 transition hover:ring-primary/60"
+                >
+                  <p className="truncate font-semibold">{g.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Season {g.season_year}
+                    {g.is_simulation ? " · Practice" : ""}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-2 text-sm text-muted-foreground">You&apos;re not in a league yet. Start one below or enter a friend&apos;s invite code.</p>
+          )}
+        </section>
+      )}
       {/* ── Hero: what it is + one clear next step, with the video beside it ── */}
       <section className="relative flex-1 overflow-hidden">
         <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 pb-10 pt-12 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:gap-14 lg:pt-20">
@@ -34,9 +67,20 @@ export default function LandingPage() {
               reviews and awards.
             </p>
             <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
-              <Button size="lg" asChild className="h-12 px-7 text-base font-semibold">
-                <Link href="/guilds/new">Start a free league</Link>
-              </Button>
+              {user && guilds.length ? (
+                <>
+                  <Button size="lg" asChild className="h-12 px-7 text-base font-semibold">
+                    <Link href="/dashboard">Go to my leagues</Link>
+                  </Button>
+                  <Button size="lg" variant="outline" asChild className="h-12 px-5 text-base">
+                    <Link href="/guilds/new">Start another league</Link>
+                  </Button>
+                </>
+              ) : (
+                <Button size="lg" asChild className="h-12 px-7 text-base font-semibold">
+                  <Link href="/guilds/new">Start a free league</Link>
+                </Button>
+              )}
               <Button size="lg" variant="ghost" asChild className="h-12 px-5 text-base text-muted-foreground hover:text-foreground">
                 <Link href="#how-it-works">How it works</Link>
               </Button>

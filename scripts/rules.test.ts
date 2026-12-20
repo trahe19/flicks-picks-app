@@ -1,4 +1,4 @@
-import { salaryFor, lockTime, openMonth, challengeStatus, validateLineup } from "../src/utils/challenge";
+import { priceItems, movieValue, SALARY_CAP, lockTime, openMonth, challengeStatus, validateLineup } from "../src/utils/challenge";
 import { parseScore, canRate } from "../src/utils/rating";
 import { wrappedWindow, isWrappedOut, latestWrappedYear } from "../src/services/wrapped.service";
 import { clockFor, addDays } from "../src/utils/clock";
@@ -115,23 +115,34 @@ eq("Wrapped not out Dec 2", isWrappedOut(2026, new Date("2026-12-02T12:00Z")), f
 eq("latest Wrapped in November is last year's", latestWrappedYear(new Date("2027-11-20T12:00Z")), 2026);
 
 // Monthly Challenge
-eq("top movie costs $12,000", salaryFor("movie", 0, 40), 12000);
-eq("cheapest movie costs $3,000", salaryFor("movie", 39, 40), 3000);
-eq("salaries fall with buzz", salaryFor("actor", 5, 30) > salaryFor("actor", 20, 30), true);
+{
+  // Thin month: one big movie. Stacked month: five big movies.
+  const thin = [{ key: "movie:a", kind: "movie" as const, value: movieValue(100) }, ...[1, 2, 3, 4].map((i) => ({ key: `movie:s${i}`, kind: "movie" as const, value: movieValue(5) })),
+    { key: "actor:l", kind: "actor" as const, value: 0.5 * movieValue(100) }, { key: "actor:c", kind: "actor" as const, value: 0.3 * movieValue(100) }, { key: "actor:x", kind: "actor" as const, value: 0.5 * movieValue(5) },
+    { key: "director:d", kind: "director" as const, value: 0.5 * movieValue(100) }];
+  const p = priceItems(thin);
+  const dream = (p.get("movie:a")! + 2 * p.get("movie:s1")!) + p.get("actor:l")! + p.get("actor:c")! + p.get("director:d")!;
+  eq("dream lineup costs ~40% over the cap", Math.abs(dream - 1.4 * SALARY_CAP) <= 600, true);
+  eq("co-lead costs ~60% of the lead", Math.abs(p.get("actor:c")! / p.get("actor:l")! - 0.6) < 0.08, true);
+  type It = { key: string; kind: "movie" | "actor" | "director"; value: number };
+  const stacked: It[] = [...[1, 2, 3, 4, 5].map((i) => ({ key: `movie:b${i}`, kind: "movie" as const, value: movieValue(100) })), ...thin.slice(5)];
+  const q = priceItems(stacked);
+  eq("a big movie costs less in a stacked month", q.get("movie:b1")! < p.get("movie:a")!, true);
+}
 eq("January locks midnight ET Jan 1", lockTime("2027-01").toISOString(), "2027-01-01T05:00:00.000Z");
 eq("Dec 19: open month is January", openMonth(new Date("2026-12-19T12:00Z")), "2027-01");
 eq("January is open on Dec 31", challengeStatus("2027-01", new Date("2026-12-31T23:00Z")), "open");
 eq("January is live on Jan 10", challengeStatus("2027-01", new Date("2027-01-10T12:00Z")), "live");
 eq("January final in early March", challengeStatus("2027-01", new Date("2027-03-10T12:00Z")), "final");
 {
-  const sal = (k: string) => ({ "movie:a": 12000, "movie:b": 11000, "movie:c": 10000, "actor:x": 9000, "director:y": 8000, "movie:d": 5000 } as Record<string, number>)[k];
+  const sal = (k: string) => ({ "movie:a": 30000, "movie:b": 25000, "movie:c": 20000, "actor:x": 15000, "actor:z": 9000, "director:y": 8000 } as Record<string, number>)[k];
   const lineup = [
     { slot: "movie1", key: "movie:a" }, { slot: "movie2", key: "movie:b" }, { slot: "movie3", key: "movie:c" },
-    { slot: "actor", key: "actor:x" }, { slot: "director", key: "director:y" }, { slot: "flex", key: "movie:d" },
+    { slot: "actor1", key: "actor:x" }, { slot: "actor2", key: "actor:z" }, { slot: "director", key: "director:y" },
   ] as const;
   eq("over the cap is rejected", validateLineup([...lineup], sal)?.includes("over"), true);
   eq("actor can't fill a movie slot", validateLineup([{ slot: "movie1", key: "actor:x" }, ...lineup.slice(1)], sal)?.includes("can't go"), true);
-  eq("valid lineup passes", validateLineup([...lineup.slice(0, 5), { slot: "flex", key: "movie:d" }], (k) => (sal(k) ?? 0) / 2), null);
+  eq("valid lineup passes", validateLineup([...lineup], (k) => (sal(k) ?? 0) / 2), null);
 }
 
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");

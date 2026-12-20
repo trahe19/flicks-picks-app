@@ -3,6 +3,13 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
+## 2026-12-20 — Batch 1 from Tyler's brainstorm (see the decisions list in Tyler's notes)
+
+- **Landing page, signed in:** "Your leagues" strip at the top + "Go to my leagues" as the main button ("Start another league" secondary).
+- **Scoring math is proprietary:** no formulas or point values on the site anymore (How to Play, Help answers, league settings, talent pages, box scores, draft dialog, GOAT rules). Only concepts (box office, profit vs budget, critics, audience, bonuses; leads/directors earn the biggest share). The code is unchanged. Repo stays public until launch (Tyler's call).
+- **Monthly Challenge rebuilt:** $100,000 cap; 3 movies + 2 actors + 1 director (no flex). Salaries by expected points (`priceItems`, `movieValue` in `utils/challenge.ts`): movie value from buzz, talent = billing share × their movies' value (co-lead ≈ 60% of the lead, director ≈ lead). Normalized per month so the dream lineup costs 1.4× the cap: supply and demand (stacked month = cheaper stars, thin month = pricey ones). Floor $2k, max $60k. Jan 2027 pool was wiped and rebuilt (no entries existed).
+- **GOAT Draft daily:** stronger seed hash (adjacent days no longer start similar) and the daily never opens on yesterday's first spin. Same draft for everyone each day (Wordle-style).
+
 ## 2026-12-20 — Phone layout + bots answer trades
 
 - **Phones never scroll sideways:** global `.grid > * { min-width: 0 }` and `select { max-width: 100% }` in `globals.css` (grid items were growing to fit long titles/selects: My Team, dashboard, Vault, League, Monthly Challenge, FlicksPicks 100 were 100–250px too wide at 390px). Arcade tabs use short labels on phones. Sim bar hides its explainer line on phones.

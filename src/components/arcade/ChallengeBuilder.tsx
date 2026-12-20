@@ -43,8 +43,7 @@ export function ChallengeBuilder({ month, pool, initial, lockLabel }: { month: s
   const dirty = JSON.stringify(picks) !== savedSig;
 
   const add = (item: PoolItem) => {
-    // Its own slot first, then flex.
-    const slot = SLOTS.find((s) => !slots[s.key] && s.accepts.includes(item.kind) && s.key !== "flex") ?? SLOTS.find((s) => !slots[s.key] && s.accepts.includes(item.kind));
+    const slot = SLOTS.find((s) => !slots[s.key] && s.accepts.includes(item.kind));
     if (!slot) return setMsg({ text: `No open spot for ${item.kind === "movie" ? "a movie" : `an ${item.kind}`}. Remove one first.`, error: true });
     setMsg(null);
     setSlots((s) => ({ ...s, [slot.key]: item.key }));
@@ -98,7 +97,7 @@ export function ChallengeBuilder({ month, pool, initial, lockLabel }: { month: s
                     </button>
                   </>
                 ) : (
-                  <span className="text-xs text-muted-foreground">{s.key === "flex" ? "Any pick" : `Add ${s.label.toLowerCase()}`}</span>
+                  <span className="text-xs text-muted-foreground">{`Add ${s.label.toLowerCase()}`}</span>
                 )}
               </div>
             );

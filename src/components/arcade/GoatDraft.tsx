@@ -26,8 +26,8 @@ type Mode = "daily" | "versus" | "bot";
 const PICK_SECONDS = 25;
 const TEAM_COLORS = ["bg-[oklch(0.82_0.16_80)]", "bg-[oklch(0.7_0.17_220)]"];
 
-function todayKey(): string {
-  const d = new Date();
+function todayKey(offsetDays = 0): string {
+  const d = new Date(Date.now() + offsetDays * 86_400_000);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
@@ -58,7 +58,13 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
     setRerolls([1, 1]);
     setLastPick(null);
     setCopied(false);
-    setPool(spinPool(randRef.current, fresh[0], new Set()));
+    let first = spinPool(randRef.current, fresh[0], new Set());
+    if (m === "daily") {
+      // Never open on yesterday's first spin (Wordle-style: new for everyone, every day).
+      const yesterday = spinPool(seededRandom(`flickspicks-goat-${todayKey(-1)}`), emptyRoster(), new Set());
+      for (let i = 0; i < 5 && first.label === yesterday.label; i++) first = spinPool(randRef.current, fresh[0], new Set(), yesterday.label);
+    }
+    setPool(first);
     setTimeLeft(PICK_SECONDS);
     if (m === "daily") {
       try {

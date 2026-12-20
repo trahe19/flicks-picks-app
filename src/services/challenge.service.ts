@@ -18,7 +18,8 @@ import {
   finalDate,
   monthKey,
   monthRange,
-  salaryFor,
+  movieValue,
+  priceItems,
   validateLineup,
   type ChallengeKind,
   type ChallengeStatus,
@@ -97,26 +98,34 @@ export async function ensurePool(month: string): Promise<void> {
   });
   const { data: credits } = await admin
     .from("movie_credits")
-    .select("person_id, role, billing, people(popularity)")
+    .select("movie_id, person_id, role, billing")
     .in("movie_id", list.map((m) => m.id))
     .lte("billing", SCORING_BILLING_MAX);
-  type C = { person_id: string; role: "actor" | "director"; billing: number; people: { popularity: number } | null };
-  const people = new Map<string, { kind: ChallengeKind; person_id: string; popularity: number }>();
+  type C = { movie_id: string; person_id: string; role: "actor" | "director"; billing: number };
+  // Expected value: a movie's buzz; a person's share of each of their movies that month
+  // (so a co-lead prices at about 60% of the lead of the same movie, and a director like the lead).
+  const mValue = new Map(list.map((m) => [m.id, movieValue(Number(m.popularity ?? 0))]));
+  const people = new Map<string, { kind: ChallengeKind; person_id: string; value: number }>();
   for (const c of (credits ?? []) as unknown as C[]) {
-    if (c.role === "actor" && talentShare("actor", c.billing) <= 0) continue;
+    const share = talentShare(c.role, c.billing);
+    if (share <= 0) continue;
     const key = `${c.role}:${c.person_id}`;
-    if (!people.has(key)) people.set(key, { kind: c.role, person_id: c.person_id, popularity: Number(c.people?.popularity ?? 0) });
+    const p = people.get(key) ?? { kind: c.role, person_id: c.person_id, value: 0 };
+    p.value += share * (mValue.get(c.movie_id) ?? 0);
+    people.set(key, p);
   }
+  const salaries = priceItems([
+    ...list.map((m) => ({ key: `movie:${m.id}`, kind: "movie" as const, value: mValue.get(m.id) ?? 0 })),
+    ...[...people.entries()].map(([key, p]) => ({ key, kind: p.kind, value: p.value })),
+  ]);
 
   const rows: Array<{ month: string; item_key: string; kind: ChallengeKind; movie_id: string | null; person_id: string | null; salary: number; popularity: number }> = [];
-  list.forEach((m, i) =>
-    rows.push({ month, item_key: `movie:${m.id}`, kind: "movie", movie_id: m.id, person_id: null, salary: salaryFor("movie", i, list.length), popularity: Number(m.popularity ?? 0) })
-  );
-  for (const kind of ["actor", "director"] as const) {
-    const ranked = [...people.values()].filter((p) => p.kind === kind).sort((a, b) => b.popularity - a.popularity);
-    ranked.forEach((p, i) =>
-      rows.push({ month, item_key: `${kind}:${p.person_id}`, kind, movie_id: null, person_id: p.person_id, salary: salaryFor(kind, i, ranked.length), popularity: p.popularity })
-    );
+  for (const m of list) {
+    const key = `movie:${m.id}`;
+    rows.push({ month, item_key: key, kind: "movie", movie_id: m.id, person_id: null, salary: salaries.get(key)!, popularity: Number(m.popularity ?? 0) });
+  }
+  for (const [key, p] of people) {
+    rows.push({ month, item_key: key, kind: p.kind, movie_id: null, person_id: p.person_id, salary: salaries.get(key)!, popularity: Math.round(p.value * 100) / 100 });
   }
   // Insert only new items, so a salary someone already paid never moves.
   await admin.from("challenge_pool").upsert(rows, { onConflict: "month,item_key", ignoreDuplicates: true });

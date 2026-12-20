@@ -100,9 +100,9 @@ export default async function DashboardPage() {
             className="block max-w-md rounded-2xl border border-primary/40 bg-primary/5 p-5 transition hover:border-primary"
           >
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Monthly Challenge</p>
-            <p className="mt-1 text-xl font-black">{monthLabel(openMonth())}: $50,000 to spend</p>
+            <p className="mt-1 text-xl font-black">{monthLabel(openMonth())}: $100,000 to spend</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Pick 3 movies, an actor, a director and a flex under the cap. Beat your friends and everyone else.
+              Pick 3 movies, 2 actors and a director under the cap. Beat your friends and everyone else.
             </p>
           </Link>
         </div>

@@ -62,7 +62,7 @@ export function ScoringRulesEditor({ guildId, rules, canEdit }: { guildId: strin
           b.description,
           draft.bonuses[b.key] !== false,
           () => setDraft((d) => ({ ...d, bonuses: { ...d.bonuses, [b.key]: d.bonuses[b.key] === false } })),
-          `+${b.points}`
+          "Bonus"
         )
       )}
       {canEdit && (
@@ -204,7 +204,7 @@ export function TalentRulesEditor({
       <div className="flex items-center justify-between border-b py-2">
         <div>
           <p className="font-medium">Draft actors &amp; directors</p>
-          <p className="text-xs text-muted-foreground">They score a share of their movies: lead 50%, co-lead 30%, director 50%.</p>
+          <p className="text-xs text-muted-foreground">They score a share of their movies&apos; points. Leads and directors earn the most; co-leads a smaller share.</p>
         </div>
         <Toggle on={t.enabled} disabled={locked} onClick={() => setT({ ...t, enabled: !t.enabled })} label={`Talent ${t.enabled ? "on" : "off"}`} />
       </div>

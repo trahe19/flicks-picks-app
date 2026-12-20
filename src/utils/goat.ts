@@ -24,10 +24,10 @@ export function goatScore(m: AllTimeMovie): GoatBreakdown {
 }
 
 export const GOAT_RULES = [
-  { label: "Box office", detail: "2 × √(US gross in today's dollars, $M)" },
-  { label: "Critics", detail: "(Rotten Tomatoes − 50) ÷ 2" },
-  { label: "Audience", detail: "(IMDb − 6) × 10" },
-  { label: "Awards", detail: "3 per Oscar win, +10 for Best Picture" },
+  { label: "Box office", detail: "What it earned in the US, in today's dollars" },
+  { label: "Critics", detail: "How critics rated it" },
+  { label: "Audience", detail: "How audiences rated it" },
+  { label: "Awards", detail: "Oscar wins, with extra for Best Picture" },
 ];
 
 // ── The FlicksPicks 100: eras, qualifying bar, tiers ─────────────────────────
@@ -183,6 +183,10 @@ export function seededRandom(seed: string): () => number {
     h = Math.imul(h ^ seed.charCodeAt(i), 3432918353);
     h = (h << 13) | (h >>> 19);
   }
+  // Final avalanche, so seeds that differ by one character (yesterday vs today) start far apart.
+  h = Math.imul(h ^ (h >>> 16), 2246822507);
+  h = Math.imul(h ^ (h >>> 13), 3266489909);
+  h ^= h >>> 16;
   let a = h >>> 0;
   return () => {
     a |= 0;

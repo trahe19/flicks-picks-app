@@ -51,7 +51,7 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
           <CalendarRange className="mt-0.5 size-5 text-primary" />
           <div>
             <p className="font-semibold group-hover:underline">Monthly Challenge</p>
-            <p className="text-sm text-muted-foreground">$50,000 to build next month&apos;s best lineup. Play friends or everyone.</p>
+            <p className="text-sm text-muted-foreground">$100,000 to build next month&apos;s best lineup. Play friends or everyone.</p>
           </div>
         </Link>
         <Link href="/talent" className="group flex items-start gap-3 rounded-2xl bg-card p-5 ring-1 ring-white/8 transition hover:ring-primary/50">

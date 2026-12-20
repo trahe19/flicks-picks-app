@@ -273,7 +273,7 @@ export function DraftMovieDetailDialog({
               </div>
             ))}
             <p className="pt-1 text-[10px] leading-snug text-white/40">
-              Points: 1 per $10M box office, reviews out of 10, ½ per award win.
+              Scores on box office, profit, reviews and awards.
             </p>
           </aside>
         </div>

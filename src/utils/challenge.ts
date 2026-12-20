@@ -5,32 +5,51 @@
  */
 import { statsFreezeDate } from "@/utils/lineup";
 
-export const SALARY_CAP = 50_000;
+export const SALARY_CAP = 100_000;
 export type ChallengeKind = "movie" | "actor" | "director";
-export type SlotKey = "movie1" | "movie2" | "movie3" | "actor" | "director" | "flex";
+export type SlotKey = "movie1" | "movie2" | "movie3" | "actor1" | "actor2" | "director";
 
 export const SLOTS: Array<{ key: SlotKey; label: string; accepts: ChallengeKind[] }> = [
   { key: "movie1", label: "Movie", accepts: ["movie"] },
   { key: "movie2", label: "Movie", accepts: ["movie"] },
   { key: "movie3", label: "Movie", accepts: ["movie"] },
-  { key: "actor", label: "Actor", accepts: ["actor"] },
+  { key: "actor1", label: "Actor", accepts: ["actor"] },
+  { key: "actor2", label: "Actor", accepts: ["actor"] },
   { key: "director", label: "Director", accepts: ["director"] },
-  { key: "flex", label: "Flex", accepts: ["movie", "actor", "director"] },
 ];
 
-/** Salary ranges by kind: the most anticipated cost the most. */
-const RANGE: Record<ChallengeKind, [number, number]> = {
-  movie: [3_000, 12_000],
-  actor: [2_500, 9_000],
-  director: [2_000, 8_000],
-};
+/** The dream lineup (priciest pick in every spot) always costs about this much over the cap. */
+export const DREAM_OVER_CAP = 1.4;
+export const MIN_SALARY = 2_000;
+const MAX_SALARY = 60_000; // no single pick eats more than 60% of the cap
 
-/** Salary for the item at `index` (0 = most popular) of `count` items of a kind. Rounded to $100. */
-export function salaryFor(kind: ChallengeKind, index: number, count: number): number {
-  const [lo, hi] = RANGE[kind];
-  const p = count <= 1 ? 0 : index / (count - 1); // 0 = top, 1 = bottom
-  const raw = hi - (hi - lo) * Math.pow(p, 0.6); // stars stay pricey, the long tail gets cheap fast
-  return Math.round(raw / 100) * 100;
+/** Buzz → expected value for a movie (diminishing returns, so one mega-hit doesn't price everyone else at the floor). */
+export function movieValue(popularity: number): number {
+  return Math.pow(Math.max(0, popularity), 0.7);
+}
+
+/**
+ * Salaries by expected points, normalized per month: whatever the month looks like, buying the
+ * priciest pick in every spot costs DREAM_OVER_CAP × the cap. Stacked months spread that across
+ * many good picks (each cheaper); thin months pile it onto the few (each pricier). Supply and demand.
+ */
+export function priceItems(items: Array<{ key: string; kind: ChallengeKind; value: number }>, cap = SALARY_CAP): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!items.length) return out;
+  // The dream lineup: the top values that fill the slots.
+  const dreamValue = SLOTS.reduce((sum, slot, i) => {
+    const kind = slot.accepts[0];
+    const rank = SLOTS.slice(0, i).filter((s) => s.accepts[0] === kind).length; // 2nd actor slot → 2nd-best actor
+    const sorted = items.filter((x) => x.kind === kind).map((x) => x.value).sort((a, b) => b - a);
+    return sum + (sorted[rank] ?? 0);
+  }, 0);
+  const budget = DREAM_OVER_CAP * cap - MIN_SALARY * SLOTS.length;
+  const perValue = dreamValue > 0 ? budget / dreamValue : 0;
+  for (const it of items) {
+    const raw = MIN_SALARY + it.value * perValue;
+    out.set(it.key, Math.min(MAX_SALARY, Math.max(MIN_SALARY, Math.round(raw / 100) * 100)));
+  }
+  return out;
 }
 
 export function kindOfKey(key: string): ChallengeKind | null {

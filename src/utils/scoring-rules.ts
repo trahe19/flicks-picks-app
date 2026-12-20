@@ -29,11 +29,11 @@ export interface BonusRule {
 }
 
 export const BONUSES: BonusRule[] = [
-  { key: "critics_pick", label: "Critics' Pick", points: 10, description: "Critic score of 90 or higher" },
-  { key: "crowd_pleaser", label: "Crowd Pleaser", points: 5, description: "IMDb rating of 8.0 or higher" },
-  { key: "indie_darling", label: "Indie Darling", points: 10, description: "Budget of $20M or less and a critic score of 80+" },
-  { key: "sleeper_hit", label: "Sleeper Hit", points: 10, description: "4-week box office at least 4× its budget" },
-  { key: "blockbuster", label: "Blockbuster", points: 10, description: "$200M+ at the US box office in 4 weeks" },
+  { key: "critics_pick", label: "Critics' Pick", points: 10, description: "Critics rave" },
+  { key: "crowd_pleaser", label: "Crowd Pleaser", points: 5, description: "Audiences love it" },
+  { key: "indie_darling", label: "Indie Darling", points: 10, description: "A small movie critics adore" },
+  { key: "sleeper_hit", label: "Sleeper Hit", points: 10, description: "Earns many times its budget" },
+  { key: "blockbuster", label: "Blockbuster", points: 10, description: "A true box office smash" },
 ];
 
 export const PLAYOFF_POINTS = {
@@ -46,10 +46,10 @@ export const PLAYOFF_POINTS = {
 // ── Commissioner switches ─────────────────────────────────────────────────────
 
 export const CATEGORIES = [
-  { key: "gross", label: "Gross", description: "1 pt per $2M up to $100M, then 1 pt per $10M" },
-  { key: "profit", label: "Profit", description: "+15 per doubling of budget, −15 per halving" },
-  { key: "critics", label: "Critics", description: "(Rotten Tomatoes + Metacritic average − 50) ÷ 2" },
-  { key: "audience", label: "Audience", description: "(IMDb − 6) × 5" },
+  { key: "gross", label: "Gross", description: "US box office in its first four weeks" },
+  { key: "profit", label: "Profit", description: "How it does against its budget, good or bad" },
+  { key: "critics", label: "Critics", description: "Rotten Tomatoes and Metacritic" },
+  { key: "audience", label: "Audience", description: "IMDb audience rating" },
 ] as const;
 
 export type CategoryKey = (typeof CATEGORIES)[number]["key"];

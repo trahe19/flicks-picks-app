@@ -119,8 +119,8 @@ export default async function TalentPage({ params }: { params: Promise<{ id: str
           </div>
           <p className="text-sm text-muted-foreground">
             {p.primaryRole === "director"
-              ? "Directors earn 50% of their movie's fantasy points in its release month."
-              : "Actors earn 50% of a movie's points as the lead and 30% as the co-lead. Supporting roles don't score."}{" "}
+              ? "Directors earn a big share of their movie's fantasy points in its release month."
+              : "Actors earn a share of a movie's points as the lead or co-lead. Supporting roles don't score."}{" "}
             {season.length === 0 && "No movies in this season's draft pool yet. "}
             <Link href="/how-to-play" className="text-primary hover:underline">How scoring works</Link>
           </p>
