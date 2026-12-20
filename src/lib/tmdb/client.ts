@@ -275,3 +275,44 @@ export async function discoverUpcomingByCompanies(companyIds: number[], fromDate
   if (!res.ok) return [];
   return ((await res.json()) as { results: TmdbSearchResult[] }).results;
 }
+
+export interface WatchProvider {
+  provider_id: number;
+  provider_name: string;
+  logo_path: string;
+  display_priority: number;
+}
+
+export interface WatchProviders {
+  /** TMDB's "where to watch" page for this movie (powered by JustWatch). */
+  link: string | null;
+  stream: WatchProvider[];
+  rent: WatchProvider[];
+  buy: WatchProvider[];
+}
+
+/** US streaming / rent / buy options (data by JustWatch via TMDB). Cached for 12 hours. */
+export async function getWatchProviders(tmdbId: number, region = "US"): Promise<WatchProviders> {
+  const res = await fetch(`${BASE_URL}/movie/${tmdbId}/watch/providers`, { headers: getHeaders(), next: { revalidate: 43200 } });
+  if (!res.ok) throw new Error(`TMDB error ${res.status}`);
+  const data = (await res.json()) as {
+    results: Record<string, { link?: string; flatrate?: WatchProvider[]; ads?: WatchProvider[]; free?: WatchProvider[]; rent?: WatchProvider[]; buy?: WatchProvider[] }>;
+  };
+  const r = data.results?.[region];
+  const sort = (xs?: WatchProvider[]) => [...(xs ?? [])].sort((a, b) => a.display_priority - b.display_priority);
+  return {
+    link: r?.link ?? null,
+    stream: sort([...(r?.flatrate ?? []), ...(r?.free ?? []), ...(r?.ads ?? [])]),
+    rent: sort(r?.rent),
+    buy: sort(r?.buy),
+  };
+}
+
+/** Find the official YouTube trailer for any TMDB movie. */
+export async function getTrailerForTmdb(tmdbId: number): Promise<string | null> {
+  try {
+    return findTrailerUrl(await getMovieVideos(tmdbId));
+  } catch {
+    return null;
+  }
+}

@@ -9,6 +9,7 @@ import { MovieFantasyStats } from "@/components/movie/detail/MovieFantasyStats";
 import { getMovieDetail } from "@/services/movie-detail.service";
 import { getMovieRatingPanel } from "@/services/ratings.service";
 import { RatingsStrip } from "@/components/movie/detail/RatingsStrip";
+import { WhereToWatch } from "@/components/movie/detail/WhereToWatch";
 import { movieHof } from "@/utils/hall-of-fame";
 import { MovieRatingPanel } from "@/components/ratings/MovieRatingPanel";
 import { ScoreBadge } from "@/components/ratings/ScoreBadge";
@@ -57,6 +58,8 @@ export default async function MoviePage({ params }: Props) {
           />
 
           <MovieTrailer url={trailerUrl} title={movie.title} />
+
+          <WhereToWatch tmdbId={movie.tmdb_id ?? null} title={movie.title} />
 
           {movie.overview && (
             <section className="space-y-3">

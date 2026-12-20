@@ -3,7 +3,9 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { CalendarDays, Clapperboard } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getMovieDetails, tmdbPosterUrl, tmdbProfileUrl, usTheatricalDate } from "@/lib/tmdb/client";
+import { getMovieDetails, getTrailerForTmdb, tmdbPosterUrl, tmdbProfileUrl, usTheatricalDate } from "@/lib/tmdb/client";
+import { MovieTrailer } from "@/components/movie/detail/MovieTrailer";
+import { WhereToWatch } from "@/components/movie/detail/WhereToWatch";
 import { USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
 import { RatingsStrip } from "@/components/movie/detail/RatingsStrip";
 import { HallOfFameBadge, tierFrame, tierText } from "@/components/brand/HallOfFameBadge";
@@ -42,6 +44,7 @@ export default async function FilmPage({ params }: { params: Promise<{ tmdbId: s
   const studio = m.production_companies?.[0]?.name;
   const upcoming = !date || date > new Date().toISOString().slice(0, 10);
   const hof = movieHof(m.title, date ? Number(date.slice(0, 4)) : null);
+  const trailer = await getTrailerForTmdb(m.id);
   const greats = allTimeEntry(m.title, date ? Number(date.slice(0, 4)) : null);
 
   return (
@@ -128,6 +131,8 @@ export default async function FilmPage({ params }: { params: Promise<{ tmdbId: s
             </dl>
           </section>
         )}
+        <MovieTrailer url={trailer} title={m.title} />
+        {!upcoming && <WhereToWatch tmdbId={m.id} title={m.title} />}
         {m.overview && (
           <section className="space-y-2">
             <h2 className="text-xl font-bold">Summary</h2>
