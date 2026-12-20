@@ -13,6 +13,7 @@ import { setStarter } from "@/services/lineup.service";
 import { setTalentLineup } from "@/services/talent.service";
 import { placeBid, cancelBid, dropMovie } from "@/services/vault.service";
 import { proposeTrade, respondToTrade, cancelTrade, vetoTrade } from "@/services/trade.service";
+import { placeTalentBid, dropTalent } from "@/services/talent-vault.service";
 
 type Result = { error?: string };
 
@@ -52,8 +53,23 @@ export async function dropMovieAction(guildId: string, movieId: string) {
   return run(guildId, (uid) => dropMovie(guildId, uid, movieId), ROSTER_PATHS);
 }
 
-export async function proposeTradeAction(guildId: string, recipientId: string, giveIds: string[], getIds: string[], note?: string) {
-  return run(guildId, (uid) => proposeTrade(guildId, uid, recipientId, giveIds, getIds, note), ["/trades"]);
+export async function proposeTradeAction(
+  guildId: string,
+  recipientId: string,
+  giveKeys: string[],
+  getKeys: string[],
+  bucks: { give: number; get: number },
+  note?: string
+) {
+  return run(guildId, (uid) => proposeTrade(guildId, uid, recipientId, giveKeys, getKeys, bucks, note), ["/trades"]);
+}
+
+export async function placeTalentBidAction(guildId: string, role: "actor" | "director", personId: string, amount: number, dropPersonId: string | null) {
+  return run(guildId, (uid) => placeTalentBid(guildId, uid, role, personId, amount, dropPersonId), ["/vault"]);
+}
+
+export async function dropTalentAction(guildId: string, role: "actor" | "director", personId: string) {
+  return run(guildId, (uid) => dropTalent(guildId, uid, role, personId), ["/vault", "/roster", "/lineup"]);
 }
 
 export async function respondTradeAction(guildId: string, tradeId: string, accept: boolean) {

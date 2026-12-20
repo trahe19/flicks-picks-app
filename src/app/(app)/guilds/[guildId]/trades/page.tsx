@@ -9,6 +9,8 @@ import { getTrades, processDueTrades, MAX_TRADE_SIZE } from "@/services/trade.se
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { isMovieLocked } from "@/utils/lineup";
+import { formatRelease } from "@/components/gameplay/MiniPoster";
+import { bucksLeft } from "@/services/vault.service";
 
 export const metadata: Metadata = { title: "Trades" };
 
@@ -35,22 +37,45 @@ export default async function TradesPage({ params, searchParams }: Props) {
     getTrades(guildId),
     admin
       .from("rosters")
-      .select("critic_id, profiles(display_name), roster_movies(movies(id, title, poster_url, release_date))")
+      .select("critic_id, profiles(display_name), roster_movies(banked_at, movies(id, title, poster_url, release_date)), roster_people(person_id, role, banked_at, people(name, profile_url))")
       .eq("guild_id", guildId)
       .eq("season_year", guild.season_year),
   ]);
   type Raw = {
     critic_id: string;
     profiles: { display_name: string } | null;
-    roster_movies: Array<{ movies: { id: string; title: string; poster_url: string | null; release_date: string | null } | null }>;
+    roster_movies: Array<{ banked_at: string | null; movies: { id: string; title: string; poster_url: string | null; release_date: string | null } | null }>;
+    roster_people: Array<{ person_id: string; role: "actor" | "director"; banked_at: string | null; people: { name: string; profile_url: string | null } | null }>;
   };
-  const critics: TradeCritic[] = ((rosters ?? []) as unknown as Raw[]).map((r) => ({
+  const admin2 = createAdminClient();
+  const { data: g } = await admin2.from("guilds").select("trade_bucks, vault_budget").eq("id", guildId).single();
+  const raw = (rosters ?? []) as unknown as Raw[];
+  const bucks = await Promise.all(raw.map((r) => bucksLeft(admin2, guildId, guild.season_year, r.critic_id, g?.vault_budget ?? 100)));
+  const critics: TradeCritic[] = raw.map((r, i) => ({
     id: r.critic_id,
     name: r.critic_id === user.id ? "You" : r.profiles?.display_name ?? "Critic",
-    movies: r.roster_movies
-      .filter((rm) => rm.movies)
-      .map((rm) => ({ ...rm.movies!, locked: isMovieLocked(rm.movies!.release_date, now) }))
-      .sort((a, b) => (a.release_date ?? "9").localeCompare(b.release_date ?? "9")),
+    bucks: Math.max(0, bucks[i]),
+    assets: [
+      ...r.roster_movies
+        .filter((rm) => rm.movies)
+        .sort((a, b) => (a.movies!.release_date ?? "9").localeCompare(b.movies!.release_date ?? "9"))
+        .map((rm) => ({
+          key: `movie:${rm.movies!.id}`,
+          kind: "movie" as const,
+          title: rm.movies!.title,
+          image: rm.movies!.poster_url,
+          sub: rm.banked_at ? "Finished" : formatRelease(rm.movies!.release_date),
+          locked: isMovieLocked(rm.movies!.release_date, now),
+        })),
+      ...(r.roster_people ?? []).map((p) => ({
+        key: `${p.role}:${p.person_id}`,
+        kind: p.role,
+        title: p.people?.name ?? "Talent",
+        image: p.people?.profile_url ?? null,
+        sub: p.banked_at ? "Finished" : p.role === "actor" ? "Actor" : "Director",
+        locked: false,
+      })),
+    ],
   }));
 
   return (
@@ -60,7 +85,7 @@ export default async function TradesPage({ params, searchParams }: Props) {
         title={partner ? "Propose a trade" : "Trades"}
         description={
           (partner
-            ? "Pick up to 3 movies each side. Once they accept, the trade goes through after 24 hours unless the commissioner vetoes it."
+            ? "Pick movies, actors or directors, and add Vault Bucks if you like. Once they accept, the trade goes through after 24 hours unless the commissioner vetoes it."
             : "Trade history and open offers. To start a trade, open League and tap Trade on a team.") +
           (guild.is_simulation ? " Bots answer right away; in a practice league, accepted trades go through on your next calendar jump." : "")
         }
@@ -72,6 +97,7 @@ export default async function TradesPage({ params, searchParams }: Props) {
         critics={critics}
         trades={trades}
         maxSize={MAX_TRADE_SIZE}
+        bucksEnabled={g?.trade_bucks !== false}
         initialPartner={partner}
       />
     </div>

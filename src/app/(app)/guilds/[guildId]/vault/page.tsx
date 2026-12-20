@@ -4,6 +4,8 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { VaultBoard } from "@/components/gameplay/VaultBoard";
 import { getGuildWithCritics } from "@/services/guild.service";
 import { getVault } from "@/services/vault.service";
+import { getTalentVault } from "@/services/talent-vault.service";
+import { TalentVault } from "@/components/gameplay/TalentVault";
 import { getLineup } from "@/services/lineup.service";
 import { createClient } from "@/lib/supabase/server";
 
@@ -27,8 +29,9 @@ export default async function GuildVaultPage({ params, searchParams }: Props) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [view, lineup, { data: drafts }] = await Promise.all([
+  const [view, talent, lineup, { data: drafts }] = await Promise.all([
     getVault(guildId, user.id, q),
+    getTalentVault(guildId, user.id, q),
     getLineup(guildId, user.id),
     supabase.from("drafts").select("status").eq("guild_id", guildId).order("created_at", { ascending: false }).limit(1),
   ]);
@@ -41,6 +44,7 @@ export default async function GuildVaultPage({ params, searchParams }: Props) {
         description="Movies nobody owns that open after Wednesday's settlement. Bid Vault Bucks blind; you only pay if you win."
       />
       <VaultBoard guildId={guildId} view={view} myMovies={myMovies} draftDone={drafts?.[0]?.status === "completed"} initialQuery={q} />
+      {drafts?.[0]?.status === "completed" && <TalentVault guildId={guildId} view={talent} bucksLeft={view.budget - view.spent} />}
     </div>
   );
 }

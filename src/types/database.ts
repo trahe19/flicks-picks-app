@@ -51,7 +51,7 @@ export interface Database {
       roster_movies: {
         Row: RosterMovieRow;
         Insert: Omit<RosterMovieRow, "added_at"> & { added_at?: string };
-        Update: Partial<Pick<RosterMovieRow, "is_starter" | "roster_id">>;
+        Update: Partial<Pick<RosterMovieRow, "is_starter" | "roster_id" | "banked_at" | "post_production">>;
         Relationships: [];
       };
       movies: {
@@ -180,7 +180,7 @@ export interface Database {
       };
       trade_items: {
         Row: TradeItemRow;
-        Insert: TradeItemRow;
+        Insert: Omit<TradeItemRow, "id" | "drop_on_accept"> & { id?: string; drop_on_accept?: boolean };
         Update: Partial<TradeItemRow>;
         Relationships: [];
       };
@@ -402,8 +402,11 @@ export type VaultBidRow = {
   guild_id: string;
   season_year: number;
   critic_id: string;
-  add_movie_id: string;
+  add_movie_id: string | null;
   drop_movie_id: string | null;
+  add_person_id?: string | null;
+  add_role?: "actor" | "director" | null;
+  drop_person_id?: string | null;
   amount: number;
   status: "pending" | "won" | "lost" | "cancelled" | "invalid";
   created_at: string;
@@ -442,12 +445,18 @@ export type TradeRow = {
   accepted_at: string | null;
   resolved_at: string | null;
   fail_reason: string | null;
+  bucks_from_proposer?: number;
+  bucks_from_recipient?: number;
 };
 
 export type TradeItemRow = {
+  id: string;
   trade_id: string;
-  movie_id: string;
+  movie_id: string | null;
+  person_id: string | null;
+  talent_role: "actor" | "director" | null;
   from_critic_id: string;
+  drop_on_accept: boolean;
 };
 
 export type MovieRow = {

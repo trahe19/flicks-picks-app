@@ -15,8 +15,9 @@ import { guildNow, simGuildIds } from "@/services/clock.service";
  */
 import { createAdminClient } from "@/lib/supabase/admin";
 import { withStats, POOL_LANGUAGE_FILTER, POOL_MIN_POPULARITY } from "@/services/movie.service";
-import { assertMember, getGuildSettings, loadRoster } from "@/services/lineup.service";
+import { activeMovies, assertMember, getGuildSettings, loadRoster } from "@/services/lineup.service";
 import { logDrop, logVaultWin } from "@/services/activity.service";
+import { processTalentBids } from "@/services/talent-vault.service";
 import type { Movie, MovieStats, MovieWithStats } from "@/types";
 import { isMovieLocked, isReleased, releaseMonth } from "@/utils/lineup";
 import { seasonWindow, seasonMonths } from "@/utils/season";
@@ -78,15 +79,30 @@ export function firstWinnableRelease(now: Date = new Date()): string {
   return new Date(new Date(`${run}T00:00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10);
 }
 
-async function spentBy(admin: Admin, guildId: string, season: number, criticId: string): Promise<number> {
-  const { data } = await admin
-    .from("vault_bids")
-    .select("amount")
-    .eq("guild_id", guildId)
-    .eq("season_year", season)
-    .eq("critic_id", criticId)
-    .eq("status", "won");
-  return (data ?? []).reduce((n, b) => n + b.amount, 0);
+/** Net Vault Bucks spent: won bids, plus Bucks given in completed trades, minus Bucks received. */
+export async function spentBy(admin: Admin, guildId: string, season: number, criticId: string): Promise<number> {
+  const [{ data }, { data: trades }] = await Promise.all([
+    admin.from("vault_bids").select("amount").eq("guild_id", guildId).eq("season_year", season).eq("critic_id", criticId).eq("status", "won"),
+    admin
+      .from("trades")
+      .select("proposer_id, recipient_id, bucks_from_proposer, bucks_from_recipient")
+      .eq("guild_id", guildId)
+      .eq("season_year", season)
+      .eq("status", "completed")
+      .or(`proposer_id.eq.${criticId},recipient_id.eq.${criticId}`),
+  ]);
+  const bids = (data ?? []).reduce((n, b) => n + b.amount, 0);
+  const traded = (trades ?? []).reduce((n, t) => {
+    const gave = t.proposer_id === criticId ? t.bucks_from_proposer ?? 0 : t.bucks_from_recipient ?? 0;
+    const got = t.proposer_id === criticId ? t.bucks_from_recipient ?? 0 : t.bucks_from_proposer ?? 0;
+    return n + gave - got;
+  }, 0);
+  return bids + traded;
+}
+
+/** Vault Bucks a critic can still spend (budget minus net spending). */
+export async function bucksLeft(admin: Admin, guildId: string, season: number, criticId: string, budget: number): Promise<number> {
+  return budget - (await spentBy(admin, guildId, season, criticId));
 }
 
 export async function getVault(guildId: string, criticId: string, search?: string): Promise<VaultView> {
@@ -119,7 +135,8 @@ export async function getVault(guildId: string, criticId: string, search?: strin
       .select("id, add_movie_id, drop_movie_id, amount")
       .eq("guild_id", guildId)
       .eq("critic_id", criticId)
-      .eq("status", "pending"),
+      .eq("status", "pending")
+      .not("add_movie_id", "is", null),
     spentBy(admin, guildId, season, criticId),
     admin
       .from("vault_bids")
@@ -160,7 +177,7 @@ export async function getVault(guildId: string, criticId: string, search?: strin
     myBids: (bids ?? []).map((b) => ({
       id: b.id,
       amount: b.amount,
-      add: byId.get(b.add_movie_id) ?? null,
+      add: byId.get(b.add_movie_id!) ?? null,
       drop: b.drop_movie_id ? byId.get(b.drop_movie_id) ?? null : null,
     })),
     recent: ((won ?? []) as unknown as WonRaw[]).map((w) => ({
@@ -172,7 +189,7 @@ export async function getVault(guildId: string, criticId: string, search?: strin
     budget: guild.vault_budget,
     spent,
     pendingTotal: (bids ?? []).reduce((n, b) => n + b.amount, 0),
-    rosterCount: roster.movies.length,
+    rosterCount: activeMovies(roster.movies).length,
     rosterLimit: guild.max_roster_size,
     nextBidRun: nextBidRun(now),
   };
@@ -221,7 +238,7 @@ export async function placeBid(
   if (rostered.has(addId)) throw new Error("Someone already has that movie.");
   if (!roster.rosterId) throw new Error("You don't have a roster yet.");
   checkDrop(roster, dropId, await guildNow(guildId, admin));
-  if (!dropId && roster.movies.length >= guild.max_roster_size) throw new Error("Your roster is full. Pick a movie to drop if you win.");
+  if (!dropId && activeMovies(roster.movies).length >= guild.max_roster_size) throw new Error("Your roster is full. Pick a movie to drop if you win.");
   if (bid > guild.vault_budget - spent) throw new Error(`You only have $${guild.vault_budget - spent} Vault Bucks left.`);
 
   // One pending bid per movie: replace any earlier bid.
@@ -275,7 +292,7 @@ export async function dropMovie(guildId: string, criticId: string, dropId: strin
 }
 
 /** Worst record first (fewest wins, then fewest points) — used to break bid ties. */
-async function priorityOrder(admin: Admin, guildId: string, season: number): Promise<string[]> {
+export async function priorityOrder(admin: Admin, guildId: string, season: number): Promise<string[]> {
   const [{ data: members }, { data: matchups }] = await Promise.all([
     admin.from("guild_critics").select("critic_id").eq("guild_id", guildId),
     admin
@@ -310,13 +327,15 @@ export async function processAllBids(now: Date = new Date()): Promise<{ guilds: 
   for (const k of keys) {
     const [guildId, s] = k.split("|");
     awarded += await processGuildBids(admin, guildId, Number(s), now);
+    awarded += await processTalentBids(admin, guildId, Number(s), now);
   }
   return { guilds: keys.length, awarded };
 }
 
 /** Settles one guild's pending bids now (the simulator calls this on its own Wednesdays). */
 export async function processBidsForGuild(guildId: string, season: number, now: Date): Promise<number> {
-  return processGuildBids(createAdminClient(), guildId, season, now);
+  const admin = createAdminClient();
+  return (await processGuildBids(admin, guildId, season, now)) + (await processTalentBids(admin, guildId, season, now));
 }
 
 async function processGuildBids(admin: Admin, guildId: string, season: number, now: Date): Promise<number> {
@@ -326,7 +345,8 @@ async function processGuildBids(admin: Admin, guildId: string, season: number, n
     .select("*")
     .eq("guild_id", guildId)
     .eq("season_year", season)
-    .eq("status", "pending");
+    .eq("status", "pending")
+    .not("add_movie_id", "is", null);
   const order = await priorityOrder(admin, guildId, season);
   const rank = (id: string) => {
     const i = order.indexOf(id);
@@ -338,7 +358,8 @@ async function processGuildBids(admin: Admin, guildId: string, season: number, n
   const stamp = now.toISOString();
   let awarded = 0;
 
-  for (const bid of pending) {
+  for (const raw of pending) {
+    const bid = { ...raw, add_movie_id: raw.add_movie_id! };
     const [rostered, roster, spent] = await Promise.all([
       rosteredInGuild(admin, guildId, season),
       loadRoster(admin, guildId, bid.critic_id, season),
@@ -353,7 +374,7 @@ async function processGuildBids(admin: Admin, guildId: string, season: number, n
     } catch {
       ok = false;
     }
-    if (ok && roster.movies.length - (bid.drop_movie_id ? 1 : 0) >= guild.max_roster_size) ok = false;
+    if (ok && activeMovies(roster.movies).length - (bid.drop_movie_id && activeMovies(roster.movies).some((m) => m.movie_id === bid.drop_movie_id) ? 1 : 0) >= guild.max_roster_size) ok = false;
 
     if (ok) {
       if (bid.drop_movie_id) {

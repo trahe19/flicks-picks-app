@@ -79,13 +79,20 @@ type RosterMovieJoin = {
   movie_id: string;
   is_starter: boolean | null;
   acquired_via: string;
+  banked_at?: string | null;
+  post_production?: boolean;
   movies: (Movie & { movie_stats?: MovieStats | MovieStats[] | null }) | null;
 };
+
+/** Movies that take a roster spot: not finished scoring ("banked") and not in Post-Production. */
+export function activeMovies<T extends { banked_at?: string | null; post_production?: boolean }>(movies: T[]): T[] {
+  return movies.filter((m) => !m.banked_at && !m.post_production);
+}
 
 export async function loadRoster(admin: Admin, guildId: string, criticId: string, seasonYear: number) {
   const { data } = await admin
     .from("rosters")
-    .select("id, roster_movies(movie_id, is_starter, acquired_via, movies(*, movie_stats(*)))")
+    .select("id, roster_movies(movie_id, is_starter, acquired_via, banked_at, post_production, movies(*, movie_stats(*)))")
     .eq("guild_id", guildId)
     .eq("critic_id", criticId)
     .eq("season_year", seasonYear)
@@ -137,7 +144,7 @@ export async function getLineup(guildId: string, criticId: string): Promise<Line
     maxStarters: guild.max_starters_per_month,
     benchSize: guild.bench_size,
     rosterLimit: guild.max_roster_size,
-    rosterCount: movies.length,
+    rosterCount: activeMovies(movies).length,
     months,
     // No date, or the release moved out of this season: these can't score (drop them in the Vault).
     undated: movies.filter((rm) => releaseMonth(rm.movies!.release_date, guild.season_year) === null).map((rm) => toEntry(rm, false)),

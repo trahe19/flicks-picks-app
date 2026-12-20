@@ -12,7 +12,7 @@ import { guildNow, simGuildIds } from "@/services/clock.service";
  */
 import { createAdminClient } from "@/lib/supabase/admin";
 import { assertMember, getGuildSettings } from "@/services/lineup.service";
-import { isReleased, releaseMonth } from "@/utils/lineup";
+import { isMonthFinal, isReleased, releaseMonth } from "@/utils/lineup";
 import { SCORING_BILLING_MAX, DEFAULT_TALENT, type TalentRole } from "@/utils/talent";
 import { seasonMonths } from "@/utils/season";
 
@@ -238,4 +238,62 @@ export async function getTalentMovieIds(seasonYear: number): Promise<string[]> {
     .in("person_id", ids)
     .lte("billing", SCORING_BILLING_MAX);
   return [...new Set((credits ?? []).map((c) => c.movie_id))];
+}
+
+/**
+ * Daily roster housekeeping (frees spots for things that can't score any more):
+ *  • Movies are "banked" once their month is final, or once they opened on the bench.
+ *    Banked movies stay on the roster (history, playoffs) but don't take a spot.
+ *  • Movies whose release moved out of the season go to Post-Production (kept, no spot);
+ *    they come back if the date moves back in.
+ *  • Talent is banked while every season credit's month is final (unbanked if a new one appears).
+ */
+export async function bankFinishedRoster(seasonYear: number, opts: { now?: Date; guildId?: string } = {}): Promise<number> {
+  const admin = createAdminClient();
+  const now = opts.now ?? new Date();
+  let rq = admin
+    .from("rosters")
+    .select("id, guild_id, roster_movies(movie_id, is_starter, banked_at, post_production, movies(release_date)), roster_people(person_id, role, banked_at)")
+    .eq("season_year", seasonYear);
+  if (opts.guildId) rq = rq.eq("guild_id", opts.guildId);
+  const { data } = await rq;
+  const sims = opts.guildId ? new Set<string>() : await simGuildIds(admin);
+  type R = {
+    id: string;
+    guild_id: string;
+    roster_movies: Array<{ movie_id: string; is_starter: boolean | null; banked_at: string | null; post_production: boolean; movies: { release_date: string | null } | null }>;
+    roster_people: Array<{ person_id: string; role: TalentRole; banked_at: string | null }>;
+  };
+  const rows = ((data ?? []) as unknown as R[]).filter((r) => !sims.has(r.guild_id));
+  if (!rows.length) return 0;
+  const stamp = now.toISOString();
+  let changed = 0;
+  for (const r of rows) {
+    for (const rm of r.roster_movies) {
+      const release = rm.movies?.release_date ?? null;
+      const month = releaseMonth(release, seasonYear);
+      const post = month === null;
+      if (post !== !!rm.post_production) {
+        await admin.from("roster_movies").update({ post_production: post }).eq("roster_id", r.id).eq("movie_id", rm.movie_id);
+        changed++;
+      }
+      if (!rm.banked_at && month !== null && (isMonthFinal(seasonYear, month, now) || (isReleased(release, now) && rm.is_starter === false))) {
+        await admin.from("roster_movies").update({ banked_at: stamp }).eq("roster_id", r.id).eq("movie_id", rm.movie_id);
+        changed++;
+      }
+    }
+  }
+  // Talent
+  const talentMap = await loadRosterTalent(admin, rows.map((r) => r.id));
+  for (const r of rows) {
+    for (const t of talentMap.get(r.id) ?? []) {
+      const months = t.credits.map((c) => releaseMonth(c.release_date, seasonYear)).filter((m): m is number => m !== null);
+      const done = months.length > 0 && months.every((m) => isMonthFinal(seasonYear, m, now));
+      const row = r.roster_people.find((p) => p.person_id === t.person_id && p.role === t.role);
+      if (!row || done === !!row.banked_at) continue;
+      await admin.from("roster_people").update({ banked_at: done ? stamp : null }).eq("roster_id", r.id).eq("person_id", t.person_id).eq("role", t.role);
+      changed++;
+    }
+  }
+  return changed;
 }

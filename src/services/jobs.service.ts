@@ -22,7 +22,7 @@ import {
 } from "@/services/catalog.service";
 import { scoreMonth } from "@/services/scoring.service";
 import { freezeReleasedLineups, captureWindowStats } from "@/services/lineup.service";
-import { freezeTalentStarts, getTalentMovieIds } from "@/services/talent.service";
+import { freezeTalentStarts, getTalentMovieIds, bankFinishedRoster } from "@/services/talent.service";
 import { processAllBids, BID_DAY_UTC } from "@/services/vault.service";
 import { processDueTrades } from "@/services/trade.service";
 import { runPlayoffs } from "@/services/playoff.service";
@@ -114,6 +114,7 @@ export async function runDailyJob(opts: { forceCatalog?: boolean; forceBids?: bo
     for (const s of activeSeasons) {
       result.lineupsFrozen += await freezeReleasedLineups(s, { now });
       result.lineupsFrozen += await freezeTalentStarts(s, { now });
+      await bankFinishedRoster(s, { now });
     }
   } catch (e) {
     result.errors.push(`lineups: ${msg(e)}`);

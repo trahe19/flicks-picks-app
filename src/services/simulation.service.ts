@@ -18,7 +18,7 @@ import { captureWindowStats, freezeReleasedLineups } from "@/services/lineup.ser
 import { scoreMonth } from "@/services/scoring.service";
 import { runPlayoffs } from "@/services/playoff.service";
 import { getTalentPool } from "@/services/draft/talent-pool.service";
-import { loadRosterTalent, creditsInMonth, freezeTalentStarts } from "@/services/talent.service";
+import { loadRosterTalent, creditsInMonth, freezeTalentStarts, bankFinishedRoster } from "@/services/talent.service";
 import { processBidsForGuild, BID_DAY_UTC, BID_RUN_HOUR_UTC } from "@/services/vault.service";
 import { processDueTrades } from "@/services/trade.service";
 import { logActivity } from "@/services/activity.service";
@@ -307,6 +307,7 @@ export async function advanceSimulation(guildId: string, userId: string, step: A
   await syncStats(admin, guildId, season, now);
   await freezeReleasedLineups(season, { now, guildId });
   await freezeTalentStarts(season, { now, guildId });
+  await bankFinishedRoster(season, { now, guildId });
   // 4. Score every scheduled month that has started; lock the ones that are over.
   const { data: open } = await admin.from("matchups").select("month").eq("guild_id", guildId).eq("season_year", season).eq("is_final", false);
   let finals = 0;

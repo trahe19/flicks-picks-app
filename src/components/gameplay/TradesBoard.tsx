@@ -6,27 +6,25 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { MiniPoster, formatRelease } from "@/components/gameplay/MiniPoster";
-import {
-  proposeTradeAction,
-  respondTradeAction,
-  cancelTradeAction,
-  vetoTradeAction,
-} from "@/app/(app)/guilds/[guildId]/gameplay-actions";
+import { MiniPoster } from "@/components/gameplay/MiniPoster";
+import { proposeTradeAction, respondTradeAction, cancelTradeAction, vetoTradeAction } from "@/app/(app)/guilds/[guildId]/gameplay-actions";
 import type { TradeView } from "@/services/trade.service";
 
-export interface TradeRosterMovie {
-  id: string;
+/** One tradeable thing: key is "movie:<id>", "actor:<id>" or "director:<id>". */
+export interface TradeAsset {
+  key: string;
+  kind: "movie" | "actor" | "director";
   title: string;
-  poster_url: string | null;
-  release_date: string | null;
+  image: string | null;
+  sub: string;
   locked: boolean;
 }
 
 export interface TradeCritic {
   id: string;
   name: string;
-  movies: TradeRosterMovie[];
+  assets: TradeAsset[];
+  bucks: number;
 }
 
 interface Props {
@@ -36,6 +34,7 @@ interface Props {
   critics: TradeCritic[]; // everyone, including me
   trades: TradeView[];
   maxSize: number;
+  bucksEnabled: boolean;
   initialPartner?: string;
 }
 
@@ -49,20 +48,26 @@ const STATUS_LABEL: Record<TradeView["status"], string> = {
   failed: "Didn't go through",
 };
 
-export function TradesBoard({ guildId, me, isOwner, critics, trades, maxSize, initialPartner }: Props) {
+export function TradesBoard({ guildId, me, isOwner, critics, trades, maxSize, bucksEnabled, initialPartner }: Props) {
   const mine = critics.find((c) => c.id === me);
   const others = critics.filter((c) => c.id !== me);
   const [partnerId, setPartnerId] = useState<string>(others.find((o) => o.id === initialPartner)?.id ?? others[0]?.id ?? "");
   const [give, setGive] = useState<string[]>([]);
   const [get, setGet] = useState<string[]>([]);
+  const [giveBucks, setGiveBucks] = useState("0");
+  const [getBucks, setGetBucks] = useState("0");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const partner = others.find((c) => c.id === partnerId);
 
-  const toggle = (list: string[], set: (v: string[]) => void, id: string) =>
-    set(list.includes(id) ? list.filter((x) => x !== id) : list.length >= maxSize ? list : [...list, id]);
+  const toggle = (list: string[], set: (v: string[]) => void, key: string) => {
+    if (list.includes(key)) return set(list.filter((x) => x !== key));
+    const kind = key.split(":")[0];
+    if (list.filter((x) => x.startsWith(`${kind}:`)).length >= maxSize) return;
+    set([...list, key]);
+  };
 
   function run(fn: () => Promise<{ error?: string }>, ok?: string) {
     setError(null);
@@ -74,12 +79,18 @@ export function TradesBoard({ guildId, me, isOwner, critics, trades, maxSize, in
     });
   }
 
+  const gb = Math.max(0, Number(giveBucks) || 0);
+  const tb = Math.max(0, Number(getBucks) || 0);
+  const canSend = (give.length > 0 || gb > 0) && (get.length > 0 || tb > 0) && give.length + get.length > 0;
+
   function propose() {
     run(async () => {
-      const r = await proposeTradeAction(guildId, partnerId, give, get, note);
+      const r = await proposeTradeAction(guildId, partnerId, give, get, { give: gb, get: tb }, note);
       if (!r.error) {
         setGive([]);
         setGet([]);
+        setGiveBucks("0");
+        setGetBucks("0");
         setNote("");
       }
       return r;
@@ -101,7 +112,7 @@ export function TradesBoard({ guildId, me, isOwner, critics, trades, maxSize, in
           <TradeCard key={t.id} trade={t}>
             {t.status === "proposed" && t.recipient_id === me && (
               <>
-                <Button size="sm" disabled={pending} onClick={() => run(() => respondTradeAction(guildId, t.id, true), "Accepted. It goes through in 24 hours unless the owner vetoes.")}>
+                <Button size="sm" disabled={pending} onClick={() => run(() => respondTradeAction(guildId, t.id, true), "Accepted. It goes through in 24 hours unless the commissioner vetoes.")}>
                   <Check className="mr-1 size-3.5" /> Accept
                 </Button>
                 <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => respondTradeAction(guildId, t.id, false))}>
@@ -135,26 +146,30 @@ export function TradesBoard({ guildId, me, isOwner, critics, trades, maxSize, in
                 onClick={() => {
                   setPartnerId(c.id);
                   setGet([]);
+                  setGetBucks("0");
                 }}
-                className={cn(
-                  "rounded-full border px-3 py-1 text-sm",
-                  c.id === partnerId ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent"
-                )}
+                className={cn("rounded-full border px-3 py-1 text-sm", c.id === partnerId ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent")}
               >
                 {c.name}
               </button>
             ))}
           </div>
           <div className="grid gap-4 md:grid-cols-2">
-            <PickList title="You give" movies={mine.movies} selected={give} onToggle={(id) => toggle(give, setGive, id)} />
-            <PickList title={`You get from ${partner?.name ?? "them"}`} movies={partner?.movies ?? []} selected={get} onToggle={(id) => toggle(get, setGet, id)} />
+            <div className="space-y-2">
+              <PickList title="You give" assets={mine.assets} selected={give} onToggle={(k) => toggle(give, setGive, k)} />
+              {bucksEnabled && <BucksInput value={giveBucks} onChange={setGiveBucks} max={mine.bucks} label="Plus Vault Bucks" />}
+            </div>
+            <div className="space-y-2">
+              <PickList title={`You get from ${partner?.name ?? "them"}`} assets={partner?.assets ?? []} selected={get} onToggle={(k) => toggle(get, setGet, k)} />
+              {bucksEnabled && partner && <BucksInput value={getBucks} onChange={setGetBucks} max={partner.bucks} label="Plus their Vault Bucks" />}
+            </div>
           </div>
           <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note (optional)" maxLength={280} />
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">
-              Same number of movies each side (up to {maxSize}). Movies in theaters are locked.
+              Movies, actors and directors (up to {maxSize} of each a side). Sides can be uneven if both rosters have room. Movies in theaters are locked.
             </p>
-            <Button disabled={pending || !give.length || give.length !== get.length} onClick={propose}>
+            <Button disabled={pending || !canSend} onClick={propose}>
               Send offer
             </Button>
           </div>
@@ -175,47 +190,74 @@ export function TradesBoard({ guildId, me, isOwner, critics, trades, maxSize, in
   );
 }
 
-function PickList({
-  title,
-  movies,
-  selected,
-  onToggle,
-}: {
-  title: string;
-  movies: TradeRosterMovie[];
-  selected: string[];
-  onToggle: (id: string) => void;
-}) {
+function BucksInput({ value, onChange, max, label }: { value: string; onChange: (v: string) => void; max: number; label: string }) {
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      <Input type="number" min={0} max={max} value={value} onChange={(e) => onChange(e.target.value)} className="h-8 w-20" />
+      <span className="text-xs text-muted-foreground">of ${max}</span>
+    </label>
+  );
+}
+
+function PickList({ title, assets, selected, onToggle }: { title: string; assets: TradeAsset[]; selected: string[]; onToggle: (key: string) => void }) {
+  const groups = [
+    { kind: "movie", label: "Movies" },
+    { kind: "actor", label: "Actors" },
+    { kind: "director", label: "Directors" },
+  ] as const;
   return (
     <div>
       <p className="mb-2 text-sm font-medium">{title}</p>
-      <ul className="max-h-72 space-y-1 overflow-y-auto rounded-lg border p-1">
-        {movies.map((m) => (
-          <li key={m.id}>
-            <button
-              disabled={m.locked}
-              onClick={() => onToggle(m.id)}
-              className={cn(
-                "flex w-full items-center gap-2 rounded-md p-1.5 text-left text-sm",
-                selected.includes(m.id) ? "bg-primary/15 ring-1 ring-primary" : "hover:bg-accent",
-                m.locked && "cursor-not-allowed opacity-50"
-              )}
-            >
-              <MiniPoster src={m.poster_url} title={m.title} className="h-9 w-6" />
-              <span className="flex-1 truncate">{m.title}</span>
-              <span className="text-xs text-muted-foreground">{m.locked ? "Locked" : formatRelease(m.release_date)}</span>
-            </button>
-          </li>
-        ))}
-        {movies.length === 0 && <li className="p-2 text-sm text-muted-foreground">No movies.</li>}
-      </ul>
+      <div className="max-h-80 space-y-2 overflow-y-auto rounded-lg border p-1">
+        {groups.map((g) => {
+          const list = assets.filter((a) => a.kind === g.kind);
+          if (!list.length) return null;
+          return (
+            <div key={g.kind}>
+              <p className="px-1.5 pt-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{g.label}</p>
+              <ul className="space-y-1">
+                {list.map((a) => (
+                  <li key={a.key}>
+                    <button
+                      disabled={a.locked}
+                      onClick={() => onToggle(a.key)}
+                      className={cn(
+                        "flex w-full items-center gap-2 rounded-md p-1.5 text-left text-sm",
+                        selected.includes(a.key) ? "bg-primary/15 ring-1 ring-primary" : "hover:bg-accent",
+                        a.locked && "cursor-not-allowed opacity-50"
+                      )}
+                    >
+                      <MiniPoster src={a.image} title={a.title} className="h-9 w-6" />
+                      <span className="flex-1 truncate">{a.title}</span>
+                      <span className="text-xs text-muted-foreground">{a.locked ? "Locked" : a.sub}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+        {assets.length === 0 && <p className="p-2 text-sm text-muted-foreground">Nothing to trade.</p>}
+      </div>
     </div>
   );
 }
 
 function TradeCard({ trade, children }: { trade: TradeView; children?: React.ReactNode }) {
-  const fromProposer = trade.items.filter((i) => i.from_critic_id === trade.proposer_id);
-  const fromRecipient = trade.items.filter((i) => i.from_critic_id === trade.recipient_id);
+  const side = (critic: string, bucks: number | undefined) => (
+    <>
+      {trade.items
+        .filter((i) => i.from_critic_id === critic)
+        .map((i) => (
+          <p key={i.key} className="truncate">
+            {i.title}
+            {i.kind !== "movie" && <span className="ml-1 text-xs capitalize text-muted-foreground">({i.kind})</span>}
+          </p>
+        ))}
+      {!!bucks && <p className="text-primary">${bucks} Vault Bucks</p>}
+    </>
+  );
   return (
     <div className="rounded-lg border p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -227,11 +269,11 @@ function TradeCard({ trade, children }: { trade: TradeView; children?: React.Rea
       <div className="grid gap-2 text-sm sm:grid-cols-2">
         <div>
           <p className="text-xs text-muted-foreground">{trade.proposer_name} gives</p>
-          {fromProposer.map((i) => <p key={i.movie_id} className="truncate">{i.title}</p>)}
+          {side(trade.proposer_id, trade.bucks_from_proposer)}
         </div>
         <div>
           <p className="text-xs text-muted-foreground">{trade.recipient_name} gives</p>
-          {fromRecipient.map((i) => <p key={i.movie_id} className="truncate">{i.title}</p>)}
+          {side(trade.recipient_id, trade.bucks_from_recipient)}
         </div>
       </div>
       {trade.note && <p className="mt-2 text-xs italic text-muted-foreground">“{trade.note}”</p>}

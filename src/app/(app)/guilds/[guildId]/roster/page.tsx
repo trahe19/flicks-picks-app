@@ -124,6 +124,9 @@ export default async function RosterPage({ params }: Props) {
               <Button asChild size="sm" variant="outline">
                 <Link href={`/guilds/${guildId}/draft`}>Draft results</Link>
               </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/guilds/${guildId}/history`}>History</Link>
+              </Button>
             </div>
           ) : undefined
         }
