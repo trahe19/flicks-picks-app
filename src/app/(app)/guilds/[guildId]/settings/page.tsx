@@ -17,6 +17,7 @@ import { createClient } from "@/lib/supabase/server";
 import { parseRules } from "@/utils/scoring-rules";
 import { LeagueSwitch, RosterRulesEditor, ScoringRulesEditor, TalentRulesEditor } from "@/components/guild/LeagueRulesEditor";
 import { playoffFormat } from "@/utils/playoffs";
+import { isPremium } from "@/services/premium.service";
 import { DEFAULT_TALENT, talentRounds } from "@/utils/talent";
 import { DEFAULT_BENCH_SIZE, DEFAULT_MAX_STARTERS, rosterSizeFor, monthsRemaining } from "@/utils/lineup";
 
@@ -66,6 +67,7 @@ export default async function GuildSettingsPage({ params }: Props) {
   const rosterSize = draftStarted ? guild.max_roster_size : rosterSizeFor(guild.season_year, clockFor(guild.sim_date), bench);
   const pick = draft ? (draft.time_per_pick_seconds < 60 ? `${draft.time_per_pick_seconds} seconds` : `${draft.time_per_pick_seconds / 60} min`) : "—";
   const { data: ownerProfile } = await supabase.from("profiles").select("display_name").eq("id", guild.owner_id).maybeSingle();
+  const ownerPremium = isOwner && (await isPremium(user.id));
 
   return (
     <div className="max-w-3xl space-y-4">
@@ -155,9 +157,18 @@ export default async function GuildSettingsPage({ params }: Props) {
         }
       >
         <Row label="Window" value="Starters' first 4 weeks in theaters (US numbers)" />
-        <ScoringRulesEditor guildId={guildId} rules={parseRules(guild.scoring_config)} canEdit={isOwner} />
-        {isOwner && (
+        <ScoringRulesEditor guildId={guildId} rules={parseRules(guild.scoring_config)} canEdit={isOwner && ownerPremium} />
+        {isOwner && ownerPremium && (
           <p className="pt-2 text-xs text-muted-foreground">Changes apply to every month that isn&apos;t final yet. Finished months keep their scores.</p>
+        )}
+        {isOwner && !ownerPremium && (
+          <p className="pt-2 text-xs text-muted-foreground">
+            Custom scoring is part of{" "}
+            <Link href="/premium" className="text-primary hover:underline">
+              Premium
+            </Link>
+            . Every league plays the standard rules above.
+          </p>
         )}
       </Section>
 

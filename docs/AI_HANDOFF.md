@@ -432,3 +432,14 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Migration `20261220300000_box_office_predictions.sql` (applied): `box_office_predictions` (one call per user per movie, editable until midnight ET on release day) and `opening_weekends` (admin-entered US Fri–Sun actuals at /admin/openings; no automatic source yet).
 - `utils/predictions.ts`: accuracy = 100 − % off (floor 0); rating = average with 5 calls of 50% folded in (volume beats luck); badges: Box Office Oracle (#1, 10+), Top 5% (10+), Top 20% (5+), Bullseye (within 2%), Veteran (25 scored).
 - `/arcade/box-office` (new Arcade tab): next 4 weeks of openings, your stats, leaderboard, your calls. Profiles show average accuracy, call count, rank and badges.
+
+## 2026-12-20 — Batch 4: Premium, tools, lists, awards night, Oscar ballot, GOAT people slots
+- Migrations: `20261220400000_premium.sql` (applied: `profiles.is_premium`, `premium_since`), `20261220500000_lists_ballots_chat.sql` (`user_lists`, `user_list_items`, `oscar_ballots`, `guild_messages`; apply if not yet).
+- Premium (`utils/premium.ts`, `services/premium.service.ts`): no checkout yet; admins toggle at /admin/critics (also sets guild_limit 2 ↔ 100; the existing guild-limit trigger enforces created + joined). Perks: gold badge (header menu + profile), custom scoring (commissioner must be Premium to change rules), Projections "why" + full start-or-sit, advanced trade analyzer, draft-grade insights, simulator back to 2015 (`/simulate` now open to everyone; free = last season; older seasons need their movies loaded), Wrapped from Dec 1. /premium page.
+- Projections (`services/projections.service.ts`): buzz scaled by last season's real scores (cached 6h), genre factors (shrunk), budget and same-weekend crowding. `/projections/[month]` with the start-or-sit column (`utils/start-sit.ts`, 3 tips free). Linked from Movies.
+- Trade analyzer (TradesBoard): projected points each way + verdict (free); month-by-month with roster holes (Premium).
+- Draft grades `/guilds/[id]/draft/grades` (`utils/draft-grades.ts`): letter grades vs league; Premium adds best value, biggest reach, empty months. Mock draft `/mock-draft` (client-only vs bots, graded).
+- Lists: `/lists/new`, `/lists/[id]` (search to add, reorder, public/private), Lists tab on profiles.
+- Awards night `/guilds/[id]/awards-night`: Flicks Cup final + Razzie live (30s refresh), every Oscar category with admin Winner buttons, league chat (5s polling). Linked from Playoffs once Oscar Night is set.
+- Oscar Ballot `/arcade/oscars`: pick from award_results nominees; locks 5 PM ET Oscar day; Best Picture 3, major 2, craft 1; leaderboard.
+- GOAT Draft: STAR and DIRECTOR slots (take a pool movie's lead or director); person score = average of their movies + up to 9 for range.

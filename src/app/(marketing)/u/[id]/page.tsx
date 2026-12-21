@@ -8,6 +8,8 @@ import { getPublicProfile, getUserRatings, getMovieScores, type UserRating } fro
 import { getWatchlist, getTopFour, type LibraryMovie } from "@/services/library.service";
 import { getCareer, monthShort } from "@/services/career.service";
 import { getPredictor } from "@/services/predictions.service";
+import { PremiumBadge } from "@/components/premium/PremiumBadge";
+import { getLists } from "@/services/lists.service";
 import { FollowButton } from "@/components/ratings/FollowButton";
 import { ScoreBadge } from "@/components/ratings/ScoreBadge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -27,6 +29,7 @@ const TABS = [
   { key: "diary", label: "Diary" },
   { key: "ranked", label: "Ranked" },
   { key: "watchlist", label: "Watchlist" },
+  { key: "lists", label: "Lists" },
   { key: "actor", label: "Actors" },
   { key: "director", label: "Directors" },
 ] as const;
@@ -73,7 +76,10 @@ export default async function UserPage({ params, searchParams }: Props) {
         <AvatarFallback className="text-2xl">{initials}</AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1">
-        <h1 className="text-3xl font-bold">{profile.display_name}</h1>
+        <h1 className="flex flex-wrap items-center gap-2 text-3xl font-bold">
+          {profile.display_name}
+          {profile.isPremium && <PremiumBadge />}
+        </h1>
         {profile.bio && <p className="text-sm text-muted-foreground">{profile.bio}</p>}
         <p className="mt-1 text-sm text-muted-foreground">
           <span className="font-medium text-foreground">{profile.followers}</span> followers ·{" "}
@@ -104,7 +110,14 @@ export default async function UserPage({ params, searchParams }: Props) {
     );
   }
 
-  const [all, watchlist, topFour, career, calls] = await Promise.all([getUserRatings(id), getWatchlist(id), getTopFour(id), getCareer(id), getPredictor(id)]);
+  const [all, watchlist, topFour, career, calls, lists] = await Promise.all([
+    getUserRatings(id),
+    getWatchlist(id),
+    getTopFour(id),
+    getCareer(id),
+    getPredictor(id),
+    getLists(id, user?.id ?? null),
+  ]);
   const year = new Date().getUTCFullYear();
   const movies = all.filter((r) => r.role === "movie");
   const thisYear = movies.filter((r) => r.created_at.startsWith(String(year)) || r.created_at.startsWith(String(year - 1) + "-12"));
@@ -206,7 +219,40 @@ export default async function UserPage({ params, searchParams }: Props) {
           ))}
         </nav>
 
-        {active === "watchlist" ? (
+        {active === "lists" ? (
+          <div className="space-y-2">
+            {isMe && (
+              <Link href="/lists/new" className="inline-block rounded-full border px-3 py-1 text-sm font-medium hover:bg-accent">
+                + New list
+              </Link>
+            )}
+            {lists.length ? (
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {lists.map((l) => (
+                  <li key={l.id}>
+                    <Link href={`/lists/${l.id}`} className="flex items-center gap-3 rounded-xl bg-muted/30 p-2 hover:ring-1 hover:ring-primary/50">
+                      <span className="flex -space-x-4">
+                        {l.posters.map((src, i) => (
+                          <Image key={i} src={src} alt="" width={36} height={54} unoptimized className="h-14 w-9 rounded object-cover ring-2 ring-background" />
+                        ))}
+                        {!l.posters.length && <span className="h-14 w-9 rounded bg-muted" />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{l.title}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {l.count} movie{l.count === 1 ? "" : "s"}
+                          {!l.is_public && " · Private"}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">{isMe ? "Make a list: your all-time favorites, best heist movies, anything." : "No lists yet."}</p>
+            )}
+          </div>
+        ) : active === "watchlist" ? (
           watchlist.length ? (
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
               {watchlist.map((m) => <Poster key={m.id} m={m} />)}

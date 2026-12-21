@@ -67,7 +67,8 @@ export function rankedAllTime(era: Era = "all"): (AllTimeMovie & { score: GoatBr
 export interface Slot {
   key: string;
   label: string;
-  accepts: GoatGenre[] | "any";
+  /** Genres for a movie, "any" for FLEX, or a person: the star or the director of a movie you pick. */
+  accepts: GoatGenre[] | "any" | "star" | "director";
 }
 
 export const SLOTS: Slot[] = [
@@ -79,12 +80,16 @@ export const SLOTS: Slot[] = [
   { key: "family", label: "FAMILY", accepts: ["family"] },
   { key: "flex1", label: "FLEX", accepts: "any" },
   { key: "flex2", label: "FLEX", accepts: "any" },
+  { key: "star", label: "STAR", accepts: "star" },
+  { key: "director", label: "DIRECTOR", accepts: "director" },
 ];
 
 export const SLOT_HINT: Record<string, string> = {
   ...Object.fromEntries(Object.entries(GENRE_LABEL).map(([k, v]) => [k, v])),
   flex1: "Any genre",
   flex2: "Any genre",
+  star: "A movie's star",
+  director: "A movie's director",
 };
 
 export type Roster = Record<string, string | null>; // slot key → movie id
@@ -92,7 +97,48 @@ export type Roster = Record<string, string | null>; // slot key → movie id
 export const emptyRoster = (): Roster => Object.fromEntries(SLOTS.map((s) => [s.key, null]));
 
 export function fits(m: AllTimeMovie, slot: Slot): boolean {
+  if (slot.accepts === "star" || slot.accepts === "director") return false;
   return slot.accepts === "any" || m.genres.some((g) => (slot.accepts as GoatGenre[]).includes(g));
+}
+
+// ── People slots (STAR, DIRECTOR) ───────────────────────────────────────────
+
+export type PickAs = "movie" | "star" | "director";
+
+/** Roster value for a person: "p:star:Name" or "p:director:Name". */
+export const personKey = (kind: "star" | "director", name: string) => `p:${kind}:${name}`;
+export function parsePersonKey(v: string): { kind: "star" | "director"; name: string } | null {
+  const m = /^p:(star|director):(.+)$/.exec(v);
+  return m ? { kind: m[1] as "star" | "director", name: m[2] } : null;
+}
+const personOf = (m: AllTimeMovie, kind: "star" | "director") => (kind === "star" ? m.lead : m.director);
+
+/**
+ * A person's GOAT score: the average score of their movies in the pool (as lead or director),
+ * plus a little for range (3 per extra movie, up to 9). Comparable to one great movie.
+ */
+export function personScore(kind: "star" | "director", name: string): number {
+  const list = ALL_TIME_MOVIES.filter((m) => personOf(m, kind) === name);
+  if (!list.length) return 0;
+  const avg = list.reduce((n, m) => n + goatScore(m).total, 0) / list.length;
+  return r1(avg + Math.min(9, 3 * (list.length - 1)));
+}
+
+/** Can this movie be drafted as itself, its star or its director for this roster? */
+export function usableAs(m: AllTimeMovie, roster: Roster, taken: Set<string>): PickAs[] {
+  const out: PickAs[] = [];
+  if (!taken.has(m.id) && bestSlot(m, roster)) out.push("movie");
+  for (const kind of ["star", "director"] as const) {
+    if (!roster[kind] && !taken.has(personKey(kind, personOf(m, kind)))) out.push(kind);
+  }
+  return out;
+}
+
+export function valueOf(v: string): number {
+  const p = parsePersonKey(v);
+  if (p) return personScore(p.kind, p.name);
+  const m = MOVIE_BY_ID.get(v);
+  return m ? goatScore(m).total : 0;
 }
 
 /** Best open slot for a movie: its genre slot first, FLEX only if needed. */
@@ -102,12 +148,7 @@ export function bestSlot(m: AllTimeMovie, roster: Roster): string | null {
 }
 
 export function rosterTotal(roster: Roster): number {
-  return r1(
-    Object.values(roster).reduce((sum, id) => {
-      const m = id ? MOVIE_BY_ID.get(id) : null;
-      return sum + (m ? goatScore(m).total : 0);
-    }, 0),
-  );
+  return r1(Object.values(roster).reduce((sum, v) => sum + (v ? valueOf(v) : 0), 0));
 }
 
 export const MOVIE_BY_ID = new Map(ALL_TIME_MOVIES.map((m) => [m.id, m]));
@@ -144,12 +185,9 @@ export const POOL_KIND_LABEL: Record<Pool["kind"], string> = {
   wildcard: "Wildcard",
 };
 
-/** Movies in a pool that are still available and fit an open slot for this roster. */
+/** Movies in a pool that can still be drafted (as the movie, its star or its director) for this roster. */
 export function playable(pool: Pool, roster: Roster, taken: Set<string>): AllTimeMovie[] {
-  return pool.movieIds
-    .filter((id) => !taken.has(id))
-    .map((id) => MOVIE_BY_ID.get(id)!)
-    .filter((m) => bestSlot(m, roster) !== null);
+  return pool.movieIds.map((id) => MOVIE_BY_ID.get(id)!).filter((m) => usableAs(m, roster, taken).length > 0);
 }
 
 const MAX_CHOICES = 8;
@@ -169,10 +207,18 @@ export function spinPool(rand: () => number, roster: Roster, taken: Set<string>,
   return { ...pool, movieIds: ids.slice(0, MAX_CHOICES) };
 }
 
-/** Bot: usually takes the best movie, sometimes the second best. */
-export function botPick(rand: () => number, pool: Pool, roster: Roster, taken: Set<string>): AllTimeMovie {
-  const options = playable(pool, roster, taken).sort((a, b) => goatScore(b).total - goatScore(a).total);
-  return options[rand() < 0.75 || options.length < 2 ? 0 : 1];
+/** Bot: usually takes the best option (movie or person), sometimes the second best. */
+export function botPick(rand: () => number, pool: Pool, roster: Roster, taken: Set<string>): { movie: AllTimeMovie; as: PickAs } {
+  const options = playable(pool, roster, taken)
+    .flatMap((m) => usableAs(m, roster, taken).map((as) => ({ movie: m, as, v: as === "movie" ? goatScore(m).total : personScore(as, personOf(m, as)) })))
+    .sort((a, b) => b.v - a.v);
+  const o = options[rand() < 0.75 || options.length < 2 ? 0 : 1];
+  return { movie: o.movie, as: o.as };
+}
+
+/** Roster value (what gets stored) for a pick. */
+export function pickValue(m: AllTimeMovie, as: PickAs): string {
+  return as === "movie" ? m.id : personKey(as, personOf(m, as));
 }
 
 // ── Seeded random (Daily challenge = same spins for everyone) ───────────────

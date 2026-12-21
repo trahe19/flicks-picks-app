@@ -21,11 +21,13 @@ export async function SiteHeader() {
 
   let name = "";
   let avatar: string | null = null;
+  let premium = false;
   const unread = user ? await unreadCount(user.id).catch(() => 0) : 0;
   if (user) {
-    const { data } = await supabase.from("profiles").select("display_name, avatar_url").eq("id", user.id).maybeSingle();
+    const { data } = await supabase.from("profiles").select("display_name, avatar_url, is_premium").eq("id", user.id).maybeSingle();
     name = data?.display_name ?? user.email ?? "";
     avatar = data?.avatar_url ?? null;
+    premium = !!data?.is_premium;
   }
   const initials = name.split(" ").map((n) => n[0] ?? "").join("").slice(0, 2).toUpperCase() || "?";
 
@@ -43,7 +45,7 @@ export async function SiteHeader() {
               <>
                 <LogMovieButton />
                 <NotificationBell initialUnread={unread} />
-                <UserMenu name={name} avatar={avatar} initials={initials} />
+                <UserMenu name={name} avatar={avatar} initials={initials} premium={premium} />
               </>
             ) : (
               <>

@@ -11,6 +11,9 @@ import { createClient } from "@/lib/supabase/server";
 import { isMovieLocked } from "@/utils/lineup";
 import { formatRelease } from "@/components/gameplay/MiniPoster";
 import { bucksLeft } from "@/services/vault.service";
+import { projectMovies, projectTalent } from "@/services/projections.service";
+import { isPremium } from "@/services/premium.service";
+import { releaseMonth } from "@/utils/lineup";
 
 export const metadata: Metadata = { title: "Trades" };
 
@@ -51,6 +54,12 @@ export default async function TradesPage({ params, searchParams }: Props) {
   const { data: g } = await admin2.from("guilds").select("trade_bucks, vault_budget").eq("id", guildId).single();
   const raw = (rosters ?? []) as unknown as Raw[];
   const bucks = await Promise.all(raw.map((r) => bucksLeft(admin2, guildId, guild.season_year, r.critic_id, g?.vault_budget ?? 100)));
+  const today = now.toISOString().slice(0, 10);
+  const [movieProj, talentProj, premium] = await Promise.all([
+    projectMovies(raw.flatMap((r) => r.roster_movies.filter((rm) => rm.movies && !rm.banked_at && (rm.movies.release_date ?? "") > today).map((rm) => rm.movies!.id))),
+    projectTalent(raw.flatMap((r) => (r.roster_people ?? []).map((p) => ({ person_id: p.person_id, role: p.role }))), today, `${guild.season_year}-12-31`),
+    isPremium(user.id),
+  ]);
   const critics: TradeCritic[] = raw.map((r, i) => ({
     id: r.critic_id,
     name: r.critic_id === user.id ? "You" : r.profiles?.display_name ?? "Critic",
@@ -66,6 +75,8 @@ export default async function TradesPage({ params, searchParams }: Props) {
           image: rm.movies!.poster_url,
           sub: rm.banked_at ? "Finished" : formatRelease(rm.movies!.release_date),
           locked: isMovieLocked(rm.movies!.release_date, now),
+          proj: movieProj.get(rm.movies!.id) ?? 0,
+          month: rm.banked_at ? null : releaseMonth(rm.movies!.release_date, guild.season_year),
         })),
       ...(r.roster_people ?? []).map((p) => ({
         key: `${p.role}:${p.person_id}`,
@@ -74,6 +85,8 @@ export default async function TradesPage({ params, searchParams }: Props) {
         image: p.people?.profile_url ?? null,
         sub: p.banked_at ? "Finished" : p.role === "actor" ? "Actor" : "Director",
         locked: false,
+        proj: talentProj.get(`${p.role}:${p.person_id}`) ?? 0,
+        month: null,
       })),
     ],
   }));
@@ -98,6 +111,7 @@ export default async function TradesPage({ params, searchParams }: Props) {
         trades={trades}
         maxSize={MAX_TRADE_SIZE}
         bucksEnabled={g?.trade_bucks !== false}
+        premium={premium}
         initialPartner={partner}
       />
     </div>

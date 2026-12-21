@@ -114,6 +114,30 @@ export interface Database {
         Update: Partial<ChallengeEntryRow>;
         Relationships: [];
       };
+      user_lists: {
+        Row: UserListRow;
+        Insert: Omit<UserListRow, "id" | "created_at" | "updated_at"> & { id?: string; updated_at?: string };
+        Update: Partial<UserListRow>;
+        Relationships: [];
+      };
+      user_list_items: {
+        Row: UserListItemRow;
+        Insert: Omit<UserListItemRow, "added_at"> & { added_at?: string };
+        Update: Partial<UserListItemRow>;
+        Relationships: [];
+      };
+      oscar_ballots: {
+        Row: OscarBallotRow;
+        Insert: Omit<OscarBallotRow, "updated_at"> & { updated_at?: string };
+        Update: Partial<OscarBallotRow>;
+        Relationships: [];
+      };
+      guild_messages: {
+        Row: GuildMessageRow;
+        Insert: Omit<GuildMessageRow, "id" | "created_at">;
+        Update: Partial<GuildMessageRow>;
+        Relationships: [];
+      };
       opening_weekends: {
         Row: { movie_id: string; actual_usd: number; entered_at: string };
         Insert: { movie_id: string; actual_usd: number; entered_at?: string };
@@ -260,6 +284,8 @@ export type ProfileRow = {
   is_admin: boolean;
   is_bot: boolean;          // practice bot (no login, auto-drafts)
   is_public?: boolean;      // public profile (default) or private
+  is_premium?: boolean;     // Premium plan
+  premium_since?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -655,5 +681,39 @@ export type AwardResultRow = {
   movie_id: string;
   person_id: string | null;
   won: boolean;
+  created_at: string;
+};
+
+export type UserListRow = {
+  id: string;
+  user_id: string;
+  title: string;
+  description: string | null;
+  is_public: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type UserListItemRow = {
+  list_id: string;
+  movie_id: string;
+  position: number;
+  note: string | null;
+  added_at: string;
+};
+
+export type OscarBallotRow = {
+  user_id: string;
+  season_year: number;
+  category: string;
+  result_id: string;
+  updated_at: string;
+};
+
+export type GuildMessageRow = {
+  id: string;
+  guild_id: string;
+  user_id: string;
+  body: string;
   created_at: string;
 };

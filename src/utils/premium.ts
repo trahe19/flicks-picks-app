@@ -1,0 +1,28 @@
+/**
+ * Premium plan. Free stays generous: leagues, drafts, ratings, the Arcade and the basic tools
+ * are free. Premium adds room and depth.
+ */
+export const FREE_GUILD_LIMIT = 2;
+export const PREMIUM_GUILD_LIMIT = 100;
+
+/** Oldest season the simulator can replay on Premium. */
+export const SIM_OLDEST_SEASON = 2015;
+
+export const PREMIUM_PERKS = [
+  { title: "Unlimited leagues", body: `Free covers ${FREE_GUILD_LIMIT} leagues (created or joined). Premium has no cap.` },
+  { title: "Gold badge", body: "A gold Premium badge next to your name everywhere on FlicksPicks." },
+  { title: "Custom scoring", body: "As commissioner, turn scoring categories and bonuses on or off for your league." },
+  { title: "The why behind projections", body: "See why each movie is projected where it is, plus the monthly start-or-sit column." },
+  { title: "Advanced trade and draft analysis", body: "Month-by-month impact and grades with the reasoning behind them." },
+  { title: "Simulator back to 2015", body: "Replay any season since 2015. Free replays last season." },
+  { title: "Early Wrapped", body: "Your year in movies two days before everyone else." },
+] as const;
+
+/** Seasons someone can replay in the simulator. */
+export function simSeasons(premium: boolean, now: Date = new Date()): number[] {
+  const latest = now.getUTCMonth() + 1 >= 4 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
+  if (!premium) return [latest];
+  const out: number[] = [];
+  for (let y = latest; y >= SIM_OLDEST_SEASON; y--) out.push(y);
+  return out;
+}

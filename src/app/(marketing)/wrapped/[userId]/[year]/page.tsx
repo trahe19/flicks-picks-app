@@ -4,6 +4,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProfileById } from "@/services/auth.service";
+import { isPremium } from "@/services/premium.service";
 import { buildWrapped, isWrappedOut, wrappedReleaseDate, type WrappedPick } from "@/services/wrapped.service";
 import { WrappedShare } from "@/components/ratings/WrappedShare";
 import { formatScore } from "@/utils/rating";
@@ -63,7 +64,9 @@ export default async function WrappedPage({ params, searchParams }: Props) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   const isAdmin = user ? !!(await getProfileById(user.id))?.is_admin : false;
-  const out = isWrappedOut(year);
+  // Premium members see their own Wrapped from December 1 (two days early).
+  const early = !isWrappedOut(year) && user?.id === userId && new Date().toISOString().slice(0, 10) >= `${year}-12-01` && (await isPremium(user?.id));
+  const out = isWrappedOut(year) || early;
   const preview = !out && isAdmin && previewParam !== "0";
 
   if (!out && !preview) {

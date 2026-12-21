@@ -242,11 +242,12 @@ export interface PublicProfile {
   following: number;
   viewerFollows: boolean;
   isPublic: boolean;
+  isPremium: boolean;
 }
 
 export async function getPublicProfile(userId: string, viewerId: string | null): Promise<PublicProfile | null> {
   const admin = createAdminClient();
-  const { data: p } = await admin.from("profiles").select("id, display_name, avatar_url, bio, is_bot, is_public").eq("id", userId).maybeSingle();
+  const { data: p } = await admin.from("profiles").select("id, display_name, avatar_url, bio, is_bot, is_public, is_premium").eq("id", userId).maybeSingle();
   if (!p || p.is_bot) return null;
   const [{ count: followers }, { count: following }, { data: mine }] = await Promise.all([
     admin.from("follows").select("follower_id", { count: "exact", head: true }).eq("followee_id", userId),
@@ -264,6 +265,7 @@ export async function getPublicProfile(userId: string, viewerId: string | null):
     following: following ?? 0,
     viewerFollows: (mine ?? []).length > 0,
     isPublic: p.is_public !== false,
+    isPremium: !!p.is_premium,
   };
 }
 

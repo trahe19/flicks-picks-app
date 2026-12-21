@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Trophy } from "lucide-react";
@@ -37,6 +38,15 @@ export default async function PlayoffsPage({ params }: Props) {
         title="Playoffs"
         description={`The Flicks Cup. Globes round (Oscar nominations ${fmt(view.dates.nominations)}), then Oscar Night (${fmt(view.dates.oscars)}).`}
       />
+
+      {final && !final.is_final && final.waiting === 0 && (
+        <Link
+          href={`/guilds/${guildId}/awards-night`}
+          className="flex items-center justify-between rounded-xl border border-primary/50 bg-primary/10 p-4 font-semibold hover:bg-primary/15"
+        >
+          Oscar Night, live: scores, every category and league chat <span>→</span>
+        </Link>
+      )}
 
       {champion && (
         <div className="flex items-center gap-3 rounded-xl border border-primary/50 bg-primary/10 p-4">

@@ -4,7 +4,7 @@ import Image from "next/image";
 import { getTopRated } from "@/services/ratings.service";
 import { formatScore, scoreTone } from "@/utils/rating";
 import { cn } from "@/lib/utils";
-import { CalendarRange, Crown, Gamepad2, UserRound, Sprout } from "lucide-react";
+import { CalendarRange, Gamepad2, UserRound, Sprout, TrendingUp } from "lucide-react";
 import { PosterGrid } from "@/components/movie/PosterGrid";
 import { getUpcomingPosterMovies } from "@/services/movie.service";
 
@@ -61,18 +61,18 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
             <p className="text-sm text-muted-foreground">Fantasy points and upcoming movies for the top 200 actors and 50 directors.</p>
           </div>
         </Link>
-        <Link href="/arcade/greats" className="group flex items-start gap-3 rounded-2xl bg-card p-5 ring-1 ring-white/8 transition hover:ring-primary/50">
-          <Crown className="mt-0.5 size-5 text-primary" />
+        <Link href="/projections" className="group flex items-start gap-3 rounded-2xl bg-card p-5 ring-1 ring-white/8 transition hover:ring-primary/50">
+          <TrendingUp className="mt-0.5 size-5 text-primary" />
           <div>
-            <p className="font-semibold group-hover:underline">All-Time Greats</p>
-            <p className="text-sm text-muted-foreground">The best movies ever, by box office, critics, fans and Oscars.</p>
+            <p className="font-semibold group-hover:underline">Projections</p>
+            <p className="text-sm text-muted-foreground">Projected points for next month&apos;s releases, plus the start-or-sit column.</p>
           </div>
         </Link>
         <Link href="/arcade" className="group flex items-start gap-3 rounded-2xl bg-card p-5 ring-1 ring-white/8 transition hover:ring-primary/50">
           <Gamepad2 className="mt-0.5 size-5 text-primary" />
           <div>
-            <p className="font-semibold group-hover:underline">GOAT Draft</p>
-            <p className="text-sm text-muted-foreground">A quick daily game: draft the greatest all-time movie team.</p>
+            <p className="font-semibold group-hover:underline">Arcade</p>
+            <p className="text-sm text-muted-foreground">The daily GOAT Draft, Box Office Call and All-Time Greats.</p>
           </div>
         </Link>
       </div>

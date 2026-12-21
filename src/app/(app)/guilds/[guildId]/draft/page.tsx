@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { clockFor } from "@/utils/clock";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -56,7 +57,14 @@ export default async function DraftPage({ params }: Props) {
     const isOwner = guild.owner_id === userId;
     return (
       <div className="space-y-4">
-        <PageHeader title="Draft Room" />
+        <PageHeader
+          title="Draft Room"
+          actions={
+            <Link href="/mock-draft" className="rounded-full border px-3 py-1 text-sm font-medium hover:bg-accent">
+              Practice: mock draft
+            </Link>
+          }
+        />
         {/* Flip every critic into the live room as soon as the owner starts */}
         <DraftRealtimeSync draftId={draft.id} />
         <DraftPendingScreen
@@ -104,12 +112,18 @@ export default async function DraftPage({ params }: Props) {
       <PageHeader
         title={draft.status === "completed" ? "Draft Results" : "Draft Room"}
         actions={
+          draft.status === "completed" ? (
+            <Link href={`/guilds/${guildId}/draft/grades`} className="rounded-full border px-3 py-1 text-sm font-medium hover:bg-accent">
+              Draft grades
+            </Link>
+          ) : (
           <Badge
             variant={draft.status === "active" ? "gold" : "secondary"}
             className="capitalize text-sm"
           >
             {draft.status}
           </Badge>
+          )
         }
       />
       <DraftBoardClient

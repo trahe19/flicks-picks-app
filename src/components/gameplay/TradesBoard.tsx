@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { ArrowLeftRight, Check, X, Ban } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +19,10 @@ export interface TradeAsset {
   image: string | null;
   sub: string;
   locked: boolean;
+  /** Projected points still to come. */
+  proj: number;
+  /** Season month it scores in (movies only). */
+  month: number | null;
 }
 
 export interface TradeCritic {
@@ -35,6 +40,7 @@ interface Props {
   trades: TradeView[];
   maxSize: number;
   bucksEnabled: boolean;
+  premium?: boolean;
   initialPartner?: string;
 }
 
@@ -48,7 +54,7 @@ const STATUS_LABEL: Record<TradeView["status"], string> = {
   failed: "Didn't go through",
 };
 
-export function TradesBoard({ guildId, me, isOwner, critics, trades, maxSize, bucksEnabled, initialPartner }: Props) {
+export function TradesBoard({ guildId, me, isOwner, critics, trades, maxSize, bucksEnabled, premium = false, initialPartner }: Props) {
   const mine = critics.find((c) => c.id === me);
   const others = critics.filter((c) => c.id !== me);
   const [partnerId, setPartnerId] = useState<string>(others.find((o) => o.id === initialPartner)?.id ?? others[0]?.id ?? "");
@@ -164,6 +170,9 @@ export function TradesBoard({ guildId, me, isOwner, critics, trades, maxSize, bu
               {bucksEnabled && partner && <BucksInput value={getBucks} onChange={setGetBucks} max={partner.bucks} label="Plus their Vault Bucks" />}
             </div>
           </div>
+          {(give.length > 0 || get.length > 0) && partner && (
+            <TradeAnalyzer mine={mine.assets} theirs={partner.assets} give={give} get={get} giveBucks={gb} getBucks={tb} premium={premium} />
+          )}
           <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note (optional)" maxLength={280} />
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">
@@ -185,6 +194,83 @@ export function TradesBoard({ guildId, me, isOwner, critics, trades, maxSize, bu
             ))}
           </div>
         </details>
+      )}
+    </div>
+  );
+}
+
+const MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Basic (free): projected points each way and a verdict. Advanced (Premium): month by month, with roster holes. */
+function TradeAnalyzer({
+  mine,
+  theirs,
+  give,
+  get,
+  giveBucks,
+  getBucks,
+  premium,
+}: {
+  mine: TradeAsset[];
+  theirs: TradeAsset[];
+  give: string[];
+  get: string[];
+  giveBucks: number;
+  getBucks: number;
+  premium: boolean;
+}) {
+  const out = mine.filter((a) => give.includes(a.key));
+  const inn = theirs.filter((a) => get.includes(a.key));
+  // A Vault Buck is worth about a fifth of a projected point in this model.
+  const BUCK = 0.2;
+  const lose = out.reduce((n, a) => n + a.proj, 0) + giveBucks * BUCK;
+  const gain = inn.reduce((n, a) => n + a.proj, 0) + getBucks * BUCK;
+  const diff = gain - lose;
+  const base = Math.max(lose, gain, 1);
+  const verdict = diff / base > 0.1 ? { t: "You win this trade", c: "text-emerald-400" } : diff / base < -0.1 ? { t: "You lose this trade", c: "text-rose-300" } : { t: "About even", c: "text-primary" };
+  const months = [...new Set([...out, ...inn].map((a) => a.month).filter((m): m is number => m !== null))].sort((a, b) => a - b);
+  const have = (m: number) => mine.filter((a) => a.kind === "movie" && a.month === m).length;
+  return (
+    <div className="rounded-lg bg-muted/30 p-3 text-sm">
+      <p className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="font-semibold">Trade analyzer</span>
+        <span className={cn("font-bold", verdict.c)}>{verdict.t}</span>
+      </p>
+      <p className="text-xs text-muted-foreground">
+        Projected points still to come: you give {lose.toFixed(1)}, you get {gain.toFixed(1)}
+        {giveBucks || getBucks ? " (Vault Bucks included)" : ""}.
+      </p>
+      {premium ? (
+        months.length > 0 && (
+          <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2">
+            {months.map((m) => {
+              const lost = out.filter((a) => a.month === m);
+              const got = inn.filter((a) => a.month === m);
+              const after = have(m) - lost.length + got.length;
+              const net = got.reduce((n, a) => n + a.proj, 0) - lost.reduce((n, a) => n + a.proj, 0);
+              return (
+                <li key={m} className="flex justify-between rounded bg-background/40 px-2 py-1">
+                  <span>
+                    {MONTHS[m]}
+                    {after === 0 && have(m) > 0 && <span className="ml-1 text-rose-300">leaves you no movie</span>}
+                  </span>
+                  <span className={cn("tabular-nums", net >= 0 ? "text-emerald-400" : "text-rose-300")}>
+                    {net >= 0 ? "+" : ""}
+                    {net.toFixed(1)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )
+      ) : (
+        <p className="mt-1 text-xs text-muted-foreground">
+          Month-by-month impact and roster holes come with{" "}
+          <Link href="/premium" className="text-amber-400 hover:underline">
+            Premium
+          </Link>
+          .
+        </p>
       )}
     </div>
   );

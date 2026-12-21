@@ -3,6 +3,7 @@ import { listSimulations } from "@/services/simulation.service";
 import { SimulationForm } from "@/components/admin/SimulationForm";
 import { deleteSimulationAction } from "./actions";
 import { Button } from "@/components/ui/button";
+import { simSeasons } from "@/utils/premium";
 
 export const maxDuration = 300;
 
@@ -11,7 +12,6 @@ export default async function SimulatePage() {
   const now = new Date();
   // The current season if it has started, otherwise last season.
   const season = now.getUTCMonth() + 1 >= 4 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
-  const latestMonth = season < now.getUTCFullYear() ? 12 : now.getUTCMonth() + 1;
 
   return (
     <div className="space-y-8">
@@ -23,7 +23,7 @@ export default async function SimulatePage() {
           Simulations never count toward anyone&apos;s guild limit, and the nightly job leaves them alone.
         </p>
         <div className="rounded-lg border p-4">
-          <SimulationForm season={season} latestMonth={latestMonth} />
+          <SimulationForm seasons={simSeasons(true, now)} thisYear={now.getUTCFullYear()} thisMonth={now.getUTCMonth() + 1} mode="admin" />
         </div>
       </section>
 

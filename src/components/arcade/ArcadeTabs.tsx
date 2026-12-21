@@ -5,11 +5,12 @@ const TABS = [
   { key: "monthly", href: "/arcade/monthly", label: "Monthly Challenge", short: "Monthly" },
   { key: "draft", href: "/arcade", label: "GOAT Draft", short: "GOAT Draft" },
   { key: "boxoffice", href: "/arcade/box-office", label: "Box Office Call", short: "Box Office" },
+  { key: "oscars", href: "/arcade/oscars", label: "Oscar Ballot", short: "Oscars" },
   { key: "greats", href: "/arcade/greats", label: "All-Time Greats", short: "Greats" },
 ];
 
 /** Sub-navigation for the Arcade tab. */
-export function ArcadeTabs({ active }: { active: "monthly" | "draft" | "greats" | "boxoffice" }) {
+export function ArcadeTabs({ active }: { active: "monthly" | "draft" | "greats" | "boxoffice" | "oscars" }) {
   return (
     <nav className="mx-auto flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border p-1">
       {TABS.map((t) => (

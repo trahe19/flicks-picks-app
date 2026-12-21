@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { getAllProfiles, getProfileById } from "@/services/auth.service";
 import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
+import { Button } from "@/components/ui/button";
+import { setPremiumAction } from "./actions";
 
 export const metadata: Metadata = { title: "Admin — Critics" };
 
@@ -39,6 +41,7 @@ export default async function AdminCriticsPage() {
               <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Guild Limit</th>
               <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Role</th>
               <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Joined</th>
+              <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Premium</th>
             </tr>
           </thead>
           <tbody>
@@ -67,6 +70,17 @@ export default async function AdminCriticsPage() {
                   </td>
                   <td className="px-4 py-3 text-muted-foreground text-xs">
                     {new Date(critic.created_at).toLocaleDateString()}
+                  </td>
+                  <td className="px-4 py-3">
+                    {!critic.is_bot && (
+                      <form action={setPremiumAction}>
+                        <input type="hidden" name="id" value={critic.id} />
+                        <input type="hidden" name="on" value={String(!critic.is_premium)} />
+                        <Button size="sm" variant={critic.is_premium ? "default" : "outline"} type="submit">
+                          {critic.is_premium ? "Premium" : "Make Premium"}
+                        </Button>
+                      </form>
+                    )}
                   </td>
                 </tr>
               );

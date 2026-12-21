@@ -1,3 +1,6 @@
+import { gradeDraft, letter } from "../src/utils/draft-grades";
+import { startSitTips } from "../src/utils/start-sit";
+import { personScore, rosterTotal, emptyRoster } from "../src/utils/goat";
 import { accuracy, rating, statsFor, badgesFor, isLocked } from "../src/utils/predictions";
 import { bracketPlan, awardValue, pickWinner, pickLoser } from "../src/utils/playoffs";
 import { priceItems, movieValue, SALARY_CAP, lockTime, openMonth, challengeStatus, validateLineup } from "../src/utils/challenge";
@@ -169,6 +172,29 @@ eq("#1 with 10+ calls is the Oracle", badgesFor(statsFor(Array(12).fill(80), 0),
 eq("bullseye badge", badgesFor(statsFor([99], 0), 3, 3, 1).map((b) => b.key), ["bullseye"]);
 eq("locked on release day", isLocked("2027-01-15", new Date("2027-01-15T12:00Z")), true);
 eq("open the day before", isLocked("2027-01-15", new Date("2027-01-14T20:00Z")), false);
+
+// Tools
+{
+  const P = (round: number, proj: number, month: number) => ({ round, pick: 0, key: `${round}-${proj}`, title: "x", proj, month });
+  const g = gradeDraft(
+    [
+      { critic_id: "a", picks: [P(1, 50, 4), P(2, 40, 5)] },
+      { critic_id: "b", picks: [P(1, 30, 4), P(2, 20, 4)] },
+    ],
+    [4, 5]
+  );
+  eq("stronger draft grades higher", g[0].grade < g[1].grade, true);
+  eq("missing month flagged", g[1].emptyMonths, [5]);
+  eq("letter for average is B", letter(0), "B");
+  const tips = startSitTips([
+    { movie_id: "1", title: "Big", points: 60, rank: 1, edge: 1, buzzRank: 1, why: ["", ""] },
+    { movie_id: "2", title: "Hyped", points: 20, rank: 9, edge: 0.9, buzzRank: 2, why: ["", ""] },
+    { movie_id: "3", title: "Sleeper", points: 30, rank: 5, edge: 1.1, buzzRank: 12, why: ["", ""] },
+  ]);
+  eq("start-sit kinds", tips.map((t) => t.kind), ["start", "start", "start"]);
+  eq("people score is positive for a known director", personScore("director", "Steven Spielberg") > 0, true);
+  eq("empty GOAT roster totals 0", rosterTotal(emptyRoster()), 0);
+}
 
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");
 process.exit(fails ? 1 : 0);

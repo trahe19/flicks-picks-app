@@ -14,6 +14,7 @@ import { setTalentLineup } from "@/services/talent.service";
 import { placeBid, cancelBid, dropMovie } from "@/services/vault.service";
 import { proposeTrade, respondToTrade, cancelTrade, vetoTrade } from "@/services/trade.service";
 import { placeTalentBid, dropTalent } from "@/services/talent-vault.service";
+import { isPremium } from "@/services/premium.service";
 
 type Result = { error?: string };
 
@@ -157,6 +158,7 @@ export async function updateLeagueRulesAction(
       if (!guild || guild.owner_id !== uid) throw new Error("Only the commissioner can change league settings.");
       const patch: Record<string, unknown> = {};
       if (input.rules) {
+        if (!(await isPremium(uid))) throw new Error("Custom scoring is part of Premium.");
         const anyOn = Object.values(input.rules.categories).some(Boolean) || Object.values(input.rules.bonuses).some(Boolean);
         if (!anyOn) throw new Error("Keep at least one way to score points turned on.");
         patch.scoring_config = { ...(guild.scoring_config ?? {}), rules: input.rules };
