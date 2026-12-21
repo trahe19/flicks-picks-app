@@ -71,11 +71,14 @@ export function usTheatricalDate(d: TmdbMovieDetails): string | null {
 export async function discoverTheatricalReleases(
   fromDate: string,
   toDate: string,
-  page: number
+  page: number,
+  /** Skip titles almost nobody has seen (used for past-year backfills). */
+  minVotes = 0
 ): Promise<{ results: TmdbDiscoverResult[]; total_pages: number }> {
   return tmdbFetch(
     "/discover/movie",
     {
+      ...(minVotes ? { "vote_count.gte": String(minVotes) } : {}),
       region: "US",
       "release_date.gte": fromDate,
       "release_date.lte": toDate,

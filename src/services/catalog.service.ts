@@ -351,3 +351,77 @@ export async function ensureSnapshots(periodStart: string, movieIds: string[]): 
   if (error) throw new Error(`snapshots: ${error.message}`);
   return rows.length;
 }
+
+
+/** Oldest year in the browsable movie catalog. */
+export const CATALOG_OLDEST_YEAR = 2015;
+const BACKFILL_PAGES = 25; // 20 per page → up to 500 movies a year
+const BACKFILL_MIN_VOTES = 15;
+
+/**
+ * Loads one past year's US theatrical, English-language releases (most popular first, skipping
+ * titles almost nobody saw) so the Movies browser covers every year back to 2015.
+ * Safe to re-run: rows already saved keep their confirmed US date.
+ */
+export async function backfillYear(year: number): Promise<{ year: number; saved: number; errors: string[] }> {
+  const admin = createAdminClient();
+  const genres = await getGenreMap();
+  const errors: string[] = [];
+  const rows: Array<Record<string, unknown>> = [];
+  for (let page = 1; page <= BACKFILL_PAGES; page++) {
+    const data = await discoverTheatricalReleases(`${year}-01-01`, `${year}-12-31`, page, BACKFILL_MIN_VOTES);
+    for (const m of data.results) {
+      if (!m.release_date || !m.title) continue;
+      rows.push({
+        tmdb_id: m.id,
+        title: m.title,
+        release_date: m.release_date,
+        release_year: Number(m.release_date.slice(0, 4)),
+        poster_url: m.poster_path ? tmdbPosterUrl(m.poster_path, "w342") : null,
+        backdrop_url: m.backdrop_path ? tmdbPosterUrl(m.backdrop_path, "w500") : null,
+        overview: m.overview || null,
+        genres: m.genre_ids.map((g) => genres.get(g)).filter(Boolean),
+        popularity: Math.round((m.popularity ?? 0) * 100) / 100,
+        original_language: m.original_language ?? null,
+      });
+    }
+    if (page >= data.total_pages) break;
+  }
+  const unique = [...new Map(rows.map((r) => [r.tmdb_id, r])).values()];
+  let saved = 0;
+  for (let i = 0; i < unique.length; i += 100) {
+    const chunk = unique.slice(i, i + 100);
+    const { data: checked } = await admin
+      .from("movies")
+      .select("tmdb_id")
+      .in("tmdb_id", chunk.map((r) => r.tmdb_id as number))
+      .not("release_checked_at", "is", null);
+    const keep = new Set((checked ?? []).map((c) => c.tmdb_id));
+    const fresh = chunk.filter((r) => !keep.has(r.tmdb_id as number));
+    const known = chunk
+      .filter((r) => keep.has(r.tmdb_id as number))
+      .map(({ release_date: _d, release_year: _y, ...rest }) => rest); // eslint-disable-line @typescript-eslint/no-unused-vars
+    for (const part of [fresh, known]) {
+      if (!part.length) continue;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { error, count } = await admin.from("movies").upsert(part as any, { onConflict: "tmdb_id", count: "exact" });
+      if (error) errors.push(error.message);
+      else saved += count ?? part.length;
+    }
+  }
+  return { year, saved, errors };
+}
+
+/** How many movies the catalog has per year (admin progress view). */
+export async function catalogCounts(): Promise<Record<number, number>> {
+  const admin = createAdminClient();
+  const out: Record<number, number> = {};
+  const now = new Date().getUTCFullYear();
+  await Promise.all(
+    Array.from({ length: now + 1 - CATALOG_OLDEST_YEAR + 1 }, (_, i) => CATALOG_OLDEST_YEAR + i).map(async (y) => {
+      const { count } = await admin.from("movies").select("id", { count: "exact", head: true }).eq("release_year", y);
+      out[y] = count ?? 0;
+    })
+  );
+  return out;
+}

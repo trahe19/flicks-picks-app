@@ -6,9 +6,9 @@ export function CofounderBadge({ className }: { className?: string }) {
   return (
     <span
       title="FlicksPicks co-founder"
-      className={cn("inline-flex items-center gap-0.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary", className)}
+      className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full leading-none bg-primary/15 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-primary", className)}
     >
-      <Sparkles className="size-3" /> Co-founder
+      <Sparkles className="size-3 shrink-0" /> Co-founder
     </span>
   );
 }

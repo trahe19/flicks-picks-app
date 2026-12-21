@@ -7,9 +7,9 @@ export function PremiumBadge({ className, link = true }: { className?: string; l
   const badge = (
     <span
       title="FlicksPicks Premium"
-      className={cn("inline-flex items-center gap-0.5 rounded-full bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-400", className)}
+      className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full leading-none bg-amber-400/15 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-400", className)}
     >
-      <Crown className="size-3" /> Premium
+      <Crown className="size-3 shrink-0" /> Premium
     </span>
   );
   return link ? <Link href="/premium">{badge}</Link> : badge;

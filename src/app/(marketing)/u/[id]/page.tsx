@@ -72,16 +72,18 @@ export default async function UserPage({ params, searchParams }: Props) {
 
   const header = (
     <header className="flex flex-wrap items-center gap-4">
-      <Avatar className="size-20">
+      <Avatar className="size-16 shrink-0 sm:size-20">
         <AvatarImage src={profile.avatar_url ?? undefined} className="object-cover" />
         <AvatarFallback className="text-2xl">{initials}</AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1">
-        <h1 className="flex flex-wrap items-center gap-2 text-3xl font-bold">
-          {profile.display_name}
-          {profile.isCofounder && <CofounderBadge />}
-          {profile.isPremium && <PremiumBadge />}
-        </h1>
+        <h1 className="break-words text-2xl font-bold leading-tight sm:text-3xl">{profile.display_name}</h1>
+        {(profile.isCofounder || profile.isPremium) && (
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            {profile.isCofounder && <CofounderBadge />}
+            {profile.isPremium && <PremiumBadge />}
+          </div>
+        )}
         {profile.bio && <p className="text-sm text-muted-foreground">{profile.bio}</p>}
         <p className="mt-1 text-sm text-muted-foreground">
           <span className="font-medium text-foreground">{profile.followers}</span> followers ·{" "}

@@ -456,3 +456,9 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Simulator "Me and friends" mode: 0+ bots, no auto-start; you land on the guild page with the invite code; friends join with the SIM code (sims never count toward guild limits); owner starts the draft from the lobby, then advances the calendar and real results score it.
 - `profiles.is_cofounder` (migration `20261221100000_cofounder.sql`, applied): Tyler and Grant are Premium + co-founder badge on their profiles (`CofounderBadge`).
 - Profile: removed the all-time record stat; guild count moved under Flicks Cups.
+
+## 2026-12-21 — Movie catalog back to 2015 + browser; profile badges on phones
+- `backfillYear(year)` in `catalog.service.ts`: TMDB discover, US theatrical, English, vote_count ≥ 15, up to 25 pages (500/yr). Admin → Movies → "Past years" loads each year (client loops one year per server action). `catalogCounts()` shows per-year totals.
+- `/movies`: browse every movie since 2015 (`browse.service.ts`): year, genre, sort (popular/newest/oldest/A–Z), title search, "Out now", 48 per page. Linked from the Movies page header.
+- Profile header: badges sit on their own row under the name (no awkward wrapping on phones); smaller avatar on phones.
+- Note: backfilled years have basic info only (no box office/credits). Simulating those seasons also needs their stats loaded.

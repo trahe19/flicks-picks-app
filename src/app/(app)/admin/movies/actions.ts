@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getProfileById } from "@/services/auth.service";
 import { runDailyJob, type DailyJobResult } from "@/services/jobs.service";
+import { backfillYear } from "@/services/catalog.service";
 
 async function assertAppAdmin(): Promise<string | null> {
   const supabase = await createClient();
@@ -24,5 +25,17 @@ export async function runUpdateNowAction(
     return { result };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Update failed" };
+  }
+}
+
+/** Load one past year into the movie catalog (the admin page calls this year by year). */
+export async function backfillYearAction(year: number): Promise<{ error?: string; saved?: number }> {
+  const denied = await assertAppAdmin();
+  if (denied) return { error: denied };
+  try {
+    const r = await backfillYear(year);
+    return r.errors.length ? { error: r.errors[0], saved: r.saved } : { saved: r.saved };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Backfill failed" };
   }
 }

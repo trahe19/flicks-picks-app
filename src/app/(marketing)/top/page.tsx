@@ -27,9 +27,14 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
 
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-4 pb-16 pt-8">
-      <header>
-        <h1 className="text-4xl font-semibold">Movies</h1>
-        <p className="mt-1 text-muted-foreground">Scout this season&apos;s releases, rate what you&apos;ve seen, settle debates.</p>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-4xl font-semibold">Movies</h1>
+          <p className="mt-1 text-muted-foreground">Scout this season&apos;s releases, rate what you&apos;ve seen, settle debates.</p>
+        </div>
+        <Link href="/movies" className="rounded-full border px-4 py-1.5 text-sm font-medium hover:border-primary hover:text-primary">
+          Browse all movies since 2015
+        </Link>
       </header>
       <section className="space-y-3">
         <div className="flex items-baseline justify-between">

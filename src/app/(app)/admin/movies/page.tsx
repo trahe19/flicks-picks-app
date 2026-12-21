@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getProfileById } from "@/services/auth.service";
 import { currentSeasonYear, seasonWindow } from "@/utils/season";
 import { RunUpdateButtons } from "./RunUpdateButtons";
+import { BackfillYears } from "./BackfillYears";
+import { catalogCounts } from "@/services/catalog.service";
 
 export const metadata: Metadata = { title: "Admin — Movies" };
 export const maxDuration = 300;
@@ -41,6 +43,13 @@ export default async function AdminMoviesPage() {
         This runs automatically every night. Use these buttons to load the catalog right away or refresh live scores.
       </p>
       <RunUpdateButtons />
+      <section className="space-y-2 rounded-xl border p-4">
+        <h2 className="text-sm font-semibold">Past years (Movies browser)</h2>
+        <p className="max-w-2xl text-xs text-muted-foreground">
+          Loads up to 500 US theatrical, English-language releases per year (titles almost nobody saw are skipped). Each year takes a few seconds. Safe to re-run.
+        </p>
+        <BackfillYears counts={await catalogCounts()} />
+      </section>
       {top && top.length > 0 && (
         <div>
           <h2 className="text-sm font-semibold mb-2">Most anticipated upcoming releases</h2>
