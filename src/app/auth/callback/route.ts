@@ -27,7 +27,7 @@ export async function GET(request: Request) {
             user.user_metadata?.name ??
             user.email?.split("@")[0] ??
             "Critic",
-          avatar_url: user.user_metadata?.avatar_url ?? null,
+          // No Google picture: everyone starts with a movie-themed default until they upload a photo.
         },
         { onConflict: "id", ignoreDuplicates: true }
       );
