@@ -450,3 +450,9 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Arcade: `/arcade` is now the hub (all games); GOAT Draft moved to `/arcade/goat`. `ArcadeTabs`: All games · GOAT · Monthly · Box Office · Oscars · Greats. Home has a "Play today" row (Daily GOAT, Monthly Challenge, Box Office Call). Movies page = scouting tools only (Projections, Actors & Directors, Mock draft, Indie, Top rated).
 - Saved progress (localStorage): GOAT Draft saves every move per mode (Daily is one play per day, spins seeded per step so resuming keeps today's spins); Monthly Challenge keeps unsaved picks; mock draft resumes.
 - Monthly Challenge pricing: dream lineup ≈ 1.8× cap, $3K floor, $45K max, star premium (salary ∝ value^1.15). Pools for 2027-01 and 2027-02 were cleared to rebuild.
+
+## 2026-12-21 — Challenge pricing retune, simulator with friends, co-founders, profile
+- Monthly Challenge pricing (`utils/challenge.ts`), tested against the real Dec/Jan/Feb pools: dream lineup ≈ 1.5× cap, $2K floor, $50K max, star premium 1.3. Best affordable lineup ≈ 71–75% of the dream; stars-and-scrubs and balanced lineups land within ~5% of each other. (The 1.8× version capped the best lineup at ~56% of the dream and the cheapest legal lineup cost 87% of the cap: too tight.)
+- Simulator "Me and friends" mode: 0+ bots, no auto-start; you land on the guild page with the invite code; friends join with the SIM code (sims never count toward guild limits); owner starts the draft from the lobby, then advances the calendar and real results score it.
+- `profiles.is_cofounder` (migration `20261221100000_cofounder.sql`, applied): Tyler and Grant are Premium + co-founder badge on their profiles (`CofounderBadge`).
+- Profile: removed the all-time record stat; guild count moved under Flicks Cups.

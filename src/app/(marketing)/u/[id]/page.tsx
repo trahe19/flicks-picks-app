@@ -9,6 +9,7 @@ import { getWatchlist, getTopFour, type LibraryMovie } from "@/services/library.
 import { getCareer, monthShort } from "@/services/career.service";
 import { getPredictor } from "@/services/predictions.service";
 import { PremiumBadge } from "@/components/premium/PremiumBadge";
+import { CofounderBadge } from "@/components/premium/CofounderBadge";
 import { getLists } from "@/services/lists.service";
 import { FollowButton } from "@/components/ratings/FollowButton";
 import { ScoreBadge } from "@/components/ratings/ScoreBadge";
@@ -78,6 +79,7 @@ export default async function UserPage({ params, searchParams }: Props) {
       <div className="min-w-0 flex-1">
         <h1 className="flex flex-wrap items-center gap-2 text-3xl font-bold">
           {profile.display_name}
+          {profile.isCofounder && <CofounderBadge />}
           {profile.isPremium && <PremiumBadge />}
         </h1>
         {profile.bio && <p className="text-sm text-muted-foreground">{profile.bio}</p>}
@@ -129,7 +131,6 @@ export default async function UserPage({ params, searchParams }: Props) {
   else if (active === "ranked") list = movies;
   else if (active === "actor" || active === "director") list = all.filter((r) => r.role === active);
 
-  const record = `${career.wins}–${career.losses}${career.ties ? `–${career.ties}` : ""}`;
 
   return (
     <main className="mx-auto max-w-4xl space-y-8 px-4 pb-16 pt-8">
@@ -179,9 +180,12 @@ export default async function UserPage({ params, searchParams }: Props) {
             <p className="text-sm text-muted-foreground">No hardware yet. Win your guild to earn the Flicks Cup.</p>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Stat label="Flicks Cups" value={String(career.cups.length)} sub={career.razzies.length ? `${career.razzies.length} Razzie${career.razzies.length === 1 ? "" : "s"}` : undefined} />
-          <Stat label="All-time record" value={record} sub={`${career.guilds} guild${career.guilds === 1 ? "" : "s"}`} />
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <Stat
+            label="Flicks Cups"
+            value={String(career.cups.length)}
+            sub={[`${career.guilds} guild${career.guilds === 1 ? "" : "s"}`, career.razzies.length ? `${career.razzies.length} Razzie${career.razzies.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ")}
+          />
           <Stat label="Best month" value={career.bestMonth ? career.bestMonth.points.toFixed(1) : "—"} sub={career.bestMonth ? `${monthShort(career.bestMonth.month)} ${career.bestMonth.season} · ${career.bestMonth.guild}` : undefined} />
           <Stat label="Best pick ever" value={career.bestPick ? career.bestPick.points.toFixed(1) : "—"} sub={career.bestPick?.title} />
         </div>

@@ -16,6 +16,7 @@ export async function startSimulationAction(_: { error?: string } | null, formDa
   const season = Number(formData.get("season"));
   if (!simSeasons(await isPremium(user.id)).includes(season)) return { error: "Older seasons are part of Premium." };
   const draft = formData.get("draft") === "auto" ? "auto" : "live";
+  const friends = formData.get("who") === "friends";
   let guildId: string;
   try {
     guildId = await createSimulation({
@@ -24,10 +25,12 @@ export async function startSimulationAction(_: { error?: string } | null, formDa
       startMonth: Number(formData.get("startMonth")),
       bots: Number(formData.get("bots")),
       talent: formData.get("talent") === "on",
-      draft,
+      draft: friends ? "live" : draft,
+      friends,
     });
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Couldn't create the simulation." };
   }
-  redirect(draft === "live" ? `/guilds/${guildId}/draft` : `/guilds/${guildId}/lineup`);
+  // With friends: land on the guild page, where the invite code and the Start draft button are.
+  redirect(friends ? `/guilds/${guildId}` : draft === "live" ? `/guilds/${guildId}/draft` : `/guilds/${guildId}/lineup`);
 }

@@ -207,7 +207,7 @@ export default async function MonthlyChallengePage({ params, searchParams }: Pro
         <summary className="cursor-pointer font-semibold">How it works</summary>
         <ul className="mt-3 list-disc space-y-1 pl-5 text-muted-foreground">
           <li>Every English-language movie opening in US theaters that month is in the pool, plus their top two billed actors and directors.</li>
-          <li>Salaries follow supply and demand: in a stacked month the big names cost less, in a thin month the few stars cost a fortune. The best pick in every spot costs nearly double the cap, so every lineup needs a few bargains. Salaries never change once the pool opens.</li>
+          <li>Salaries follow supply and demand: in a stacked month the big names cost less, in a thin month the few stars cost a fortune. The best pick in every spot costs about one and a half times the cap, so every lineup needs a couple of bargains. Salaries never change once the pool opens.</li>
           <li>Picks score like guilds: box office, profit, reviews and bonuses from each movie&apos;s first four weeks.</li>
           <li>Actors and directors earn a share of their movie&apos;s points (leads and directors the most). Two movies that month? Both count.</li>
           <li>Lineups lock as the month starts. Results are final once every movie&apos;s first four weeks are in.</li>

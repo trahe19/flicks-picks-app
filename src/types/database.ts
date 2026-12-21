@@ -285,6 +285,7 @@ export type ProfileRow = {
   is_bot: boolean;          // practice bot (no login, auto-drafts)
   is_public?: boolean;      // public profile (default) or private
   is_premium?: boolean;     // Premium plan
+  is_cofounder?: boolean;   // co-founder badge
   premium_since?: string | null;
   created_at: string;
   updated_at: string;

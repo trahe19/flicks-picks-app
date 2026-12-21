@@ -35,9 +35,11 @@ export interface SimulationInput {
   ownerId: string;
   season: number;
   startMonth: number; // 4–12
-  bots: number;       // 1–11
+  bots: number;       // 0–11 (0 only with friends)
   talent: boolean;
   draft: "live" | "auto";
+  /** Friends join with the invite code, then the owner starts the draft (no auto-start). */
+  friends?: boolean;
 }
 
 /** A simulation opens on the 1st of its start month (that month counts; the pool starts the 2nd). */
@@ -72,12 +74,13 @@ export async function createSimulation(input: SimulationInput): Promise<string> 
   if (startMonth < 4 || startMonth > 12) throw new Error("Start month must be April–December.");
   const simDate = startDate(season, startMonth);
   if (simDate >= simLimit(season)) throw new Error("That start month hasn't happened yet. Pick an earlier one.");
-  const botCount = Math.max(1, Math.min(11, Math.floor(input.bots)));
+  const botCount = Math.max(input.friends ? 0 : 1, Math.min(11, Math.floor(input.bots || 0)));
+  if (input.friends && input.draft === "auto") throw new Error("Playing with friends needs a live draft so everyone can pick.");
   const now = clockFor(simDate);
 
   const months = seasonMonths().map((m) => m.month).filter((m) => m >= startMonth);
   const movieRounds = months.length + DEFAULT_BENCH_SIZE;
-  const critics = botCount + 1;
+  const critics = Math.max(2, botCount + 1);
   const movies = await moviePool(admin, season, now);
   if (movies.length < movieRounds * critics) {
     throw new Error(
@@ -89,7 +92,9 @@ export async function createSimulation(input: SimulationInput): Promise<string> 
     .from("guilds")
     .insert({
       name: `Sim · ${MONTH_NAMES[startMonth - 1]} ${season}`,
-      description: `Practice season starting ${MONTH_NAMES[startMonth - 1]} ${season}. Use the sim bar to move the calendar.`,
+      description: input.friends
+        ? `Replay of the ${season} season from ${MONTH_NAMES[startMonth - 1]}. Share the invite code, draft together, then the commissioner moves the calendar a month at a time and real results score it.`
+        : `Practice season starting ${MONTH_NAMES[startMonth - 1]} ${season}. Use the sim bar to move the calendar.`,
       season_year: season,
       draft_format: "snake",
       max_roster_size: movieRounds,
@@ -107,8 +112,10 @@ export async function createSimulation(input: SimulationInput): Promise<string> 
   const guildId = guild.id;
   const { error: mErr } = await admin.from("guild_critics").insert({ guild_id: guildId, critic_id: input.ownerId, role: "owner" });
   if (mErr) throw new Error(mErr.message);
-  const bots = await addBotsToGuild(guildId, botCount);
-  if (bots.error && bots.added === 0) throw new Error(bots.error);
+  if (botCount > 0) {
+    const bots = await addBotsToGuild(guildId, botCount);
+    if (bots.error && bots.added === 0) throw new Error(bots.error);
+  }
 
   const { data: members } = await admin.from("guild_critics").select("critic_id").eq("guild_id", guildId);
   const order = (members ?? []).map((m) => m.critic_id).sort(() => Math.random() - 0.5);
@@ -127,7 +134,8 @@ export async function createSimulation(input: SimulationInput): Promise<string> 
       draft_order: order,
       rounds,
       time_per_pick_seconds: 120,
-      scheduled_at: new Date().toISOString(),
+      // With friends, wait for them: the owner starts the draft once everyone has joined.
+      scheduled_at: input.friends ? null : new Date().toISOString(),
       started_at: null,
       completed_at: null,
     });

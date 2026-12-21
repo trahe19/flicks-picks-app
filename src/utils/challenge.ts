@@ -19,14 +19,16 @@ export const SLOTS: Array<{ key: SlotKey; label: string; accepts: ChallengeKind[
 ];
 
 /**
- * The dream lineup (priciest pick in every spot) costs about this much over the cap, so a winning
- * lineup needs two or three real compromises, like daily fantasy sports.
+ * Tuned like daily fantasy sports (tested on real monthly pools):
+ *  • The dream lineup (priciest pick in every spot) costs ~1.5× the cap, so the best lineup you can
+ *    afford reaches ~70–75% of it: two or three real compromises, never impossible.
+ *  • Stars cost a premium (salary grows faster than expected points), which spreads prices out so
+ *    there are true bargains, and "stars and scrubs" and "balanced" lineups both compete.
  */
-export const DREAM_OVER_CAP = 1.8;
-export const MIN_SALARY = 3_000;
-const MAX_SALARY = 45_000; // no single pick eats more than 45% of the cap
-/** Stars cost a premium (salary grows a bit faster than expected points), so cheaper picks can be better value. */
-const STAR_PREMIUM = 1.15;
+export const DREAM_OVER_CAP = 1.5;
+export const MIN_SALARY = 2_000;
+const MAX_SALARY = 50_000; // a mega-blockbuster can cost half the cap
+const STAR_PREMIUM = 1.3;
 
 /** Buzz → expected value for a movie (diminishing returns, so one mega-hit doesn't price everyone else at the floor). */
 export function movieValue(popularity: number): number {

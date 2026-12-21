@@ -16,6 +16,7 @@ async function adminId(): Promise<string> {
 export async function createSimulationAction(_: { error?: string } | null, formData: FormData): Promise<{ error?: string }> {
   let guildId: string;
   const draft = formData.get("draft") === "auto" ? "auto" : "live";
+  const friends = formData.get("who") === "friends";
   try {
     guildId = await createSimulation({
       ownerId: await adminId(),
@@ -23,12 +24,14 @@ export async function createSimulationAction(_: { error?: string } | null, formD
       startMonth: Number(formData.get("startMonth")),
       bots: Number(formData.get("bots")),
       talent: formData.get("talent") === "on",
-      draft,
+      draft: friends ? "live" : draft,
+      friends,
     });
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Couldn't create the simulation." };
   }
-  redirect(draft === "live" ? `/guilds/${guildId}/draft` : `/guilds/${guildId}/lineup`);
+  // With friends: land on the guild page, where the invite code and the Start draft button are.
+  redirect(friends ? `/guilds/${guildId}` : draft === "live" ? `/guilds/${guildId}/draft` : `/guilds/${guildId}/lineup`);
 }
 
 export async function deleteSimulationAction(formData: FormData): Promise<void> {
