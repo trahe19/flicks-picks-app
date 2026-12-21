@@ -1,29 +1,33 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-const TABS = [
+export type ArcadeTab = "all" | "goat" | "monthly" | "boxoffice" | "oscars" | "greats";
+
+const TABS: Array<{ key: ArcadeTab; href: string; label: string; short: string }> = [
+  { key: "all", href: "/arcade", label: "All games", short: "All" },
+  { key: "goat", href: "/arcade/goat", label: "GOAT Draft", short: "GOAT" },
   { key: "monthly", href: "/arcade/monthly", label: "Monthly Challenge", short: "Monthly" },
-  { key: "draft", href: "/arcade", label: "GOAT Draft", short: "GOAT Draft" },
   { key: "boxoffice", href: "/arcade/box-office", label: "Box Office Call", short: "Box Office" },
   { key: "oscars", href: "/arcade/oscars", label: "Oscar Ballot", short: "Oscars" },
   { key: "greats", href: "/arcade/greats", label: "All-Time Greats", short: "Greats" },
 ];
 
-/** Sub-navigation for the Arcade tab. */
-export function ArcadeTabs({ active }: { active: "monthly" | "draft" | "greats" | "boxoffice" | "oscars" }) {
+/** One row to jump between every Arcade game. */
+export function ArcadeTabs({ active }: { active: ArcadeTab }) {
   return (
-    <nav className="mx-auto flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border p-1">
+    <nav className="mx-auto flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border p-1" aria-label="Arcade games">
       {TABS.map((t) => (
         <Link
           key={t.key}
           href={t.href}
+          aria-current={active === t.key ? "page" : undefined}
           className={cn(
-            "shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition sm:px-4",
+            "shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition lg:px-4",
             active === t.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >
-          <span className="sm:hidden">{t.short}</span>
-          <span className="hidden sm:inline">{t.label}</span>
+          <span className="lg:hidden">{t.short}</span>
+          <span className="hidden lg:inline">{t.label}</span>
         </Link>
       ))}
     </nav>

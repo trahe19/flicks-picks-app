@@ -39,7 +39,7 @@ export default async function GuildLayout({
           { href: "/vault", label: "Vault", icon: "vault" as const },
         ]
       : [{ href: "/draft", label: "Draft", icon: "draft" as const }]),
-    { href: "/roster", label: "League", icon: "league" },
+    { href: "/roster", label: "All Teams", icon: "league" },
   ];
 
   return (
@@ -52,11 +52,11 @@ export default async function GuildLayout({
           <Link href={`/guilds/${guildId}`} className="block truncate text-2xl font-extrabold tracking-tight hover:text-primary">
             {guild.name}
           </Link>
-          <span className="text-xs text-muted-foreground">Season {guild.season_year} · your league</span>
+          <span className="text-xs text-muted-foreground">Season {guild.season_year}</span>
         </div>
         <Link
           href={`/guilds/${guildId}/settings`}
-          aria-label="League settings"
+          aria-label="Guild settings"
           className="flex size-9 items-center justify-center rounded-full border border-white/10 text-muted-foreground transition hover:border-white/25 hover:text-foreground"
         >
           <Settings className="size-4" />

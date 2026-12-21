@@ -64,7 +64,7 @@ export default async function DashboardPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-                    <h1 className="text-3xl font-black tracking-tight">{guilds.length ? "Your leagues" : "Let\u2019s get your league going"}</h1>
+          <h1 className="text-3xl font-black tracking-tight">{guilds.length ? "Your guilds" : "Let\u2019s get your guild going"}</h1>
         </div>
         {guilds.length > 0 && canAddGuild && (
           <div className="flex items-center gap-2">
@@ -72,7 +72,7 @@ export default async function DashboardPage() {
             <Button asChild size="sm" variant="outline">
               <Link href="/guilds/new">
                 <Users className="mr-1.5 size-4" />
-                New league
+                New guild
               </Link>
             </Button>
           </div>
@@ -89,21 +89,36 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      <PosterRail movies={upcoming} title="Coming soon to theaters" subtitle="Your draft pool. Tap a poster to scout it." />
+      {matchups.length > 0 && (
+        <section className="space-y-3">
+          <SectionLabel>This month</SectionLabel>
+          <div className="grid gap-4 md:grid-cols-2">
+            {matchups.map(({ guild, matchup }) => (
+              <Link key={matchup!.id} href={`/guilds/${guild.id}/matchups`} className="block space-y-1">
+                <p className="text-xs text-muted-foreground">{guild.name}</p>
+                <MatchupCard matchup={matchup!} />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="space-y-3">
-        <h2 className="text-lg font-bold">While you wait for release day</h2>
-        <div className="grid gap-4 md:grid-cols-2">
-          <DailyStreakCard className="max-w-md" />
-          <Link
-            href="/arcade/monthly"
-            className="block max-w-md rounded-2xl border border-primary/40 bg-primary/5 p-5 transition hover:border-primary"
-          >
+        <div className="flex items-center justify-between">
+          <SectionLabel>Play today</SectionLabel>
+          <Link href="/arcade" className="text-xs font-medium text-primary hover:underline">All games</Link>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          <DailyStreakCard />
+          <Link href="/arcade/monthly" className="block rounded-2xl border border-primary/40 bg-primary/5 p-5 transition hover:border-primary">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Monthly Challenge</p>
             <p className="mt-1 text-xl font-black">{monthLabel(openMonth())}: $100,000 to spend</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Pick 3 movies, 2 actors and a director under the cap. Beat your friends and everyone else.
-            </p>
+            <p className="mt-1 text-sm text-muted-foreground">3 movies, 2 actors and a director under the cap.</p>
+          </Link>
+          <Link href="/arcade/box-office" className="block rounded-2xl border p-5 transition hover:border-primary">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Box Office Call</p>
+            <p className="mt-1 text-xl font-black">Call this weekend&apos;s openings</p>
+            <p className="mt-1 text-sm text-muted-foreground">Closest to the real number wins. Your accuracy builds over time.</p>
           </Link>
         </div>
       </section>
@@ -119,19 +134,7 @@ export default async function DashboardPage() {
         </Link>
       )}
 
-      {matchups.length > 0 && (
-        <section className="space-y-3">
-          <SectionLabel>This month</SectionLabel>
-          <div className="grid gap-4 md:grid-cols-2">
-            {matchups.map(({ guild, matchup }) => (
-              <Link key={matchup!.id} href={`/guilds/${guild.id}/matchups`} className="block space-y-1">
-                <p className="text-xs text-muted-foreground">{guild.name}</p>
-                <MatchupCard matchup={matchup!} />
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
+      <PosterRail movies={upcoming} title="Coming soon to theaters" subtitle="Your draft pool. Tap a poster to scout it." />
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">

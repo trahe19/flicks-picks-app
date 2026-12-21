@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Image from "next/image";
 import { Check, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ function Thumb({ item, className }: { item: PoolItem; className?: string }) {
   );
 }
 
-/** Pick 3 movies, an actor, a director and a flex under the cap. */
+/** Pick 3 movies, 2 actors and a director under the cap. Unsaved picks stay on this device if you leave. */
 export function ChallengeBuilder({ month, pool, initial, lockLabel }: { month: string; pool: PoolItem[]; initial: PickInput[] | null; lockLabel: string }) {
   const byKey = useMemo(() => new Map(pool.map((p) => [p.key, p])), [pool]);
   const [slots, setSlots] = useState<Partial<Record<SlotKey, string>>>(() =>
@@ -41,6 +41,34 @@ export function ChallengeBuilder({ month, pool, initial, lockLabel }: { month: s
   const open = SLOTS.filter((s) => !slots[s.key]).length;
   const picks: PickInput[] = SLOTS.filter((s) => slots[s.key]).map((s) => ({ slot: s.key, key: slots[s.key]! }));
   const dirty = JSON.stringify(picks) !== savedSig;
+
+  // Keep unsaved picks on this device, so leaving the page doesn't lose them.
+  const draftKey = `challenge-draft-${month}`;
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (!raw) return;
+      const draft = (JSON.parse(raw) as PickInput[]).filter((p) => byKey.has(p.key));
+      if (JSON.stringify(draft) === savedSig) return;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from this device's storage
+      setSlots(Object.fromEntries(draft.map((p) => [p.slot, p.key])));
+      setMsg({ text: "Picked up where you left off. Save to lock in these changes." });
+    } catch {
+      /* storage blocked */
+    }
+  }, [draftKey, byKey, savedSig]);
+  useEffect(() => {
+    if (!restored.current) return;
+    try {
+      if (dirty) localStorage.setItem(draftKey, JSON.stringify(picks));
+      else localStorage.removeItem(draftKey);
+    } catch {
+      /* storage blocked */
+    }
+  }, [draftKey, dirty, picks]);
 
   const add = (item: PoolItem) => {
     const slot = SLOTS.find((s) => !slots[s.key] && s.accepts.includes(item.kind));

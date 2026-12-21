@@ -32,7 +32,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         <form className="flex gap-2">
           <input name="q" defaultValue={q} placeholder="Find people by name" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
         </form>
-        <h2 className="text-sm font-semibold">{q ? "Results" : "Suggested: your leagues and active raters"}</h2>
+        <h2 className="text-sm font-semibold">{q ? "Results" : "Suggested: your guildmates and active raters"}</h2>
         {people.length === 0 ? (
           <p className="text-sm text-muted-foreground">{q ? "No one by that name." : "No suggestions yet."}</p>
         ) : (

@@ -88,7 +88,7 @@ export default async function JoinGuildPage({ searchParams }: Props) {
             body={result.error}
             actions={
               <Button asChild className="w-full">
-                <Link href="/guilds">View My Guilds</Link>
+                <Link href="/dashboard">Go to my guilds</Link>
               </Button>
             }
           />

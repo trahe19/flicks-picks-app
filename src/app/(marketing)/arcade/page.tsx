@@ -1,42 +1,47 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { GoatDraft } from "@/components/arcade/GoatDraft";
+import { CalendarRange, Crown, Gamepad2, Target, Trophy } from "lucide-react";
 import { ArcadeTabs } from "@/components/arcade/ArcadeTabs";
-import { getAllTimePosters } from "@/services/all-time.service";
-import { GOAT_RULES } from "@/utils/goat";
+import { DailyStreakCard } from "@/components/arcade/DailyStreakCard";
+import { monthLabel, openMonth } from "@/utils/challenge";
 
-export const metadata: Metadata = { title: "GOAT Draft" };
-export const revalidate = 3600;
+export const metadata: Metadata = { title: "Arcade" };
 
-export default async function ArcadePage() {
-  const posters = await getAllTimePosters();
+const GAMES = [
+  {
+    href: "/arcade/monthly",
+    icon: CalendarRange,
+    title: "Monthly Challenge",
+    body: () => `${monthLabel(openMonth())}: $100,000 for 3 movies, 2 actors and a director. Beat your friends and everyone else.`,
+  },
+  { href: "/arcade/box-office", icon: Target, title: "Box Office Call", body: () => "Call the opening weekend for upcoming releases. Your accuracy builds over time." },
+  { href: "/arcade/oscars", icon: Trophy, title: "Oscar Ballot", body: () => "Pick the winner in every Oscar category before the show." },
+  { href: "/arcade/greats", icon: Crown, title: "All-Time Greats", body: () => "The best movies, actors and directors ever, ranked. Settle the debate." },
+];
+
+/** Every game in one place. */
+export default function ArcadeHub() {
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-4 py-10">
-      <ArcadeTabs active="draft" />
-      <header className="space-y-2 text-center">
-        <h1 className="text-4xl font-black tracking-tight sm:text-5xl">
-          GOAT <span className="text-primary">DRAFT</span>
+      <ArcadeTabs active="all" />
+      <header className="space-y-1 text-center">
+        <h1 className="flex items-center justify-center gap-2 text-4xl font-black tracking-tight">
+          <Gamepad2 className="size-8 text-primary" /> Arcade
         </h1>
-        <p className="mx-auto max-w-xl text-muted-foreground">
-          Build the greatest movie team of all time. Every pick spins a random decade, studio, director or star, and you
-          get {25} seconds to choose. Fill every genre. Highest score wins.
-        </p>
+        <p className="text-muted-foreground">Quick movie games between release days. Free, and your progress saves.</p>
       </header>
-      <GoatDraft posters={posters} />
-      <details className="mx-auto max-w-xl rounded-xl border p-4 text-sm">
-        <summary className="cursor-pointer font-semibold">How movies are scored</summary>
-        <ul className="mt-3 space-y-1 text-muted-foreground">
-          {GOAT_RULES.map((r) => (
-            <li key={r.label}>
-              <span className="font-medium text-foreground">{r.label}:</span> {r.detail}
-            </li>
-          ))}
-        </ul>
-        <p className="mt-3 text-xs text-muted-foreground">
-          Numbers are approximate. See every movie&apos;s score on the{" "}
-          <Link href="/arcade/greats" className="text-primary underline">All-Time Greats</Link> list.
-        </p>
-      </details>
+      <div className="grid gap-4 md:grid-cols-2">
+        <DailyStreakCard className="md:row-span-2" />
+        {GAMES.map(({ href, icon: Icon, title, body }) => (
+          <Link key={href} href={href} className="group flex items-start gap-3 rounded-2xl bg-card p-5 ring-1 ring-white/8 transition hover:ring-primary/60">
+            <Icon className="mt-0.5 size-5 shrink-0 text-primary" />
+            <div>
+              <p className="font-semibold group-hover:underline">{title}</p>
+              <p className="text-sm text-muted-foreground">{body()}</p>
+            </div>
+          </Link>
+        ))}
+      </div>
     </main>
   );
 }

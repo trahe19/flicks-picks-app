@@ -4,7 +4,7 @@ import Image from "next/image";
 import { getTopRated } from "@/services/ratings.service";
 import { formatScore, scoreTone } from "@/utils/rating";
 import { cn } from "@/lib/utils";
-import { CalendarRange, Gamepad2, UserRound, Sprout, TrendingUp } from "lucide-react";
+import { Swords, UserRound, Sprout, TrendingUp } from "lucide-react";
 import { PosterGrid } from "@/components/movie/PosterGrid";
 import { getUpcomingPosterMovies } from "@/services/movie.service";
 
@@ -46,14 +46,7 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
         </div>
         <span className="hidden text-sm font-semibold text-emerald-300 sm:block">Explore →</span>
       </Link>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Link href="/arcade/monthly" className="group flex items-start gap-3 rounded-2xl bg-card p-5 ring-1 ring-primary/40 transition hover:ring-primary">
-          <CalendarRange className="mt-0.5 size-5 text-primary" />
-          <div>
-            <p className="font-semibold group-hover:underline">Monthly Challenge</p>
-            <p className="text-sm text-muted-foreground">$100,000 to build next month&apos;s best lineup. Play friends or everyone.</p>
-          </div>
-        </Link>
+      <div className="grid gap-3 sm:grid-cols-3">
         <Link href="/talent" className="group flex items-start gap-3 rounded-2xl bg-card p-5 ring-1 ring-white/8 transition hover:ring-primary/50">
           <UserRound className="mt-0.5 size-5 text-primary" />
           <div>
@@ -68,11 +61,11 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
             <p className="text-sm text-muted-foreground">Projected points for next month&apos;s releases, plus the start-or-sit column.</p>
           </div>
         </Link>
-        <Link href="/arcade" className="group flex items-start gap-3 rounded-2xl bg-card p-5 ring-1 ring-white/8 transition hover:ring-primary/50">
-          <Gamepad2 className="mt-0.5 size-5 text-primary" />
+        <Link href="/mock-draft" className="group flex items-start gap-3 rounded-2xl bg-card p-5 ring-1 ring-white/8 transition hover:ring-primary/50">
+          <Swords className="mt-0.5 size-5 text-primary" />
           <div>
-            <p className="font-semibold group-hover:underline">Arcade</p>
-            <p className="text-sm text-muted-foreground">The daily GOAT Draft, Box Office Call and All-Time Greats.</p>
+            <p className="font-semibold group-hover:underline">Mock draft</p>
+            <p className="text-sm text-muted-foreground">Practice your draft against bots and get graded. Free and unlimited.</p>
           </div>
         </Link>
       </div>

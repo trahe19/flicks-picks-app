@@ -21,7 +21,7 @@ import { isPremium } from "@/services/premium.service";
 import { DEFAULT_TALENT, talentRounds } from "@/utils/talent";
 import { DEFAULT_BENCH_SIZE, DEFAULT_MAX_STARTERS, rosterSizeFor, monthsRemaining } from "@/utils/lineup";
 
-export const metadata: Metadata = { title: "League Settings" };
+export const metadata: Metadata = { title: "Guild Settings" };
 
 interface Props {
   params: Promise<{ guildId: string }>;
@@ -72,7 +72,7 @@ export default async function GuildSettingsPage({ params }: Props) {
   return (
     <div className="max-w-3xl space-y-4">
       <PageHeader
-        title="League Settings"
+        title="Guild Settings"
         description={isOwner ? "You're the commissioner. Edit what you need below." : "How this guild is set up."}
       />
 

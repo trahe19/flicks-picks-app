@@ -93,14 +93,14 @@ export default async function TradesPage({ params, searchParams }: Props) {
 
   return (
     <div className="space-y-6">
-      <Link href={`/guilds/${guildId}/roster`} className="text-sm text-muted-foreground hover:text-foreground">← League</Link>
+      <Link href={`/guilds/${guildId}/roster`} className="text-sm text-muted-foreground hover:text-foreground">← All Teams</Link>
       <PageHeader
         title={partner ? "Propose a trade" : "Trades"}
         description={
           (partner
             ? "Pick movies, actors or directors, and add Vault Bucks if you like. Once they accept, the trade goes through after 24 hours unless the commissioner vetoes it."
-            : "Trade history and open offers. To start a trade, open League and tap Trade on a team.") +
-          (guild.is_simulation ? " Bots answer right away; in a practice league, accepted trades go through on your next calendar jump." : "")
+            : "Trade history and open offers. To start a trade, open All Teams and tap Trade on a team.") +
+          (guild.is_simulation ? " Bots answer right away; in a practice guild, accepted trades go through on your next calendar jump." : "")
         }
       />
       <TradesBoard

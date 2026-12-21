@@ -126,9 +126,22 @@ eq("latest Wrapped in November is last year's", latestWrappedYear(new Date("2027
     { key: "actor:l", kind: "actor" as const, value: 0.5 * movieValue(100) }, { key: "actor:c", kind: "actor" as const, value: 0.3 * movieValue(100) }, { key: "actor:x", kind: "actor" as const, value: 0.5 * movieValue(5) },
     { key: "director:d", kind: "director" as const, value: 0.5 * movieValue(100) }];
   const p = priceItems(thin);
-  const dream = (p.get("movie:a")! + 2 * p.get("movie:s1")!) + p.get("actor:l")! + p.get("actor:c")! + p.get("director:d")!;
-  eq("dream lineup costs ~40% over the cap", Math.abs(dream - 1.4 * SALARY_CAP) <= 600, true);
-  eq("co-lead costs ~60% of the lead", Math.abs(p.get("actor:c")! / p.get("actor:l")! - 0.6) < 0.08, true);
+  eq("thin month: the one big movie is capped at 45% of the cap", p.get("movie:a")! <= 45_000, true);
+  eq("co-lead costs ~55% of the lead", Math.abs(p.get("actor:c")! / p.get("actor:l")! - 0.55) < 0.08, true);
+  // A realistic month: buzz from 80 down to 4.
+  const pops = [80, 55, 40, 30, 22, 15, 10, 7, 5, 4];
+  const month = [
+    ...pops.map((x, i) => ({ key: `movie:m${i}`, kind: "movie" as const, value: movieValue(x) })),
+    ...pops.map((x, i) => ({ key: `actor:a${i}`, kind: "actor" as const, value: 0.5 * movieValue(x) })),
+    ...pops.map((x, i) => ({ key: `director:d${i}`, kind: "director" as const, value: 0.5 * movieValue(x) })),
+  ];
+  const r = priceItems(month);
+  const cost = (keys: string[]) => keys.reduce((n, k) => n + r.get(k)!, 0);
+  const dreamCost = cost(["movie:m0", "movie:m1", "movie:m2", "actor:a0", "actor:a1", "director:d0"]);
+  eq("dream lineup costs ~1.8x the cap", dreamCost > 1.65 * SALARY_CAP && dreamCost < 1.85 * SALARY_CAP, true);
+  eq("the top 3 movies alone nearly use the cap", cost(["movie:m0", "movie:m1", "movie:m2"]) > 0.85 * SALARY_CAP, true);
+  eq("cheapest lineup leaves room", cost(["movie:m9", "movie:m8", "movie:m7", "actor:a9", "actor:a8", "director:d9"]) < 0.4 * SALARY_CAP, true);
+  eq("stars carry a premium above the floor", (r.get("movie:m0")! - 3000) / movieValue(80) > (r.get("movie:m4")! - 3000) / movieValue(22), true);
   type It = { key: string; kind: "movie" | "actor" | "director"; value: number };
   const stacked: It[] = [...[1, 2, 3, 4, 5].map((i) => ({ key: `movie:b${i}`, kind: "movie" as const, value: movieValue(100) })), ...thin.slice(5)];
   const q = priceItems(stacked);

@@ -91,7 +91,7 @@ export default async function DraftGradesPage({ params }: { params: Promise<{ gu
       <Link href={`/guilds/${guildId}/draft`} className="text-sm text-muted-foreground hover:text-foreground">
         ← Draft results
       </Link>
-      <PageHeader title="Draft grades" description="Every team graded on projected points from its picks, against the rest of the league." />
+      <PageHeader title="Draft grades" description="Every team graded on projected points from its picks, against the rest of the guild." />
       <div className="grid gap-3 md:grid-cols-2">
         {grades.map((g) => (
           <section key={g.critic_id} className={cn("rounded-xl border p-4", g.critic_id === user.id && "ring-1 ring-primary/50")}>

@@ -136,7 +136,7 @@ export default async function InviteTokenPage({ params }: Props) {
         body="You may already be a member of this guild, or something went wrong on our end. Check your guilds page."
         actions={
           <Button asChild variant="outline" className="w-full">
-            <Link href="/guilds">View My Guilds</Link>
+            <Link href="/dashboard">Go to my guilds</Link>
           </Button>
         }
       />

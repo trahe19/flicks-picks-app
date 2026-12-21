@@ -19,10 +19,10 @@ export default async function LoginPage({ searchParams }: Props) {
   return (
     <Card className="card-glow">
       <CardHeader className="text-center">
-        <CardTitle>{next?.startsWith("/guilds/new") ? "Start your league" : "Welcome back"}</CardTitle>
+        <CardTitle>{next?.startsWith("/guilds/new") ? "Start your guild" : "Welcome back"}</CardTitle>
         <CardDescription>
           {next?.startsWith("/guilds/new")
-            ? "Sign in with Google and you'll be setting up your league in seconds. It's free."
+            ? "Sign in with Google and you'll be setting up your guild in seconds. It's free."
             : "Sign in to your FlicksPicks account"}
         </CardDescription>
       </CardHeader>

@@ -24,7 +24,7 @@ export default async function MockDraftPage() {
         <h1 className="text-3xl font-black tracking-tight">Mock draft · {season}</h1>
         <p className="text-sm text-muted-foreground">Practice your draft against bots using our projections, then see your grade. Free and unlimited.</p>
       </header>
-      {pool.length < 30 ? <p className="text-sm text-muted-foreground">Not enough {season} releases on file yet. Check back soon.</p> : <MockDraft pool={pool} months={months} />}
+      {pool.length < 30 ? <p className="text-sm text-muted-foreground">Not enough {season} releases on file yet. Check back soon.</p> : <MockDraft pool={pool} months={months} storageKey={`mock-draft-${season}`} />}
     </div>
   );
 }

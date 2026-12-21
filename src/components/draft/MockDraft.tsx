@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { MiniPoster, formatRelease } from "@/components/gameplay/MiniPoster";
 import { gradeDraft, type GradedPick } from "@/utils/draft-grades";
@@ -41,12 +41,41 @@ function runBots(list: Pick[], pool: MockMovie[], teams: number, me: number, tot
 }
 
 /** Practice draft against bots, entirely in the browser. Nothing is saved. */
-export function MockDraft({ pool, months }: { pool: MockMovie[]; months: number[] }) {
+export function MockDraft({ pool, months, storageKey }: { pool: MockMovie[]; months: number[]; storageKey: string }) {
   const [teams, setTeams] = useState(8);
   const [slot, setSlot] = useState(1);
   const rounds = months.length + 3;
   const [picks, setPicks] = useState<Pick[] | null>(null);
   const [filter, setFilter] = useState("");
+
+  // Your mock draft stays on this device if you leave mid-draft.
+  const loaded = useRef(false);
+  useEffect(() => {
+    if (loaded.current) return;
+    loaded.current = true;
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) return;
+      const d = JSON.parse(raw) as { teams: number; slot: number; picks: Pick[] | null };
+      const ids = new Set(pool.map((m) => m.id));
+      if (d.picks && !d.picks.every((p) => ids.has(p.movie.id))) return;
+      /* eslint-disable react-hooks/set-state-in-effect -- one-time restore from this device's storage */
+      setTeams(d.teams);
+      setSlot(d.slot);
+      setPicks(d.picks);
+      /* eslint-enable react-hooks/set-state-in-effect */
+    } catch {
+      /* storage blocked */
+    }
+  }, [storageKey, pool]);
+  useEffect(() => {
+    if (!loaded.current) return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ teams, slot, picks }));
+    } catch {
+      /* storage blocked */
+    }
+  }, [storageKey, teams, slot, picks]);
 
   const taken = useMemo(() => new Set((picks ?? []).map((p) => p.movie.id)), [picks]);
   const available = pool.filter((m) => !taken.has(m.id));

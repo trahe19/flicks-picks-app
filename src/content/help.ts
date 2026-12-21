@@ -23,7 +23,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     id: "guild",
     question: "What's a guild and how do I join one?",
-    answer: "A guild is your private league. Create one and share its invite code, or enter a friend's code from My Guilds. You can be in up to 2 guilds.",
+    answer: "A guild is your private league. Create one and share its invite code, or enter a friend's code on your Home page. You can be in up to 2 guilds.",
     href: "/guilds/join",
     keywords: ["league", "join", "invite", "code", "create", "friends", "group"],
   },
@@ -79,7 +79,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     id: "playoffs",
     question: "How do playoffs work?",
-    answer: "Top 4 records make it. Semifinal scores Golden Globe wins (3) and Oscar nominations (2). The final scores Oscar wins (5) plus 15 for Best Picture. Only movies you started in their release month count.",
+    answer: "The best records play for the Flicks Cup: top 4 in guilds of 8+ (#1 and #2 get byes, then a three-way Oscar Night final), top 3 in smaller guilds (#1 gets a bye). The Golden Globes round counts Globe nominations and wins plus Oscar nominations; Oscar Night counts Oscar nominations and wins. The bottom two play for the Razzie.",
     href: "/how-to-play",
     keywords: ["playoff", "oscar", "globe", "award", "final", "semifinal", "champion", "best picture"],
   },

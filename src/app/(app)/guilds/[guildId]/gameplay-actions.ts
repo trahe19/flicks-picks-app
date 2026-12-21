@@ -155,7 +155,7 @@ export async function updateLeagueRulesAction(
         admin.from("guilds").select("owner_id, scoring_config, season_year, talent_enabled, actor_picks, director_picks").eq("id", guildId).single(),
         admin.from("drafts").select("id").eq("guild_id", guildId).in("status", ["active", "completed"]).limit(1),
       ]);
-      if (!guild || guild.owner_id !== uid) throw new Error("Only the commissioner can change league settings.");
+      if (!guild || guild.owner_id !== uid) throw new Error("Only the commissioner can change guild settings.");
       const patch: Record<string, unknown> = {};
       if (input.rules) {
         if (!(await isPremium(uid))) throw new Error("Custom scoring is part of Premium.");

@@ -121,7 +121,7 @@ export default async function LineupPage({ params }: Props) {
         </Link>
       )}
       <p className="text-sm text-muted-foreground">
-        Want a movie from another team? Open <Link href={`/guilds/${guildId}/roster`} className="underline underline-offset-2">League</Link> and tap Trade on their roster.{" "}
+        Want a movie from another team? Open <Link href={`/guilds/${guildId}/roster`} className="underline underline-offset-2">All Teams</Link> and tap Trade on their roster.{" "}
         Each month, your top movies from that month start (up to your starter limit), plus your actor and director slots. Make your
         picks before they hit theaters.
       </p>

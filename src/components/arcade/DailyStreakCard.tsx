@@ -17,7 +17,7 @@ export function DailyStreakCard({ className }: { className?: string }) {
 
   return (
     <Link
-      href="/arcade"
+      href="/arcade/goat"
       className={cn(
         "group relative flex flex-col justify-between overflow-hidden rounded-2xl bg-primary p-5 text-primary-foreground shadow-lg transition hover:-translate-y-0.5",
         className,
@@ -30,7 +30,7 @@ export function DailyStreakCard({ className }: { className?: string }) {
           {playedToday ? "Done for today" : streak.count > 0 ? "Keep your streak alive" : "Today's draft is live"}
         </p>
         <p className="mt-1 text-sm font-medium opacity-80">
-          {playedToday ? "New spins drop at midnight." : "8 picks, all-time movies, same spins for everyone."}
+          {playedToday ? "New spins drop at midnight." : "10 picks, all-time movies, same spins for everyone."}
         </p>
       </div>
       <div className="mt-4 flex items-center justify-between">

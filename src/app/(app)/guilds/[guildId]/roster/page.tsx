@@ -21,7 +21,7 @@ interface Props {
   params: Promise<{ guildId: string }>;
 }
 
-export const metadata: Metadata = { title: "League" };
+export const metadata: Metadata = { title: "All Teams" };
 
 export default async function RosterPage({ params }: Props) {
   const { guildId } = await params;
@@ -113,7 +113,7 @@ export default async function RosterPage({ params }: Props) {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="League"
+        title="All Teams"
         description={`${guild.critics.length} critics`}
         actions={
           drafted ? (

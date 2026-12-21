@@ -33,7 +33,7 @@ export default function NewGuildPage() {
 
   return (
     <div className="max-w-lg mx-auto space-y-6">
-      <PageHeader title="Create a Guild" description="Set up your league and invite critics to compete." />
+      <PageHeader title="Create a Guild" description="Your private league: set it up, then invite friends with the code." />
       <Card>
         <CardContent className="pt-6">
           {error && <p className="text-sm text-destructive mb-4">{error}</p>}

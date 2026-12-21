@@ -189,7 +189,7 @@ export default function AboutPage() {
         <p className="mt-2 text-sm text-muted-foreground">Bring your friends. We’ll keep the spreadsheet.</p>
         <Button size="lg" asChild
           className="mt-5 cinematic-glow bg-primary text-primary-foreground border-transparent font-semibold">
-          <Link href="/login">Start your league</Link>
+          <Link href="/login">Start your guild</Link>
         </Button>
         <p className="mt-6 text-xs text-muted-foreground">Thanks to {THANKS.join(", ")}.</p>
       </section>

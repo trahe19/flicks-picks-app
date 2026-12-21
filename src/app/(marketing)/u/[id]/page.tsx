@@ -176,12 +176,12 @@ export default async function UserPage({ params, searchParams }: Props) {
             </span>
           ))}
           {!career.cups.length && !career.razzies.length && !career.challenge.best && !calls.badges.length && (
-            <p className="text-sm text-muted-foreground">No hardware yet. Win a league to earn the Flicks Cup.</p>
+            <p className="text-sm text-muted-foreground">No hardware yet. Win your guild to earn the Flicks Cup.</p>
           )}
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Stat label="Flicks Cups" value={String(career.cups.length)} sub={career.razzies.length ? `${career.razzies.length} Razzie${career.razzies.length === 1 ? "" : "s"}` : undefined} />
-          <Stat label="All-time record" value={record} sub={`${career.guilds} league${career.guilds === 1 ? "" : "s"}`} />
+          <Stat label="All-time record" value={record} sub={`${career.guilds} guild${career.guilds === 1 ? "" : "s"}`} />
           <Stat label="Best month" value={career.bestMonth ? career.bestMonth.points.toFixed(1) : "—"} sub={career.bestMonth ? `${monthShort(career.bestMonth.month)} ${career.bestMonth.season} · ${career.bestMonth.guild}` : undefined} />
           <Stat label="Best pick ever" value={career.bestPick ? career.bestPick.points.toFixed(1) : "—"} sub={career.bestPick?.title} />
         </div>

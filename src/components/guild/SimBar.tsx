@@ -44,7 +44,7 @@ export function SimBar({ guildId, simDate, drafted, isOwner }: Props) {
         <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-wider text-amber-600 dark:text-amber-400">Practice season</p>
           <p className="text-sm">
-            It&apos;s <span className="font-semibold">{pretty(simDate)}</span> in this league.
+            It&apos;s <span className="font-semibold">{pretty(simDate)}</span> in this guild.
             {!drafted && " Draft first, then move the calendar forward."}
           </p>
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dices, Timer, Trophy, Users, Bot, CalendarDays, RotateCcw, Share2, Check } from "lucide-react";
 import type { AllTimeMovie } from "@/content/all-time-movies";
 import {
@@ -32,6 +32,32 @@ type Mode = "daily" | "versus" | "bot";
 const PICK_SECONDS = 25;
 const TEAM_COLORS = ["bg-[oklch(0.82_0.16_80)]", "bg-[oklch(0.7_0.17_220)]"];
 
+/** Daily spins come from today's seed plus the step, so a resumed draft gets the same spins as everyone else. */
+function randFor(mode: Mode, tag: string): () => number {
+  return mode === "daily" ? seededRandom(`flickspicks-goat-${todayKey()}-${tag}`) : Math.random;
+}
+
+interface SavedDraft {
+  day: string;
+  rosters: Roster[];
+  turn: number;
+  pool: Pool | null;
+  rerolls: number[];
+  lastPick: { team: number; id: string } | null;
+}
+
+const saveKey = (m: Mode) => (m === "daily" ? `goat-state-daily-${todayKey()}` : `goat-state-${m}`);
+
+function loadDraft(m: Mode): SavedDraft | null {
+  try {
+    const raw = localStorage.getItem(saveKey(m));
+    const d = raw ? (JSON.parse(raw) as SavedDraft) : null;
+    return d && (m !== "daily" || d.day === todayKey()) ? d : null;
+  } catch {
+    return null;
+  }
+}
+
 function todayKey(offsetDays = 0): string {
   const d = new Date(Date.now() + offsetDays * 86_400_000);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -45,9 +71,24 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
   const [timeLeft, setTimeLeft] = useState(PICK_SECONDS);
   const [rerolls, setRerolls] = useState([1, 1]);
   const [lastPick, setLastPick] = useState<{ team: number; id: string } | null>(null);
-  const [best, setBest] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
-  const randRef = useRef<() => number>(Math.random);
+
+  // What's saved on this device (read after mount, so the server render matches).
+  const [saved, setSaved] = useState<{ daily: "none" | "started" | "done"; versus: boolean; bot: boolean }>({ daily: "none", versus: false, bot: false });
+  useEffect(() => {
+    if (mode) return;
+    const filled = (d: SavedDraft | null, teams: number) => (d ? d.rosters.slice(0, teams).flatMap((r) => Object.values(r)).filter(Boolean).length : 0);
+    const total = (teams: number) => teams * Object.keys(emptyRoster()).length;
+    const d = loadDraft("daily");
+    const v = loadDraft("versus");
+    const b = loadDraft("bot");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads this device's storage once the menu shows
+    setSaved({
+      daily: !d || filled(d, 1) === 0 ? "none" : filled(d, 1) >= total(1) ? "done" : "started",
+      versus: filled(v, 2) > 0 && filled(v, 2) < total(2),
+      bot: filled(b, 2) > 0 && filled(b, 2) < total(2),
+    });
+  }, [mode]);
 
   const teams = mode === "daily" ? 1 : 2;
   const taken = useMemo(() => new Set(rosters.flatMap((r) => Object.values(r).filter(Boolean) as string[])), [rosters]);
@@ -55,32 +96,46 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
   const isBotTurn = mode === "bot" && turn === 1;
   const options = pool && !done ? playable(pool, rosters[turn], taken).sort((a, b) => b.year - a.year) : [];
 
-  const start = (m: Mode) => {
-    randRef.current = m === "daily" ? seededRandom(`flickspicks-goat-${todayKey()}`) : Math.random;
-    const fresh = [emptyRoster(), emptyRoster()];
+  const start = (m: Mode, fresh_ = false) => {
+    // Pick up a draft you left (today's Daily, or your last Versus / vs Bot game).
+    const saved = fresh_ ? null : loadDraft(m);
     setMode(m);
+    setCopied(false);
+    if (saved) {
+      setRosters(saved.rosters);
+      setTurn(saved.turn);
+      setPool(saved.pool);
+      setRerolls(saved.rerolls);
+      setLastPick(saved.lastPick);
+      setTimeLeft(PICK_SECONDS);
+      return;
+    }
+    const fresh = [emptyRoster(), emptyRoster()];
     setRosters(fresh);
     setTurn(0);
     setRerolls([1, 1]);
     setLastPick(null);
-    setCopied(false);
-    let first = spinPool(randRef.current, fresh[0], new Set());
+    const r = randFor(m, "p0");
+    let first = spinPool(r, fresh[0], new Set());
     if (m === "daily") {
       // Never open on yesterday's first spin (Wordle-style: new for everyone, every day).
-      const yesterday = spinPool(seededRandom(`flickspicks-goat-${todayKey(-1)}`), emptyRoster(), new Set());
-      for (let i = 0; i < 5 && first.label === yesterday.label; i++) first = spinPool(randRef.current, fresh[0], new Set(), yesterday.label);
+      const yesterday = spinPool(seededRandom(`flickspicks-goat-${todayKey(-1)}-p0`), emptyRoster(), new Set());
+      for (let i = 0; i < 5 && first.label === yesterday.label; i++) first = spinPool(r, fresh[0], new Set(), yesterday.label);
     }
     setPool(first);
     setTimeLeft(PICK_SECONDS);
-    if (m === "daily") {
-      try {
-        const v = localStorage.getItem(`goat-daily-${todayKey()}`);
-        setBest(v ? Number(v) : null);
-      } catch {
-        setBest(null);
-      }
-    }
   };
+
+  // Save the draft on this device after every move, so leaving the page never loses it.
+  useEffect(() => {
+    if (!mode) return;
+    try {
+      const d: SavedDraft = { day: todayKey(), rosters, turn, pool, rerolls, lastPick };
+      localStorage.setItem(saveKey(mode), JSON.stringify(d));
+    } catch {
+      /* storage blocked — fine */
+    }
+  }, [mode, rosters, turn, pool, rerolls, lastPick]);
 
   const pick = useCallback(
     (movie: AllTimeMovie, as: PickAs = "movie") => {
@@ -95,11 +150,12 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
       const allDone = next.slice(0, teams).every((r) => Object.values(r).every(Boolean));
       if (!allDone) {
         setTurn(nextTurn);
-        setPool(spinPool(randRef.current, next[nextTurn], nextTaken));
+        const step = next.reduce((n, r) => n + Object.values(r).filter(Boolean).length, 0);
+        setPool(spinPool(randFor(mode ?? "versus", `p${step}`), next[nextTurn], nextTaken));
         setTimeLeft(PICK_SECONDS);
       }
     },
-    [rosters, turn, teams, taken],
+    [rosters, turn, teams, taken, mode],
   );
 
   // Pick clock. Runs out → random movie from the pool (like an auto-pick).
@@ -143,7 +199,8 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
   const reroll = () => {
     if (!pool || rerolls[turn] < 1) return;
     setRerolls((r) => r.map((n, i) => (i === turn ? n - 1 : n)));
-    setPool(spinPool(randRef.current, rosters[turn], taken, pool.label));
+    const step = rosters.reduce((n, r) => n + Object.values(r).filter(Boolean).length, 0);
+    setPool(spinPool(randFor(mode ?? "versus", `p${step}-reroll`), rosters[turn], taken, pool.label));
     setTimeLeft(PICK_SECONDS);
   };
 
@@ -154,7 +211,7 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
       const p = parsePersonKey(v);
       return `${s.label}: ${p ? p.name : MOVIE_BY_ID.get(v)?.title} (${valueOf(v)})`;
     });
-    const text = `FlicksPicks GOAT Draft — ${todayKey()}\n${total} pts\n${lines.join("\n")}\nflicks-picks-app.vercel.app/arcade`;
+    const text = `FlicksPicks GOAT Draft — ${todayKey()}\n${total} pts\n${lines.join("\n")}\nflicks-picks-app.vercel.app/arcade/goat`;
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -165,11 +222,17 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
 
   // ── Menu ──────────────────────────────────────────────────────────────────
   if (!mode) {
+    const dailyBody =
+      saved.daily === "done"
+        ? "You've played today. Tap to see your team and share your score."
+        : saved.daily === "started"
+          ? "Your Daily is waiting where you left it. Tap to keep drafting."
+          : "Same spins for everyone today. Build the best all-time team and share your score.";
     return (
       <div className="grid gap-4 sm:grid-cols-3">
-        <ModeCard icon={<CalendarDays className="size-6" />} title="Daily Draft" body="Same spins for everyone today. Build the best all-time team and share your score." onClick={() => start("daily")} accent />
-        <ModeCard icon={<Users className="size-6" />} title="Versus" body="Pass the phone. Two teams, alternating picks, winner takes bragging rights." onClick={() => start("versus")} />
-        <ModeCard icon={<Bot className="size-6" />} title="vs Bot" body="Practice against a bot that knows its movies. Mostly." onClick={() => start("bot")} />
+        <ModeCard icon={<CalendarDays className="size-6" />} title="Daily Draft" body={dailyBody} onClick={() => start("daily")} accent />
+        <ModeCard icon={<Users className="size-6" />} title="Versus" body={saved.versus ? "Your game is saved. Tap to pick up where you left off." : "Pass the phone. Two teams, alternating picks, winner takes bragging rights."} onClick={() => start("versus")} />
+        <ModeCard icon={<Bot className="size-6" />} title="vs Bot" body={saved.bot ? "Your game is saved. Tap to pick up where you left off." : "Practice against a bot that knows its movies. Mostly."} onClick={() => start("bot")} />
       </div>
     );
   }
@@ -182,9 +245,11 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <button onClick={() => setMode(null)} className="text-sm text-muted-foreground hover:text-foreground">← Modes</button>
-        <button onClick={() => start(mode)} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-          <RotateCcw className="size-3.5" /> Restart
-        </button>
+        {mode !== "daily" && (
+          <button onClick={() => start(mode, true)} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+            <RotateCcw className="size-3.5" /> New game
+          </button>
+        )}
       </div>
 
       {/* Rosters */}
@@ -298,7 +363,7 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
           {mode === "daily" ? (
             <>
               <p className="text-3xl font-black">{totals[0].toFixed(1)} pts</p>
-              <p className="text-sm text-muted-foreground">{best !== null && best > totals[0] ? `Your best today: ${best.toFixed(1)}` : "New best today on this device!"}</p>
+              <p className="text-sm text-muted-foreground">Today&apos;s Daily is in the books. New spins tomorrow.</p>
               <p className="text-sm font-semibold">{Math.max(readStreak().count, 1)}-day streak · new spins tomorrow</p>
               <button onClick={share} className="mx-auto flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
                 {copied ? <Check className="size-4" /> : <Share2 className="size-4" />} {copied ? "Copied!" : "Copy my results"}
@@ -307,7 +372,11 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
           ) : (
             <p className="text-2xl font-black">{winner === -1 ? "It's a tie!" : `${teamName(winner!)} win${mode === "bot" && winner === 0 ? "" : "s"}!`}</p>
           )}
-          <button onClick={() => start(mode)} className="text-sm text-primary underline underline-offset-4">Play again</button>
+          {mode === "daily" ? (
+            <button onClick={() => start("bot", true)} className="text-sm text-primary underline underline-offset-4">Practice vs Bot</button>
+          ) : (
+            <button onClick={() => start(mode, true)} className="text-sm text-primary underline underline-offset-4">Play again</button>
+          )}
         </div>
       )}
     </div>

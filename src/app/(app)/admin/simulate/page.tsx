@@ -18,7 +18,7 @@ export default async function SimulatePage() {
       <section className="space-y-3">
         <h1 className="text-xl font-semibold">Season simulator</h1>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          {`Replay the ${season} season from any month as a practice league.`} You play against bots with real movies and real
+          {`Replay the ${season} season from any month as a practice guild.`} You play against bots with real movies and real
           box office: draft, set lineups, bid in the Vault, trade, then move the calendar forward to see how it scores.
           Simulations never count toward anyone&apos;s guild limit, and the nightly job leaves them alone.
         </p>

@@ -29,7 +29,7 @@ export default async function UserSimulatePage() {
     <div className="max-w-3xl space-y-6">
       <PageHeader
         title="Season simulator"
-        description="Replay a real season as a practice league against bots: draft, set lineups, bid, trade, then move the calendar and watch it score with the real box office. Practice leagues don't count toward your league limit."
+        description="Replay a real season as a practice guild against bots: draft, set lineups, bid, trade, then move the calendar and watch it score with the real box office. Practice guilds don't count toward your guild limit."
       />
       <div className="rounded-xl border p-4">
         <SimulationForm
@@ -50,7 +50,7 @@ export default async function UserSimulatePage() {
       )}
       {!!mine?.length && (
         <section className="space-y-2">
-          <h2 className="font-semibold">Your practice leagues</h2>
+          <h2 className="font-semibold">Your practice guilds</h2>
           <ul className="divide-y rounded-xl border text-sm">
             {mine.map((s) => (
               <li key={s.id} className="flex items-center justify-between p-3">

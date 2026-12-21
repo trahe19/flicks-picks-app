@@ -28,11 +28,11 @@ const STEPS = [
   },
   {
     title: "5. Work the Vault and make trades",
-    body: "The Vault holds every movie nobody owns that hasn't opened yet. Everyone gets $100 Vault Bucks a season to bid blind. Bids settle every Wednesday: the highest bid wins, ties go to the critic lower in the standings, and you only pay if you win. Trades: tap Trade on another team's roster in League. Once both sides agree, it goes through after 24 hours unless the commissioner vetoes it.",
+    body: "The Vault holds every movie nobody owns that hasn't opened yet. Everyone gets $100 Vault Bucks a season to bid blind. Bids settle every Wednesday: the highest bid wins, ties go to the critic lower in the standings, and you only pay if you win. Trades: open All Teams in your guild and tap Trade on a team. Movies, actors, directors and Vault Bucks can all be traded. Once both sides agree, it goes through after 24 hours unless the commissioner vetoes it.",
   },
   {
     title: "6. Playoffs: awards season",
-    body: "The top 4 records after December make the playoffs. Semifinal, Globes & Noms (1 vs 4, 2 vs 3): Golden Globe wins and Oscar nominations. Final, Oscar Night: Oscar wins and Best Picture. Only movies that started in their release month count, so your lineup choices all season matter.",
+    body: "The best records after December play for the Flicks Cup. Guilds of 8 or more: the top 4 make it, #1 and #2 get byes, #3 plays #4 in the Golden Globes round, and the winner joins them in a three-way Oscar Night final. Guilds of 3 to 7: the top 3 make it, #1 gets a bye, and the Globes winner faces #1 on Oscar Night. The bottom two play for the Razzie. Only movies that started in their release month count, plus your actors and directors.",
   },
 ];
 

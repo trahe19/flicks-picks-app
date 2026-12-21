@@ -19,7 +19,7 @@ export function LiveRefresh({ seconds = 30 }: { seconds?: number }) {
   return null;
 }
 
-/** League chat for awards night (polls every few seconds). */
+/** Guild chat for awards night (polls every few seconds). */
 export function GuildChat({ guildId, me, initial }: { guildId: string; me: string; initial: ChatMessage[] }) {
   const [messages, setMessages] = useState(initial);
   const [text, setText] = useState("");
@@ -47,7 +47,7 @@ export function GuildChat({ guildId, me, initial }: { guildId: string; me: strin
     });
   return (
     <section className="flex h-[28rem] flex-col rounded-xl border">
-      <p className="border-b px-3 py-2 text-sm font-semibold">League chat</p>
+      <p className="border-b px-3 py-2 text-sm font-semibold">Guild chat</p>
       <div ref={box} className="flex-1 space-y-2 overflow-y-auto p-3 text-sm">
         {messages.map((m) => (
           <div key={m.id} className={cn("max-w-[85%] rounded-lg px-2.5 py-1.5", m.user_id === me ? "ml-auto bg-primary/15" : "bg-muted/40")}>

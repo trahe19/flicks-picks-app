@@ -1,4 +1,4 @@
-import { Home, Film, Newspaper, Info, type LucideIcon } from "lucide-react";
+import { Home, Film, Newspaper, Info, Gamepad2, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -9,19 +9,24 @@ export interface NavItem {
 }
 
 /**
- * One source of truth for the site's top-level destinations. The league is the
- * product, so "Home" (your leagues) comes first; Movies and News support it.
- * The Arcade lives inside Movies and the avatar menu, not up here.
+ * One source of truth for the site's top-level destinations (desktop header + phone tab bar).
+ *  • Home: your guilds, this month's matchups, today's games and your friends' ratings.
+ *  • Movies: scouting (coming soon, projections, actors & directors, mock draft, top rated).
+ *  • Arcade: every game, one tap from anywhere.
+ *  • News.
+ * Everything personal (profile, diary, lists, settings) lives in the avatar menu.
  */
 export const SIGNED_IN_NAV: NavItem[] = [
-  { href: "/dashboard", label: "My League", icon: Home, match: ["/guilds", "/matchups"] },
-  { href: "/top", label: "Movies", icon: Film, match: ["/movies", "/arcade", "/talent", "/indie"] },
+  { href: "/dashboard", label: "Home", icon: Home, match: ["/guilds", "/matchups", "/simulate"] },
+  { href: "/top", label: "Movies", icon: Film, match: ["/movies", "/film", "/talent", "/indie", "/projections", "/mock-draft"] },
+  { href: "/arcade", label: "Arcade", icon: Gamepad2 },
   { href: "/news", label: "News", icon: Newspaper },
 ];
 
 export const SIGNED_OUT_NAV: NavItem[] = [
-  { href: "/how-to-play", label: "How it works", icon: Info },
-  { href: "/top", label: "Movies", icon: Film, match: ["/movies", "/arcade", "/talent", "/indie"] },
+  { href: "/how-to-play", label: "How to play", icon: Info },
+  { href: "/top", label: "Movies", icon: Film, match: ["/movies", "/film", "/talent", "/indie", "/projections", "/mock-draft"] },
+  { href: "/arcade", label: "Arcade", icon: Gamepad2 },
   { href: "/news", label: "News", icon: Newspaper },
 ];
 

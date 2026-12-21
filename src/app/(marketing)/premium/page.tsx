@@ -8,7 +8,7 @@ import { FREE_GUILD_LIMIT, PREMIUM_PERKS } from "@/utils/premium";
 export const metadata: Metadata = { title: "Premium" };
 
 const FREE = [
-  `${FREE_GUILD_LIMIT} leagues (created or joined)`,
+  `${FREE_GUILD_LIMIT} guilds (created or joined)`,
   "Drafts, lineups, the Vault, trades and playoffs",
   "Rate and log movies, diary, watchlist, Wrapped",
   "Every Arcade game",
@@ -28,7 +28,7 @@ export default async function PremiumPage() {
         <p className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-400">
           <Crown className="size-3.5" /> FlicksPicks Premium
         </p>
-        <h1 className="text-3xl font-black tracking-tight sm:text-4xl">More leagues. Deeper insight.</h1>
+        <h1 className="text-3xl font-black tracking-tight sm:text-4xl">More guilds. Deeper insight.</h1>
         <p className="text-muted-foreground">Everything you need to play is free. Premium is for the movie nerds who want more.</p>
       </header>
       <div className="grid gap-4 md:grid-cols-2">

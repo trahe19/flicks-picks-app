@@ -4,7 +4,7 @@ import { JoinCodeForm } from "@/components/hero/JoinCodeForm";
 import { Button } from "@/components/ui/button";
 
 const STEPS = [
-  { icon: Users, title: "Join or start a league", body: "Leagues are called guilds. Grab a friend's invite code or start your own." },
+  { icon: Users, title: "Join or start a guild", body: "A guild is your private league. Grab a friend's invite code or start your own." },
   { icon: ListOrdered, title: "Draft your movies", body: "A live snake draft of this season's releases, like fantasy football." },
   { icon: Shirt, title: "Start your lineup each month", body: "Movies score in their release month. Beat one friend head to head." },
 ];
@@ -35,7 +35,7 @@ export function GetStarted() {
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <JoinCodeForm />
         <Button asChild>
-          <Link href="/guilds/new">Start a league</Link>
+          <Link href="/guilds/new">Start a guild</Link>
         </Button>
         <Link href="/how-to-play" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <Check className="size-4" /> How it works

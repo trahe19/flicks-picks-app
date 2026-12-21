@@ -1,6 +1,6 @@
 /**
  * Monthly Challenge (Arcade): a salary-cap contest on each month's new releases.
- * Pick 3 movies, 1 actor, 1 director and 1 flex under the cap; score with the
+ * Pick 3 movies, 2 actors and 1 director under the cap; score with the
  * same fantasy points as leagues. Pure helpers (client + server).
  */
 import { statsFreezeDate } from "@/utils/lineup";
@@ -18,10 +18,15 @@ export const SLOTS: Array<{ key: SlotKey; label: string; accepts: ChallengeKind[
   { key: "director", label: "Director", accepts: ["director"] },
 ];
 
-/** The dream lineup (priciest pick in every spot) always costs about this much over the cap. */
-export const DREAM_OVER_CAP = 1.4;
-export const MIN_SALARY = 2_000;
-const MAX_SALARY = 60_000; // no single pick eats more than 60% of the cap
+/**
+ * The dream lineup (priciest pick in every spot) costs about this much over the cap, so a winning
+ * lineup needs two or three real compromises, like daily fantasy sports.
+ */
+export const DREAM_OVER_CAP = 1.8;
+export const MIN_SALARY = 3_000;
+const MAX_SALARY = 45_000; // no single pick eats more than 45% of the cap
+/** Stars cost a premium (salary grows a bit faster than expected points), so cheaper picks can be better value. */
+const STAR_PREMIUM = 1.15;
 
 /** Buzz → expected value for a movie (diminishing returns, so one mega-hit doesn't price everyone else at the floor). */
 export function movieValue(popularity: number): number {
@@ -37,16 +42,17 @@ export function priceItems(items: Array<{ key: string; kind: ChallengeKind; valu
   const out = new Map<string, number>();
   if (!items.length) return out;
   // The dream lineup: the top values that fill the slots.
+  const weight = (v: number) => Math.pow(Math.max(0, v), STAR_PREMIUM);
   const dreamValue = SLOTS.reduce((sum, slot, i) => {
     const kind = slot.accepts[0];
     const rank = SLOTS.slice(0, i).filter((s) => s.accepts[0] === kind).length; // 2nd actor slot → 2nd-best actor
-    const sorted = items.filter((x) => x.kind === kind).map((x) => x.value).sort((a, b) => b - a);
+    const sorted = items.filter((x) => x.kind === kind).map((x) => weight(x.value)).sort((a, b) => b - a);
     return sum + (sorted[rank] ?? 0);
   }, 0);
   const budget = DREAM_OVER_CAP * cap - MIN_SALARY * SLOTS.length;
   const perValue = dreamValue > 0 ? budget / dreamValue : 0;
   for (const it of items) {
-    const raw = MIN_SALARY + it.value * perValue;
+    const raw = MIN_SALARY + weight(it.value) * perValue;
     out.set(it.key, Math.min(MAX_SALARY, Math.max(MIN_SALARY, Math.round(raw / 100) * 100)));
   }
   return out;

@@ -443,3 +443,10 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Awards night `/guilds/[id]/awards-night`: Flicks Cup final + Razzie live (30s refresh), every Oscar category with admin Winner buttons, league chat (5s polling). Linked from Playoffs once Oscar Night is set.
 - Oscar Ballot `/arcade/oscars`: pick from award_results nominees; locks 5 PM ET Oscar day; Best Picture 3, major 2, craft 1; leaderboard.
 - GOAT Draft: STAR and DIRECTOR slots (take a pool movie's lead or director); person score = average of their movies + up to 9 for range.
+
+## 2026-12-20 — Navigation cleanup, saved game progress, Monthly Challenge pricing
+- Top nav (desktop + phone, `config/navigation.ts`): Home (/dashboard) · Movies · Arcade · News; phone bar adds Me. Signed-in "/" redirects to /dashboard; logo goes Home. Avatar menu is personal only (profile, diary, watchlist, lists, friends, followed talent, Wrapped, simulator, Premium, how to play, settings).
+- Naming: user-facing "league" → "guild" everywhere (a guild = your private league, explained once in onboarding). In-guild "League" tab → "All Teams"; "Guild Settings".
+- Arcade: `/arcade` is now the hub (all games); GOAT Draft moved to `/arcade/goat`. `ArcadeTabs`: All games · GOAT · Monthly · Box Office · Oscars · Greats. Home has a "Play today" row (Daily GOAT, Monthly Challenge, Box Office Call). Movies page = scouting tools only (Projections, Actors & Directors, Mock draft, Indie, Top rated).
+- Saved progress (localStorage): GOAT Draft saves every move per mode (Daily is one play per day, spins seeded per step so resuming keeps today's spins); Monthly Challenge keeps unsaved picks; mock draft resumes.
+- Monthly Challenge pricing: dream lineup ≈ 1.8× cap, $3K floor, $45K max, star premium (salary ∝ value^1.15). Pools for 2027-01 and 2027-02 were cleared to rebuild.
