@@ -60,7 +60,9 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 - New `RatingBar` replaces the "Rate" button on movie pages: the 1–10 ratings chart *is* the control (tap a column, drag for tenths, −/+ to fine-tune, arrow keys), your bar highlighted, review optional. Distribution from `getRatingDistribution` (bots excluded).
 - Follow actors & directors: Follow button on every `/talent` page (follower count), new `/following` page (avatar menu → Following) listing their upcoming movies by month. Table `talent_follows` keyed by TMDB person id.
 
-**⚠️ Migration to apply: `supabase/migrations/20261220000000_talent_follows.sql`** (new table only, nothing changed or dropped). Until it's applied, Follow shows an error and /following is empty; nothing else breaks.
+`talent_follows` migration is applied in Supabase (tested: follow + /following work on the preview, signed in).
+- RatingBar: a tap now sets the whole number (tap 9 → 9.0); drag for tenths.
+- Talent pages: released movies with no stats yet say "Out · scoring soon" instead of "Opens <date>" and count as released.
 
 
 ## 2026-12-19 — Arcade Monthly Challenge + All-Time Greats search

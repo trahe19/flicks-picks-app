@@ -39,6 +39,8 @@ export interface TalentCreditRow {
   moviePoints: number | null; // null = not released / no stats yet
   talentPoints: number | null;
   inSeason: boolean;
+  /** Out in theaters (may still have no stats yet). */
+  released: boolean;
 }
 
 export interface FilmographyItem {
@@ -186,6 +188,7 @@ export async function getTalentProfile(idOrTmdb: string): Promise<TalentProfile 
         moviePoints,
         talentPoints: moviePoints === null ? null : Math.round(moviePoints * share * 10) / 10,
         inSeason: !!m.release_date && m.release_date >= from && m.release_date <= to,
+        released,
       };
     })
     .sort((a, b) => (b.releaseDate ?? "").localeCompare(a.releaseDate ?? ""));
@@ -254,8 +257,8 @@ export async function getTalentProfile(idOrTmdb: string): Promise<TalentProfile 
     seasonYear,
     credits: rows,
     seasonPoints: Math.round(scored.reduce((s, r) => s + (r.talentPoints ?? 0), 0) * 10) / 10,
-    releasedThisSeason: scored.length,
-    upcomingThisSeason: season.length - scored.length,
+    releasedThisSeason: season.filter((r) => r.released).length,
+    upcomingThisSeason: season.filter((r) => !r.released).length,
     bestCredit: [...rows].filter((r) => r.talentPoints !== null).sort((a, b) => (b.talentPoints ?? 0) - (a.talentPoints ?? 0))[0] ?? null,
     fanScore: fanRow ? { avg: Number(fanRow.avg_score), count: fanRow.ratings } : null,
   };
