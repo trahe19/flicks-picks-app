@@ -56,6 +56,11 @@ export default async function MoviePage({ params }: Props) {
 
       <div className="mx-auto grid max-w-5xl gap-10 px-4 md:grid-cols-[1fr_280px]">
         <div className="min-w-0 space-y-10">
+          <WatchlistButton movieId={movie.id} initial={onWatchlist} signedIn={!!user} />
+
+          {/* Rating comes first: it's the main thing people do on a movie page. */}
+          <MovieRatingPanel movieId={movie.id} panel={panel} signedIn={!!user} distribution={distribution} />
+
           <RatingsStrip
             rt={movie.stats?.rt_score ?? null}
             meta={movie.stats?.meta_score ?? null}
@@ -76,13 +81,10 @@ export default async function MoviePage({ params }: Props) {
             </section>
           )}
 
-          <MovieRatingPanel movieId={movie.id} panel={panel} signedIn={!!user} distribution={distribution} />
-
           <MovieCastGrid cast={credits.cast} cameos={cameosFor(movie.title, movie.release_year ?? (movie.release_date ? Number(movie.release_date.slice(0, 4)) : null))} />
         </div>
 
         <aside className="space-y-4 md:pt-0">
-          <WatchlistButton movieId={movie.id} initial={onWatchlist} signedIn={!!user} />
           {panel.site && (
             <div className="rounded-xl border p-5 text-center">
               <ScoreBadge avg={panel.site.avg} count={panel.site.count} size="lg" />

@@ -462,3 +462,9 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - `/movies`: browse every movie since 2015 (`browse.service.ts`): year, genre, sort (popular/newest/oldest/A–Z), title search, "Out now", 48 per page. Linked from the Movies page header.
 - Profile header: badges sit on their own row under the name (no awkward wrapping on phones); smaller avatar on phones.
 - Note: backfilled years have basic info only (no box office/credits). Simulating those seasons also needs their stats loaded.
+
+## 2026-12-21 — Movies hub, profile header, default avatars, rating up top
+- Movies page: Coming soon (See all → `/movies?soon=1`), Browse by genre (tiles with backdrops, `genreCovers()` cached 6h), Browse by year (chips), Fantasy tools, Top rated. `/movies` titles itself from the filters.
+- Profile header: name/badges in their own column, buttons on their own row on phones.
+- Default avatars (`components/ui/avatar.tsx`): initials fallback → movie icon (clapperboard, popcorn, film…) on a tinted circle, picked from the initials.
+- Movie page: the rating panel is now first in the main column (watchlist just above it).

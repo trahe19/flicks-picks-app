@@ -1,4 +1,5 @@
 /** The Movies browser: every catalog movie, filterable by year and genre. SERVER-ONLY. */
+import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { POOL_LANGUAGE_FILTER } from "@/services/movie.service";
 
@@ -24,6 +25,8 @@ export interface BrowseFilters {
   q?: string;
   page: number;
   released?: boolean;
+  /** Coming soon: not out yet, soonest first. */
+  soon?: boolean;
 }
 
 export interface BrowseMovie {
@@ -47,11 +50,40 @@ export async function browseMovies(f: BrowseFilters): Promise<{ movies: BrowseMo
   if (f.year) q = q.gte("release_date", `${f.year}-01-01`).lte("release_date", `${f.year}-12-31`);
   if (f.genre && GENRES.includes(f.genre)) q = q.contains("genres", [f.genre]);
   if (f.q?.trim()) q = q.ilike("title", `%${f.q.trim().slice(0, 80)}%`);
-  if (f.released) q = q.lte("release_date", new Date().toISOString().slice(0, 10));
+  const today = new Date().toISOString().slice(0, 10);
+  if (f.released) q = q.lte("release_date", today);
+  if (f.soon) q = q.gt("release_date", today);
   const from = (f.page - 1) * BROWSE_PAGE_SIZE;
+  const order = f.soon && f.sort === "popular" ? { column: "release_date", ascending: true } : sort;
   const { data, count } = await q
-    .order(sort.column, { ascending: sort.ascending, nullsFirst: false })
+    .order(order.column, { ascending: order.ascending, nullsFirst: false })
     .order("id")
     .range(from, from + BROWSE_PAGE_SIZE - 1);
   return { movies: (data ?? []) as BrowseMovie[], total: count ?? 0 };
 }
+
+/** One backdrop per genre (its most popular released movie) for the Browse by genre tiles. */
+export const genreCovers = unstable_cache(
+  async (): Promise<Record<string, string | null>> => {
+    const admin = createAdminClient();
+    const today = new Date().toISOString().slice(0, 10);
+    const entries = await Promise.all(
+      GENRES.map(async (g) => {
+        const { data } = await admin
+          .from("movies")
+          .select("backdrop_url")
+          .or(POOL_LANGUAGE_FILTER)
+          .contains("genres", [g])
+          .not("backdrop_url", "is", null)
+          .lte("release_date", today)
+          .gte("release_date", "2015-01-01")
+          .order("popularity", { ascending: false })
+          .limit(1);
+        return [g, data?.[0]?.backdrop_url ?? null] as const;
+      })
+    );
+    return Object.fromEntries(entries);
+  },
+  ["genre-covers-v1"],
+  { revalidate: 6 * 3600 }
+);

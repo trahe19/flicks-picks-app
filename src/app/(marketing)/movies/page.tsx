@@ -5,9 +5,9 @@ import { BrowseFilters } from "@/components/movie/BrowseFilters";
 import { BROWSE_PAGE_SIZE, GENRES, SORTS, browseMovies, type BrowseSort } from "@/services/browse.service";
 import { CATALOG_OLDEST_YEAR } from "@/services/catalog.service";
 
-export const metadata: Metadata = { title: "All movies" };
+export const metadata: Metadata = { title: "Browse movies" };
 
-type Props = { searchParams: Promise<{ year?: string; genre?: string; sort?: string; q?: string; page?: string; released?: string }> };
+type Props = { searchParams: Promise<{ year?: string; genre?: string; sort?: string; q?: string; page?: string; released?: string; soon?: string }> };
 
 /** Every movie since 2015: filter by year and genre, sort, search. */
 export default async function BrowseMoviesPage({ searchParams }: Props) {
@@ -17,7 +17,8 @@ export default async function BrowseMoviesPage({ searchParams }: Props) {
   const year = Number(sp.year) || undefined;
   const sort = (sp.sort && sp.sort in SORTS ? sp.sort : "popular") as BrowseSort;
   const page = Math.max(1, Number(sp.page) || 1);
-  const { movies, total } = await browseMovies({ year, genre: sp.genre, sort, q: sp.q, page, released: sp.released === "1" });
+  const { movies, total } = await browseMovies({ year, genre: sp.genre, sort, q: sp.q, page, released: sp.released === "1", soon: sp.soon === "1" });
+  const title = sp.soon === "1" ? "Coming soon to theaters" : [year, sp.genre].filter(Boolean).join(" ") ? `${[year, sp.genre].filter(Boolean).join(" ")} movies` : "All movies";
   const pages = Math.max(1, Math.ceil(total / BROWSE_PAGE_SIZE));
   const href = (p: number) => {
     const next = new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as Array<[string, string]>);
@@ -32,7 +33,7 @@ export default async function BrowseMoviesPage({ searchParams }: Props) {
           <Link href="/top" className="text-sm text-muted-foreground hover:text-foreground">
             ← Movies
           </Link>
-          <h1 className="text-3xl font-black tracking-tight">All movies</h1>
+          <h1 className="text-3xl font-black tracking-tight">{title}</h1>
         </div>
         <p className="text-sm text-muted-foreground">{total.toLocaleString()} movies</p>
       </header>

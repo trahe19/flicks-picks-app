@@ -19,7 +19,7 @@ function Face({ src, name }: { src: string | null; name: string }) {
 /** Ratings on a movie page: the FlicksPicks score, yours, the cast & director, and people you follow. */
 export function MovieRatingPanel({ movieId, panel, signedIn, distribution }: { movieId: string; panel: Panel; signedIn: boolean; distribution: number[] }) {
   return (
-    <section className="space-y-6">
+    <section id="rate" className="scroll-mt-24 space-y-6">
       <h2 className="text-xl font-bold">Ratings</h2>
       <RatingBar
         movieId={movieId}
