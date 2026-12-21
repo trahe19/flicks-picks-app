@@ -167,7 +167,7 @@ export default async function GuildSettingsPage({ params }: Props) {
             <Link href="/premium" className="text-primary hover:underline">
               Premium
             </Link>
-            . Every league plays the standard rules above.
+            . Every guild plays the standard rules above.
           </p>
         )}
       </Section>

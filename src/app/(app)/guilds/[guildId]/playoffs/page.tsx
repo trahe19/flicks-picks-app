@@ -44,7 +44,7 @@ export default async function PlayoffsPage({ params }: Props) {
           href={`/guilds/${guildId}/awards-night`}
           className="flex items-center justify-between rounded-xl border border-primary/50 bg-primary/10 p-4 font-semibold hover:bg-primary/15"
         >
-          Oscar Night, live: scores, every category and league chat <span>→</span>
+          Oscar Night, live: scores, every category and guild chat <span>→</span>
         </Link>
       )}
 

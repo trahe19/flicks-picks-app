@@ -110,7 +110,7 @@ export default async function MonthlyChallengePage({ params, searchParams }: Pro
         </div>
         <p className="mx-auto max-w-2xl text-muted-foreground">
           {money(SALARY_CAP)} to spend on {monthLabel(month)}&apos;s new releases: 3 movies, 2 actors and a director.
-          The biggest names cost the most, so find the bargains. Scored with the same fantasy points as leagues. Play against friends
+          The biggest names cost the most, so find the bargains. Scored with the same fantasy points as your guild. Play against friends
           or everyone on FlicksPicks, every month of the year.
         </p>
         <p className="text-sm">

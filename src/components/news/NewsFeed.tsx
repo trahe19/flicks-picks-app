@@ -167,7 +167,7 @@ export function NewsFeed({
             <p className="mt-3 font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight">Draft these movies with your friends</p>
             <p className="mt-1 text-sm opacity-80">Start a free guild. Every release date becomes a game day.</p>
             <Link href="/guilds/new" className="mt-4 inline-flex items-center gap-1 rounded-full bg-primary-foreground px-4 py-2 text-sm font-semibold text-primary hover:opacity-90">
-              Start a league <ArrowUpRight className="size-4" />
+              Start a guild <ArrowUpRight className="size-4" />
             </Link>
             <Link href="/arcade/goat" className="mt-3 block text-xs font-medium underline-offset-2 opacity-75 hover:underline">or play today&apos;s GOAT Draft</Link>
           </div>
