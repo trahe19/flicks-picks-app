@@ -20,7 +20,7 @@ import { DailyStreakCard } from "@/components/arcade/DailyStreakCard";
 import { PosterRail } from "@/components/movie/PosterRail";
 import { getUpcomingPosterMovies } from "@/services/movie.service";
 
-export const metadata: Metadata = { title: "Home" };
+export const metadata: Metadata = { title: "Fantasy" };
 
 const MAX_GUILDS = 2;
 
@@ -64,7 +64,10 @@ export default async function DashboardPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-black tracking-tight">{guilds.length ? "Your guilds" : "Let\u2019s get your guild going"}</h1>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">FlicksPicks Fantasy</p>
+            <h1 className="text-3xl font-black tracking-tight">{guilds.length ? "Your guilds" : "Let\u2019s get your guild going"}</h1>
+          </div>
         </div>
         {guilds.length > 0 && canAddGuild && (
           <div className="flex items-center gap-2">

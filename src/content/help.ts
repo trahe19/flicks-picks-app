@@ -23,7 +23,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     id: "guild",
     question: "What's a guild and how do I join one?",
-    answer: "A guild is your private league. Create one and share its invite code, or enter a friend's code on your Home page. You can be in up to 2 guilds.",
+    answer: "A guild is your private league. Create one and share its invite code, or enter a friend's code on your Fantasy page. You can be in up to 2 guilds.",
     href: "/guilds/join",
     keywords: ["league", "join", "invite", "code", "create", "friends", "group"],
   },
