@@ -24,7 +24,7 @@ const STEPS = [
   },
   {
     title: "4. Win your monthly matchups",
-    body: "Every month, April–December, you go head to head with one guild-mate, and the higher score wins. Release dates move, so roll with the punches like injuries in fantasy football.",
+    body: "Every month, April–December, you go head to head with one guild-mate, and the higher score wins. Release dates move, so roll with the punches like injuries in any fantasy league.",
   },
   {
     title: "5. Work the Vault and make trades",
@@ -54,7 +54,7 @@ export default function HowToPlayPage() {
     <main className="mx-auto max-w-3xl px-4 py-16 space-y-12">
       <header className="space-y-3 text-center">
         <h1 className="text-3xl font-bold">How to Play</h1>
-        <p className="text-muted-foreground">Fantasy football, but you draft movies. Here&apos;s everything you need to know.</p>
+        <p className="text-muted-foreground">The fantasy movie league. Here&apos;s everything you need to know.</p>
       </header>
 
       <section className="space-y-4">

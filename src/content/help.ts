@@ -16,7 +16,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     id: "what-is",
     question: "What is FlicksPicks?",
-    answer: "Fantasy football, but you draft movies. You and your friends draft upcoming releases, start them in the month they come out, and score points on box office, profit, critics and audience scores.",
+    answer: "A fantasy movie league. You and your friends draft upcoming releases, start them in the month they come out, and score points on box office, profit, critics and audience scores.",
     href: "/how-to-play",
     keywords: ["start", "new", "basics", "how", "play", "explain", "begin", "rules"],
   },
@@ -86,7 +86,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     id: "delays",
     question: "What if a movie gets delayed?",
-    answer: "Release dates move, like injuries in fantasy football. The movie plays in its new release month. If it leaves the season, it scores nothing, so keep an eye on the news.",
+    answer: "Release dates move, like injuries in any fantasy league. The movie plays in its new release month. If it leaves the season, it scores nothing, so keep an eye on the news.",
     href: "/news",
     keywords: ["delay", "delayed", "moved", "postponed", "date", "release", "streaming"],
   },

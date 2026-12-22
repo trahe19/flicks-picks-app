@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 
 const STEPS = [
   { icon: Users, title: "Join or start a guild", body: "A guild is your private league. Grab a friend's invite code or start your own." },
-  { icon: ListOrdered, title: "Draft your movies", body: "A live snake draft of this season's releases, like fantasy football." },
+  { icon: ListOrdered, title: "Draft your movies", body: "A live snake draft of this season's releases with your guild." },
   { icon: Shirt, title: "Start your lineup each month", body: "Movies score in their release month. Beat one friend head to head." },
 ];
 

@@ -15,7 +15,7 @@ export function inviteMessage(i: InviteInfo, link: string): string {
   const who = i.inviterName ? `${i.inviterName.split(" ")[0]} invited you` : "You're invited";
   const what = i.practice
     ? `It's a practice guild replaying the ${i.season} movie season: we draft together, then fast-forward month by month and see how our picks would have scored.`
-    : `It's fantasy football for movies: we each draft ${i.season}'s releases, set a lineup every month, and win matchups on box office, reviews and buzz. Free to play.`;
+    : `It's a fantasy movie league: we each draft ${i.season}'s releases, set a lineup every month, and win matchups on box office, reviews and buzz. Free to play.`;
   return `🎬 ${who} to join "${i.guildName}" on FlicksPicks!\n\n${what}\n\nJoin here: ${link}\n(or enter code ${i.code} on FlicksPicks)`;
 }
 

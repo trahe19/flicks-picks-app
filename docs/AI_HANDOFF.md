@@ -518,3 +518,4 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Landing page (signed out): new "More than a fantasy league" grid: Lobby, Arcade, Every movie ranked, FlicksPicks 100, Draft prep, Your profile, plus a Premium line.
 - Movies page: Rankings section removed (the top-six row links to `/movies?year=YYYY`, which sorts by points). Browse page no longer shows a movie count. Points are called **FlicksPoints** everywhere on the site.
 - Profile Posts grid includes actor/director performance ratings (person headshot + "Performance"/"Director" label); Lobby post cards show the person for performance ratings.
+- Wording: FlicksPicks is "the fantasy movie league" (no "fantasy football" anywhere on the site: landing, How to play, help, invites, join page).

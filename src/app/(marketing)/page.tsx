@@ -79,7 +79,7 @@ export default async function LandingPage() {
           <div className="text-center lg:text-left">
             <p className="text-sm font-medium text-primary">Season {currentSeasonYear()} is drafting now</p>
             <h1 className="mt-3 text-5xl font-semibold leading-[1.02] sm:text-6xl lg:text-7xl">
-              Fantasy football, but you draft <em className="text-primary">movies</em>.
+              The <em className="text-primary">fantasy movie</em> league.
             </h1>
             <p className="mx-auto mt-5 max-w-lg text-lg leading-relaxed text-muted-foreground lg:mx-0">
               Start a guild (your private league) with friends, draft this year&apos;s releases, and win your matchup every
@@ -114,7 +114,7 @@ export default async function LandingPage() {
       <section id="how-it-works" className="border-t border-white/8 bg-background px-4 py-20 sm:px-6">
         <div className="mx-auto max-w-6xl">
           <h2 className="font-[family-name:var(--font-display)] text-4xl font-semibold sm:text-5xl">How a season works</h2>
-          <p className="mt-3 max-w-xl text-lg text-muted-foreground">If you&apos;ve played fantasy football, you already know how to play.</p>
+          <p className="mt-3 max-w-xl text-lg text-muted-foreground">Draft, set lineups, make trades, chase the Flicks Cup. Easy to learn, hard to master.</p>
           <ol className="mt-12 grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map(({ icon: Icon, title, desc }, i) => (
               <li key={title} className="border-t border-white/10 pt-6">

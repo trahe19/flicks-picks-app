@@ -58,7 +58,7 @@ export default async function JoinInvitePage({ searchParams }: Props) {
             ? "Double-check the code with whoever sent it. You can still sign up and look around."
             : p.practice
               ? `A practice guild replaying the ${p.season} movie season. Draft together, then fast-forward month by month and see how your picks would have scored.`
-              : `FlicksPicks is fantasy football for movies: draft this year's releases, set a lineup every month, and win matchups on box office, reviews and buzz. ${p.members} ${p.members === 1 ? "critic has" : "critics have"} joined so far. Free to play.`}
+              : `FlicksPicks is a fantasy movie league: draft this year's releases, set a lineup every month, and win matchups on box office, reviews and buzz. ${p.members} ${p.members === 1 ? "critic has" : "critics have"} joined so far. Free to play.`}
         </p>
       </div>
       <div className="flex flex-col gap-2">
