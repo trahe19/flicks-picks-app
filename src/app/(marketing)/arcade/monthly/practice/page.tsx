@@ -5,7 +5,7 @@ import { Crown, Shuffle } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { isPremium } from "@/services/premium.service";
 import { getChallenge } from "@/services/challenge.service";
-import { randomPracticeMonth } from "@/services/arcade-stats.service";
+import { randomPracticeMonth, readyMonth } from "@/services/arcade-stats.service";
 import { ArcadeTabs } from "@/components/arcade/ArcadeTabs";
 import { ChallengeBuilder } from "@/components/arcade/ChallengeBuilder";
 import { challengeStatus, monthLabel } from "@/utils/challenge";
@@ -34,7 +34,7 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
     );
   }
 
-  if (!m || !/^\d{4}-\d{2}$/.test(m) || challengeStatus(m) !== "final") {
+  if (!m || !/^\d{4}-\d{2}$/.test(m) || challengeStatus(m) !== "final" || !(await readyMonth(m))) {
     const month = await randomPracticeMonth(m);
     if (month) redirect(`/arcade/monthly/practice?m=${month}`);
     return (

@@ -18,7 +18,7 @@ async function poolRows(month: string): Promise<PoolRow[]> {
 }
 
 /** Make sure a past month has a pool and real points. Returns false if it can't be played. */
-async function readyMonth(month: string): Promise<boolean> {
+export async function readyMonth(month: string): Promise<boolean> {
   if (challengeStatus(month) !== "final") return false;
   await ensurePool(month);
   let rows = await poolRows(month);
@@ -49,10 +49,12 @@ export async function randomPracticeMonth(avoid?: string): Promise<string | null
     .eq("original_language", "en")
     .gte("release_date", `${PRACTICE_OLDEST}-01`)
     .lte("release_date", `${last}-31`)
-    .limit(20000);
+    .order("release_date", { ascending: false })
+    .limit(5000);
   const perMonth = new Map<string, number>();
   for (const r of data ?? []) if (r.release_date) perMonth.set(r.release_date.slice(0, 7), (perMonth.get(r.release_date.slice(0, 7)) ?? 0) + 1);
-  const ready = [...perMonth.entries()].filter(([m, n]) => n >= MIN_SCORED_MOVIES && m !== avoid).map(([m]) => m);
+  // Well-covered months only (most of the month's movies already scored).
+  const ready = [...perMonth.entries()].filter(([m, n]) => n >= 20 && m !== avoid && challengeStatus(m) === "final").map(([m]) => m);
   for (let tries = 0; tries < 4 && ready.length; tries++) {
     const i = Math.floor(Math.random() * ready.length);
     const m = ready.splice(i, 1)[0];
