@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
+import { RefreshSoon } from "@/components/movie/detail/RefreshSoon";
 import { Button } from "@/components/ui/button";
 import { MovieDetailHero } from "@/components/movie/detail/MovieDetailHero";
 import { MovieTrailer } from "@/components/movie/detail/MovieTrailer";
@@ -32,7 +34,8 @@ export default async function MoviePage({ params }: Props) {
   const { id } = await params;
   let detail = await getMovieDetail(id);
   if (!detail) notFound();
-  detail = await withStats(id, detail);
+  const fill = await withStats(id, detail);
+  detail = fill.detail;
   const today = new Date().toISOString().slice(0, 10);
 
   const { movie, anticipationRank, trailerUrl, credits, studios } = detail;
@@ -77,6 +80,12 @@ export default async function MoviePage({ params }: Props) {
         </div>
 
         <aside className="space-y-4 md:pt-0">
+          {fill.pending && (
+            <>
+              <RefreshSoon />
+              <p className="rounded-lg bg-primary/10 px-3 py-2 text-xs text-primary">Loading this movie&apos;s stats for the first time…</p>
+            </>
+          )}
           <MovieFantasyStats released={!!movie.release_date && movie.release_date <= today} stats={movie.stats} anticipationRank={anticipationRank} points={movie.fantasy_points ?? null} tmdbId={movie.tmdb_id ?? null} imdbId={movie.imdb_id ?? null} />
 {!user && (
           <div className="rounded-xl border border-primary/30 bg-primary/5 p-5 text-center">
@@ -104,10 +113,11 @@ async function withStats(id: string, detail: NonNullable<Awaited<ReturnType<type
   const today = new Date().toISOString().slice(0, 10);
   const st = detail.movie.stats;
   const emptyStats = !!st && st.rt_score == null && st.imdb_rating == null && st.box_office_usd == null && Date.now() - new Date(st.updated_at ?? 0).getTime() > 86_400_000;
-  if ((st && !emptyStats) || !detail.movie.release_date || detail.movie.release_date > today) return detail;
-  const loaded = await Promise.race([
-    refreshMovieStats([detail.movie.id]).then((r) => r.refreshed > 0).catch(() => false),
-    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 7000)),
-  ]);
-  return loaded ? (await getMovieDetail(id)) ?? detail : detail;
+  if ((st && !emptyStats) || !detail.movie.release_date || detail.movie.release_date > today) return { detail, pending: false };
+  // The lookup keeps running after the page is sent (after()), so a slow one still gets saved.
+  const job = refreshMovieStats([detail.movie.id]).then((r) => r.refreshed > 0).catch(() => false);
+  after(() => job.then(() => undefined));
+  const loaded = await Promise.race([job, new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 7000))]);
+  if (!loaded) return { detail, pending: true };
+  return { detail: (await getMovieDetail(id)) ?? detail, pending: false };
 }
