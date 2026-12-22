@@ -5,7 +5,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ensurePool, scoreChallenge } from "@/services/challenge.service";
 import { addMonths, bestLineup, challengeStatus, lineupAccuracy, monthKey, validateLineup, SLOTS, type ChallengeKind, type PickInput } from "@/utils/challenge";
-import { getPredictor } from "@/services/predictions.service";
+import { getPredictor, getLeaderboard } from "@/services/predictions.service";
 
 const PRACTICE_OLDEST = "2015-01";
 const MIN_SCORED_MOVIES = 10;
@@ -153,6 +153,64 @@ export async function getArcadeStats(userId: string): Promise<ArcadeStats> {
       ? { accuracy: calls.stats.average ?? null, calls: calls.stats.calls, scored: calls.stats.scored, rank: calls.rank, players: calls.players }
       : { accuracy: null, calls: 0, scored: 0, rank: null, players: 0 },
   };
+}
+
+export type BadgeGame = "monthly" | "practice" | "goat" | "quiz" | "boxOffice";
+
+/** Plays needed before a player can earn a game's badge (not shown on the site). */
+const MIN_PLAYS: Record<BadgeGame, number> = { monthly: 3, practice: 5, goat: 5, quiz: 5, boxOffice: 5 };
+
+/** Top 10% (rounded up, so the best qualified player always gets it), ranked high to low. */
+function topTenth(scores: Map<string, number>): Set<string> {
+  const ranked = [...scores.entries()].sort((a, b) => b[1] - a[1]);
+  const cut = Math.ceil(ranked.length * 0.1);
+  return new Set(ranked.slice(0, cut).map(([id]) => id));
+}
+
+function averages(rows: Array<{ user_id: string; v: number }>, min: number): Map<string, number> {
+  const by = new Map<string, number[]>();
+  for (const r of rows) if (Number.isFinite(r.v)) by.set(r.user_id, [...(by.get(r.user_id) ?? []), r.v]);
+  const out = new Map<string, number>();
+  for (const [id, vs] of by) if (vs.length >= min) out.set(id, vs.reduce((a, b) => a + b, 0) / vs.length);
+  return out;
+}
+
+/** Which Arcade games this player is in the top 10% of (among players with enough plays). */
+export async function getArcadeBadges(userId: string): Promise<BadgeGame[]> {
+  const admin = createAdminClient();
+  const [{ data: results }, { data: entries }, board] = await Promise.all([
+    admin.from("arcade_results").select("user_id, game, score, accuracy").limit(50000),
+    admin.from("challenge_entries").select("user_id, month, points").limit(20000),
+    getLeaderboard(null, 1).catch(() => null),
+  ]);
+  const rows = results ?? [];
+  const of = (game: string, field: "score" | "accuracy") =>
+    rows.filter((r) => r.game === game).map((r) => ({ user_id: r.user_id as string, v: Number(r[field]) }));
+
+  // Real Monthly Challenge: % of each finished month's best lineup.
+  const bestByMonth = new Map<string, number>();
+  const monthly: Array<{ user_id: string; v: number }> = [];
+  for (const e of (entries ?? []).filter((x) => challengeStatus(x.month) === "final")) {
+    if (!bestByMonth.has(e.month)) {
+      const pool = await poolRows(e.month);
+      bestByMonth.set(e.month, bestLineup(pool.map((r) => ({ key: r.item_key, kind: r.kind, salary: r.salary, points: r.points }))).points);
+    }
+    monthly.push({ user_id: e.user_id as string, v: lineupAccuracy(Number(e.points), bestByMonth.get(e.month)!) });
+  }
+
+  // Box Office Calls: the existing leaderboard order (rating), among players with enough scored calls.
+  const box = new Map<string, number>();
+  const all = board ? (await getLeaderboard(null, board.players)).rows : [];
+  all.filter((r) => r.scored >= MIN_PLAYS.boxOffice).forEach((r, i) => box.set(r.user_id, -i));
+
+  const boards: Record<BadgeGame, Map<string, number>> = {
+    monthly: averages(monthly, MIN_PLAYS.monthly),
+    practice: averages(of("monthly_practice", "accuracy"), MIN_PLAYS.practice),
+    goat: averages(of("goat_daily", "score"), MIN_PLAYS.goat),
+    quiz: averages(of("quiz_daily", "accuracy"), MIN_PLAYS.quiz),
+    boxOffice: box,
+  };
+  return (Object.keys(boards) as BadgeGame[]).filter((g) => topTenth(boards[g]).has(userId));
 }
 
 type ShareGame = "quiz_daily" | "goat_daily" | "monthly_practice";

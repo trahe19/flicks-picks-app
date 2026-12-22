@@ -9,7 +9,7 @@ import { getWatchlist, getTopFour, type LibraryMovie } from "@/services/library.
 import { getCareer, monthShort } from "@/services/career.service";
 import { getPredictor } from "@/services/predictions.service";
 import { getFollowedTalent } from "@/services/talent-follows.service";
-import { getArcadeStats } from "@/services/arcade-stats.service";
+import { getArcadeStats, getArcadeBadges, type BadgeGame } from "@/services/arcade-stats.service";
 import { PremiumBadge } from "@/components/premium/PremiumBadge";
 import { CofounderBadge } from "@/components/premium/CofounderBadge";
 import { getLists } from "@/services/lists.service";
@@ -52,10 +52,15 @@ function Poster({ m, className }: { m: LibraryMovie | UserRating["movie"] | null
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function Stat({ label, value, sub, gold }: { label: string; value: string; sub?: string; gold?: boolean }) {
   return (
-    <div className="rounded-xl bg-card p-3 ring-1 ring-white/8">
-      <p className="text-xl font-bold tabular-nums">{value}</p>
+    <div className={gold ? "rounded-xl bg-gradient-to-br from-amber-300/15 to-card p-3 ring-1 ring-amber-300/60" : "rounded-xl bg-card p-3 ring-1 ring-white/8"}>
+      {gold && (
+        <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-200 to-amber-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-950 shadow">
+          <Trophy className="size-3" /> Top 10%
+        </span>
+      )}
+      <p className={gold ? "text-xl font-bold tabular-nums text-amber-200" : "text-xl font-bold tabular-nums"}>{value}</p>
       <p className="text-xs text-muted-foreground">{label}</p>
       {sub && <p className="truncate text-[11px] text-muted-foreground">{sub}</p>}
     </div>
@@ -138,7 +143,7 @@ export default async function UserPage({ params, searchParams }: Props) {
     );
   }
 
-  const [all, watchlist, topFour, career, calls, lists, talent, arcade] = await Promise.all([
+  const [all, watchlist, topFour, career, calls, lists, talent, arcade, badges] = await Promise.all([
     getUserRatings(id),
     getWatchlist(id),
     getTopFour(id),
@@ -147,6 +152,7 @@ export default async function UserPage({ params, searchParams }: Props) {
     getLists(id, user?.id ?? null),
     isMe ? getFollowedTalent(id) : Promise.resolve([]),
     getArcadeStats(id),
+    getArcadeBadges(id).catch((): BadgeGame[] => []),
   ]);
   const year = new Date().getUTCFullYear();
   const movies = all.filter((r) => r.role === "movie");
@@ -260,26 +266,31 @@ export default async function UserPage({ params, searchParams }: Props) {
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
             <Stat
               label="Monthly Challenge accuracy"
+              gold={badges.includes("monthly")}
               value={arcade.monthly.accuracy !== null ? `${arcade.monthly.accuracy}%` : "—"}
               sub={arcade.monthly.entries ? `of the best lineup · ${arcade.monthly.entries} month${arcade.monthly.entries === 1 ? "" : "s"}` : "No finished months yet"}
             />
             <Stat
               label="Practice accuracy"
+              gold={badges.includes("practice")}
               value={arcade.monthly.practiceAccuracy !== null ? `${arcade.monthly.practiceAccuracy}%` : "—"}
               sub={arcade.monthly.practiceRounds ? `${arcade.monthly.practiceRounds} practice round${arcade.monthly.practiceRounds === 1 ? "" : "s"}` : "Premium practice"}
             />
             <Stat
               label="Daily GOAT Draft"
+              gold={badges.includes("goat")}
               value={arcade.goat.best !== null ? `${Math.round(arcade.goat.best)}` : "—"}
               sub={arcade.goat.days ? `best · ${Math.round(arcade.goat.average ?? 0)} avg over ${arcade.goat.days} day${arcade.goat.days === 1 ? "" : "s"}` : "Not played yet"}
             />
             <Stat
               label="Movie Quiz accuracy"
+              gold={badges.includes("quiz")}
               value={arcade.quiz.accuracy !== null ? `${arcade.quiz.accuracy}%` : "—"}
               sub={arcade.quiz.days ? `over ${arcade.quiz.days} day${arcade.quiz.days === 1 ? "" : "s"}` : "Not played yet"}
             />
             <Stat
               label="Box Office Call accuracy"
+              gold={badges.includes("boxOffice")}
               value={arcade.boxOffice.accuracy !== null && arcade.boxOffice.scored ? `${arcade.boxOffice.accuracy.toFixed(1)}%` : "—"}
               sub={arcade.boxOffice.scored ? `${arcade.boxOffice.scored} scored call${arcade.boxOffice.scored === 1 ? "" : "s"}${arcade.boxOffice.rank ? ` · #${arcade.boxOffice.rank} of ${arcade.boxOffice.players}` : ""}` : arcade.boxOffice.calls ? `${arcade.boxOffice.calls} waiting on openings` : "No calls yet"}
             />
