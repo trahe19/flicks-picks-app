@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
@@ -9,7 +10,8 @@ import { getWatchlist, getTopFour, type LibraryMovie } from "@/services/library.
 import { getCareer, monthShort } from "@/services/career.service";
 import { getPredictor } from "@/services/predictions.service";
 import { getFollowedTalent } from "@/services/talent-follows.service";
-import { getArcadeStats, getArcadeBadges, type BadgeGame } from "@/services/arcade-stats.service";
+import { getArcadeStats, getArcadeBadges, getPlayedDays, type BadgeGame } from "@/services/arcade-stats.service";
+import { StreakText } from "@/components/arcade/StreakText";
 import { PremiumBadge } from "@/components/premium/PremiumBadge";
 import { CofounderBadge } from "@/components/premium/CofounderBadge";
 import { getLists } from "@/services/lists.service";
@@ -52,7 +54,7 @@ function Poster({ m, className }: { m: LibraryMovie | UserRating["movie"] | null
   );
 }
 
-function Stat({ label, value, sub, gold }: { label: string; value: string; sub?: string; gold?: boolean }) {
+function Stat({ label, value, sub, gold }: { label: string; value: string; sub?: ReactNode; gold?: boolean }) {
   return (
     <div className={gold ? "rounded-xl bg-gradient-to-br from-amber-300/15 to-card p-3 ring-1 ring-amber-300/60" : "rounded-xl bg-card p-3 ring-1 ring-white/8"}>
       {gold && (
@@ -143,7 +145,7 @@ export default async function UserPage({ params, searchParams }: Props) {
     );
   }
 
-  const [all, watchlist, topFour, career, calls, lists, talent, arcade, badges] = await Promise.all([
+  const [all, watchlist, topFour, career, calls, lists, talent, arcade, badges, playedDays] = await Promise.all([
     getUserRatings(id),
     getWatchlist(id),
     getTopFour(id),
@@ -153,6 +155,7 @@ export default async function UserPage({ params, searchParams }: Props) {
     isMe ? getFollowedTalent(id) : Promise.resolve([]),
     getArcadeStats(id),
     getArcadeBadges(id).catch((): BadgeGame[] => []),
+    getPlayedDays(id).catch((): string[] => []),
   ]);
   const year = new Date().getUTCFullYear();
   const movies = all.filter((r) => r.role === "movie");
@@ -260,10 +263,10 @@ export default async function UserPage({ params, searchParams }: Props) {
       </section>
 
       {/* Arcade stats */}
-      {(arcade.monthly.entries > 0 || arcade.monthly.practiceRounds > 0 || arcade.goat.days > 0 || arcade.quiz.days > 0 || arcade.boxOffice.calls > 0) && (
+      {(arcade.monthly.entries > 0 || arcade.goat.days > 0 || arcade.quiz.days > 0 || arcade.boxOffice.calls > 0) && (
         <section className="space-y-3">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Arcade stats</h2>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             <Stat
               label="Monthly Challenge accuracy"
               gold={badges.includes("monthly")}
@@ -271,16 +274,15 @@ export default async function UserPage({ params, searchParams }: Props) {
               sub={arcade.monthly.entries ? `of the best lineup · ${arcade.monthly.entries} month${arcade.monthly.entries === 1 ? "" : "s"}` : "No finished months yet"}
             />
             <Stat
-              label="Practice accuracy"
-              gold={badges.includes("practice")}
-              value={arcade.monthly.practiceAccuracy !== null ? `${arcade.monthly.practiceAccuracy}%` : "—"}
-              sub={arcade.monthly.practiceRounds ? `${arcade.monthly.practiceRounds} practice round${arcade.monthly.practiceRounds === 1 ? "" : "s"}` : "Premium practice"}
-            />
-            <Stat
               label="Daily GOAT Draft"
               gold={badges.includes("goat")}
-              value={arcade.goat.best !== null ? `${Math.round(arcade.goat.best)}` : "—"}
-              sub={arcade.goat.days > 1 ? `best · ${Math.round(arcade.goat.average ?? 0)} avg over ${arcade.goat.days} days` : arcade.goat.days ? "best · 1 day played" : "Not played yet"}
+              value={arcade.goat.average !== null ? `${Math.round(arcade.goat.average)}` : "—"}
+              sub={
+                <>
+                  {arcade.goat.days ? `avg over ${arcade.goat.days} day${arcade.goat.days === 1 ? "" : "s"} · ` : ""}
+                  <StreakText days={playedDays} own={isMe} />
+                </>
+              }
             />
             <Stat
               label="Movie Quiz accuracy"

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Check, Clock, Share2, X } from "lucide-react";
+import Link from "next/link";
+import { Check, Clock, RotateCcw, Share2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buildQuiz, quizKindLabel, QUIZ_LENGTH, QUIZ_SECONDS } from "@/utils/quiz";
 import { dayKey, recordDailyPlay } from "@/utils/streak";
@@ -21,16 +22,25 @@ function load(day: string): Saved | null {
   }
 }
 
-/** Today's 10-question Movie Quiz. Same questions for everyone; one play a day; progress saves. */
-export function MovieQuiz({ posters }: { posters: Record<string, string> }) {
+/**
+ * The Movie Quiz. Daily: same 10 questions for everyone, one play a day, progress saves, counts for
+ * stats and the streak. Practice: a fresh random quiz every time, unlimited, nothing saved.
+ */
+export function MovieQuiz({ posters, practice = false }: { posters: Record<string, string>; practice?: boolean }) {
   const day = useSyncExternalStore(subscribe, () => dayKey(), () => "");
+  const [round, setRound] = useState(0);
   if (!day) return <div className="h-96 animate-pulse rounded-2xl bg-card" />;
-  return <QuizRun key={day} day={day} posters={posters} />;
+  if (practice) {
+    return <QuizRun key={`p-${round}`} day={day} seed={`practice-${day}-${round}`} practice posters={posters} onAgain={() => setRound((n) => n + 1)} />;
+  }
+  return <QuizRun key={day} day={day} seed={day} posters={posters} />;
 }
 
-function QuizRun({ day, posters }: { day: string; posters: Record<string, string> }) {
-  const questions = useMemo(() => buildQuiz(day, posters), [day, posters]);
-  const [answers, setAnswers] = useState<Array<string | null>>(() => load(day)?.answers ?? []);
+function QuizRun({ day, seed, posters, practice = false, onAgain }: { day: string; seed: string; posters: Record<string, string>; practice?: boolean; onAgain?: () => void }) {
+  // Practice: a random salt per run, so every practice quiz is new.
+  const [salt] = useState(() => (practice ? String(Math.random()) : ""));
+  const questions = useMemo(() => buildQuiz(seed + salt, posters), [seed, salt, posters]);
+  const [answers, setAnswers] = useState<Array<string | null>>(() => (practice ? [] : load(day)?.answers ?? []));
   const [left, setLeft] = useState(QUIZ_SECONDS);
   const [copied, setCopied] = useState(false);
   const i = answers.length;
@@ -41,6 +51,7 @@ function QuizRun({ day, posters }: { day: string; posters: Record<string, string
 
   // Save progress so leaving the page doesn't lose it.
   useEffect(() => {
+    if (practice) return;
     try {
       localStorage.setItem(key(day), JSON.stringify({ day, answers, done } satisfies Saved));
     } catch {
@@ -49,7 +60,7 @@ function QuizRun({ day, posters }: { day: string; posters: Record<string, string
     if (!done) return;
     recordDailyPlay();
     recordQuizAction(day, score).catch(() => {});
-  }, [day, answers, done, score]);
+  }, [day, answers, done, score, practice]);
 
   // Clock: running out counts as a miss.
   useEffect(() => {
@@ -68,6 +79,28 @@ function QuizRun({ day, posters }: { day: string; posters: Record<string, string
     setRevealed(undefined);
     setLeft(QUIZ_SECONDS);
   };
+
+  if (done && practice) {
+    return (
+      <div className="space-y-5 rounded-2xl bg-card p-6 text-center ring-1 ring-white/8">
+        <p className="text-sm text-muted-foreground">Practice score</p>
+        <p className="font-[family-name:var(--font-display)] text-6xl font-semibold text-primary">{score}/{QUIZ_LENGTH}</p>
+        <button onClick={onAgain} className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground">
+          <RotateCcw className="size-4" /> New practice quiz
+        </button>
+        <ol className="space-y-1.5 text-left text-sm">
+          {questions.map((qq, n) => (
+            <li key={n} className="flex gap-2">
+              {answers[n] === qq.answer ? <Check className="mt-0.5 size-4 shrink-0 text-emerald-400" /> : <X className="mt-0.5 size-4 shrink-0 text-rose-400" />}
+              <span>
+                {qq.prompt} <span className="font-semibold">{qq.answer}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    );
+  }
 
   if (done) {
     const grid = answers.map((a, n) => (a === questions[n]?.answer ? "🟩" : "🟥")).join("");
@@ -96,7 +129,10 @@ function QuizRun({ day, posters }: { day: string; posters: Record<string, string
         <div>
           <ShareToLobby game="quiz_daily" roundKey={day} detail={grid} />
         </div>
-        <p className="text-xs text-muted-foreground">New questions at midnight.</p>
+        <p className="text-xs text-muted-foreground">
+          New questions at midnight. Want more now?{" "}
+          <Link href="/arcade/quiz?mode=practice" className="font-medium text-primary hover:underline">Play a practice quiz</Link>
+        </p>
         <ol className="space-y-1.5 text-left text-sm">
           {questions.map((qq, n) => (
             <li key={n} className="flex gap-2">

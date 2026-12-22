@@ -155,10 +155,10 @@ export async function getArcadeStats(userId: string): Promise<ArcadeStats> {
   };
 }
 
-export type BadgeGame = "monthly" | "practice" | "goat" | "quiz" | "boxOffice";
+export type BadgeGame = "monthly" | "goat" | "quiz" | "boxOffice";
 
 /** Plays needed before a player can earn a game's badge (not shown on the site). */
-const MIN_PLAYS: Record<BadgeGame, number> = { monthly: 3, practice: 5, goat: 5, quiz: 5, boxOffice: 5 };
+const MIN_PLAYS: Record<BadgeGame, number> = { monthly: 3, goat: 5, quiz: 5, boxOffice: 5 };
 
 /** Top 10% (rounded up, so the best qualified player always gets it), ranked high to low. */
 function topTenth(scores: Map<string, number>): Set<string> {
@@ -205,7 +205,6 @@ export async function getArcadeBadges(userId: string): Promise<BadgeGame[]> {
 
   const boards: Record<BadgeGame, Map<string, number>> = {
     monthly: averages(monthly, MIN_PLAYS.monthly),
-    practice: averages(of("monthly_practice", "accuracy"), MIN_PLAYS.practice),
     goat: averages(of("goat_daily", "score"), MIN_PLAYS.goat),
     quiz: averages(of("quiz_daily", "accuracy"), MIN_PLAYS.quiz),
     boxOffice: box,

@@ -529,3 +529,5 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
   - Movie page: removed the duplicate ratings strip and the duplicate FlicksPicks score card; Fantasy stats now show FlicksPoints (released movies), budget, and IMDb/Letterboxd links.
   - News: removed the placeholder sample review and the "Placeholder guide" line.
   - Profile: GOAT tile no longer repeats the same number as best and average after one day.
+- Arcade hub: each cabinet has a hook line, how it works, and its ways to play (Daily vs practice modes) so people know they can keep playing after the daily. Movie Quiz has a Practice mode (/arcade/quiz?mode=practice): random quiz each time, unlimited, not saved, no stats or streak.
+- Profile Arcade stats: practice accuracy removed (and no badge for practice); Daily GOAT Draft tile shows the average score plus the daily streak (StreakText, worked out in the viewer's time zone).
