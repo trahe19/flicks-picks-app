@@ -270,6 +270,26 @@ export async function loadYearStats(year: number, batch = 25): Promise<{ loaded:
   return { loaded: res.refreshed, remaining: Math.max(0, todo.length - chunk.length), errors: res.errors.slice(0, 3) };
 }
 
+/**
+ * Daily, within the free movie-data limit: keep filling in past years' scoring stats
+ * (newest years first) until `maxMovies` are loaded, the deadline passes, or the data
+ * source says stop.
+ */
+export async function loadPastStats(maxMovies: number, deadline: number): Promise<{ loaded: number; year: number | null }> {
+  let loaded = 0;
+  let year: number | null = null;
+  for (let y = new Date().getUTCFullYear(); y >= 1980 && loaded < maxMovies && Date.now() < deadline; y--) {
+    year = y;
+    for (let i = 0; i < 100 && loaded < maxMovies && Date.now() < deadline; i++) {
+      const r = await loadYearStats(y, Math.min(25, maxMovies - loaded));
+      loaded += r.loaded;
+      if (r.errors.length && !r.loaded) return { loaded, year }; // daily limit reached
+      if (!r.remaining || !r.loaded) break;
+    }
+  }
+  return { loaded, year };
+}
+
 /** Distinct movie ids that are on any roster for the season. */
 export async function getRosteredMovieIds(seasonYear: number): Promise<string[]> {
   const admin = createAdminClient();

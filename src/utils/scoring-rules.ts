@@ -21,6 +21,8 @@
 
 export const PROFIT_POINTS_PER_DOUBLING = 15;
 export const PROFIT_FLOOR = -45;
+/** Profit tops out at 8× the budget (+45), the mirror of the floor, so tiny-budget hits shine without breaking the game. */
+export const PROFIT_CAP = 45;
 export interface BonusRule {
   key: string;
   label: string;
@@ -103,7 +105,7 @@ export function grossPoints(boxOfficeUsd: number | null | undefined): number {
 export function profitPoints(boxOfficeUsd: number | null | undefined, budgetUsd: number | null | undefined): number {
   if (!boxOfficeUsd || boxOfficeUsd <= 0 || !budgetUsd || budgetUsd <= 0) return 0;
   const p = PROFIT_POINTS_PER_DOUBLING * Math.log2(Number(boxOfficeUsd) / Number(budgetUsd));
-  return Math.max(PROFIT_FLOOR, p);
+  return Math.min(PROFIT_CAP, Math.max(PROFIT_FLOOR, p));
 }
 
 export function criticScore(rt: number | null, meta: number | null): number | null {

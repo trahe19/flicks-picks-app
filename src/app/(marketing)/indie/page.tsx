@@ -36,8 +36,8 @@ export default async function IndiePage() {
         <div className="rounded-2xl bg-emerald-500/10 p-5 ring-1 ring-emerald-400/30">
           <p className="flex items-center gap-2 font-semibold"><TrendingUp className="size-4 text-emerald-300" /> Why they matter in fantasy</p>
           <p className="mt-2 text-sm text-muted-foreground">
-            Profit points are based on how many times a movie earns its budget back: +15 every time it doubles. A $10M movie
-            that makes $80M earns +45. A $250M movie has to make $2B to do the same.
+            Profit points are based on how many times a movie earns its budget back, up to 8 times over. A $10M movie
+            that makes $80M maxes out profit. A $250M movie has to make $2B to do the same.
           </p>
         </div>
       </header>
