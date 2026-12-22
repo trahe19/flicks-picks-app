@@ -9,7 +9,7 @@ import { getUpcomingPosterMovies } from "@/services/movie.service";
 import { GENRES, genreCovers } from "@/services/browse.service";
 import { YearJump } from "@/components/movie/YearJump";
 import { CATALOG_OLDEST_YEAR } from "@/services/catalog.service";
-import { Sprout, UserRound } from "lucide-react";
+import { Crown, Sprout, UserRound } from "lucide-react";
 
 export const metadata: Metadata = { title: "Movies" };
 export const revalidate = 300;
@@ -73,7 +73,7 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
         <YearJump years={years} />
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2">
+      <section className="grid gap-3 sm:grid-cols-3">
         <Link href="/talent" className="group flex items-start gap-3 rounded-2xl bg-card p-5 ring-1 ring-white/8 transition hover:ring-primary/50">
           <UserRound className="mt-0.5 size-5 shrink-0 text-primary" />
           <div>
@@ -86,6 +86,13 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
           <div>
             <p className="font-semibold group-hover:underline">Indie Spotlight</p>
             <p className="text-sm text-muted-foreground">Small movies, breakout hits and the new directors behind them.</p>
+          </div>
+        </Link>
+        <Link href="/greats" className="group flex items-start gap-3 rounded-2xl bg-amber-500/10 p-5 ring-1 ring-amber-400/30 transition hover:ring-amber-400/70">
+          <Crown className="mt-0.5 size-5 shrink-0 text-amber-300" />
+          <div>
+            <p className="font-semibold group-hover:underline">All-Time Greats</p>
+            <p className="text-sm text-muted-foreground">The FlicksPicks 100: the best movies, directors and stars ever, ranked.</p>
           </div>
         </Link>
       </section>

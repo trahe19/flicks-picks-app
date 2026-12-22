@@ -116,7 +116,7 @@ export default async function FilmPage({ params }: { params: Promise<{ tmdbId: s
           <section className="rounded-2xl bg-card p-5 ring-1 ring-white/8">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-xl font-bold">
-                #{greats.rank} on <Link href="/arcade/greats" className="text-amber-300 hover:underline">The FlicksPicks 100</Link>
+                #{greats.rank} on <Link href="/greats" className="text-amber-300 hover:underline">The FlicksPicks 100</Link>
               </h2>
               <p className="font-[family-name:var(--font-display)] text-3xl font-semibold">{Math.round(greats.movie.score.total)} pts</p>
             </div>

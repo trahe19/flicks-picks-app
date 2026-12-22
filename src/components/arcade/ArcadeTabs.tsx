@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-export type ArcadeTab = "all" | "goat" | "monthly" | "boxoffice" | "oscars" | "greats";
+export type ArcadeTab = "all" | "goat" | "monthly" | "boxoffice" | "oscars";
 
 const TABS: Array<{ key: ArcadeTab; href: string; label: string; short: string }> = [
   { key: "all", href: "/arcade", label: "All games", short: "All" },
@@ -9,7 +9,6 @@ const TABS: Array<{ key: ArcadeTab; href: string; label: string; short: string }
   { key: "monthly", href: "/arcade/monthly", label: "Monthly Challenge", short: "Monthly" },
   { key: "boxoffice", href: "/arcade/box-office", label: "Box Office Call", short: "Box Office" },
   { key: "oscars", href: "/arcade/oscars", label: "Oscar Ballot", short: "Oscars" },
-  { key: "greats", href: "/arcade/greats", label: "All-Time Greats", short: "Greats" },
 ];
 
 /** One row to jump between every Arcade game. */

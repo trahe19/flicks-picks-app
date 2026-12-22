@@ -10,7 +10,7 @@ const STYLE = {
 
 /** "Platinum · #3 Directors" pill. Links to the FlicksPicks 100 list it comes from. */
 export function HallOfFameBadge({ entry, className }: { entry: HofEntry; className?: string }) {
-  const href = entry.view === "movies" ? "/arcade/greats" : `/arcade/greats?view=${entry.view}`;
+  const href = entry.view === "movies" ? "/greats" : `/greats?view=${entry.view}`;
   const Icon = entry.tier === "platinum" ? Gem : Crown;
   return (
     <Link href={href} className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold hover:brightness-105", STYLE[entry.tier], className)}>

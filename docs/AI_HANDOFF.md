@@ -492,3 +492,4 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Talent index ranks by fantasy points this season (released movies × talent share), then TMDB popularity for people with nothing out yet. Talent picks already score only in the role drafted (loadRosterTalent filters c.role === r.role).
 - Talent index: no 200/50 cap (everyone with a scoring credit), podium for the top 3 then a ranked list.
 - Fantasy tools trimmed to Projections, Mock draft, Season simulator (same page as the old "Practice season" label; removed from the avatar menu). Actors & Directors + Indie Spotlight live on the Movies page; followed talent shows on your own profile. Nav: /projections and /mock-draft highlight Fantasy.
+- All-Time Greats moved to `/greats` (Movies section; `/arcade/greats` redirects). Arcade cabinets are one horizontal snap-scroll row; Oscar Ballot shows "Coming soon" (not a link) until `ballotSeason()` finds nominees.

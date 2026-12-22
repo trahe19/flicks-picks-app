@@ -34,7 +34,7 @@ export default async function ArcadePage() {
         </ul>
         <p className="mt-3 text-xs text-muted-foreground">
           Numbers are approximate. See every movie&apos;s score on the{" "}
-          <Link href="/arcade/greats" className="text-primary underline">All-Time Greats</Link> list.
+          <Link href="/greats" className="text-primary underline">All-Time Greats</Link> list.
         </p>
       </details>
     </main>

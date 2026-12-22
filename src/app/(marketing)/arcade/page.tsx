@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarRange, Crown, Dices, Target, Trophy } from "lucide-react";
+import { CalendarRange, Dices, Target, Trophy } from "lucide-react";
 import { monthLabel, openMonth } from "@/utils/challenge";
+import { ballotSeason } from "@/services/ballots.service";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Arcade" };
+export const revalidate = 3600;
 
 type Cabinet = {
   href: string;
@@ -14,18 +16,23 @@ type Cabinet = {
   body: () => string;
   /** Neon color for the cabinet's glow. */
   color: string;
+  /** Not playable yet: shows "Coming soon" and doesn't link. */
+  soon?: boolean;
 };
 
 const CABINETS: Cabinet[] = [
   { href: "/arcade/goat", icon: Dices, title: "GOAT Draft", tag: "Daily", body: () => "10 spins, all-time movies. Same spins for everyone, new ones every midnight.", color: "#f5b942" },
   { href: "/arcade/monthly", icon: CalendarRange, title: "Monthly Challenge", tag: "Monthly", body: () => `${monthLabel(openMonth())}: $100,000 for 3 movies, 2 actors and a director.`, color: "#ff4fa3" },
   { href: "/arcade/box-office", icon: Target, title: "Box Office Call", tag: "Weekly", body: () => "Call the opening weekend. Closest to the real number climbs the board.", color: "#3ee6c1" },
-  { href: "/arcade/oscars", icon: Trophy, title: "Oscar Ballot", tag: "Yearly", body: () => "Pick the winner in every category before the show.", color: "#7aa2ff" },
-  { href: "/arcade/greats", icon: Crown, title: "All-Time Greats", tag: "Anytime", body: () => "The best movies, actors and directors ever, ranked. Settle the debate.", color: "#b57bff" },
+  { href: "/arcade/oscars", icon: Trophy, title: "Oscar Ballot", tag: "Yearly", body: () => "Pick the winner in every category before the show. Opens when the nominees are announced.", color: "#7aa2ff" },
 ];
 
 /** Every game as an arcade cabinet: marquee, screen, start button. */
-export default function ArcadeHub() {
+export default async function ArcadeHub() {
+  // The Oscar Ballot opens once this season's nominees are on file.
+  const oscarsOpen = (await ballotSeason().catch(() => null)) !== null;
+  const cabinets = CABINETS.map((c) => (c.href === "/arcade/oscars" && !oscarsOpen ? { ...c, soon: true } : c));
+
   return (
     <main className="mx-auto max-w-6xl space-y-10 px-4 py-10">
       <header className="space-y-2 text-center">
@@ -40,12 +47,19 @@ export default function ArcadeHub() {
         </p>
       </header>
 
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {CABINETS.map(({ href, icon: Icon, title, tag, body, color }, i) => (
-          <Link
+      {/* One row of cabinets: scrolls sideways, so it stays even as games come and go. */}
+      <div className="-mx-4 flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-6 pt-2">
+        {cabinets.map(({ href, icon: Icon, title, tag, body, color, soon }) => {
+          const Tag = soon ? "div" : Link;
+          return (
+          <Tag
             key={href}
-            href={href}
-            className={cn("group relative flex flex-col overflow-hidden rounded-t-[1.75rem] rounded-b-lg border-2 bg-neutral-950 transition duration-200 hover:-translate-y-1", i === 0 && "lg:row-span-1")}
+            href={soon ? undefined! : href}
+            aria-disabled={soon || undefined}
+            className={cn(
+              "group relative flex w-64 shrink-0 snap-start flex-col overflow-hidden rounded-t-[1.75rem] rounded-b-lg border-2 bg-neutral-950 transition duration-200 sm:w-72",
+              soon ? "opacity-60 grayscale-[40%]" : "hover:-translate-y-1",
+            )}
             style={{ borderColor: color, boxShadow: `0 0 0 1px ${color}33, 0 0 24px ${color}40` }}
           >
             {/* Marquee */}
@@ -75,14 +89,15 @@ export default function ArcadeHub() {
                 <span className="size-3 rounded-full bg-white/25" />
               </span>
               <span
-                className="rounded-full px-3 py-1 font-mono text-xs font-bold uppercase tracking-widest text-black transition group-hover:animate-pulse"
+                className={cn("rounded-full px-3 py-1 font-mono text-xs font-bold uppercase tracking-widest text-black transition", !soon && "group-hover:animate-pulse")}
                 style={{ background: color }}
               >
-                Press start
+                {soon ? "Coming soon" : "Press start"}
               </span>
             </div>
-          </Link>
-        ))}
+          </Tag>
+          );
+        })}
       </div>
     </main>
   );

@@ -18,14 +18,14 @@ export interface NavItem {
  */
 export const SIGNED_IN_NAV: NavItem[] = [
   { href: "/dashboard", label: "Fantasy", icon: Trophy, match: ["/guilds", "/matchups", "/simulate", "/projections", "/mock-draft"] },
-  { href: "/top", label: "Movies", icon: Film, match: ["/movies", "/film", "/talent", "/indie"] },
+  { href: "/top", label: "Movies", icon: Film, match: ["/movies", "/film", "/talent", "/indie", "/greats"] },
   { href: "/arcade", label: "Arcade", icon: Gamepad2 },
   { href: "/news", label: "News", icon: Newspaper },
 ];
 
 export const SIGNED_OUT_NAV: NavItem[] = [
   { href: "/how-to-play", label: "How to play", icon: Info },
-  { href: "/top", label: "Movies", icon: Film, match: ["/movies", "/film", "/talent", "/indie", "/projections", "/mock-draft"] },
+  { href: "/top", label: "Movies", icon: Film, match: ["/movies", "/film", "/talent", "/indie", "/greats", "/projections", "/mock-draft"] },
   { href: "/arcade", label: "Arcade", icon: Gamepad2 },
   { href: "/news", label: "News", icon: Newspaper },
 ];
