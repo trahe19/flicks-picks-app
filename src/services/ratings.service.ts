@@ -60,7 +60,7 @@ export interface MovieRatingPanel {
 
 // ── Writes ──────────────────────────────────────────────────────────────────
 
-export async function saveRating(userId: string, input: RatingInput): Promise<void> {
+export async function saveRating(userId: string, input: RatingInput): Promise<{ posted: boolean }> {
   const admin = createAdminClient();
   const score = parseScore(input.score);
   if (score === null) throw new Error("Ratings go from 1.0 to 10.0.");
@@ -97,6 +97,28 @@ export async function saveRating(userId: string, input: RatingInput): Promise<vo
       .insert({ user_id: userId, movie_id: input.movieId, role: input.role, person_id: personId, score, review, watched_earlier: input.role === "movie" && !!input.watchedEarlier });
     if (error) throw new Error(error.message);
   }
+  // Posted to the Lobby? New ratings aren't until you choose to post them.
+  let pq = admin.from("ratings").select("*").eq("user_id", userId).eq("movie_id", input.movieId).eq("role", input.role);
+  pq = personId ? pq.eq("person_id", personId) : pq.is("person_id", null);
+  const { data: row } = await pq.maybeSingle();
+  return { posted: (row as { in_feed?: boolean } | null)?.in_feed !== false };
+}
+
+/** Post one of your ratings to the Lobby (with an optional caption), or take it back down. */
+export async function setRatingPosted(
+  userId: string,
+  input: { movieId: string; role: RatingRole; personId?: string | null; posted: boolean; caption?: string | null }
+): Promise<void> {
+  const admin = createAdminClient();
+  const personId = input.role === "movie" || input.role === "soundtrack" ? null : input.personId ?? null;
+  const patch: Record<string, unknown> = { in_feed: input.posted };
+  if (input.posted) patch.updated_at = new Date().toISOString(); // shows up fresh in the feed
+  if (input.caption !== undefined) patch.review = input.caption?.trim().slice(0, 500) || null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let q = (admin as unknown as { from: (t: string) => any }).from("ratings").update(patch).eq("user_id", userId).eq("movie_id", input.movieId).eq("role", input.role);
+  q = personId ? q.eq("person_id", personId) : q.is("person_id", null);
+  const { error } = await q;
+  if (error) throw new Error(error.message);
 }
 
 export async function removeRating(userId: string, movieId: string, role: RatingRole, personId?: string | null): Promise<void> {
@@ -225,6 +247,8 @@ export interface UserRating {
   updated_at: string;
   created_at: string;
   watched_earlier: boolean;
+  /** Posted to the Lobby (shows in your Posts grid). */
+  in_feed?: boolean;
   movie: { id: string; title: string; poster_url: string | null; release_date: string | null; genres: string[]; runtime_minutes: number | null };
   person: { id: string; name: string; profile_url: string | null } | null;
 }
@@ -232,7 +256,7 @@ export interface UserRating {
 export async function getUserRatings(userId: string, opts: { from?: string; to?: string } = {}): Promise<UserRating[]> {
   let q = createAdminClient()
     .from("ratings")
-    .select("id, role, score, review, created_at, updated_at, watched_earlier, movies(id, title, poster_url, release_date, genres, runtime_minutes), people(id, name, profile_url)")
+    .select("*, movies(id, title, poster_url, release_date, genres, runtime_minutes), people(id, name, profile_url)")
     .eq("user_id", userId)
     .order("score", { ascending: false })
     .limit(2000);
@@ -306,6 +330,7 @@ export async function getFeed(viewerId: string, limit = 20): Promise<FeedItem[]>
   const { data } = await admin
     .from("ratings")
     .select("id, user_id, role, score, review, updated_at, profiles!ratings_user_id_fkey(display_name, avatar_url), movies(id, title, poster_url), people(name)")
+    .eq("in_feed" as never, true as never)
     .in("user_id", ids)
     .order("updated_at", { ascending: false })
     .limit(limit);

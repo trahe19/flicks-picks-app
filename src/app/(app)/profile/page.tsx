@@ -13,7 +13,8 @@ import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
 import { getUserRatings } from "@/services/ratings.service";
 import { getTopFour } from "@/services/library.service";
-import { PrivacyToggle, TopFourPicker } from "@/components/profile/ProfileExtras";
+import { MusicSettings, PrivacyToggle, TopFourPicker } from "@/components/profile/ProfileExtras";
+import { getMusicPrefs } from "@/services/music.service";
 
 export const metadata: Metadata = { title: "My Profile" };
 
@@ -29,7 +30,10 @@ export default async function ProfilePage() {
   }
 
   const profile = await getProfileById(userId);
-  const [rated, topFour] = USE_MOCK ? [[], [null, null, null, null]] : await Promise.all([getUserRatings(userId), getTopFour(userId)]);
+  const [rated, topFour, music] = USE_MOCK
+    ? [[], [null, null, null, null], { autoplay: true, themeMovieId: null }]
+    : await Promise.all([getUserRatings(userId), getTopFour(userId), getMusicPrefs(userId)]);
+  const ratedMovies = [...new Map(rated.filter((r) => r.role === "movie").map((r) => [r.movie.id, { id: r.movie.id, title: r.movie.title }])).values()].sort((a, b) => a.title.localeCompare(b.title));
 
   if (!profile) redirect("/login");
 
@@ -80,10 +84,8 @@ export default async function ProfilePage() {
       </div>
 
       <PrivacyToggle initial={profile.is_public !== false} />
-      <TopFourPicker
-        options={[...new Map(rated.filter((r) => r.role === "movie").map((r) => [r.movie.id, { id: r.movie.id, title: r.movie.title }])).values()].sort((a, b) => a.title.localeCompare(b.title))}
-        initial={topFour.map((m) => m?.id ?? null)}
-      />
+      <TopFourPicker options={ratedMovies} initial={topFour.map((m) => m?.id ?? null)} />
+      <MusicSettings initialAutoplay={music.autoplay} initialTheme={music.themeMovieId} options={ratedMovies} />
 
       {/* Edit form */}
       <Card>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { formatScore, scoreTone, scoreWord } from "@/utils/rating";
 import { rateAction, removeRatingAction } from "@/app/actions/ratings";
+import { PostPrompt } from "@/components/ratings/PostPrompt";
 import type { RatingRole } from "@/types/database";
 
 interface Props {
@@ -28,6 +29,7 @@ export function RatingSlider({ movieId, role, personId, initial, initialReview, 
   const [editing, setEditing] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [askPost, setAskPost] = useState(false);
 
   if (!canRate) return <p className="text-xs text-muted-foreground">Rating opens on release day.</p>;
   if (!signedIn) {
@@ -47,6 +49,7 @@ export function RatingSlider({ movieId, role, personId, initial, initialReview, 
       setSaved(value);
       setSavedReview(review);
       setEditing(false);
+      if (r.posted === false) setAskPost(true);
     });
   const remove = () =>
     start(async () => {
@@ -57,6 +60,15 @@ export function RatingSlider({ movieId, role, personId, initial, initialReview, 
       setSavedReview("");
       setEditing(false);
     });
+
+  if (!editing && askPost) {
+    return (
+      <div className="flex w-full basis-full flex-col items-end gap-2 sm:basis-auto">
+        <span className={cn("text-sm font-semibold tabular-nums", saved != null && scoreTone(saved))}>{saved != null ? formatScore(saved) : ""} <span className="text-xs font-normal text-muted-foreground">yours</span></span>
+        <PostPrompt movieId={movieId} role={role} personId={personId} initialCaption={savedReview} onClose={() => setAskPost(false)} compact />
+      </div>
+    );
+  }
 
   if (!editing) {
     return (

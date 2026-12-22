@@ -6,6 +6,8 @@ import { RefreshSoon } from "@/components/movie/detail/RefreshSoon";
 import { RecastButton } from "@/components/recast/RecastButton";
 import { ClipMaker } from "@/components/clips/ClipMaker";
 import { movieVideos } from "@/services/clip.service";
+import { getMusicPrefs } from "@/services/music.service";
+import { ThemeMusic } from "@/components/ratings/ThemeMusic";
 import { Button } from "@/components/ui/button";
 import { MovieDetailHero } from "@/components/movie/detail/MovieDetailHero";
 import { MovieTrailer } from "@/components/movie/detail/MovieTrailer";
@@ -52,10 +54,13 @@ export default async function MoviePage({ params }: Props) {
     soundtrackFor(movie.id),
     soundtrackAverage(movie.id).catch(() => null),
   ]);
-  const videos = await movieVideos(movie.tmdb_id ?? null).catch(() => []);
+  const [videos, music] = await Promise.all([movieVideos(movie.tmdb_id ?? null).catch(() => []), getMusicPrefs(user?.id ?? null)]);
 
   return (
     <main className="pb-16">
+      {music.autoplay && soundtrack?.preview_url && (
+        <ThemeMusic src={soundtrack.preview_url} title={`${movie.title} · ${soundtrack.track_name ?? "Soundtrack"}`} artwork={soundtrack.artwork_url} />
+      )}
       <MovieDetailHero
         movie={movie}
         anticipationRank={anticipationRank}

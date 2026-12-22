@@ -1,4 +1,6 @@
 "use server";
+import { setAutoplay, setThemeMovie } from "@/services/music.service";
+import { getSoundtrack } from "@/services/soundtrack.service";
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -66,5 +68,29 @@ export async function markReadAction(): Promise<void> {
     await markAllRead(await me());
   } catch {
     // signed out: nothing to mark
+  }
+}
+
+export async function autoplayAction(on: boolean): Promise<{ error?: string }> {
+  try {
+    await setAutoplay(await me(), on);
+    revalidatePath("/profile");
+    return {};
+  } catch (e) {
+    return fail(e, "Couldn't change that setting.");
+  }
+}
+
+/** Pick the movie whose soundtrack plays on your profile (null to clear). Looks the album up now. */
+export async function themeAction(movieId: string | null): Promise<{ error?: string; found?: boolean }> {
+  try {
+    const userId = await me();
+    await setThemeMovie(userId, movieId);
+    const found = movieId ? !!(await getSoundtrack(movieId))?.preview_url : true;
+    revalidatePath(`/u/${userId}`);
+    revalidatePath("/profile");
+    return { found };
+  } catch (e) {
+    return fail(e, "Couldn't set your theme.");
   }
 }

@@ -7,6 +7,7 @@ import { Minus, Plus, PenLine } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatScore, scoreTone, scoreWord } from "@/utils/rating";
 import { rateAction, rateTmdbAction, removeRatingAction } from "@/app/actions/ratings";
+import { PostPrompt } from "@/components/ratings/PostPrompt";
 
 interface Props {
   /** Our movie id, or… */
@@ -42,6 +43,7 @@ export function RatingBar({ movieId, tmdbId, initial, initialReview, initialWatc
   const [showReview, setShowReview] = useState(false);
   const [thisYear, setThisYear] = useState(!initialWatchedEarlier);
   const [error, setError] = useState<string | null>(null);
+  const [askPost, setAskPost] = useState(false);
   const [pending, start] = useTransition();
   const dragging = useRef(false);
   const barRef = useRef<HTMLDivElement>(null);
@@ -83,6 +85,7 @@ export function RatingBar({ movieId, tmdbId, initial, initialReview, initialWatc
           return;
         }
         if (withReview !== undefined) setSavedReview(withReview);
+        if (r.posted === false && withReview === undefined) setAskPost(true);
       } else if (tmdbId) {
         const r = await rateTmdbAction({ tmdbId, score, watchedEarlier, ...(withReview !== undefined ? { review: withReview } : {}) });
         if (r.error || !r.movieId) {
@@ -265,7 +268,15 @@ export function RatingBar({ movieId, tmdbId, initial, initialReview, initialWatc
           </button>
         </div>
       )}
-      {savedReview && !showReview && <p className="text-sm text-muted-foreground">&ldquo;{savedReview}&rdquo;</p>}
+      {askPost && movieId && saved != null && !showReview && (
+        <PostPrompt
+          movieId={movieId}
+          role="movie"
+          initialCaption={savedReview}
+          onClose={() => setAskPost(false)}
+        />
+      )}
+      {savedReview && !showReview && !askPost && <p className="text-sm text-muted-foreground">&ldquo;{savedReview}&rdquo;</p>}
       {pending && <p className="text-xs text-muted-foreground">Saving…</p>}
       {error && <p className="text-xs text-destructive">{error}</p>}
     </section>

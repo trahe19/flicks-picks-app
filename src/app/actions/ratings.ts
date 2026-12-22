@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { saveRating, removeRating, setFollow } from "@/services/ratings.service";
+import { saveRating, removeRating, setFollow, setRatingPosted } from "@/services/ratings.service";
 import { ensureMovieFromTmdb } from "@/services/movie-import.service";
 import type { RatingRole } from "@/types/database";
 
@@ -22,13 +22,13 @@ export async function rateAction(input: {
   score: number;
   review?: string | null;
   watchedEarlier?: boolean;
-}): Promise<{ error?: string }> {
+}): Promise<{ error?: string; posted?: boolean }> {
   try {
     const userId = await me();
-    await saveRating(userId, input);
+    const { posted } = await saveRating(userId, input);
     revalidatePath(`/movies/${input.movieId}`);
     revalidatePath(`/u/${userId}`);
-    return {};
+    return { posted };
   } catch (e) {
     return fail(e, "Couldn't save your rating.");
   }
@@ -73,5 +73,17 @@ export async function rateTmdbAction(input: { tmdbId: number; score: number; rev
     return { movieId };
   } catch (e) {
     return fail(e, "Couldn't save your rating.");
+  }
+}
+
+export async function postRatingAction(input: { movieId: string; role: RatingRole; personId?: string | null; posted: boolean; caption?: string | null }): Promise<{ error?: string }> {
+  try {
+    const userId = await me();
+    await setRatingPosted(userId, input);
+    revalidatePath("/lobby");
+    revalidatePath(`/u/${userId}`);
+    return {};
+  } catch (e) {
+    return fail(e, "Couldn't post that.");
   }
 }

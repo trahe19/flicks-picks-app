@@ -3,7 +3,10 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
-import { Lock, Trophy } from "lucide-react";
+import { Crown, Lock, Music2, Trophy } from "lucide-react";
+import { getMusicPrefs } from "@/services/music.service";
+import { getSoundtrack } from "@/services/soundtrack.service";
+import { ThemeMusic } from "@/components/ratings/ThemeMusic";
 import { createClient } from "@/lib/supabase/server";
 import { getPublicProfile, getUserRatings, getMovieScores, type UserRating } from "@/services/ratings.service";
 import { getWatchlist, getTopFour, type LibraryMovie } from "@/services/library.service";
@@ -80,6 +83,9 @@ export default async function UserPage({ params, searchParams }: Props) {
   const profile = await getPublicProfile(id, user?.id ?? null);
   if (!profile) notFound();
   const isMe = user?.id === id;
+  // Their profile theme (a soundtrack), played if the visitor hasn't turned autoplay off.
+  const [ownerMusic, viewerMusic] = await Promise.all([getMusicPrefs(id), getMusicPrefs(user?.id ?? null)]);
+  const theme = ownerMusic.themeMovieId ? await getSoundtrack(ownerMusic.themeMovieId).catch(() => null) : null;
   const initials = profile.display_name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
 
   const header = (
@@ -98,6 +104,11 @@ export default async function UserPage({ params, searchParams }: Props) {
             </div>
           )}
           {profile.bio && <p className="mt-1 text-sm text-muted-foreground">{profile.bio}</p>}
+          {theme && ownerMusic.themeMovieId && (
+            <Link href={`/movies/${ownerMusic.themeMovieId}`} className="mt-1 inline-flex max-w-full items-center gap-1 text-xs text-primary hover:underline">
+              <Music2 className="size-3.5 shrink-0" /> <span className="truncate">Theme: {theme.album_name ?? "soundtrack"}</span>
+            </Link>
+          )}
           <p className="mt-1 text-sm text-muted-foreground">
             <Link href={`/u/${id}/followers`} className="hover:text-foreground">
               <span className="font-medium text-foreground">{profile.followers}</span> follower{profile.followers === 1 ? "" : "s"}
@@ -165,7 +176,7 @@ export default async function UserPage({ params, searchParams }: Props) {
 
   let list: UserRating[] = [];
   // Posts: every rating (movies and actor/director performances), newest first.
-  if (active === "posts") list = [...all].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  if (active === "posts") list = all.filter((r) => r.in_feed !== false).sort((a, b) => b.created_at.localeCompare(a.created_at));
   else if (active === "ranked") list = movies;
   else if (active === "actor" || active === "director") list = all.filter((r) => r.role === active);
   const social = await getRatingSocial(list.slice(0, 150).map((r) => r.id), user?.id ?? null);
@@ -173,6 +184,9 @@ export default async function UserPage({ params, searchParams }: Props) {
 
   return (
     <main className="mx-auto max-w-4xl space-y-8 px-4 pb-16 pt-8">
+      {viewerMusic.autoplay && theme?.preview_url && (
+        <ThemeMusic src={theme.preview_url} title={`${profile.display_name}'s theme · ${theme.track_name ?? "Soundtrack"}`} artwork={theme.artwork_url} />
+      )}
       {header}
       {isMe && !profile.isPublic && (
         <p className="flex items-center gap-2 text-xs text-muted-foreground"><Lock className="size-3.5" /> Your profile is friends only: just people you follow back can see your ratings. Change it in Edit profile.</p>
@@ -185,8 +199,26 @@ export default async function UserPage({ params, searchParams }: Props) {
           {isMe && <Link href="/profile#top-four" className="text-xs text-primary hover:underline">Pick yours</Link>}
         </div>
         {topFour.some(Boolean) || isMe ? (
-          <div className="grid grid-cols-4 gap-2 sm:gap-3">
-            {topFour.map((m, i) => <Poster key={i} m={m} />)}
+          <div className="space-y-3">
+            {/* No. 1, crowned */}
+            <div className="mx-auto w-44 sm:w-52">
+              <div className="relative">
+                <Crown className="absolute -top-5 left-1/2 z-10 size-9 -translate-x-1/2 fill-amber-300 text-amber-400 drop-shadow-[0_0_10px_rgba(251,191,36,0.7)]" />
+                <div className="rounded-xl bg-gradient-to-b from-amber-200 via-amber-400 to-amber-700 p-[3px] shadow-[0_0_40px_rgba(251,191,36,0.35)]">
+                  <Poster m={topFour[0]} className="rounded-[10px] ring-0" />
+                </div>
+                <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r from-amber-200 to-amber-400 px-3 py-0.5 text-xs font-black uppercase tracking-widest text-amber-950 shadow">No. 1</span>
+              </div>
+              {topFour[0] && <p className="mt-5 truncate text-center text-sm font-semibold">{topFour[0].title}</p>}
+            </div>
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              {topFour.slice(1).map((m, i) => (
+                <div key={i} className="relative">
+                  <span className="absolute left-1.5 top-1.5 z-10 rounded-full bg-black/75 px-1.5 text-[10px] font-bold text-white">{i + 2}</span>
+                  <Poster m={m} />
+                </div>
+              ))}
+            </div>
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">No favorites picked yet.</p>

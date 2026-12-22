@@ -140,7 +140,9 @@ export const LOBBY_PAGE = 20;
  */
 export async function getLobbyFeed(viewerId: string, mode: "following" | "everyone", before?: string): Promise<FeedEntry[]> {
   const admin = createAdminClient();
-  let q = admin.from("ratings").select(SELECT).order("updated_at", { ascending: false }).limit(LOBBY_PAGE + 10);
+  // Only ratings their owners chose to post.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let q = (admin.from("ratings").select(SELECT) as any).eq("in_feed", true).order("updated_at", { ascending: false }).limit(LOBBY_PAGE + 10);
   let aq = untyped(admin).from("lobby_posts").select(ASELECT).order("created_at", { ascending: false }).limit(LOBBY_PAGE);
   if (before) {
     q = q.lt("updated_at", before);
