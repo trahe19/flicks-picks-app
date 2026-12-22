@@ -10,9 +10,9 @@ const STUB = {
 } as const;
 
 const TICKETS = [
-  { href: "/mock-draft", icon: Clapperboard, title: "Mock draft", line: "Practice vs. bots · get graded", admit: "Admit one", bg: "linear-gradient(135deg, #f5b942, #e08a1e)", ink: "#1a1205" },
-  { href: "/simulate", icon: Film, title: "Season simulator", line: "Replay last season · month by month", admit: "Now showing", bg: "linear-gradient(135deg, #e0394b, #8f1d3a)", ink: "#fff" },
-  { href: "/indie", icon: Sprout, title: "Indie Spotlight", line: "Small movies · big fantasy value", admit: "Sleepers", bg: "linear-gradient(135deg, #34d399, #0f766e)", ink: "#04231c" },
+  { href: "/mock-draft", icon: Clapperboard, title: "Mock draft", line: "Practice vs. bots", admit: "Admit one", bg: "linear-gradient(135deg, #f5b942, #e08a1e)", ink: "#1a1205" },
+  { href: "/simulate", icon: Film, title: "Season simulator", line: "Replay last season", admit: "Now showing", bg: "linear-gradient(135deg, #e0394b, #8f1d3a)", ink: "#fff" },
+  { href: "/indie", icon: Sprout, title: "Indie Spotlight", line: "Sleeper picks", admit: "Sleepers", bg: "linear-gradient(135deg, #34d399, #0f766e)", ink: "#04231c" },
 ];
 
 /** Movie-ticket buttons: practice drafting, replay a season, scout the sleepers. */

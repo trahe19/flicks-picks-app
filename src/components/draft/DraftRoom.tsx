@@ -15,6 +15,7 @@ import { DraftPlayerList }         from "./DraftPlayerList";
 import { DraftCompleteScreen }     from "./DraftCompleteScreen";
 import { MonthRoster, MonthLegend } from "./MonthRoster";
 import { seasonMonths } from "@/utils/season";
+import { parseTalentKey } from "@/utils/talent";
 import { useDraftQueue }           from "@/hooks/useDraftQueue";
 import type { DraftBoardState } from "@/types";
 import type { DraftMovieInfo, MovieWithStats } from "@/types/movie";
@@ -37,9 +38,11 @@ interface DraftRoomProps {
   onPick: (movieId: string) => Promise<{ error?: string }>;
   /** Trailer / cast / studio for the scouting card (server action). */
   loadMovieInfo: (movieId: string) => Promise<DraftMovieInfo | null>;
+  /** Actors and directors each critic drafts (when the guild drafts talent). */
+  talentSlots?: { actor: number; director: number };
 }
 
-export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, loadMovieInfo }: DraftRoomProps) {
+export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, loadMovieInfo, talentSlots }: DraftRoomProps) {
   const {
     draft,
     picks,
@@ -214,7 +217,11 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
                 totalRounds={draft.rounds}
                 picks={picks
                   .filter((pk) => pk.critic_id === teamId)
-                  .map((pk) => ({ id: pk.id, title: pk.movie.title, poster_url: pk.movie.poster_url, release_date: pk.movie.release_date, round: pk.round, pick: pk.pick_number }))}
+                  .map((pk) => {
+                    const t = parseTalentKey(pk.movie.id);
+                    return { id: pk.id, title: pk.movie.title, poster_url: pk.movie.poster_url, release_date: pk.movie.release_date, round: pk.round, pick: pk.pick_number, role: t?.role, note: t ? pk.movie.studio ?? undefined : undefined };
+                  })}
+                talentSlots={talentSlots}
                 teamPicker={
                   <select value={teamId} onChange={(e) => setRosterOf(e.target.value)} className="rounded-md border bg-background px-2 py-1.5 text-sm">
                     {draft.draft_order.map((id) => (

@@ -40,7 +40,7 @@ export default async function DraftGradesPage({ params }: { params: Promise<{ gu
   const [{ data: picks }, { data: members }, premium] = await Promise.all([
     admin
       .from("draft_picks")
-      .select("round, pick_number, critic_id, movie_id, person_id, talent_role, movies(title, release_date), people(name)")
+      .select("round, pick_number, critic_id, movie_id, person_id, talent_role, movies(title, release_date, fantasy_points), people(name)")
       .eq("draft_id", draft.id)
       .order("pick_number"),
     admin.from("guild_critics").select("critic_id, profiles(display_name)").eq("guild_id", guildId),
@@ -53,11 +53,15 @@ export default async function DraftGradesPage({ params }: { params: Promise<{ gu
     movie_id: string | null;
     person_id: string | null;
     talent_role: "actor" | "director" | null;
-    movies: { title: string; release_date: string | null } | null;
+    movies: { title: string; release_date: string | null; fantasy_points: number | null } | null;
     people: { name: string } | null;
   };
   const list = (picks ?? []) as unknown as P[];
-  // Draft-day style value: projections from buzz, for the whole season (not just what's left).
+  // A movie that's out is graded on what it really scored; the rest on projections from buzz.
+  const today = new Date().toISOString().slice(0, 10);
+  const realScore = (p: P) =>
+    p.movie_id && p.movies?.fantasy_points != null && p.movies.release_date && p.movies.release_date <= today ? Number(p.movies.fantasy_points) : null;
+  const anyReal = list.some((p) => realScore(p) !== null);
   const [mp, tp] = await Promise.all([
     projectMovies(list.filter((p) => p.movie_id).map((p) => p.movie_id!)),
     projectTalent(
@@ -79,7 +83,7 @@ export default async function DraftGradesPage({ params }: { params: Promise<{ gu
           pick: p.pick_number,
           key: p.movie_id ? `movie:${p.movie_id}` : `${p.talent_role}:${p.person_id}`,
           title: p.movie_id ? p.movies?.title ?? "Movie" : `${p.people?.name ?? "Talent"} (${p.talent_role})`,
-          proj: p.movie_id ? mp.get(p.movie_id) ?? 0 : tp.get(`${p.talent_role}:${p.person_id}`) ?? 0,
+          proj: p.movie_id ? realScore(p) ?? mp.get(p.movie_id) ?? 0 : tp.get(`${p.talent_role}:${p.person_id}`) ?? 0,
           month: p.movie_id ? releaseMonth(p.movies?.release_date ?? null, guild.season_year) : null,
         })
       ),
@@ -91,7 +95,14 @@ export default async function DraftGradesPage({ params }: { params: Promise<{ gu
       <Link href={`/guilds/${guildId}/draft`} className="text-sm text-muted-foreground hover:text-foreground">
         ← Draft results
       </Link>
-      <PageHeader title="Draft grades" description="Every team graded on projected points from its picks, against the rest of the guild." />
+      <PageHeader
+        title="Draft grades"
+        description={
+          anyReal
+            ? "Every team graded against the rest of the guild: movies that are out count what they really scored, the rest count their projections."
+            : "Every team graded on projected points from its picks, against the rest of the guild. Grades update with real scores as movies come out."
+        }
+      />
       <div className="grid gap-3 md:grid-cols-2">
         {grades.map((g) => (
           <section key={g.critic_id} className={cn("rounded-xl border p-4", g.critic_id === user.id && "ring-1 ring-primary/50")}>
@@ -99,7 +110,7 @@ export default async function DraftGradesPage({ params }: { params: Promise<{ gu
               <p className="font-semibold">{g.critic_id === user.id ? "You" : name(g.critic_id)}</p>
               <span className={cn("text-3xl font-black", g.grade.startsWith("A") ? "text-emerald-400" : g.grade.startsWith("B") ? "text-primary" : "text-rose-300")}>{g.grade}</span>
             </div>
-            <p className="text-xs text-muted-foreground">{g.total.toFixed(1)} projected points</p>
+            <p className="text-xs text-muted-foreground">{g.total.toFixed(1)} {anyReal ? "points (real where released)" : "projected points"}</p>
             {premium ? (
               <ul className="mt-2 space-y-1 text-sm">
                 {g.bestValue && (

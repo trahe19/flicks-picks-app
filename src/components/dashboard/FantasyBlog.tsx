@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ArrowUpRight, ListChecks, TrendingUp } from "lucide-react";
 import { SectionLabel } from "@/components/layout/SectionLabel";
 import { EDITORIAL } from "@/content/editorial";
 
@@ -7,28 +6,32 @@ const monthKey = (d: Date) => d.toISOString().slice(0, 7);
 const monthName = (k: string) => new Date(`${k}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
 
 /**
- * Fantasy reading: this month's projections and start/sit calls, plus our
- * fantasy columns and draft guides. More pieces (written or generated) go here.
+ * Fantasy reading as picture cards: this month's projections and start/sit calls, plus our columns
+ * and guides. Images come from the season's biggest upcoming movies.
  */
-export function FantasyBlog() {
+export function FantasyBlog({ images }: { images: string[] }) {
   const k = monthKey(new Date());
   const month = monthName(k);
   const pieces = [
-    { href: `/projections/${k}`, icon: TrendingUp, kind: "Projections", title: `${month} projections`, dek: "Expected FlicksPoints for every movie opening this month." },
-    { href: `/projections/${k}#start-sit`, icon: ListChecks, kind: "Start or sit", title: `Who to start in ${month}`, dek: "Our starts, sleepers and fades for this month's lineups." },
-    ...EDITORIAL.filter((p) => p.kind !== "Review").map((p) => ({ href: `/news/${p.slug}`, icon: ArrowUpRight, kind: p.kind, title: p.title, dek: p.dek })),
+    { href: `/projections/${k}`, kind: "Projections", title: `${month} projections` },
+    { href: `/projections/${k}#start-sit`, kind: "Start or sit", title: `Who to start in ${month}` },
+    ...EDITORIAL.filter((p) => p.kind !== "Review").map((p) => ({ href: `/news/${p.slug}`, kind: p.kind, title: p.title })),
   ];
   return (
     <section className="space-y-3">
-      <SectionLabel>Blog</SectionLabel>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {pieces.map(({ href, icon: Icon, kind, title, dek }) => (
-          <Link key={href} href={href} className="group flex flex-col rounded-2xl bg-card p-5 ring-1 ring-white/8 transition hover:ring-primary/50">
-            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.15em] text-primary">
-              <Icon className="size-3.5" /> {kind}
-            </p>
-            <p className="mt-2 font-semibold leading-snug group-hover:underline">{title}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{dek}</p>
+      <SectionLabel>Read before you set your lineup</SectionLabel>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {pieces.map(({ href, kind, title }, i) => (
+          <Link key={href} href={href} className="group relative flex h-44 items-end overflow-hidden rounded-2xl bg-card ring-1 ring-white/10 transition hover:ring-primary/60">
+            {images[i] && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={images[i]} alt="" className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105" />
+            )}
+            <div className="absolute inset-0 bg-linear-to-t from-black via-black/60 to-black/10" />
+            <div className="relative p-4">
+              <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary-foreground">{kind}</span>
+              <p className="mt-2 text-lg font-semibold leading-snug text-white group-hover:underline">{title}</p>
+            </div>
           </Link>
         ))}
       </div>

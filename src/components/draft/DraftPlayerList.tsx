@@ -63,20 +63,24 @@ export function DraftPlayerList({
 }: DraftPlayerListProps) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: "rank", asc: true });
+  const [kind, setKind] = useState<"all" | "movie" | "actor" | "director">("all");
+  const kindOf = (id: string) => (id.startsWith("actor:") ? "actor" : id.startsWith("director:") ? "director" : "movie");
+  const hasTalent = useMemo(() => movies.some((m) => kindOf(m.id) !== "movie"), [movies]);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const ofKind = kind === "all" ? movies : movies.filter((m) => kindOf(m.id) === kind);
     const filtered = q
-      ? movies.filter(
+      ? ofKind.filter(
           (m) =>
             m.title.toLowerCase().includes(q) ||
             (m.studio ?? "").toLowerCase().includes(q) ||
             m.genres.some((g) => g.toLowerCase().includes(q))
         )
-      : movies;
+      : ofKind;
     const sorted = [...filtered].sort((a, b) => compare(a, b, sort.key, rankById));
     return sort.asc ? sorted : sorted.reverse();
-  }, [movies, query, sort, rankById]);
+  }, [movies, query, sort, rankById, kind]);
 
   function toggleSort(key: SortKey) {
     setSort((s) => (s.key === key ? { key, asc: !s.asc } : { key, asc: true }));
@@ -86,7 +90,7 @@ export function DraftPlayerList({
     <div className="glass-card overflow-hidden rounded-xl">
       <div className="flex items-center gap-3 border-b border-white/8 px-4 py-2.5">
         <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Available movies
+          {hasTalent ? "Available" : "Available movies"}
         </span>
         <span className="text-xs text-muted-foreground">{rows.length}</span>
         <div className="relative ml-auto w-56">
@@ -100,6 +104,24 @@ export function DraftPlayerList({
         </div>
       </div>
 
+      {hasTalent && (
+        <div className="flex gap-1 border-b border-white/8 px-4 py-2">
+          {([
+            { id: "all", label: "All" },
+            { id: "movie", label: "Movies" },
+            { id: "actor", label: "Actors" },
+            { id: "director", label: "Directors" },
+          ] as const).map((f) => (
+            <button
+              key={f.id}
+              onClick={() => setKind(f.id)}
+              className={cn("rounded-full px-3 py-1 text-xs font-semibold transition-colors", kind === f.id ? "bg-[var(--neon-cyan)] text-black" : "text-muted-foreground hover:text-foreground")}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="max-h-[70vh] overflow-auto">
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-[oklch(0.1_0_0)] text-[10px] uppercase tracking-wider text-muted-foreground">

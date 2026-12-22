@@ -87,12 +87,16 @@ export default async function LandingPage() {
             </p>
             <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
               <Button size="lg" asChild className="h-12 px-7 text-base font-semibold">
-                <Link href="/guilds/new">Start a free guild</Link>
+                <Link href="/login?mode=signup">Create a free account</Link>
               </Button>
-              <Button size="lg" variant="ghost" asChild className="h-12 px-5 text-base text-muted-foreground hover:text-foreground">
-                <Link href="#how-it-works">How it works</Link>
+              <Button size="lg" variant="outline" asChild className="h-12 px-7 text-base font-semibold">
+                <Link href="/login">Sign in</Link>
               </Button>
             </div>
+            <p className="mt-3 text-sm text-muted-foreground">
+              Ready to play? <Link href="/guilds/new" className="font-medium text-primary hover:underline">Start a guild</Link> ·{" "}
+              <Link href="#how-it-works" className="hover:text-foreground hover:underline">How it works</Link>
+            </p>
             <div className="mt-6 flex flex-col items-center gap-2 lg:items-start">
               <p className="text-xs text-muted-foreground">Got an invite from a friend?</p>
               <JoinCodeForm />

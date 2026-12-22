@@ -3,7 +3,7 @@ import { clockFor } from "@/utils/clock";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTalentPool } from "@/services/draft/talent-pool.service";
-import { talentRounds } from "@/utils/talent";
+import { DEFAULT_TALENT, talentRounds } from "@/utils/talent";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DraftBoardClient } from "./DraftBoardClient";
 import { DraftPendingScreen } from "@/components/draft/DraftPendingScreen";
@@ -132,6 +132,7 @@ export default async function DraftPage({ params }: Props) {
         draftId={draft.id}
         guildId={guildId}
         guildName={guild.name}
+        talentSlots={talentOn ? { actor: guild.actor_picks ?? DEFAULT_TALENT.actorPicks, director: guild.director_picks ?? DEFAULT_TALENT.directorPicks } : undefined}
       />
     </div>
   );

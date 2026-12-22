@@ -16,6 +16,10 @@ export interface RosterPick {
   pick?: number;
   /** Projected points, when known (mock drafts). */
   points?: number;
+  /** Set for actor and director picks (they score across months, so they get their own section). */
+  role?: "actor" | "director";
+  /** For talent: their movies. */
+  note?: string;
 }
 
 function day(iso: string | null): string {
@@ -33,16 +37,20 @@ export function MonthRoster({
   totalRounds,
   heading,
   teamPicker,
+  talentSlots,
 }: {
   picks: RosterPick[];
   months: number[];
   totalRounds: number;
   heading: string;
   teamPicker?: React.ReactNode;
+  /** Actor and director picks each team makes; shows those spots (filled and open). */
+  talentSlots?: { actor: number; director: number };
 }) {
   const byMonth = new Map<number, RosterPick[]>();
   const other: RosterPick[] = [];
-  for (const p of picks) {
+  const talent = { actor: picks.filter((p) => p.role === "actor"), director: picks.filter((p) => p.role === "director") };
+  for (const p of picks.filter((x) => !x.role)) {
     const m = releaseMonth(p.release_date);
     if (m && months.includes(m)) byMonth.set(m, [...(byMonth.get(m) ?? []), p]);
     else other.push(p);
@@ -151,6 +159,49 @@ export function MonthRoster({
           )}
         </tbody>
       </table>
+
+      {(talentSlots || talent.actor.length > 0 || talent.director.length > 0) && (
+        <div className="grid gap-3 border-t border-white/10 p-4 sm:grid-cols-2">
+          {(["actor", "director"] as const).map((role) => {
+            const list = talent[role];
+            const slots = Math.max(talentSlots?.[role] ?? 0, list.length);
+            return (
+              <div key={role}>
+                <p className="mb-2 flex items-baseline justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <span>{role === "actor" ? "Actors" : "Directors"}</span>
+                  {talentSlots && <span className="normal-case tracking-normal">{list.length}/{talentSlots[role]}</span>}
+                </p>
+                <ul className="space-y-1.5">
+                  {Array.from({ length: slots }, (_, i) => list[i] ?? null).map((p, i) => (
+                    <li key={p?.id ?? `open-${role}-${i}`} className="flex items-center gap-2.5 text-sm">
+                      {p ? (
+                        <>
+                          {p.poster_url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={p.poster_url} alt="" className="size-9 shrink-0 rounded-full object-cover" />
+                          ) : (
+                            <span className="size-9 shrink-0 rounded-full bg-white/10" />
+                          )}
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium">{p.title}</span>
+                            <span className="block truncate text-xs text-muted-foreground">{p.note ?? (p.points != null ? `${p.points.toFixed(1)} proj.` : "")}</span>
+                          </span>
+                          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">R{p.round}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="size-9 shrink-0 rounded-full border border-dashed border-white/20" />
+                          <span className="text-xs italic text-amber-300/80">Open {role} spot</span>
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }

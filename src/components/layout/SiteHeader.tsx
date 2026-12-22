@@ -49,9 +49,9 @@ export async function SiteHeader() {
               </>
             ) : (
               <>
-                <Link href="/login" className="hidden text-sm text-muted-foreground hover:text-foreground sm:block">Sign in</Link>
+                <Link href="/login" className="text-sm font-medium text-muted-foreground hover:text-foreground">Sign in</Link>
                 <Button size="sm" asChild className="font-semibold">
-                  <Link href="/guilds/new">Start a guild</Link>
+                  <Link href="/login?mode=signup">Create account</Link>
                 </Button>
               </>
             )}

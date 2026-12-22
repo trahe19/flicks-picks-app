@@ -5,7 +5,10 @@ import { latestWrappedYear, isWrappedOut, hasWrappedRatings } from "@/services/w
 import { clockFor } from "@/utils/clock";
 import { monthLabel, openMonth } from "@/utils/challenge";
 import { SectionLabel } from "@/components/layout/SectionLabel";
-import { GuildCard } from "@/components/guild/GuildCard";
+import { GuildTile } from "@/components/dashboard/GuildTile";
+import { NeonTile } from "@/components/arcade/NeonTile";
+import { CalendarRange, Target } from "lucide-react";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { Button } from "@/components/ui/button";
 import { getGuildsForCritic } from "@/services/guild.service";
 import { getSeasonStandings, getMatchupByMonth } from "@/services/matchup.service";
@@ -57,7 +60,7 @@ export default async function DashboardPage() {
   const matchups = perGuild.filter((x) => x.matchup);
   // Practice simulations don't use up a guild spot.
   const canAddGuild = guilds.filter((g) => !g.is_simulation).length < MAX_GUILDS;
-  const upcoming = await getUpcomingPosterMovies(14);
+  const [upcoming, rosterPosters] = await Promise.all([getUpcomingPosterMovies(14), myRosterPosters(userId, guilds.map((g) => g.id))]);
   const wrappedYear = latestWrappedYear();
   const playedDays = USE_MOCK ? [] : await getPlayedDays(userId).catch(() => []);
   const showWrapped = new Date().getUTCMonth() === 11 && isWrappedOut(wrappedYear) && !USE_MOCK && (await hasWrappedRatings(userId, wrappedYear));
@@ -65,12 +68,7 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">FlicksPicks Fantasy</p>
-            <h1 className="text-3xl font-black tracking-tight">{guilds.length ? "Your guilds" : "Let’s get your guild going"}</h1>
-          </div>
-        </div>
+        <h1 className="text-3xl font-black tracking-tight">{guilds.length ? "Your guilds" : "Let’s get your guild going"}</h1>
         {guilds.length > 0 && canAddGuild && (
           <div className="flex items-center gap-2">
             <JoinCodeForm />
@@ -89,7 +87,7 @@ export default async function DashboardPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {perGuild.map(({ guild, record }) => (
-            <GuildCard key={guild.id} guild={guild} record={record} />
+            <GuildTile key={guild.id} guild={guild} record={record} posters={rosterPosters.get(guild.id) ?? []} />
           ))}
         </div>
       )}
@@ -110,25 +108,17 @@ export default async function DashboardPage() {
 
       <FantasyTools />
 
-      <FantasyBlog />
+      <FantasyBlog images={upcoming.map((m) => m.backdrop_url ?? m.poster_url).filter((x): x is string => !!x).slice(0, 6)} />
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <SectionLabel>Play today</SectionLabel>
           <Link href="/arcade" className="text-xs font-medium text-primary hover:underline">All games</Link>
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-3">
           <DailyStreakCard playedDays={playedDays} />
-          <Link href="/arcade/monthly" className="block rounded-2xl border bg-card/40 p-5 transition hover:border-primary">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Monthly Challenge</p>
-            <p className="mt-1 text-xl font-bold">{monthLabel(openMonth())}: $100,000 to spend</p>
-            <p className="mt-1 text-sm text-muted-foreground">3 movies, 2 actors and a director under the cap.</p>
-          </Link>
-          <Link href="/arcade/box-office" className="block rounded-2xl border bg-card/40 p-5 transition hover:border-primary">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Box Office Call</p>
-            <p className="mt-1 text-xl font-bold">Call this weekend&apos;s openings</p>
-            <p className="mt-1 text-sm text-muted-foreground">Closest to the real number wins. Your accuracy builds over time.</p>
-          </Link>
+          <NeonTile href="/arcade/monthly" icon={CalendarRange} color="#ff4fa3" title="Monthly" line={`${monthLabel(openMonth())} · $100K cap`} />
+          <NeonTile href="/arcade/box-office" icon={Target} color="#3ee6c1" title="Box Office" line="Call this weekend's openings" />
         </div>
       </section>
 
@@ -139,15 +129,40 @@ export default async function DashboardPage() {
         >
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary">It&apos;s here</p>
           <p className="text-2xl font-black">Your FlicksPicks Wrapped {wrappedYear}</p>
-          <p className="text-sm text-muted-foreground">Your top movies, performances and directors of the year. Made to share.</p>
         </Link>
       )}
 
-      <PosterRail movies={upcoming} title="Most anticipated" subtitle="The draft pool’s biggest names. Tap a poster to scout it." />
+      <PosterRail movies={upcoming} title="Most anticipated" />
 
       {!canAddGuild && (
         <p className="text-center text-xs text-muted-foreground">You&apos;re in {MAX_GUILDS} guilds, the most on the free plan.</p>
       )}
     </div>
   );
+}
+
+/** Up to four posters from your own roster in each guild (movies only), for the guild tiles. */
+async function myRosterPosters(userId: string, guildIds: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (USE_MOCK || !guildIds.length) return out;
+  const admin = createAdminClient();
+  const { data: drafts } = await admin.from("drafts").select("id, guild_id").in("guild_id", guildIds);
+  if (!drafts?.length) return out;
+  const { data: picks } = await admin
+    .from("draft_picks")
+    .select("draft_id, pick_number, movies(poster_url)")
+    .eq("critic_id", userId)
+    .in("draft_id", drafts.map((d) => d.id))
+    .not("movie_id", "is", null)
+    .order("pick_number");
+  const guildOf = new Map(drafts.map((d) => [d.id, d.guild_id as string]));
+  for (const p of (picks ?? []) as unknown as Array<{ draft_id: string; movies: { poster_url: string | null } | null }>) {
+    const g = guildOf.get(p.draft_id);
+    const src = p.movies?.poster_url;
+    if (!g || !src) continue;
+    const list = out.get(g) ?? [];
+    if (list.length < 4 && !list.includes(src)) list.push(src);
+    out.set(g, list);
+  }
+  return out;
 }
