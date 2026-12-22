@@ -491,3 +491,4 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Actors & Directors index only counts English-language season movies with a US release (was every credit in the catalog, so Indian/Korean stars topped it).
 - Talent index ranks by fantasy points this season (released movies × talent share), then TMDB popularity for people with nothing out yet. Talent picks already score only in the role drafted (loadRosterTalent filters c.role === r.role).
 - Talent index: no 200/50 cap (everyone with a scoring credit), podium for the top 3 then a ranked list.
+- Fantasy tools trimmed to Projections, Mock draft, Season simulator (same page as the old "Practice season" label; removed from the avatar menu). Actors & Directors + Indie Spotlight live on the Movies page; followed talent shows on your own profile. Nav: /projections and /mock-draft highlight Fantasy.

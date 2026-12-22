@@ -8,6 +8,7 @@ import { getPublicProfile, getUserRatings, getMovieScores, type UserRating } fro
 import { getWatchlist, getTopFour, type LibraryMovie } from "@/services/library.service";
 import { getCareer, monthShort } from "@/services/career.service";
 import { getPredictor } from "@/services/predictions.service";
+import { getFollowedTalent } from "@/services/talent-follows.service";
 import { PremiumBadge } from "@/components/premium/PremiumBadge";
 import { CofounderBadge } from "@/components/premium/CofounderBadge";
 import { getLists } from "@/services/lists.service";
@@ -135,13 +136,14 @@ export default async function UserPage({ params, searchParams }: Props) {
     );
   }
 
-  const [all, watchlist, topFour, career, calls, lists] = await Promise.all([
+  const [all, watchlist, topFour, career, calls, lists, talent] = await Promise.all([
     getUserRatings(id),
     getWatchlist(id),
     getTopFour(id),
     getCareer(id),
     getPredictor(id),
     getLists(id, user?.id ?? null),
+    isMe ? getFollowedTalent(id) : Promise.resolve([]),
   ]);
   const year = new Date().getUTCFullYear();
   const movies = all.filter((r) => r.role === "movie");
@@ -177,6 +179,32 @@ export default async function UserPage({ params, searchParams }: Props) {
           <p className="text-sm text-muted-foreground">No favorites picked yet.</p>
         )}
       </section>
+
+      {isMe && (
+        <section className="space-y-2">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Actors & directors you follow</h2>
+            <Link href={talent.length ? "/following" : "/talent"} className="text-xs text-primary hover:underline">{talent.length ? "Their upcoming movies" : "Find people to follow"}</Link>
+          </div>
+          {talent.length ? (
+            <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+              {talent.map((p) => (
+                <Link key={p.tmdbId} href={`/talent/${p.tmdbId}`} className="group w-16 shrink-0 text-center">
+                  <div className="mx-auto size-14 overflow-hidden rounded-full bg-white/5 ring-1 ring-white/10 transition group-hover:ring-primary">
+                    {p.profileUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.profileUrl} alt="" loading="lazy" className="size-full object-cover" />
+                    )}
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-[11px] font-medium leading-tight">{p.name}</p>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">Follow actors and directors from their pages to track their next movies.</p>
+          )}
+        </section>
+      )}
 
       {/* Trophy case + fantasy career */}
       <section className="space-y-3">

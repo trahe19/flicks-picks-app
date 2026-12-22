@@ -9,6 +9,7 @@ import { getUpcomingPosterMovies } from "@/services/movie.service";
 import { GENRES, genreCovers } from "@/services/browse.service";
 import { YearJump } from "@/components/movie/YearJump";
 import { CATALOG_OLDEST_YEAR } from "@/services/catalog.service";
+import { Sprout, UserRound } from "lucide-react";
 
 export const metadata: Metadata = { title: "Movies" };
 export const revalidate = 300;
@@ -70,6 +71,23 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
       <section className="space-y-3">
         <h2 className="text-xl font-bold">Browse by year</h2>
         <YearJump years={years} />
+      </section>
+
+      <section className="grid gap-3 sm:grid-cols-2">
+        <Link href="/talent" className="group flex items-start gap-3 rounded-2xl bg-card p-5 ring-1 ring-white/8 transition hover:ring-primary/50">
+          <UserRound className="mt-0.5 size-5 shrink-0 text-primary" />
+          <div>
+            <p className="font-semibold group-hover:underline">Actors & Directors</p>
+            <p className="text-sm text-muted-foreground">This season&apos;s stars and filmmakers, their movies and how they&apos;re scoring.</p>
+          </div>
+        </Link>
+        <Link href="/indie" className="group flex items-start gap-3 rounded-2xl bg-emerald-500/10 p-5 ring-1 ring-emerald-400/30 transition hover:ring-emerald-400/70">
+          <Sprout className="mt-0.5 size-5 shrink-0 text-emerald-300" />
+          <div>
+            <p className="font-semibold group-hover:underline">Indie Spotlight</p>
+            <p className="text-sm text-muted-foreground">Small movies, breakout hits and the new directors behind them.</p>
+          </div>
+        </Link>
       </section>
 
       <header>

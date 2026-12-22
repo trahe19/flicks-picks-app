@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
-import { UserRound, Users, Sparkles, BellRing, Info, LogOut, Star, Bookmark, Settings, FlaskConical, Crown, ListOrdered } from "lucide-react";
+import { UserRound, Users, Sparkles, BellRing, Info, LogOut, Star, Bookmark, Settings, Crown, ListOrdered } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { createClient } from "@/lib/supabase/client";
 
@@ -15,7 +15,6 @@ const ITEMS = [
   { href: "/feed", label: "Feed", icon: Users },
   { href: "/following", label: "Followed actors & directors", icon: BellRing },
   { href: "/wrapped", label: "My Wrapped", icon: Sparkles },
-  { href: "/simulate", label: "Season simulator", icon: FlaskConical },
   { href: "/premium", label: "Premium", icon: Crown },
   { href: "/how-to-play", label: "How to play", icon: Info },
   { href: "/profile", label: "Settings", icon: Settings },
