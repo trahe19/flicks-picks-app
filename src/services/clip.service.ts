@@ -50,6 +50,9 @@ export async function movieVideos(tmdbId: number | null): Promise<ClipVideo[]> {
 /** Royalty-free songs from Jamendo (Creative Commons; "no derivatives" tracks left out). */
 type JamendoTrack = { id: string; name: string; artist_name: string; audio: string; image?: string; shareurl: string; license_ccurl?: string };
 
+const unescapeHtml = (s: string) =>
+  s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+
 async function jamendo(id: string, extra: Record<string, string>): Promise<JamendoTrack[]> {
   const url = new URL("https://api.jamendo.com/v3.0/tracks/");
   url.searchParams.set("client_id", id);
@@ -83,7 +86,7 @@ export async function searchTracks(q: string, vibe?: string): Promise<{ tracks: 
   for (const t of lists.flat()) {
     if (!t.audio?.startsWith("https://") || seen.has(t.id)) continue;
     seen.add(t.id);
-    tracks.push({ id: t.id, name: t.name, artist: t.artist_name, audio: t.audio, image: t.image || null, share_url: t.shareurl, license_url: t.license_ccurl ?? null });
+    tracks.push({ id: t.id, name: unescapeHtml(t.name), artist: unescapeHtml(t.artist_name), audio: t.audio, image: t.image || null, share_url: t.shareurl, license_url: t.license_ccurl ?? null });
   }
   return { configured: true, tracks: tracks.slice(0, 30) };
 }
