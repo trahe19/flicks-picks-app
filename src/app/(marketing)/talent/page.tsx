@@ -42,7 +42,7 @@ export default async function TalentIndexPage({ searchParams }: { searchParams: 
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-4xl font-semibold">Actors & Directors</h1>
-          <p className="text-muted-foreground">Everyone who can score this season, ranked by fantasy points. Not out yet? Ranked by buzz.</p>
+          <p className="text-muted-foreground">Everyone who can score this season, ranked by FlicksPoints. Not out yet? Ranked by buzz.</p>
         </div>
       </header>
 

@@ -35,7 +35,7 @@ export function RunUpdateButtons() {
     start(async () => {
       const r = await recomputePointsAction();
       if (r.error) setError(r.error);
-      else setUsMsg(`FlicksPicks points saved for ${r.done} movies.`);
+      else setUsMsg(`FlicksPoints saved for ${r.done} movies.`);
     });
   }
 
@@ -76,7 +76,7 @@ export function RunUpdateButtons() {
           Confirm US releases
         </Button>
         <Button variant="outline" onClick={recompute} disabled={pending}>
-          Recompute FlicksPicks points
+          Recompute FlicksPoints
         </Button>
         <Button variant="outline" onClick={loadPastStats} disabled={pending}>
           Load scoring stats for past years

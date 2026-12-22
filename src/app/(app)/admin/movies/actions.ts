@@ -53,7 +53,7 @@ export async function confirmUsReleasesAction(): Promise<{ error?: string; check
   }
 }
 
-/** Store FlicksPicks points on every movie with stats (rankings + "FlicksPicks points" sort). */
+/** Store FlicksPoints on every movie with stats (rankings + "FlicksPoints" sort). */
 export async function recomputePointsAction(): Promise<{ error?: string; done?: number }> {
   const denied = await assertAppAdmin();
   if (denied) return { error: denied };

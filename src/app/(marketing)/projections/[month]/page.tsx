@@ -42,7 +42,7 @@ export default async function ProjectionsPage({ params }: Props) {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-black tracking-tight">Projections</h1>
-          <p className="text-sm text-muted-foreground">Expected fantasy points for {label(month)} releases (first 4 weeks in theaters).</p>
+          <p className="text-sm text-muted-foreground">Expected FlicksPoints for {label(month)} releases (first 4 weeks in theaters).</p>
         </div>
         <div className="flex items-center gap-1">
           <Link href={`/projections/${shift(month, -1)}`} className="rounded-full border p-1.5 hover:bg-accent" aria-label="Previous month">

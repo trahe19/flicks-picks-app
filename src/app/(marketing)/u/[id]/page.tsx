@@ -155,7 +155,8 @@ export default async function UserPage({ params, searchParams }: Props) {
   const site = await getMovieScores(movies.map((r) => r.movie.id));
 
   let list: UserRating[] = [];
-  if (active === "posts") list = [...movies].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  // Posts: every rating (movies and actor/director performances), newest first.
+  if (active === "posts") list = [...all].sort((a, b) => b.created_at.localeCompare(a.created_at));
   else if (active === "ranked") list = movies;
   else if (active === "actor" || active === "director") list = all.filter((r) => r.role === active);
   const social = await getRatingSocial(list.slice(0, 150).map((r) => r.id), user?.id ?? null);
@@ -349,12 +350,23 @@ export default async function UserPage({ params, searchParams }: Props) {
           <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
             {list.map((r) => {
               const s = social.get(r.id);
+              // A performance rating shows the person; a movie rating shows the poster.
+              const perf = r.role !== "movie" && r.person;
+              const img = perf ? (r.person!.profile_url ?? r.movie.poster_url) : r.movie.poster_url;
+              const label = perf ? `${r.person!.name} in ${r.movie.title}` : r.movie.title;
               return (
-                <Link key={r.id} href={`/r/${r.id}`} className="group relative block overflow-hidden rounded-lg bg-muted ring-1 ring-white/8" title={r.movie.title}>
-                  {r.movie.poster_url ? (
-                    <Image src={r.movie.poster_url} alt={r.movie.title} width={240} height={360} className="aspect-[2/3] w-full object-cover transition group-hover:scale-105" unoptimized />
+                <Link key={r.id} href={`/r/${r.id}`} className="group relative block overflow-hidden rounded-lg bg-muted ring-1 ring-white/8" title={label}>
+                  {img ? (
+                    <Image src={img} alt={label} width={240} height={360} className="aspect-[2/3] w-full object-cover transition group-hover:scale-105" unoptimized />
                   ) : (
-                    <div className="flex aspect-[2/3] items-center justify-center p-2 text-center text-xs">{r.movie.title}</div>
+                    <div className="flex aspect-[2/3] items-center justify-center p-2 text-center text-xs">{label}</div>
+                  )}
+                  {perf && (
+                    <span className="absolute inset-x-0 top-0 bg-linear-to-b from-black/85 to-transparent px-2 pb-5 pt-1.5">
+                      <span className="block text-[10px] font-semibold uppercase tracking-wider text-primary">{r.role === "director" ? "Director" : "Performance"}</span>
+                      <span className="block truncate text-[11px] font-medium text-white">{r.person!.name}</span>
+                      <span className="block truncate text-[10px] text-white/70">{r.movie.title}</span>
+                    </span>
                   )}
                   <span className="absolute inset-x-0 bottom-0 flex items-end justify-between bg-linear-to-t from-black/85 to-transparent px-2 pb-1.5 pt-6">
                     <span className="text-[11px] text-white/85">

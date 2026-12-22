@@ -35,7 +35,6 @@ export default async function BrowseMoviesPage({ searchParams }: Props) {
           </Link>
           <h1 className="text-3xl font-black tracking-tight">{title}</h1>
         </div>
-        <p className="text-sm text-muted-foreground">{total.toLocaleString()} movies</p>
       </header>
       <Suspense>
         <BrowseFilters years={years} genres={GENRES} sorts={Object.entries(SORTS).map(([key, s]) => ({ key, label: s.label }))} />

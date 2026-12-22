@@ -12,7 +12,7 @@ export const GENRES = [
 ];
 
 export const SORTS = {
-  points: { label: "FlicksPicks points", column: "fantasy_points", ascending: false },
+  points: { label: "FlicksPoints", column: "fantasy_points", ascending: false },
   popular: { label: "Most popular", column: "popularity", ascending: false },
   newest: { label: "Newest", column: "release_date", ascending: false },
   oldest: { label: "Oldest", column: "release_date", ascending: true },
@@ -74,7 +74,7 @@ export interface ScorerRow {
   fantasy_points: number;
 }
 
-/** A year's highest-scoring movies by FlicksPicks points. */
+/** A year's highest-scoring movies by FlicksPoints. */
 export async function getTopScorers(year: number, limit = 25): Promise<ScorerRow[]> {
   const { data } = await createAdminClient()
     .from("movies")

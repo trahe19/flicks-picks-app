@@ -115,7 +115,7 @@ const talentIndex = unstable_cache(
     }
     const inSeason = new Set(scoring.map((c) => c.movie_id));
 
-    // Each released movie's FlicksPicks points, exactly as the game scores it (movies.fantasy_points).
+    // Each released movie's FlicksPoints, exactly as the game scores it (movies.fantasy_points).
     const today = new Date().toISOString().slice(0, 10);
     const moviePts = new Map<string, number>();
     const movieIds = [...inSeason];
@@ -153,7 +153,7 @@ const talentIndex = unstable_cache(
   { revalidate: 3600 },
 );
 
-/** Talent ranked by FlicksPicks points: this season (no year) or a calendar year. */
+/** Talent ranked by FlicksPoints: this season (no year) or a calendar year. */
 export async function getTalentIndex(year?: number): Promise<{ actors: TalentCard[]; directors: TalentCard[] }> {
   if (!canQuery()) return { actors: [], directors: [] };
   try {

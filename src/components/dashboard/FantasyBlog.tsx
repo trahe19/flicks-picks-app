@@ -14,7 +14,7 @@ export function FantasyBlog() {
   const k = monthKey(new Date());
   const month = monthName(k);
   const pieces = [
-    { href: `/projections/${k}`, icon: TrendingUp, kind: "Projections", title: `${month} projections`, dek: "Expected fantasy points for every movie opening this month." },
+    { href: `/projections/${k}`, icon: TrendingUp, kind: "Projections", title: `${month} projections`, dek: "Expected FlicksPoints for every movie opening this month." },
     { href: `/projections/${k}#start-sit`, icon: ListChecks, kind: "Start or sit", title: `Who to start in ${month}`, dek: "Our starts, sleepers and fades for this month's lineups." },
     ...EDITORIAL.filter((p) => p.kind !== "Review").map((p) => ({ href: `/news/${p.slug}`, icon: ArrowUpRight, kind: p.kind, title: p.title, dek: p.dek })),
   ];

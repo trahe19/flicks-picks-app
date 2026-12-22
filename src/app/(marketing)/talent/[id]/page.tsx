@@ -112,14 +112,14 @@ export default async function TalentPage({ params }: { params: Promise<{ id: str
         <section className="space-y-4">
           <h2 className="text-xl font-bold">Fantasy outlook</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label={`${p.seasonYear} fantasy points`} value={p.seasonPoints.toFixed(1)} highlight />
+            <Stat label={`${p.seasonYear} FlicksPoints`} value={p.seasonPoints.toFixed(1)} highlight />
             <Stat label="Released this season" value={String(p.releasedThisSeason)} />
             <Stat label="Still to come" value={String(p.upcomingThisSeason)} />
             <Stat label="FlicksPicks fan score" value={p.fanScore ? p.fanScore.avg.toFixed(1) : "—"} sub={p.fanScore ? `${p.fanScore.count} ratings` : "Not rated yet"} />
           </div>
           <p className="text-sm text-muted-foreground">
             {p.primaryRole === "director"
-              ? "Directors earn a big share of their movie's fantasy points in its release month."
+              ? "Directors earn a big share of their movie's FlicksPoints in its release month."
               : "Actors earn a share of a movie's points as the lead or co-lead. Supporting roles don't score."}{" "}
             {season.length === 0 && "No movies in this season's draft pool yet. "}
             <Link href="/how-to-play" className="text-primary hover:underline">How scoring works</Link>

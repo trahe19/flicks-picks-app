@@ -205,7 +205,7 @@ export async function confirmUsReleases(limit = 150): Promise<{ checked: number;
 }
 
 /**
- * A movie's FlicksPicks points exactly as the game scores it: the frozen first-4-weeks
+ * A movie's FlicksPoints exactly as the game scores it: the frozen first-4-weeks
  * numbers once that window has closed (final), otherwise the latest numbers.
  */
 async function storeFantasyPoints(admin: ReturnType<typeof createAdminClient>, movieIds: string[]): Promise<number> {
@@ -228,7 +228,7 @@ async function storeFantasyPoints(admin: ReturnType<typeof createAdminClient>, m
   return done;
 }
 
-/** Store FlicksPicks points on every movie that has stats (rankings and sorting). */
+/** Store FlicksPoints on every movie that has stats (rankings and sorting). */
 export async function recomputeFantasyPoints(): Promise<number> {
   const admin = createAdminClient();
   const ids: string[] = [];
@@ -242,7 +242,7 @@ export async function recomputeFantasyPoints(): Promise<number> {
 
 /**
  * Load box office and reviews for a past year's movies (so every year can be ranked by
- * FlicksPicks points). Skips movies that already have stats. Returns how many are left.
+ * FlicksPoints). Skips movies that already have stats. Returns how many are left.
  */
 export async function loadYearStats(year: number, batch = 25): Promise<{ loaded: number; remaining: number; errors: string[] }> {
   const admin = createAdminClient();

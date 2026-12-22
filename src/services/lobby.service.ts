@@ -14,6 +14,7 @@ export interface Post {
   user: { id: string; name: string; avatar_url: string | null };
   role: RatingRole;
   person_name: string | null;
+  person_photo: string | null;
   score: number;
   review: string | null;
   at: string;
@@ -22,13 +23,13 @@ export interface Post {
 }
 
 const SELECT =
-  "id, user_id, role, score, review, updated_at, profiles!ratings_user_id_fkey(display_name, avatar_url, is_bot), movies(id, title, poster_url, backdrop_url, release_date), people(name)";
+  "id, user_id, role, score, review, updated_at, profiles!ratings_user_id_fkey(display_name, avatar_url, is_bot), movies(id, title, poster_url, backdrop_url, release_date), people(name, profile_url)";
 
 type Row = {
   id: string; user_id: string; role: RatingRole; score: number; review: string | null; updated_at: string;
   profiles: { display_name: string; avatar_url: string | null; is_bot: boolean | null } | null;
   movies: { id: string; title: string; poster_url: string | null; backdrop_url: string | null; release_date: string | null } | null;
-  people: { name: string } | null;
+  people: { name: string; profile_url: string | null } | null;
 };
 
 async function toPosts(rows: Row[], viewerId: string | null): Promise<Post[]> {
@@ -40,6 +41,7 @@ async function toPosts(rows: Row[], viewerId: string | null): Promise<Post[]> {
     user: { id: r.user_id, name: r.profiles?.display_name ?? "Critic", avatar_url: r.profiles?.avatar_url ?? null },
     role: r.role,
     person_name: r.people?.name ?? null,
+    person_photo: r.people?.profile_url ?? null,
     score: Number(r.score),
     review: r.review,
     at: r.updated_at,

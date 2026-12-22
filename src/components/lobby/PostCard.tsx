@@ -47,7 +47,21 @@ export function PostCard({ post, signedIn, defaultOpen, comments }: { post: Post
         )}
         <span className="absolute inset-0 bg-linear-to-t from-black/75 via-black/10 to-transparent" />
         <span className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-3">
-          <span className="line-clamp-1 font-[family-name:var(--font-display)] text-xl font-semibold text-white drop-shadow">{post.movie.title}</span>
+          {post.role !== "movie" && post.person_name ? (
+            <span className="flex min-w-0 items-center gap-3">
+              {post.person_photo && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={post.person_photo} alt="" className="size-14 shrink-0 rounded-full object-cover ring-2 ring-white/80" />
+              )}
+              <span className="min-w-0">
+                <span className="block text-[11px] font-semibold uppercase tracking-wider text-primary">{post.role === "director" ? "Directing" : "Performance"}</span>
+                <span className="line-clamp-1 font-[family-name:var(--font-display)] text-xl font-semibold text-white drop-shadow">{post.person_name}</span>
+                <span className="block truncate text-xs text-white/75">{post.movie.title}</span>
+              </span>
+            </span>
+          ) : (
+            <span className="line-clamp-1 font-[family-name:var(--font-display)] text-xl font-semibold text-white drop-shadow">{post.movie.title}</span>
+          )}
           <span className="shrink-0 rounded-xl bg-black/60 px-3 py-1.5 text-center backdrop-blur">
             <span className={cn("block text-2xl font-black leading-none tabular-nums", scoreTone(post.score))}>{formatScore(post.score)}</span>
             <span className="text-[10px] text-white/70">{scoreWord(post.score)}</span>
