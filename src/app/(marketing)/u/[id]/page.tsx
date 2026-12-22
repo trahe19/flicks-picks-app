@@ -366,13 +366,19 @@ export default async function UserPage({ params, searchParams }: Props) {
               // A performance rating shows the person; a movie rating shows the poster.
               const perf = r.role !== "movie" && r.person;
               const img = perf ? (r.person!.profile_url ?? r.movie.poster_url) : r.movie.poster_url;
-              const label = perf ? `${r.person!.name} in ${r.movie.title}` : r.movie.title;
+              const label = perf ? `${r.person!.name} in ${r.movie.title}` : r.role === "soundtrack" ? `Soundtrack of ${r.movie.title}` : r.movie.title;
               return (
                 <Link key={r.id} href={`/r/${r.id}`} className="group relative block overflow-hidden rounded-lg bg-muted ring-1 ring-white/8" title={label}>
                   {img ? (
                     <Image src={img} alt={label} width={240} height={360} className="aspect-[2/3] w-full object-cover transition group-hover:scale-105" unoptimized />
                   ) : (
                     <div className="flex aspect-[2/3] items-center justify-center p-2 text-center text-xs">{label}</div>
+                  )}
+                  {r.role === "soundtrack" && (
+                    <span className="absolute inset-x-0 top-0 bg-linear-to-b from-black/85 to-transparent px-2 pb-5 pt-1.5">
+                      <span className="block text-[10px] font-semibold uppercase tracking-wider text-primary">♪ Soundtrack</span>
+                      <span className="block truncate text-[11px] font-medium text-white">{r.movie.title}</span>
+                    </span>
                   )}
                   {perf && (
                     <span className="absolute inset-x-0 top-0 bg-linear-to-b from-black/85 to-transparent px-2 pb-5 pt-1.5">

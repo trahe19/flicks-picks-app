@@ -627,7 +627,7 @@ export const DEFAULT_SCORING_CONFIG: ScoringConfig = {
   award_points_per_nom: 0,
 };
 
-export type RatingRole = "movie" | "actor" | "director";
+export type RatingRole = "movie" | "actor" | "director" | "soundtrack";
 
 export type RatingRow = {
   id: string;

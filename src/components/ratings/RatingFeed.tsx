@@ -27,7 +27,7 @@ export function RatingFeed({ items }: { items: FeedItem[] }) {
             <p>
               <Link href={`/u/${f.user_id}`} className="font-medium hover:underline">{f.name}</Link>
               <span className="text-muted-foreground"> rated </span>
-              {f.role !== "movie" && <span>{f.person_name} in </span>}
+              {f.role === "soundtrack" ? <span>the soundtrack of </span> : f.role !== "movie" && <span>{f.person_name} in </span>}
               <Link href={`/movies/${f.movie.id}`} className="font-medium hover:underline">{f.movie.title}</Link>
             </p>
             {f.review && <p className="mt-0.5 text-muted-foreground">&ldquo;{f.review}&rdquo;</p>}

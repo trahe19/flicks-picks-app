@@ -54,6 +54,8 @@ export interface MovieRatingPanel {
   mine: { score: number; review: string | null; watchedEarlier: boolean } | null;
   credits: CreditForRating[];
   friends: FriendRating[];
+  /** Your soundtrack & score rating. */
+  soundtrackMine: number | null;
 }
 
 // ── Writes ──────────────────────────────────────────────────────────────────
@@ -65,8 +67,8 @@ export async function saveRating(userId: string, input: RatingInput): Promise<vo
   const { data: movie } = await admin.from("movies").select("id, release_date").eq("id", input.movieId).maybeSingle();
   if (!movie) throw new Error("Movie not found.");
   if (!canRate(movie.release_date)) throw new Error("You can rate this once it's released.");
-  const personId = input.role === "movie" ? null : input.personId ?? null;
-  if (input.role !== "movie") {
+  const personId = input.role === "movie" || input.role === "soundtrack" ? null : input.personId ?? null;
+  if (input.role === "actor" || input.role === "director") {
     if (!personId) throw new Error("Pick who you're rating.");
     const { data: credit } = await admin
       .from("movie_credits")
@@ -208,6 +210,10 @@ export async function getMovieRatingPanel(movieId: string, releaseDate: string |
     mine: movieMine ? { score: Number(movieMine.score), review: movieMine.review, watchedEarlier: !!movieMine.watched_earlier } : null,
     credits: list,
     friends,
+    soundtrackMine: (() => {
+      const s = mine.find((x) => x.role === "soundtrack");
+      return s ? Number(s.score) : null;
+    })(),
   };
 }
 
@@ -412,7 +418,7 @@ export async function getTopRated(kind: RatingRole, minRatings = 2, limit = 50):
   const { data } = await admin
     .from("person_rating_stats")
     .select("*")
-    .eq("role", kind)
+    .eq("role", kind as "actor" | "director")
     .gte("ratings", minRatings)
     .order("avg_score", { ascending: false })
     .order("ratings", { ascending: false })

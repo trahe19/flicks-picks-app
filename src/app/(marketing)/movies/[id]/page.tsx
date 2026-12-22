@@ -10,6 +10,7 @@ import { MovieCastGrid } from "@/components/movie/detail/MovieCastGrid";
 import { MovieFantasyStats } from "@/components/movie/detail/MovieFantasyStats";
 import { getMovieDetail } from "@/services/movie-detail.service";
 import { refreshMovieStats } from "@/services/catalog.service";
+import { getSoundtrack, soundtrackAverage } from "@/services/soundtrack.service";
 import { getMovieRatingPanel } from "@/services/ratings.service";
 import { WhereToWatch } from "@/components/movie/detail/WhereToWatch";
 import { cameosFor } from "@/content/cameos";
@@ -41,10 +42,12 @@ export default async function MoviePage({ params }: Props) {
   const { movie, anticipationRank, trailerUrl, credits, studios } = detail;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const [panel, distribution, onWatchlist] = await Promise.all([
+  const [panel, distribution, onWatchlist, soundtrack, soundtrackAvg] = await Promise.all([
     getMovieRatingPanel(movie.id, movie.release_date, user?.id ?? null),
     getRatingDistribution(movie.id),
     user ? isOnWatchlist(user.id, movie.id) : Promise.resolve(false),
+    soundtrackFor(movie.id),
+    soundtrackAverage(movie.id).catch(() => null),
   ]);
 
   return (
@@ -63,7 +66,7 @@ export default async function MoviePage({ params }: Props) {
           <WatchlistButton movieId={movie.id} initial={onWatchlist} signedIn={!!user} />
 
           {/* Rating comes first: it's the main thing people do on a movie page. */}
-          <MovieRatingPanel movieId={movie.id} panel={panel} signedIn={!!user} distribution={distribution} />
+          <MovieRatingPanel soundtrack={soundtrack} soundtrackAvg={soundtrackAvg} movieId={movie.id} panel={panel} signedIn={!!user} distribution={distribution} />
 
           <MovieTrailer url={trailerUrl} title={movie.title} />
 
@@ -120,4 +123,11 @@ async function withStats(id: string, detail: NonNullable<Awaited<ReturnType<type
   const loaded = await Promise.race([job, new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 7000))]);
   if (!loaded) return { detail, pending: true };
   return { detail: (await getMovieDetail(id)) ?? detail, pending: false };
+}
+
+/** The soundtrack album, waiting briefly on a first-time lookup (it finishes in the background). */
+async function soundtrackFor(movieId: string) {
+  const job = getSoundtrack(movieId).catch(() => null);
+  after(() => job.then(() => undefined));
+  return Promise.race([job, new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500))]);
 }

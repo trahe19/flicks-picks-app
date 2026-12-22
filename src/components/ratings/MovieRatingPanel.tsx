@@ -5,6 +5,9 @@ import { RatingBar } from "@/components/ratings/RatingBar";
 import { formatScore, scoreTone } from "@/utils/rating";
 import { cn } from "@/lib/utils";
 import type { MovieRatingPanel as Panel } from "@/services/ratings.service";
+import type { Soundtrack } from "@/services/soundtrack.service";
+import { SoundtrackPlayer } from "@/components/ratings/SoundtrackPlayer";
+import { Music } from "lucide-react";
 
 function Face({ src, name }: { src: string | null; name: string }) {
   return src ? (
@@ -17,7 +20,21 @@ function Face({ src, name }: { src: string | null; name: string }) {
 }
 
 /** Ratings on a movie page: the FlicksPicks score, yours, the cast & director, and people you follow. */
-export function MovieRatingPanel({ movieId, panel, signedIn, distribution }: { movieId: string; panel: Panel; signedIn: boolean; distribution: number[] }) {
+export function MovieRatingPanel({
+  movieId,
+  panel,
+  signedIn,
+  distribution,
+  soundtrack,
+  soundtrackAvg,
+}: {
+  movieId: string;
+  panel: Panel;
+  signedIn: boolean;
+  distribution: number[];
+  soundtrack?: Soundtrack | null;
+  soundtrackAvg?: { avg: number; count: number } | null;
+}) {
   return (
     <section id="rate" className="scroll-mt-24 space-y-6">
       <h2 className="text-xl font-bold">Ratings</h2>
@@ -58,6 +75,41 @@ export function MovieRatingPanel({ movieId, panel, signedIn, distribution }: { m
         </div>
       )}
 
+      {panel.canRate && (
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Soundtrack &amp; score</p>
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border p-3">
+            {soundtrack?.artwork_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={soundtrack.artwork_url} alt="" className="size-12 shrink-0 rounded-md object-cover" />
+            ) : (
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-muted">
+                <Music className="size-5 text-muted-foreground" />
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium">{soundtrack?.album_name ?? "The music"}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {soundtrack?.track_name ? `Preview: ${soundtrack.track_name}` : "Songs and score"}
+                {soundtrackAvg && (
+                  <>
+                    {" · "}
+                    <span className={scoreTone(soundtrackAvg.avg)}>{formatScore(soundtrackAvg.avg)}</span> from {soundtrackAvg.count}
+                  </>
+                )}
+              </p>
+            </div>
+            {soundtrack?.preview_url && <SoundtrackPlayer src={soundtrack.preview_url} size="sm" />}
+            <RatingSlider movieId={movieId} role="soundtrack" initial={panel.soundtrackMine} signedIn={signedIn} canRate compact />
+          </div>
+          {soundtrack?.album_url && (
+            <a href={soundtrack.album_url} target="_blank" rel="noopener noreferrer" className="text-[11px] text-muted-foreground hover:text-foreground">
+              Preview from Apple Music ↗
+            </a>
+          )}
+        </div>
+      )}
+
       {panel.friends.length > 0 && (
         <div className="space-y-2">
           <p className="text-sm font-medium">People you follow</p>
@@ -69,7 +121,7 @@ export function MovieRatingPanel({ movieId, panel, signedIn, distribution }: { m
                   <p>
                     <Link href={`/u/${f.user_id}`} className="font-medium hover:underline">{f.name}</Link>
                     <span className="text-muted-foreground">
-                      {f.role === "movie" ? " rated it " : ` rated ${f.person_name ?? "a performance"} `}
+                      {f.role === "movie" ? " rated it " : f.role === "soundtrack" ? " rated the soundtrack " : ` rated ${f.person_name ?? "a performance"} `}
                     </span>
                     <span className={cn("font-semibold tabular-nums", scoreTone(f.score))}>{formatScore(f.score)}</span>
                   </p>

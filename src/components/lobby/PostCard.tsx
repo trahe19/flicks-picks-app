@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { RatingSocial } from "@/components/ratings/RatingSocial";
+import { SoundtrackPlayer } from "@/components/ratings/SoundtrackPlayer";
 import { formatScore, scoreTone, scoreWord } from "@/utils/rating";
 import { cn } from "@/lib/utils";
 import type { Post } from "@/services/lobby.service";
@@ -32,7 +33,7 @@ export function PostCard({ post, signedIn, defaultOpen, comments }: { post: Post
         <div className="min-w-0 flex-1 text-sm leading-tight">
           <Link href={`/u/${post.user.id}`} className="font-semibold hover:underline">{post.user.name}</Link>
           <p className="truncate text-xs text-muted-foreground">
-            rated {post.role !== "movie" && <>{post.person_name} in </>}
+            rated {post.role === "soundtrack" ? <>the soundtrack of </> : post.role !== "movie" && <>{post.person_name} in </>}
             <Link href={`/movies/${post.movie.id}`} className="text-foreground hover:underline">{post.movie.title}</Link>
             {post.movie.year && ` (${post.movie.year})`}
           </p>
@@ -47,7 +48,21 @@ export function PostCard({ post, signedIn, defaultOpen, comments }: { post: Post
         )}
         <span className="absolute inset-0 bg-linear-to-t from-black/75 via-black/10 to-transparent" />
         <span className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-3">
-          {post.role !== "movie" && post.person_name ? (
+          {post.role === "soundtrack" ? (
+            <span className="flex min-w-0 items-center gap-3">
+              {post.soundtrack?.artwork_url && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={post.soundtrack.artwork_url} alt="" className="size-16 shrink-0 rounded-lg object-cover shadow-xl ring-2 ring-white/70" />
+              )}
+              <span className="min-w-0">
+                <span className="block text-[11px] font-semibold uppercase tracking-wider text-primary">Soundtrack &amp; score</span>
+                <span className="line-clamp-1 font-[family-name:var(--font-display)] text-xl font-semibold text-white drop-shadow">{post.movie.title}</span>
+                {post.soundtrack?.preview_url && (
+                  <SoundtrackPlayer src={post.soundtrack.preview_url} size="sm" label={post.soundtrack.track_name ?? undefined} className="mt-1 max-w-full" />
+                )}
+              </span>
+            </span>
+          ) : post.role !== "movie" && post.person_name ? (
             <span className="flex min-w-0 items-center gap-3">
               {post.person_photo && (
                 // eslint-disable-next-line @next/next/no-img-element

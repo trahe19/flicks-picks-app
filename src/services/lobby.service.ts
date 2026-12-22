@@ -4,6 +4,7 @@
  * Privacy follows social.service (public profiles, or friends = mutual follows).
  * SERVER-ONLY.
  */
+import { cachedSoundtracks, type Soundtrack } from "@/services/soundtrack.service";
 import { arcadeVisuals, type ArcadeVisual } from "@/services/arcade-cards.service";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { visibleRaters, getRatingSocial, type RatingSocial } from "@/services/social.service";
@@ -21,6 +22,8 @@ export interface Post {
   at: string;
   movie: { id: string; title: string; poster_url: string | null; backdrop_url: string | null; year: string | null };
   social: RatingSocial;
+  /** For soundtrack ratings: the album and a 30-second preview, when we found one. */
+  soundtrack?: Soundtrack | null;
 }
 
 const SELECT =
@@ -35,7 +38,10 @@ type Row = {
 
 async function toPosts(rows: Row[], viewerId: string | null): Promise<Post[]> {
   const ok = rows.filter((r) => r.movies && !r.profiles?.is_bot);
-  const social = await getRatingSocial(ok.map((r) => r.id), viewerId);
+  const [social, tracks] = await Promise.all([
+    getRatingSocial(ok.map((r) => r.id), viewerId),
+    cachedSoundtracks([...new Set(ok.filter((r) => r.role === "soundtrack").map((r) => r.movies!.id))]).catch(() => new Map<string, Soundtrack>()),
+  ]);
   return ok.map((r) => ({
     kind: "rating" as const,
     id: r.id,
@@ -54,6 +60,7 @@ async function toPosts(rows: Row[], viewerId: string | null): Promise<Post[]> {
       year: r.movies!.release_date?.slice(0, 4) ?? null,
     },
     social: social.get(r.id)!,
+    soundtrack: r.role === "soundtrack" ? tracks.get(r.movies!.id) ?? null : undefined,
   }));
 }
 
