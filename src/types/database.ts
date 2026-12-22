@@ -108,6 +108,12 @@ export interface Database {
         Update: Partial<RatingCommentRow>;
         Relationships: [];
       };
+      arcade_results: {
+        Row: ArcadeResultRow;
+        Insert: Omit<ArcadeResultRow, "id" | "created_at" | "max_score" | "accuracy" | "picks"> & { max_score?: number | null; accuracy?: number | null; picks?: Json | null };
+        Update: Partial<ArcadeResultRow>;
+        Relationships: [];
+      };
       feedback: {
         Row: FeedbackRow;
         Insert: Omit<FeedbackRow, "id" | "created_at">;
@@ -648,6 +654,18 @@ export type RatingCommentRow = {
   rating_id: string;
   user_id: string;
   body: string;
+  created_at: string;
+};
+
+export type ArcadeResultRow = {
+  id: string;
+  user_id: string;
+  game: "monthly_practice" | "goat_daily";
+  round_key: string;
+  score: number;
+  max_score: number | null;
+  accuracy: number | null;
+  picks: Json | null;
   created_at: string;
 };
 

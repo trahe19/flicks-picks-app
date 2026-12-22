@@ -134,3 +134,60 @@ export function validateLineup(picks: PickInput[], salaryOf: (key: string) => nu
   if (total > SALARY_CAP) return `That's $${total.toLocaleString()}, over the $${SALARY_CAP.toLocaleString()} cap.`;
   return null;
 }
+
+/**
+ * The best possible lineup for a pool with known points (3 movies, 2 actors, a director,
+ * under the cap). Exact: a small knapsack per kind, then the cheapest way to combine them.
+ */
+export function bestLineup(items: Array<{ key: string; kind: ChallengeKind; salary: number; points: number }>): { points: number; keys: string[] } {
+  const UNIT = 100;
+  const C = Math.floor(SALARY_CAP / UNIT);
+  const NEED: Record<ChallengeKind, number> = { movie: 3, actor: 2, director: 1 };
+  type Best = { pts: number; keys: string[] } | null;
+  // For one kind: best[cost] picking exactly NEED items costing exactly `cost` units.
+  const perKind = (kind: ChallengeKind): Best[] => {
+    const need = NEED[kind];
+    let dp: Best[][] = Array.from({ length: need + 1 }, () => Array<Best>(C + 1).fill(null));
+    dp[0][0] = { pts: 0, keys: [] };
+    for (const it of items.filter((x) => x.kind === kind)) {
+      const w = Math.ceil(it.salary / UNIT);
+      const next = dp.map((row) => row.slice());
+      for (let n = 0; n < need; n++) {
+        for (let c = 0; c + w <= C; c++) {
+          const cur = dp[n][c];
+          if (!cur) continue;
+          const cand = cur.pts + it.points;
+          const tgt = next[n + 1][c + w];
+          if (!tgt || cand > tgt.pts) next[n + 1][c + w] = { pts: cand, keys: [...cur.keys, it.key] };
+        }
+      }
+      dp = next;
+    }
+    return dp[need];
+  };
+  const combine = (a: Best[], b: Best[]): Best[] => {
+    const out: Best[] = Array<Best>(C + 1).fill(null);
+    for (let i = 0; i <= C; i++) {
+      const x = a[i];
+      if (!x) continue;
+      for (let j = 0; i + j <= C; j++) {
+        const y = b[j];
+        if (!y) continue;
+        const pts = x.pts + y.pts;
+        const cur = out[i + j];
+        if (!cur || pts > cur.pts) out[i + j] = { pts, keys: [...x.keys, ...y.keys] };
+      }
+    }
+    return out;
+  };
+  const all = combine(combine(perKind("movie"), perKind("actor")), perKind("director"));
+  let best: Best = null;
+  for (const b of all) if (b && (!best || b.pts > best.pts)) best = b;
+  return best ? { points: Math.round(best.pts * 100) / 100, keys: best.keys } : { points: 0, keys: [] };
+}
+
+/** Your points as a share of the best possible lineup, 0–100. */
+export function lineupAccuracy(points: number, best: number): number {
+  if (best <= 0) return points >= best ? 100 : 0;
+  return Math.max(0, Math.min(100, Math.round((points / best) * 1000) / 10));
+}

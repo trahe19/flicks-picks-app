@@ -1,5 +1,6 @@
 "use client";
 
+import { recordGoatAction } from "@/app/actions/challenge";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dices, Timer, Trophy, Users, Bot, CalendarDays, RotateCcw, Share2, Check } from "lucide-react";
 import type { AllTimeMovie } from "@/content/all-time-movies";
@@ -194,6 +195,8 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
     } catch {
       /* storage blocked — fine */
     }
+    // Profile stats (signed-in players only; the server keeps the day's best).
+    recordGoatAction(todayKey(), total).catch(() => {});
   }, [mode, done, rosters]);
 
   const reroll = () => {

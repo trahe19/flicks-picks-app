@@ -6,7 +6,9 @@ import { Check, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { SALARY_CAP, SLOTS, validateLineup, type ChallengeKind, type PickInput, type SlotKey } from "@/utils/challenge";
-import { saveChallengeAction } from "@/app/actions/challenge";
+import Link from "next/link";
+import { saveChallengeAction, practiceAction } from "@/app/actions/challenge";
+import type { PracticeResult } from "@/services/arcade-stats.service";
 import type { PoolItem } from "@/services/challenge.service";
 
 const money = (n: number) => `$${n.toLocaleString()}`;
@@ -23,7 +25,7 @@ function Thumb({ item, className }: { item: PoolItem; className?: string }) {
 }
 
 /** Pick 3 movies, 2 actors and a director under the cap. Unsaved picks stay on this device if you leave. */
-export function ChallengeBuilder({ month, pool, initial, lockLabel }: { month: string; pool: PoolItem[]; initial: PickInput[] | null; lockLabel: string }) {
+export function ChallengeBuilder({ month, pool, initial, lockLabel, practice = false }: { month: string; pool: PoolItem[]; initial: PickInput[] | null; lockLabel: string; practice?: boolean }) {
   const byKey = useMemo(() => new Map(pool.map((p) => [p.key, p])), [pool]);
   const [slots, setSlots] = useState<Partial<Record<SlotKey, string>>>(() =>
     Object.fromEntries((initial ?? []).filter((p) => byKey.has(p.key)).map((p) => [p.slot, p.key]))
@@ -34,6 +36,7 @@ export function ChallengeBuilder({ month, pool, initial, lockLabel }: { month: s
   const [sort, setSort] = useState<"salary" | "date">("salary");
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [pending, start] = useTransition();
+  const [result, setResult] = useState<PracticeResult | null>(null);
 
   const picked = new Set(Object.values(slots));
   const used = Object.values(slots).reduce((n, k) => n + (k ? byKey.get(k)?.salary ?? 0 : 0), 0);
@@ -43,7 +46,7 @@ export function ChallengeBuilder({ month, pool, initial, lockLabel }: { month: s
   const dirty = JSON.stringify(picks) !== savedSig;
 
   // Keep unsaved picks on this device, so leaving the page doesn't lose them.
-  const draftKey = `challenge-draft-${month}`;
+  const draftKey = `${practice ? "practice" : "challenge"}-draft-${month}`;
   const restored = useRef(false);
   useEffect(() => {
     if (restored.current) return;
@@ -87,6 +90,14 @@ export function ChallengeBuilder({ month, pool, initial, lockLabel }: { month: s
     const err = validateLineup(picks, (k) => byKey.get(k)?.salary);
     if (err) return setMsg({ text: err, error: true });
     start(async () => {
+      if (practice) {
+        const p = await practiceAction(month, picks);
+        if (p.error || !p.result) return setMsg({ text: p.error ?? "Couldn't score that lineup.", error: true });
+        setResult(p.result);
+        setSavedSig(JSON.stringify(picks));
+        setMsg(null);
+        return;
+      }
       const r = await saveChallengeAction(month, picks);
       if (r.error) return setMsg({ text: r.error, error: true });
       setSavedSig(JSON.stringify(picks));
@@ -131,12 +142,39 @@ export function ChallengeBuilder({ month, pool, initial, lockLabel }: { month: s
             );
           })}
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={save} disabled={pending || !dirty || picks.length < SLOTS.length}>
-            {pending ? "Saving…" : initial ? "Save changes" : "Enter lineup"}
-          </Button>
-          <span className="text-xs text-muted-foreground">Change it as often as you like until {lockLabel}.</span>
-        </div>
+        {practice && result ? (
+          <div className="space-y-3 rounded-xl bg-primary/10 p-4 ring-1 ring-primary/30">
+            <div className="flex flex-wrap items-end gap-6">
+              <div>
+                <p className="text-xs uppercase tracking-wider text-muted-foreground">Accuracy</p>
+                <p className="text-4xl font-black tabular-nums text-primary">{result.accuracy}%</p>
+              </div>
+              <div className="text-sm">
+                <p>Your lineup: <span className="font-bold tabular-nums">{result.points.toFixed(1)} pts</span></p>
+                <p className="text-muted-foreground">Best possible: <span className="font-semibold tabular-nums text-foreground">{result.best.toFixed(1)} pts</span></p>
+              </div>
+            </div>
+            <div>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">The best lineup</p>
+              <ul className="grid gap-1 text-sm sm:grid-cols-2">
+                {result.bestKeys.map((k) => (
+                  <li key={k} className="flex justify-between gap-2">
+                    <span className="truncate">{byKey.get(k)?.name ?? k}</span>
+                    <span className="tabular-nums text-muted-foreground">{money(byKey.get(k)?.salary ?? 0)} · {(result.itemPoints[k] ?? 0).toFixed(1)} pts</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <Link href="/arcade/monthly/practice" className="inline-block rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Deal another month</Link>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button onClick={save} disabled={pending || (!practice && !dirty) || picks.length < SLOTS.length}>
+              {pending ? (practice ? "Scoring…" : "Saving…") : practice ? "Lock in & reveal" : initial ? "Save changes" : "Enter lineup"}
+            </Button>
+            <span className="text-xs text-muted-foreground">{practice ? "Unlimited practice. See how close you get to the best possible lineup." : `Change it as often as you like until ${lockLabel}.`}</span>
+          </div>
+        )}
         {msg && <p className={cn("text-sm", msg.error ? "text-destructive" : "text-emerald-400")}>{msg.text}</p>}
       </section>
 

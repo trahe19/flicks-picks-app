@@ -9,6 +9,7 @@ import { getWatchlist, getTopFour, type LibraryMovie } from "@/services/library.
 import { getCareer, monthShort } from "@/services/career.service";
 import { getPredictor } from "@/services/predictions.service";
 import { getFollowedTalent } from "@/services/talent-follows.service";
+import { getArcadeStats } from "@/services/arcade-stats.service";
 import { PremiumBadge } from "@/components/premium/PremiumBadge";
 import { CofounderBadge } from "@/components/premium/CofounderBadge";
 import { getLists } from "@/services/lists.service";
@@ -137,7 +138,7 @@ export default async function UserPage({ params, searchParams }: Props) {
     );
   }
 
-  const [all, watchlist, topFour, career, calls, lists, talent] = await Promise.all([
+  const [all, watchlist, topFour, career, calls, lists, talent, arcade] = await Promise.all([
     getUserRatings(id),
     getWatchlist(id),
     getTopFour(id),
@@ -145,6 +146,7 @@ export default async function UserPage({ params, searchParams }: Props) {
     getPredictor(id),
     getLists(id, user?.id ?? null),
     isMe ? getFollowedTalent(id) : Promise.resolve([]),
+    getArcadeStats(id),
   ]);
   const year = new Date().getUTCFullYear();
   const movies = all.filter((r) => r.role === "movie");
@@ -242,21 +244,42 @@ export default async function UserPage({ params, searchParams }: Props) {
           <Stat label="Best month" value={career.bestMonth ? career.bestMonth.points.toFixed(1) : "—"} sub={career.bestMonth ? `${monthShort(career.bestMonth.month)} ${career.bestMonth.season} · ${career.bestMonth.guild}` : undefined} />
           <Stat label="Best pick ever" value={career.bestPick ? career.bestPick.points.toFixed(1) : "—"} sub={career.bestPick?.title} />
         </div>
-        {calls.stats.calls > 0 && (
-          <p className="text-sm text-muted-foreground">
-            <Link href="/arcade/box-office" className="font-medium text-foreground hover:text-primary">Box Office Call</Link>:{" "}
-            {calls.stats.scored
-              ? `${calls.stats.average!.toFixed(1)}% average accuracy over ${calls.stats.scored} scored call${calls.stats.scored === 1 ? "" : "s"}${calls.rank ? ` (#${calls.rank} of ${calls.players})` : ""}`
-              : `${calls.stats.calls} call${calls.stats.calls === 1 ? "" : "s"} waiting on opening weekends`}
-            .
-          </p>
-        )}
+
         {career.bestSteal && (
           <p className="text-sm text-muted-foreground">
             Best draft steal: <span className="font-medium text-foreground">{career.bestSteal.title}</span>, a round {career.bestSteal.round} pick that scored {career.bestSteal.points.toFixed(1)}.
           </p>
         )}
       </section>
+
+      {/* Arcade stats */}
+      {(arcade.monthly.entries > 0 || arcade.monthly.practiceRounds > 0 || arcade.goat.days > 0 || arcade.boxOffice.calls > 0) && (
+        <section className="space-y-3">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Arcade stats</h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Stat
+              label="Monthly Challenge accuracy"
+              value={arcade.monthly.accuracy !== null ? `${arcade.monthly.accuracy}%` : "—"}
+              sub={arcade.monthly.entries ? `of the best lineup · ${arcade.monthly.entries} month${arcade.monthly.entries === 1 ? "" : "s"}` : "No finished months yet"}
+            />
+            <Stat
+              label="Practice accuracy"
+              value={arcade.monthly.practiceAccuracy !== null ? `${arcade.monthly.practiceAccuracy}%` : "—"}
+              sub={arcade.monthly.practiceRounds ? `${arcade.monthly.practiceRounds} practice round${arcade.monthly.practiceRounds === 1 ? "" : "s"}` : "Premium practice"}
+            />
+            <Stat
+              label="Daily GOAT Draft"
+              value={arcade.goat.best !== null ? `${Math.round(arcade.goat.best)}` : "—"}
+              sub={arcade.goat.days ? `best · ${Math.round(arcade.goat.average ?? 0)} avg over ${arcade.goat.days} day${arcade.goat.days === 1 ? "" : "s"}` : "Not played yet"}
+            />
+            <Stat
+              label="Box Office Call accuracy"
+              value={arcade.boxOffice.accuracy !== null && arcade.boxOffice.scored ? `${arcade.boxOffice.accuracy.toFixed(1)}%` : "—"}
+              sub={arcade.boxOffice.scored ? `${arcade.boxOffice.scored} scored call${arcade.boxOffice.scored === 1 ? "" : "s"}${arcade.boxOffice.rank ? ` · #${arcade.boxOffice.rank} of ${arcade.boxOffice.players}` : ""}` : arcade.boxOffice.calls ? `${arcade.boxOffice.calls} waiting on openings` : "No calls yet"}
+            />
+          </div>
+        </section>
+      )}
 
       {/* Ratings, diary, watchlist */}
       <section className="space-y-3">

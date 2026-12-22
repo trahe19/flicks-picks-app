@@ -92,6 +92,11 @@ export default async function MonthlyChallengePage({ params, searchParams }: Pro
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-4 py-10">
       <ArcadeTabs active="monthly" />
+      <div className="flex justify-end">
+        <Link href="/arcade/monthly/practice" className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 px-3 py-1 text-xs font-semibold text-amber-300 hover:border-amber-400">
+          Practice a past month · Premium
+        </Link>
+      </div>
       <header className="space-y-3 text-center">
         <div className="flex items-center justify-center gap-3">
           {prev >= "2026-12" && (
