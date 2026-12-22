@@ -487,7 +487,7 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - News: film-section feeds (Variety film, THR movies) + Deadline/IndieWire filtered by `isMovieStory` (drops TV/music/books/gossip); E! removed; "Celebs" tab became "Reviews". Every story has a picture (feed → og:image → movie art) or is skipped. Trailer rail ("Videos", 12 trailers) now sits right under the lead stories.
 - Fix: ratings→profiles embeds must name `profiles!ratings_user_id_fkey` (rating_reactions makes PostgREST see a second path). This had emptied the feed.
 - `movies.us_release` (wide/limited/none, migration 20261221500000). `confirmUsReleases()` runs in the catalog sync and from Admin → Movies → "Confirm US releases". Upcoming rails and Coming soon use `US_UPCOMING_FILTER` (wide, or limited with popularity ≥ 3).
-- Arcade hub is a grid of neon "cabinets" (GOAT, Monthly, Box Office, Oscars, Greats). Streak moved to a slim `StreakReminder` at the top of the Fantasy page. "How to play" isn't in Fantasy tools.
+- Arcade hub is a grid of neon "cabinets" (GOAT, Monthly, Box Office, Oscars, Greats). Streak card (DailyStreakCard) lives in the Fantasy page "Play today" row only. "How to play" isn't in Fantasy tools.
 - Actors & Directors index only counts English-language season movies with a US release (was every credit in the catalog, so Indian/Korean stars topped it).
 - Talent index ranks by fantasy points this season (released movies × talent share), then TMDB popularity for people with nothing out yet. Talent picks already score only in the role drafted (loadRosterTalent filters c.role === r.role).
 - Talent index: no 200/50 cap (everyone with a scoring credit), podium for the top 3 then a ranked list.
