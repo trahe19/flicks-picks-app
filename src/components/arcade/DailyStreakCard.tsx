@@ -7,12 +7,13 @@ import { readStreak, dayKey } from "@/utils/streak";
 import { cn } from "@/lib/utils";
 
 const subscribe = () => () => {};
-const snapshot = () => JSON.stringify(readStreak());
 const serverSnapshot = () => JSON.stringify({ count: 0, best: 0, last: null });
 
-/** "Today's GOAT Draft" card with the player's daily streak. */
-export function DailyStreakCard({ className }: { className?: string }) {
-  const streak = JSON.parse(useSyncExternalStore(subscribe, snapshot, serverSnapshot)) as ReturnType<typeof readStreak>;
+/** "Today's GOAT Draft" card with the player's daily Arcade streak (account days + this device). */
+export function DailyStreakCard({ className, playedDays = [] }: { className?: string; playedDays?: string[] }) {
+  const streak = JSON.parse(
+    useSyncExternalStore(subscribe, () => JSON.stringify(readStreak(playedDays)), serverSnapshot),
+  ) as ReturnType<typeof readStreak>;
   const playedToday = streak.last === dayKey();
 
   return (

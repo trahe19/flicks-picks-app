@@ -519,3 +519,4 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Movies page: Rankings section removed (the top-six row links to `/movies?year=YYYY`, which sorts by points). Browse page no longer shows a movie count. Points are called **FlicksPoints** everywhere on the site.
 - Profile Posts grid includes actor/director performance ratings (person headshot + "Performance"/"Director" label); Lobby post cards show the person for performance ratings.
 - Wording: FlicksPicks is "the fantasy movie league" (no "fantasy football" anywhere on the site: landing, How to play, help, invites, join page).
+- Streak: now counts Daily GOAT Draft or Movie Quiz days, from the account (arcade_results via getPlayedDays, passed to DailyStreakCard on the dashboard) merged with this device's list (localStorage "arcade-days", old "goat-streak" rebuilt). Was device-only before, so it showed 0 on other devices.

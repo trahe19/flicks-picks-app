@@ -86,6 +86,18 @@ export async function submitPractice(userId: string, month: string, picks: PickI
   return { points, best: best.points, accuracy, bestKeys: best.keys, itemPoints: Object.fromEntries(rows.map((r) => [r.item_key, r.points])) };
 }
 
+/** Days this person played a daily Arcade game (GOAT Draft or Movie Quiz), for the streak. */
+export async function getPlayedDays(userId: string): Promise<string[]> {
+  const { data } = await createAdminClient()
+    .from("arcade_results")
+    .select("round_key")
+    .eq("user_id", userId)
+    .in("game", ["goat_daily", "quiz_daily"])
+    .order("round_key", { ascending: false })
+    .limit(400);
+  return [...new Set((data ?? []).map((r) => r.round_key as string))];
+}
+
 /** Keep the day's best Daily GOAT Draft score. */
 export async function recordGoatDaily(userId: string, day: string, score: number): Promise<void> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(score) || score < 0 || score > 5000) return;

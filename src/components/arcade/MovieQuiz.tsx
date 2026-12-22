@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Check, Clock, Share2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buildQuiz, quizKindLabel, QUIZ_LENGTH, QUIZ_SECONDS } from "@/utils/quiz";
-import { dayKey } from "@/utils/streak";
+import { dayKey, recordDailyPlay } from "@/utils/streak";
 import { recordQuizAction } from "@/app/actions/challenge";
 import { ShareToLobby } from "@/components/arcade/ShareToLobby";
 
@@ -46,7 +46,9 @@ function QuizRun({ day, posters }: { day: string; posters: Record<string, string
     } catch {
       /* storage blocked */
     }
-    if (done) recordQuizAction(day, score).catch(() => {});
+    if (!done) return;
+    recordDailyPlay();
+    recordQuizAction(day, score).catch(() => {});
   }, [day, answers, done, score]);
 
   // Clock: running out counts as a miss.

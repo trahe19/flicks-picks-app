@@ -17,6 +17,7 @@ import { GetStarted } from "@/components/dashboard/GetStarted";
 import { FantasyTools } from "@/components/dashboard/FantasyTools";
 import { FantasyBlog } from "@/components/dashboard/FantasyBlog";
 import { DailyStreakCard } from "@/components/arcade/DailyStreakCard";
+import { getPlayedDays } from "@/services/arcade-stats.service";
 import { PosterRail } from "@/components/movie/PosterRail";
 import { getUpcomingPosterMovies } from "@/services/movie.service";
 
@@ -58,6 +59,7 @@ export default async function DashboardPage() {
   const canAddGuild = guilds.filter((g) => !g.is_simulation).length < MAX_GUILDS;
   const upcoming = await getUpcomingPosterMovies(14);
   const wrappedYear = latestWrappedYear();
+  const playedDays = USE_MOCK ? [] : await getPlayedDays(userId).catch(() => []);
   const showWrapped = new Date().getUTCMonth() === 11 && isWrappedOut(wrappedYear) && !USE_MOCK && (await hasWrappedRatings(userId, wrappedYear));
 
   return (
@@ -116,7 +118,7 @@ export default async function DashboardPage() {
           <Link href="/arcade" className="text-xs font-medium text-primary hover:underline">All games</Link>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
-          <DailyStreakCard />
+          <DailyStreakCard playedDays={playedDays} />
           <Link href="/arcade/monthly" className="block rounded-2xl border border-primary/40 bg-primary/5 p-5 transition hover:border-primary">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Monthly Challenge</p>
             <p className="mt-1 text-xl font-black">{monthLabel(openMonth())}: $100,000 to spend</p>
