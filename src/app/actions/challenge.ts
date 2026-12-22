@@ -34,10 +34,10 @@ export async function practiceAction(month: string, picks: PickInput[]): Promise
 }
 
 /** Daily GOAT Draft: keep today's best score for the profile stats. */
-export async function recordGoatAction(day: string, score: number): Promise<void> {
+export async function recordGoatAction(day: string, score: number, roster?: Record<string, string | null>): Promise<void> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (user) await recordGoatDaily(user.id, day, score);
+  if (user) await recordGoatDaily(user.id, day, score, roster);
 }
 
 /** Daily Movie Quiz: save today's score for the profile stats (first finish counts). */

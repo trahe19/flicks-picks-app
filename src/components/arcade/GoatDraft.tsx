@@ -3,7 +3,7 @@
 import { recordGoatAction } from "@/app/actions/challenge";
 import { ShareToLobby } from "@/components/arcade/ShareToLobby";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Dices, Timer, Trophy, Users, Bot, CalendarDays, RotateCcw, Share2, Check } from "lucide-react";
+import { Dices, Timer, Trophy, Users, Bot, CalendarDays, RotateCcw, Share2, Check, Film, Star, Clapperboard } from "lucide-react";
 import type { AllTimeMovie } from "@/content/all-time-movies";
 import {
   SLOTS,
@@ -197,7 +197,7 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
       /* storage blocked — fine */
     }
     // Profile stats (signed-in players only; the server keeps the day's best).
-    recordGoatAction(todayKey(), total).catch(() => {});
+    recordGoatAction(todayKey(), total, rosters[0]).catch(() => {});
   }, [mode, done, rosters]);
 
   const reroll = () => {
@@ -327,37 +327,47 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
               )}
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+          {/* How picking works: every movie offers three different picks */}
+          <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs">
+            <span className="font-semibold text-foreground">Every movie = 3 ways to pick:</span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 font-semibold text-primary"><Film className="size-3" /> the movie</span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-sky-400/15 px-2 py-0.5 font-semibold text-sky-300"><Star className="size-3" /> its star</span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-fuchsia-400/15 px-2 py-0.5 font-semibold text-fuchsia-300"><Clapperboard className="size-3" /> its director</span>
+            <span className="text-muted-foreground">Scores stay hidden until you choose.</span>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {options.map((m) => {
               const slot = bestSlot(m, rosters[turn]);
               const ways = usableAs(m, rosters[turn], taken);
+              const slotLabel = SLOTS.find((s) => s.key === slot)?.label;
+              const choice = "flex w-full items-center gap-1.5 rounded-lg border px-2 py-1.5 text-left text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-35";
               return (
-                <div key={m.id} className="group text-left">
+                <div key={m.id} className="group flex flex-col text-left">
                   <button disabled={isBotTurn || !ways.includes("movie")} onClick={() => pick(m, "movie")} className="block w-full disabled:cursor-not-allowed disabled:opacity-60">
                     <Poster src={posters[m.id]} title={m.title} className="aspect-[2/3] w-full transition group-hover:-translate-y-1 group-hover:ring-2 group-hover:ring-primary" />
                   </button>
-                  <p className="mt-1 line-clamp-2 text-xs font-semibold leading-tight">{m.title}</p>
-                  <p className="text-[10px] text-muted-foreground">
-                    {m.year}
-                    {ways.includes("movie") && ` → ${SLOTS.find((s) => s.key === slot)?.label}`}
-                  </p>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {ways.includes("star") && (
-                      <button disabled={isBotTurn} onClick={() => pick(m, "star")} className="rounded-full border px-1.5 py-0.5 text-[10px] hover:border-primary hover:text-primary">
-                        ★ {m.lead}
-                      </button>
-                    )}
-                    {ways.includes("director") && (
-                      <button disabled={isBotTurn} onClick={() => pick(m, "director")} className="rounded-full border px-1.5 py-0.5 text-[10px] hover:border-primary hover:text-primary">
-                        🎬 {m.director}
-                      </button>
-                    )}
+                  <p className="mt-1 line-clamp-2 text-xs font-semibold leading-tight">{m.title} <span className="font-normal text-muted-foreground">({m.year})</span></p>
+                  <div className="mt-1.5 space-y-1">
+                    <button disabled={isBotTurn || !ways.includes("movie")} onClick={() => pick(m, "movie")} className={cn(choice, "border-primary/50 bg-primary/10 text-primary hover:bg-primary/20")}>
+                      <Film className="size-3.5 shrink-0" />
+                      <span className="min-w-0 flex-1 truncate">Movie</span>
+                      <span className="shrink-0 text-[9px] uppercase opacity-80">{ways.includes("movie") ? slotLabel : "Full"}</span>
+                    </button>
+                    <button disabled={isBotTurn || !ways.includes("star")} onClick={() => pick(m, "star")} className={cn(choice, "border-sky-400/50 bg-sky-400/10 text-sky-200 hover:bg-sky-400/20")}>
+                      <Star className="size-3.5 shrink-0" />
+                      <span className="min-w-0 flex-1 truncate">{m.lead}</span>
+                      <span className="shrink-0 text-[9px] uppercase opacity-80">Star</span>
+                    </button>
+                    <button disabled={isBotTurn || !ways.includes("director")} onClick={() => pick(m, "director")} className={cn(choice, "border-fuchsia-400/50 bg-fuchsia-400/10 text-fuchsia-200 hover:bg-fuchsia-400/20")}>
+                      <Clapperboard className="size-3.5 shrink-0" />
+                      <span className="min-w-0 flex-1 truncate">{m.director}</span>
+                      <span className="shrink-0 text-[9px] uppercase opacity-80">Director</span>
+                    </button>
                   </div>
                 </div>
               );
             })}
           </div>
-          <p className="text-center text-[11px] text-muted-foreground">Scores stay hidden until you pick. Tap a poster for the movie (genre slot first, then FLEX), or take its star or director for those slots.</p>
         </div>
       )}
 

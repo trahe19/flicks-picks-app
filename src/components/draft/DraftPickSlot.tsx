@@ -3,6 +3,7 @@
 import { Film, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { genreColor } from "@/utils/draft-format.utils";
+import { MONTH_SHORT, monthColor, releaseMonth } from "@/utils/month-colors";
 import type { BoardSlot } from "@/utils/draft-board.utils";
 import type { Profile } from "@/types/critic";
 
@@ -50,6 +51,15 @@ export function DraftPickSlot({ slot, participant, isMySlot, variant = "compact"
             R{slot.round}.{slot.pickInRound} · {isMySlot ? "You" : participant?.display_name ?? ""}
           </p>
         </div>
+        {releaseMonth(pick.movie.release_date) && (
+          <span
+            className="absolute left-1.5 top-1.5 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase text-black"
+            style={{ background: monthColor(releaseMonth(pick.movie.release_date)) }}
+          >
+            {MONTH_SHORT[releaseMonth(pick.movie.release_date)!]}
+          </span>
+        )}
+        <span className="absolute inset-x-0 top-0 h-1" style={{ background: monthColor(releaseMonth(pick.movie.release_date)) }} />
         {isMySlot && (
           <Star className="absolute right-1.5 top-1.5 size-3.5" style={{ color: "var(--neon-cyan)", fill: "var(--neon-cyan)" }} />
         )}
@@ -63,6 +73,7 @@ export function DraftPickSlot({ slot, participant, isMySlot, variant = "compact"
     return (
       <div
         onClick={() => onOpenMovie?.(pick.movie.id)}
+        style={{ borderLeftColor: monthColor(releaseMonth(pick.movie.release_date)), borderLeftWidth: 4 }}
         className={cn(
           "relative flex flex-col h-full min-h-[100px] rounded-lg overflow-hidden border transition-all",
           onOpenMovie && "cursor-pointer hover:border-white/25",

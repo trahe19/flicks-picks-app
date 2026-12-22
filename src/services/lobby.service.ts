@@ -4,6 +4,7 @@
  * Privacy follows social.service (public profiles, or friends = mutual follows).
  * SERVER-ONLY.
  */
+import { arcadeVisuals, type ArcadeVisual } from "@/services/arcade-cards.service";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { visibleRaters, getRatingSocial, type RatingSocial } from "@/services/social.service";
 import type { RatingRole } from "@/types/database";
@@ -66,17 +67,22 @@ export interface ArcadePost {
   detail: string | null;
   at: string;
   social: RatingSocial;
+  /** The picture: drafted team, quiz film strip or practice lineup (when saved). */
+  visual: ArcadeVisual | null;
 }
 
 export type FeedEntry = Post | ArcadePost;
 
-type ARow = { id: string; user_id: string; game: ArcadePost["game"]; headline: string; detail: string | null; created_at: string; profiles: { display_name: string; avatar_url: string | null } | null };
-const ASELECT = "id, user_id, game, headline, detail, created_at, profiles!lobby_posts_user_id_fkey(display_name, avatar_url)";
+type ARow = { id: string; user_id: string; game: ArcadePost["game"]; round_key: string; headline: string; detail: string | null; created_at: string; profiles: { display_name: string; avatar_url: string | null } | null };
+const ASELECT = "id, user_id, game, round_key, headline, detail, created_at, profiles!lobby_posts_user_id_fkey(display_name, avatar_url)";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const untyped = (a: ReturnType<typeof createAdminClient>) => a as unknown as { from: (t: string) => any };
 
 async function toArcade(rows: ARow[], viewerId: string | null): Promise<ArcadePost[]> {
-  const social = await getRatingSocial(rows.map((r) => r.id), viewerId);
+  const [social, visuals] = await Promise.all([
+    getRatingSocial(rows.map((r) => r.id), viewerId),
+    arcadeVisuals(rows).catch(() => new Map<string, ArcadeVisual>()),
+  ]);
   return rows.map((r) => ({
     kind: "arcade" as const,
     id: r.id,
@@ -86,6 +92,7 @@ async function toArcade(rows: ARow[], viewerId: string | null): Promise<ArcadePo
     detail: r.detail,
     at: r.created_at,
     social: social.get(r.id)!,
+    visual: visuals.get(r.id) ?? null,
   }));
 }
 

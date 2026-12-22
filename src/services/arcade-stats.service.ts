@@ -99,13 +99,18 @@ export async function getPlayedDays(userId: string): Promise<string[]> {
 }
 
 /** Keep the day's best Daily GOAT Draft score. */
-export async function recordGoatDaily(userId: string, day: string, score: number): Promise<void> {
+export async function recordGoatDaily(userId: string, day: string, score: number, roster?: Record<string, string | null>): Promise<void> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(score) || score < 0 || score > 5000) return;
+  // The team (slot → movie id or person key), for the Lobby post's picture. Small and shape-checked.
+  const picks =
+    roster && Object.keys(roster).length <= 12 && Object.entries(roster).every(([k, v]) => k.length <= 12 && (v === null || (typeof v === "string" && v.length <= 120)))
+      ? roster
+      : null;
   const admin = createAdminClient();
   const { data: prev } = await admin.from("arcade_results").select("id, score").eq("user_id", userId).eq("game", "goat_daily").eq("round_key", day).maybeSingle();
   if (prev && Number(prev.score) >= score) return;
-  if (prev) await admin.from("arcade_results").update({ score }).eq("id", prev.id);
-  else await admin.from("arcade_results").insert({ user_id: userId, game: "goat_daily", round_key: day, score });
+  if (prev) await admin.from("arcade_results").update({ score, picks }).eq("id", prev.id);
+  else await admin.from("arcade_results").insert({ user_id: userId, game: "goat_daily", round_key: day, score, picks });
 }
 
 /** Keep the day's Movie Quiz score (out of 10). */

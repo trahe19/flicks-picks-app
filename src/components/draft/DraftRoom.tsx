@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
-import { AlertCircle, Columns3, LayoutGrid, List, X } from "lucide-react";
+import { AlertCircle, Columns3, LayoutGrid, List, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DraftStatusBar }         from "./DraftStatusBar";
 import { DraftBoardGrid }          from "./DraftBoardGrid";
@@ -13,16 +13,20 @@ import { PickConfirmationDialog }  from "./PickConfirmationDialog";
 import { DraftMovieDetailDialog }  from "./DraftMovieDetailDialog";
 import { DraftPlayerList }         from "./DraftPlayerList";
 import { DraftCompleteScreen }     from "./DraftCompleteScreen";
+import { MonthRoster, MonthLegend } from "./MonthRoster";
+import { seasonMonths } from "@/utils/season";
 import { useDraftQueue }           from "@/hooks/useDraftQueue";
 import type { DraftBoardState } from "@/types";
 import type { DraftMovieInfo, MovieWithStats } from "@/types/movie";
 
-type DraftView = "split" | "board" | "list";
+type DraftView = "split" | "board" | "list" | "team";
+const SEASON_MONTHS = seasonMonths().map((m) => m.month);
 
 const VIEWS: Array<{ id: DraftView; label: string; icon: typeof Columns3 }> = [
-  { id: "split", label: "Split", icon: Columns3 },
-  { id: "board", label: "Board", icon: LayoutGrid },
+  { id: "split", label: "Draft room", icon: Columns3 },
   { id: "list", label: "Players", icon: List },
+  { id: "team", label: "Rosters", icon: Users },
+  { id: "board", label: "Draft board", icon: LayoutGrid },
 ];
 
 interface DraftRoomProps {
@@ -61,6 +65,7 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
 
   const [view, setView]                     = useState<DraftView>("split");
   const [openMovieId, setOpenMovieId]       = useState<string | null>(null);
+  const [rosterOf, setRosterOf]             = useState<string | null>(null);
   // Auto-redirect only if the draft finishes while this person is watching.
   const [startedActive] = useState(draft.status === "active");
   const [showBoardAfterFinish, setShowBoardAfterFinish] = useState(false);
@@ -199,6 +204,29 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
             ))}
           </div>
 
+          {view === "team" && (() => {
+            const teamId = rosterOf ?? currentUserId;
+            const nameOf = (id: string) => (id === currentUserId ? "You" : participants.find((x) => x.id === id)?.display_name ?? "Critic");
+            return (
+              <MonthRoster
+                heading={teamId === currentUserId ? "Your team" : nameOf(teamId)}
+                months={SEASON_MONTHS}
+                totalRounds={draft.rounds}
+                picks={picks
+                  .filter((pk) => pk.critic_id === teamId)
+                  .map((pk) => ({ id: pk.id, title: pk.movie.title, poster_url: pk.movie.poster_url, release_date: pk.movie.release_date, round: pk.round, pick: pk.pick_number }))}
+                teamPicker={
+                  <select value={teamId} onChange={(e) => setRosterOf(e.target.value)} className="rounded-md border bg-background px-2 py-1.5 text-sm">
+                    {draft.draft_order.map((id) => (
+                      <option key={id} value={id}>{nameOf(id)}</option>
+                    ))}
+                  </select>
+                }
+              />
+            );
+          })()}
+
+          {view === "board" && <MonthLegend months={SEASON_MONTHS} />}
           {view === "board" && (
             <DraftBoardGrid
               draft={draft}

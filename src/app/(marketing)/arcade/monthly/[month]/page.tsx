@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ChevronRight, Trophy } from "lucide-react";
+import { RotateCcw, ChevronLeft, ChevronRight, Trophy } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getChallenge, getEntryPicks, type BoardRow, type PoolItem } from "@/services/challenge.service";
 import { ArcadeTabs } from "@/components/arcade/ArcadeTabs";
@@ -92,11 +92,6 @@ export default async function MonthlyChallengePage({ params, searchParams }: Pro
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-4 py-10">
       <ArcadeTabs active="monthly" />
-      <div className="flex justify-end">
-        <Link href="/arcade/monthly/practice" className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 px-3 py-1 text-xs font-semibold text-amber-300 hover:border-amber-400">
-          Practice a past month · Premium
-        </Link>
-      </div>
       <header className="space-y-3 text-center">
         <div className="flex items-center justify-center gap-3">
           {prev >= "2026-12" && (
@@ -134,6 +129,29 @@ export default async function MonthlyChallengePage({ params, searchParams }: Pro
           <span className="text-muted-foreground"> · {c.entrants} {c.entrants === 1 ? "player" : "players"}</span>
         </p>
       </header>
+
+      {/* Practice room: unlimited replays of finished months (Premium) */}
+      <Link
+        href="/arcade/monthly/practice"
+        className="group relative flex flex-col gap-4 overflow-hidden rounded-2xl border border-pink-400/40 p-5 transition hover:-translate-y-0.5 hover:border-pink-400 sm:flex-row sm:items-center sm:p-6"
+        style={{ background: "radial-gradient(120% 140% at 0% 0%, rgba(255,79,163,0.22), transparent 55%), linear-gradient(135deg, #1a0d16, #0d0a0c 60%, #241a0b)" }}
+      >
+        <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-pink-500/15 ring-1 ring-pink-400/50 shadow-[0_0_24px_rgba(255,79,163,0.35)]">
+          <RotateCcw className="size-7 text-pink-300 transition group-hover:-rotate-45" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2">
+            <span className="font-[family-name:var(--font-display)] text-2xl font-semibold text-white">Practice any past month</span>
+            <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300 ring-1 ring-amber-400/40">Premium</span>
+          </span>
+          <span className="mt-1 block text-sm text-white/70">
+            Already set this month&apos;s lineup? Replay a finished month with its real results. Unlimited rounds, each graded against the best lineup anyone could have built.
+          </span>
+        </span>
+        <span className="inline-flex shrink-0 items-center justify-center rounded-full bg-pink-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-pink-500/30 transition group-hover:bg-pink-400">
+          Start practicing →
+        </span>
+      </Link>
 
       {c.pool.length === 0 ? (
         <p className="text-center text-sm text-muted-foreground">This month&apos;s movies aren&apos;t loaded yet. Check back soon.</p>
