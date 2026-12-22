@@ -2,12 +2,11 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 
 /**
- * A slot in the Lobby for promotions. Today it rotates house promos (Arcade, guilds,
- * Premium); later the same slot can carry partner ads. Labeled so it never looks
+ * A slot in the Lobby for promotions. Today it rotates house promos (guilds, Premium,
+ * Box Office Call); later the same slot can carry partner ads. Labeled so it never looks
  * like a friend's post.
  */
 const HOUSE = [
-  { title: "Today's GOAT Draft is live", body: "10 spins, all-time movies. Keep your streak going.", href: "/arcade/goat", cta: "Play" },
   { title: "Draft this season with friends", body: "Start a free guild. Every release date becomes a game day.", href: "/guilds/new", cta: "Start a guild" },
   { title: "Go Premium", body: "More guilds, the season simulator and early features.", href: "/premium", cta: "See Premium" },
   { title: "Call this weekend's box office", body: "Closest to the real opening number climbs the board.", href: "/arcade/box-office", cta: "Make a call" },
