@@ -21,6 +21,7 @@ export async function rateAction(input: {
   personId?: string | null;
   score: number;
   review?: string | null;
+  watchedEarlier?: boolean;
 }): Promise<{ error?: string }> {
   try {
     const userId = await me();
@@ -61,12 +62,12 @@ export async function followAction(userId: string, follow: boolean): Promise<{ e
  * catalog first, then saves the rating. Returns the new movie id so the page can
  * move to /movies/<id>.
  */
-export async function rateTmdbAction(input: { tmdbId: number; score: number; review?: string | null }): Promise<{ movieId?: string; error?: string }> {
+export async function rateTmdbAction(input: { tmdbId: number; score: number; review?: string | null; watchedEarlier?: boolean }): Promise<{ movieId?: string; error?: string }> {
   try {
     const userId = await me();
     if (!Number.isInteger(input.tmdbId) || input.tmdbId <= 0) throw new Error("Unknown movie.");
     const movieId = await ensureMovieFromTmdb(input.tmdbId);
-    await saveRating(userId, { movieId, role: "movie", score: input.score, review: input.review });
+    await saveRating(userId, { movieId, role: "movie", score: input.score, review: input.review, watchedEarlier: input.watchedEarlier });
     revalidatePath(`/film/${input.tmdbId}`);
     revalidatePath(`/u/${userId}`);
     return { movieId };

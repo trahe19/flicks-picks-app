@@ -1,7 +1,8 @@
 /**
  * FlicksPicks Wrapped: your year in ratings, out in early December (like Spotify).
  * Wrapped {year} covers ratings made Dec 1 of the year before through Nov 30, so
- * December ratings roll into next year's. SERVER-ONLY.
+ * December ratings roll into next year's. Ratings with "Watched this year" unticked
+ * (movies seen before) are left out. SERVER-ONLY.
  */
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getUserRatings, getMovieScores, type UserRating } from "@/services/ratings.service";
@@ -35,6 +36,7 @@ export async function hasWrappedRatings(userId: string, year: number): Promise<b
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
     .eq("role", "movie")
+    .eq("watched_earlier", false)
     .gte("created_at", from)
     .lt("created_at", to);
   return (count ?? 0) > 0;
@@ -116,7 +118,10 @@ export async function buildWrapped(userId: string, year: number, opts: { preview
 
   // Preview (admins, before release day): everything so far this year.
   const win = wrappedWindow(year);
-  const ratings = await getUserRatings(userId, opts.preview ? { from: win.from } : win);
+  const all = await getUserRatings(userId, opts.preview ? { from: win.from } : win);
+  // Movies you marked as seen before this year (catch-up ratings) stay out, cast and director included.
+  const earlier = new Set(all.filter((r) => r.role === "movie" && r.watched_earlier).map((r) => r.movie.id));
+  const ratings = all.filter((r) => !earlier.has(r.movie.id));
   const movies = ratings.filter((r) => r.role === "movie");
   const actors = ratings.filter((r) => r.role === "actor" && r.person);
   const directors = ratings.filter((r) => r.role === "director" && r.person);

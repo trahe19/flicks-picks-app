@@ -25,6 +25,7 @@ export function MovieRatingPanel({ movieId, panel, signedIn, distribution }: { m
         movieId={movieId}
         initial={panel.mine?.score ?? null}
         initialReview={panel.mine?.review ?? null}
+        initialWatchedEarlier={panel.mine?.watchedEarlier ?? false}
         distribution={distribution}
         site={panel.site}
         signedIn={signedIn}

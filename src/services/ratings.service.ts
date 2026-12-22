@@ -18,6 +18,8 @@ export interface RatingInput {
   personId?: string | null;
   score: unknown;
   review?: string | null;
+  /** Movie ratings only: true when you saw it before this year (kept out of Wrapped). */
+  watchedEarlier?: boolean;
 }
 
 export interface ScoreStat {
@@ -48,7 +50,7 @@ export interface FriendRating {
 export interface MovieRatingPanel {
   canRate: boolean;
   site: ScoreStat | null;
-  mine: { score: number; review: string | null } | null;
+  mine: { score: number; review: string | null; watchedEarlier: boolean } | null;
   credits: CreditForRating[];
   friends: FriendRating[];
 }
@@ -81,14 +83,15 @@ export async function saveRating(userId: string, input: RatingInput): Promise<vo
   const { data: existing } = await q.maybeSingle();
   const now = new Date().toISOString();
   if (existing) {
-    const patch: { score: number; updated_at: string; review?: string | null } = { score, updated_at: now };
+    const patch: { score: number; updated_at: string; review?: string | null; watched_earlier?: boolean } = { score, updated_at: now };
     if (input.review !== undefined) patch.review = review;
+    if (input.role === "movie" && input.watchedEarlier !== undefined) patch.watched_earlier = input.watchedEarlier;
     const { error } = await admin.from("ratings").update(patch).eq("id", existing.id);
     if (error) throw new Error(error.message);
   } else {
     const { error } = await admin
       .from("ratings")
-      .insert({ user_id: userId, movie_id: input.movieId, role: input.role, person_id: personId, score, review });
+      .insert({ user_id: userId, movie_id: input.movieId, role: input.role, person_id: personId, score, review, watched_earlier: input.role === "movie" && !!input.watchedEarlier });
     if (error) throw new Error(error.message);
   }
 }
@@ -152,8 +155,8 @@ export async function getMovieRatingPanel(movieId: string, releaseDate: string |
       .order("billing"),
     admin.from("performance_rating_stats").select("*").eq("movie_id", movieId),
     viewerId
-      ? admin.from("ratings").select("role, person_id, score, review").eq("user_id", viewerId).eq("movie_id", movieId)
-      : Promise.resolve({ data: [] as Array<{ role: RatingRole; person_id: string | null; score: number; review: string | null }> }),
+      ? admin.from("ratings").select("role, person_id, score, review, watched_earlier").eq("user_id", viewerId).eq("movie_id", movieId)
+      : Promise.resolve({ data: [] as Array<{ role: RatingRole; person_id: string | null; score: number; review: string | null; watched_earlier: boolean }> }),
     viewerId ? followingIds(admin, viewerId) : Promise.resolve([] as string[]),
   ]);
   const mine = mineRows.data ?? [];
@@ -200,7 +203,7 @@ export async function getMovieRatingPanel(movieId: string, releaseDate: string |
   return {
     canRate: canRate(releaseDate),
     site: site ? { avg: Number(site.avg_score), count: site.ratings } : null,
-    mine: movieMine ? { score: Number(movieMine.score), review: movieMine.review } : null,
+    mine: movieMine ? { score: Number(movieMine.score), review: movieMine.review, watchedEarlier: !!movieMine.watched_earlier } : null,
     credits: list,
     friends,
   };
@@ -213,6 +216,7 @@ export interface UserRating {
   review: string | null;
   updated_at: string;
   created_at: string;
+  watched_earlier: boolean;
   movie: { id: string; title: string; poster_url: string | null; release_date: string | null; genres: string[]; runtime_minutes: number | null };
   person: { id: string; name: string; profile_url: string | null } | null;
 }
@@ -220,7 +224,7 @@ export interface UserRating {
 export async function getUserRatings(userId: string, opts: { from?: string; to?: string } = {}): Promise<UserRating[]> {
   let q = createAdminClient()
     .from("ratings")
-    .select("id, role, score, review, created_at, updated_at, movies(id, title, poster_url, release_date, genres, runtime_minutes), people(id, name, profile_url)")
+    .select("id, role, score, review, created_at, updated_at, watched_earlier, movies(id, title, poster_url, release_date, genres, runtime_minutes), people(id, name, profile_url)")
     .eq("user_id", userId)
     .order("score", { ascending: false })
     .limit(2000);

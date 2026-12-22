@@ -92,7 +92,7 @@ export interface Database {
       };
       ratings: {
         Row: RatingRow;
-        Insert: Omit<RatingRow, "id" | "created_at" | "updated_at"> & { updated_at?: string };
+        Insert: Omit<RatingRow, "id" | "created_at" | "updated_at" | "watched_earlier"> & { updated_at?: string; watched_earlier?: boolean };
         Update: Partial<RatingRow>;
         Relationships: [];
       };
@@ -617,6 +617,7 @@ export type RatingRow = {
   person_id: string | null;
   score: number; // 1.0–10.0, one decimal
   review: string | null;
+  watched_earlier: boolean; // movie ratings: seen before this year, so not in Wrapped
   created_at: string;
   updated_at: string;
 };

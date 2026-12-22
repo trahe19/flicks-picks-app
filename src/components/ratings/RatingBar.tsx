@@ -15,6 +15,8 @@ interface Props {
   tmdbId?: number;
   initial: number | null;
   initialReview?: string | null;
+  /** You saw it before this year (so it stays out of your Wrapped). */
+  initialWatchedEarlier?: boolean;
   /** How everyone rated it, 10 buckets (index 0 = 1). */
   distribution: number[];
   site: { avg: number; count: number } | null;
@@ -30,7 +32,7 @@ const bucketOf = (n: number) => Math.min(10, Math.max(1, Math.floor(n))) - 1;
  * gave that score; tap a column to rate it, or drag across for tenths (7.4, 8.8…).
  * Fine-tune with −/+ and add a short review if you want.
  */
-export function RatingBar({ movieId, tmdbId, initial, initialReview, distribution, site, signedIn, canRate }: Props) {
+export function RatingBar({ movieId, tmdbId, initial, initialReview, initialWatchedEarlier, distribution, site, signedIn, canRate }: Props) {
   const router = useRouter();
   const [saved, setSaved] = useState<number | null>(initial);
   const [preview, setPreview] = useState<number | null>(null);
@@ -38,6 +40,7 @@ export function RatingBar({ movieId, tmdbId, initial, initialReview, distributio
   const [review, setReview] = useState(initialReview ?? "");
   const [savedReview, setSavedReview] = useState(initialReview ?? "");
   const [showReview, setShowReview] = useState(false);
+  const [thisYear, setThisYear] = useState(!initialWatchedEarlier);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const dragging = useRef(false);
@@ -57,8 +60,9 @@ export function RatingBar({ movieId, tmdbId, initial, initialReview, distributio
     return clamp(col + 1 + Math.min(0.9, Math.floor(within * 10) / 10));
   }
 
-  function save(score: number, withReview?: string) {
+  function save(score: number, withReview?: string, watchedThisYear: boolean = thisYear) {
     const prev = saved;
+    const watchedEarlier = !watchedThisYear;
     // Optimistic: move this person's vote in the chart right away.
     setDist((d) => {
       const n = [...d];
@@ -68,9 +72,10 @@ export function RatingBar({ movieId, tmdbId, initial, initialReview, distributio
     });
     setSaved(score);
     setError(null);
+    setThisYear(watchedThisYear);
     start(async () => {
       if (movieId) {
-        const r = await rateAction({ movieId, role: "movie", score, ...(withReview !== undefined ? { review: withReview } : {}) });
+        const r = await rateAction({ movieId, role: "movie", score, watchedEarlier, ...(withReview !== undefined ? { review: withReview } : {}) });
         if (r.error) {
           setError(r.error);
           setSaved(prev);
@@ -79,7 +84,7 @@ export function RatingBar({ movieId, tmdbId, initial, initialReview, distributio
         }
         if (withReview !== undefined) setSavedReview(withReview);
       } else if (tmdbId) {
-        const r = await rateTmdbAction({ tmdbId, score, ...(withReview !== undefined ? { review: withReview } : {}) });
+        const r = await rateTmdbAction({ tmdbId, score, watchedEarlier, ...(withReview !== undefined ? { review: withReview } : {}) });
         if (r.error || !r.movieId) {
           setError(r.error ?? "Couldn't save your rating.");
           setSaved(prev);
@@ -192,6 +197,24 @@ export function RatingBar({ movieId, tmdbId, initial, initialReview, distributio
           <span key={i} className={cn(saved != null && bucketOf(saved) === i && "font-semibold text-primary")}>{i + 1}</span>
         ))}
       </div>
+
+      {interactive && (
+        <label className="flex cursor-pointer items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={thisYear}
+            disabled={pending}
+            onChange={(e) => {
+              const v = e.target.checked;
+              if (saved != null) save(saved, undefined, v);
+              else setThisYear(v);
+            }}
+            className="size-4 accent-[var(--primary)]"
+          />
+          <span>Watched this year</span>
+          <span className="text-xs text-muted-foreground">{thisYear ? "Counts toward your Wrapped" : "Seen before, so it stays out of your Wrapped"}</span>
+        </label>
+      )}
 
       {!canRate && <p className="text-xs text-muted-foreground">Rating opens on release day.</p>}
       {canRate && !signedIn && (

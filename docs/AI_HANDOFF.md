@@ -474,3 +474,6 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Catalog: `CATALOG_OLDEST_YEAR = 1900`. Before 2000, `discoverByYear` (first release year, English) since TMDB rarely has US theatrical dates; depth by era (500/300/160/80). Admin "Load the N empty years".
 - Movies page: Browse by year is a dropdown (`YearJump`).
 - Top Four picker: a movie in one slot disappears from the other slots' lists.
+
+## 2026-12-21 — "Watched this year" on ratings
+- `ratings.watched_earlier` (migration 20261221300000, applied). Rating box and Log dialog show a "Watched this year" checkbox (ticked by default); unticked = seen before, kept out of Wrapped (the movie's cast/director ratings too).
