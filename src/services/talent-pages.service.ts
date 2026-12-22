@@ -9,15 +9,13 @@ import { currentSeasonYear, seasonWindow } from "@/utils/season";
 import { getPersonDetails, getPersonMovieCredits, tmdbPosterUrl, tmdbProfileUrl, type TmdbPersonMovieCredit } from "@/lib/tmdb/client";
 
 /**
- * Actor & director pages. The index is the top 200 actors and top 50 directors
- * (by TMDB popularity) who have a scoring credit in our catalog: actors billed
- * #1 or #2, or the director. Fantasy points use the same rules as the game:
+ * Actor & director pages. The index is every actor and director with a scoring credit
+ * on this season's English-language US releases (actors billed #1 or #2, or the
+ * director), ranked by fantasy points, then TMDB popularity. Fantasy points use the same rules as the game:
  * the movie's points × the talent share (lead 50%, co-lead 30%, director 50%).
  * Read-only public data; uses the service-role client so results can be cached.
  */
 
-export const TOP_ACTORS = 200;
-export const TOP_DIRECTORS = 50;
 
 export interface TalentCard {
   id: string;
@@ -26,6 +24,8 @@ export interface TalentCard {
   role: TalentRole;
   rank: number;
   seasonMovies: number;
+  /** Fantasy points this season (released movies only). */
+  points: number;
 }
 
 export interface TalentCreditRow {
@@ -114,16 +114,43 @@ const talentIndex = unstable_cache(
     }
     const inSeason = new Set(scoring.map((c) => c.movie_id));
 
-    const build = (role: TalentRole, limit: number): TalentCard[] => {
+    // Fantasy points per released season movie, for ranking by what people actually scored.
+    const today = new Date().toISOString().slice(0, 10);
+    const moviePts = new Map<string, number>();
+    const movieIds = [...inSeason];
+    for (let i = 0; i < movieIds.length; i += 300) {
+      const { data } = await admin.from("movies").select("*, movie_stats(*)").in("id", movieIds.slice(i, i + 300)).lte("release_date", today);
+      type JoinRow = Movie & { movie_stats?: MovieStats | MovieStats[] | null };
+      for (const row of (data ?? []) as unknown as JoinRow[]) {
+        const m = withStats(row);
+        if (m.stats) moviePts.set(m.id, scoreMovie(m).total_points);
+      }
+    }
+
+    const build = (role: TalentRole): TalentCard[] => {
       const mine = new Map<string, number>();
-      for (const c of scoring) if (c.role === role) mine.set(c.person_id, (mine.get(c.person_id) ?? 0) + (inSeason.has(c.movie_id) ? 1 : 0));
+      const pts = new Map<string, number>();
+      for (const c of scoring) {
+        if (c.role !== role) continue;
+        mine.set(c.person_id, (mine.get(c.person_id) ?? 0) + 1);
+        const mp = moviePts.get(c.movie_id);
+        if (mp !== undefined) pts.set(c.person_id, (pts.get(c.person_id) ?? 0) + mp * talentShare(role, c.billing));
+      }
+      // Ranked by fantasy points this season; people whose movies haven't opened yet follow by buzz (TMDB popularity).
       return people
         .filter((p) => mine.has(p.id))
-        .sort((a, b) => b.popularity - a.popularity)
-        .slice(0, limit)
-        .map((p, i) => ({ id: p.id, name: p.name, profile_url: p.profile_url, role, rank: i + 1, seasonMovies: mine.get(p.id) ?? 0 }));
+        .sort((a, b) => (pts.get(b.id) ?? 0) - (pts.get(a.id) ?? 0) || b.popularity - a.popularity)
+        .map((p, i) => ({
+          id: p.id,
+          name: p.name,
+          profile_url: p.profile_url,
+          role,
+          rank: i + 1,
+          seasonMovies: mine.get(p.id) ?? 0,
+          points: Math.round((pts.get(p.id) ?? 0) * 10) / 10,
+        }));
     };
-    return { actors: build("actor", TOP_ACTORS), directors: build("director", TOP_DIRECTORS) };
+    return { actors: build("actor"), directors: build("director") };
   },
   ["talent-index"],
   { revalidate: 3600 },
