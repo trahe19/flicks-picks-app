@@ -85,9 +85,10 @@ const canQuery = () => !USE_MOCK_SUPPORTING_DATA && !!process.env.SUPABASE_SERVI
 type CreditJoin = { person_id: string; role: TalentRole; billing: number; movie_id: string };
 
 const talentIndex = unstable_cache(
-  async (): Promise<{ actors: TalentCard[]; directors: TalentCard[] }> => {
+  async (year: number | null): Promise<{ actors: TalentCard[]; directors: TalentCard[] }> => {
     const admin = createAdminClient();
-    const { from, to } = seasonWindow(currentSeasonYear());
+    // A calendar year for the rankings, or this season's window for the draft index.
+    const { from, to } = year ? { from: `${year}-01-01`, to: `${year}-12-31` } : seasonWindow(currentSeasonYear());
     // Scoring credits on this season's English-language movies with a US release (no Bollywood, K-film, etc.).
     const scoring: CreditJoin[] = [];
     for (let page = 0; page < 10; page++) {
@@ -114,17 +115,13 @@ const talentIndex = unstable_cache(
     }
     const inSeason = new Set(scoring.map((c) => c.movie_id));
 
-    // Fantasy points per released season movie, for ranking by what people actually scored.
+    // Each released movie's FlicksPicks points, exactly as the game scores it (movies.fantasy_points).
     const today = new Date().toISOString().slice(0, 10);
     const moviePts = new Map<string, number>();
     const movieIds = [...inSeason];
     for (let i = 0; i < movieIds.length; i += 300) {
-      const { data } = await admin.from("movies").select("*, movie_stats(*)").in("id", movieIds.slice(i, i + 300)).lte("release_date", today);
-      type JoinRow = Movie & { movie_stats?: MovieStats | MovieStats[] | null };
-      for (const row of (data ?? []) as unknown as JoinRow[]) {
-        const m = withStats(row);
-        if (m.stats) moviePts.set(m.id, scoreMovie(m).total_points);
-      }
+      const { data } = await admin.from("movies").select("id, fantasy_points").in("id", movieIds.slice(i, i + 300)).lte("release_date", today).not("fantasy_points", "is", null);
+      for (const row of data ?? []) moviePts.set(row.id, Number(row.fantasy_points));
     }
 
     const build = (role: TalentRole): TalentCard[] => {
@@ -152,14 +149,15 @@ const talentIndex = unstable_cache(
     };
     return { actors: build("actor"), directors: build("director") };
   },
-  ["talent-index"],
+  ["talent-index-v2"],
   { revalidate: 3600 },
 );
 
-export async function getTalentIndex(): Promise<{ actors: TalentCard[]; directors: TalentCard[] }> {
+/** Talent ranked by FlicksPicks points: this season (no year) or a calendar year. */
+export async function getTalentIndex(year?: number): Promise<{ actors: TalentCard[]; directors: TalentCard[] }> {
   if (!canQuery()) return { actors: [], directors: [] };
   try {
-    return await talentIndex();
+    return await talentIndex(year ?? null);
   } catch {
     return { actors: [], directors: [] };
   }
@@ -214,7 +212,9 @@ export async function getTalentProfile(idOrTmdb: string): Promise<TalentProfile 
       const m = byId.get(c.movie_id)!;
       const share = talentShare(c.role, c.billing);
       const released = !!m.release_date && m.release_date <= today;
-      const moviePoints = released && m.stats ? scoreMovie(m).total_points : null;
+      // Same number the game uses (stored per movie); fall back to live stats if it isn't stored yet.
+      const stored = (m as Movie & { fantasy_points?: number | null }).fantasy_points;
+      const moviePoints = !released ? null : stored != null ? Number(stored) : m.stats ? scoreMovie(m).total_points : null;
       return {
         movieId: m.id,
         title: m.title,

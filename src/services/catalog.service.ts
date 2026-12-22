@@ -32,7 +32,7 @@ import {
 import { mapLimit } from "@/utils/async";
 import { saveCredits, syncSeasonCredits } from "@/services/talent-catalog.service";
 import { seasonWindow, currentPeriodStart } from "@/utils/season";
-import type { MovieStatsRow } from "@/types/database";
+import type { MovieStatsRow, MovieWindowStatsRow } from "@/types/database";
 
 const MAX_DISCOVER_PAGES = 10; // 20 movies per page → up to 200 per season
 const DETAILS_BATCH = 120;     // TMDB detail lookups per run (imdb ids, runtime)
@@ -204,21 +204,70 @@ export async function confirmUsReleases(limit = 150): Promise<{ checked: number;
   return { checked: results.length, remaining: count ?? 0, errors: errors.slice(0, 5).map((e) => `release date ${e.item.tmdb_id}: ${e.error}`) };
 }
 
-/** Store FlicksPicks points on every movie that has stats (for rankings and sorting). */
-export async function recomputeFantasyPoints(): Promise<number> {
-  const admin = createAdminClient();
+/**
+ * A movie's FlicksPicks points exactly as the game scores it: the frozen first-4-weeks
+ * numbers once that window has closed (final), otherwise the latest numbers.
+ */
+async function storeFantasyPoints(admin: ReturnType<typeof createAdminClient>, movieIds: string[]): Promise<number> {
   let done = 0;
-  for (let page = 0; page < 50; page++) {
-    const { data } = await admin.from("movie_stats").select("*").order("movie_id").range(page * 500, page * 500 + 499);
-    const rows = (data ?? []) as MovieStatsRow[];
-    await mapLimit(rows, 10, async (s) => {
-      await admin.from("movies").update({ fantasy_points: moviePoints(s).total }).eq("id", s.movie_id);
+  for (let i = 0; i < movieIds.length; i += 300) {
+    const ids = movieIds.slice(i, i + 300);
+    const [{ data: cur }, { data: win }] = await Promise.all([
+      admin.from("movie_stats").select("*").in("movie_id", ids),
+      admin.from("movie_window_stats").select("*").in("movie_id", ids),
+    ]);
+    const frozen = new Map(((win ?? []) as MovieWindowStatsRow[]).map((w) => [w.movie_id, w]));
+    await mapLimit((cur ?? []) as MovieStatsRow[], 10, async (s) => {
+      const w = frozen.get(s.movie_id);
+      const total = moviePoints(w ?? s, true).total;
+      await admin.from("movies").update({ fantasy_points: total }).eq("id", s.movie_id);
       return true;
     });
-    done += rows.length;
-    if (rows.length < 500) break;
+    done += (cur ?? []).length;
   }
   return done;
+}
+
+/** Store FlicksPicks points on every movie that has stats (rankings and sorting). */
+export async function recomputeFantasyPoints(): Promise<number> {
+  const admin = createAdminClient();
+  const ids: string[] = [];
+  for (let page = 0; page < 100; page++) {
+    const { data } = await admin.from("movie_stats").select("movie_id").order("movie_id").range(page * 1000, page * 1000 + 999);
+    ids.push(...(data ?? []).map((r) => r.movie_id));
+    if ((data ?? []).length < 1000) break;
+  }
+  return storeFantasyPoints(admin, ids);
+}
+
+/**
+ * Load box office and reviews for a past year's movies (so every year can be ranked by
+ * FlicksPicks points). Skips movies that already have stats. Returns how many are left.
+ */
+export async function loadYearStats(year: number, batch = 25): Promise<{ loaded: number; remaining: number; errors: string[] }> {
+  const admin = createAdminClient();
+  const today = new Date().toISOString().slice(0, 10);
+  const { data } = await admin
+    .from("movies")
+    .select("id, movie_stats(movie_id)")
+    .gte("release_date", `${year}-01-01`)
+    .lte("release_date", `${year}-12-31`)
+    .lte("release_date", today)
+    .eq("original_language", "en")
+    .not("tmdb_id", "is", null)
+    .order("popularity", { ascending: false })
+    .limit(2000);
+  type R = { id: string; movie_stats: { movie_id: string } | { movie_id: string }[] | null };
+  const todo = ((data ?? []) as unknown as R[]).filter((r) => !r.movie_stats || (Array.isArray(r.movie_stats) && !r.movie_stats.length)).map((r) => r.id);
+  const chunk = todo.slice(0, batch);
+  const res = await refreshMovieStats(chunk);
+  // Lead actors and directors too, so the year's talent can be ranked.
+  const { data: tm } = chunk.length ? await admin.from("movies").select("id, tmdb_id").in("id", chunk) : { data: [] };
+  await mapLimit(tm ?? [], 6, async (m) => {
+    await saveCredits(admin, m.id, await getMovieDetails(m.tmdb_id as number, true));
+    return true;
+  });
+  return { loaded: res.refreshed, remaining: Math.max(0, todo.length - chunk.length), errors: res.errors.slice(0, 3) };
 }
 
 /** Distinct movie ids that are on any roster for the season. */
@@ -318,7 +367,7 @@ export async function refreshMovieStats(
       .upsert({ ...stats, updated_at: new Date().toISOString() }, { onConflict: "movie_id" });
     if (error) throw new Error(error.message);
 
-    const patch: Record<string, unknown> = { fantasy_points: moviePoints(stats).total };
+    const patch: Record<string, unknown> = {};
     if (imdbId && imdbId !== m.imdb_id) patch.imdb_id = imdbId;
     if (popularity !== null) patch.popularity = Math.round(popularity * 100) / 100;
     if (Object.keys(patch).length) {
@@ -328,6 +377,7 @@ export async function refreshMovieStats(
     return true;
   });
 
+  await storeFantasyPoints(admin, (movies ?? []).map((m) => m.id));
   return {
     refreshed: results.filter(Boolean).length,
     errors: errors.map((e) => `${e.item.id}: ${e.error}`),

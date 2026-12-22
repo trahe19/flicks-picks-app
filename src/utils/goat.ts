@@ -1,9 +1,12 @@
+import { moviePoints } from "@/utils/scoring-rules";
+import { AWARD_POINTS } from "@/utils/playoffs";
 import { ALL_TIME_MOVIES, GENRE_LABEL, WOMEN, type AllTimeMovie, type GoatGenre } from "@/content/all-time-movies";
 
 // ── Scoring ─────────────────────────────────────────────────────────────────
-// Same ingredients as the season game (box office, critics, audience, awards),
-// rebalanced for all-time movies so a $1B blockbuster doesn't automatically beat
-// a 9.3-rated classic: box office grows with the square root.
+// Scored exactly like the season game: box office (US gross, here in today's
+// dollars), critics, audience and the game's bonuses, plus Oscar wins at the
+// playoff values (Best Picture worth the most). Budgets aren't on file for the
+// classics, so there's no profit category here.
 
 export interface GoatBreakdown {
   boxOffice: number;
@@ -16,18 +19,17 @@ export interface GoatBreakdown {
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 export function goatScore(m: AllTimeMovie): GoatBreakdown {
-  const boxOffice = r1(2 * Math.sqrt(m.adj));
-  const critics = r1((m.rt - 50) / 2);
-  const audience = r1((m.imdb - 6) * 10);
-  const awards = m.wins * 3 + (m.bp ? 10 : 0);
-  return { boxOffice, critics, audience, awards, total: r1(boxOffice + critics + audience + awards) };
+  const p = moviePoints({ box_office_usd: m.adj * 1_000_000, budget_usd: null, rt_score: m.rt, meta_score: null, imdb_rating: m.imdb }, true);
+  const oscars = Math.max(0, m.wins - (m.bp ? 1 : 0)) * AWARD_POINTS.oscars.major.win + (m.bp ? AWARD_POINTS.oscars.picture.win : 0);
+  const awards = p.bonus + oscars;
+  return { boxOffice: r1(p.gross), critics: r1(p.critics), audience: r1(p.audience), awards: r1(awards), total: r1(p.gross + p.critics + p.audience + awards) };
 }
 
 export const GOAT_RULES = [
-  { label: "Box office", detail: "What it earned in the US, in today's dollars" },
-  { label: "Critics", detail: "How critics rated it" },
-  { label: "Audience", detail: "How audiences rated it" },
-  { label: "Awards", detail: "Oscar wins, with extra for Best Picture" },
+  { label: "Box office", detail: "US gross in today's dollars, on the game's box office scale" },
+  { label: "Critics", detail: "Critic scores, same as the game" },
+  { label: "Audience", detail: "Audience rating, same as the game" },
+  { label: "Bonuses & Oscars", detail: "The game's bonuses, plus Oscar wins at playoff values (Best Picture most)" },
 ];
 
 // ── The FlicksPicks 100: eras, qualifying bar, tiers ─────────────────────────

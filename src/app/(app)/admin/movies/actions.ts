@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getProfileById } from "@/services/auth.service";
 import { runDailyJob, type DailyJobResult } from "@/services/jobs.service";
-import { backfillYear, confirmUsReleases, recomputeFantasyPoints } from "@/services/catalog.service";
+import { backfillYear, confirmUsReleases, recomputeFantasyPoints, loadYearStats } from "@/services/catalog.service";
 
 async function assertAppAdmin(): Promise<string | null> {
   const supabase = await createClient();
@@ -61,6 +61,18 @@ export async function recomputePointsAction(): Promise<{ error?: string; done?: 
     const done = await recomputeFantasyPoints();
     revalidatePath("/top");
     return { done };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Failed" };
+  }
+}
+
+/** Load box office/reviews (and lead credits) for a batch of one past year's movies. */
+export async function loadYearStatsAction(year: number): Promise<{ error?: string; loaded?: number; remaining?: number }> {
+  const denied = await assertAppAdmin();
+  if (denied) return { error: denied };
+  try {
+    const r = await loadYearStats(year);
+    return { loaded: r.loaded, remaining: r.remaining, ...(r.errors[0] && !r.loaded ? { error: r.errors[0] } : {}) };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Failed" };
   }

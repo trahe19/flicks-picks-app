@@ -504,3 +504,7 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - `loading.tsx` skeletons for Fantasy, Lobby, guild pages, Movies, Talent, Arcade, News and profiles (navigation felt stuck while server data loaded).
 - Deleted ~80 non-English catalog movies that nobody rated, rostered, drafted or saved (7 in use remain).
 - Mock draft has a season picker: free = last season + upcoming, Premium = any season since 2000 (locked years link to /premium). Premium perks list updated.
+- FlicksPicks points now match the game exactly: `storeFantasyPoints` uses the frozen first-4-weeks stats when they exist (movie_window_stats), else the latest. Talent index and talent pages read `movies.fantasy_points` × talent share. `getTalentIndex(year)` ranks any calendar year.
+- Movies page Rankings: Movies / Actors / Directors, every year that has scores (year picker on all three); Player ratings tab removed; Actors & Directors and Indie cards removed (Indie is now a green "Sleepers" ticket on the Fantasy page). All-Time Greats is a platinum banner.
+- FlicksPicks 100 (`goatScore`) now uses the game's formula: `moviePoints` (gross on today's dollars, critics, audience, bonuses) + Oscar wins at playoff values. No profit (no budgets for classics).
+- Admin → Movies → "Load scoring stats for past years": loads box office/reviews + lead credits year by year (newest first, 25 per call) so every year can be ranked. Stops on a data-source error; rerun to continue.

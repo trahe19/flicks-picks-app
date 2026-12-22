@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
-import { getTopRated } from "@/services/ratings.service";
-import { formatScore, scoreTone } from "@/utils/rating";
 import { cn } from "@/lib/utils";
 import { PosterGrid } from "@/components/movie/PosterGrid";
 import { getUpcomingPosterMovies } from "@/services/movie.service";
@@ -11,7 +9,7 @@ import { getTalentIndex } from "@/services/talent-pages.service";
 import { RankYearSelect } from "@/components/movie/RankYearSelect";
 import { YearJump } from "@/components/movie/YearJump";
 import { CATALOG_OLDEST_YEAR } from "@/services/catalog.service";
-import { Crown, Sprout, UserRound } from "lucide-react";
+import { Crown } from "lucide-react";
 
 export const metadata: Metadata = { title: "Movies" };
 export const revalidate = 300;
@@ -20,27 +18,24 @@ const RANKS = [
   { key: "movie", label: "Movies" },
   { key: "actor", label: "Actors" },
   { key: "director", label: "Directors" },
-  { key: "ratings", label: "Player ratings" },
 ] as const;
 
 export default async function TopPage({ searchParams }: { searchParams: Promise<{ rank?: string; year?: string }> }) {
   const sp = await searchParams;
   const rank = RANKS.find((t) => t.key === sp.rank)?.key ?? "movie";
-  const [strict, upcoming, covers, years, talent] = await Promise.all([
-    rank === "ratings" ? getTopRated("movie", 2, 100) : Promise.resolve([]),
+  const [upcoming, covers, years] = await Promise.all([
     getUpcomingPosterMovies(14).catch(() => []),
     genreCovers().catch(() => ({}) as Record<string, string | null>),
     scoredYears().catch(() => [] as number[]),
-    rank === "actor" || rank === "director" ? getTalentIndex() : Promise.resolve({ actors: [], directors: [] }),
   ]);
   const year = years.includes(Number(sp.year)) ? Number(sp.year) : (years[0] ?? new Date().getUTCFullYear());
-  const scorers = rank === "movie" ? await getTopScorers(year, 25) : [];
-  const people = rank === "actor" ? talent.actors : talent.directors;
+  const [scorers, talent] = await Promise.all([
+    rank === "movie" ? getTopScorers(year, 25) : Promise.resolve([]),
+    rank === "movie" ? Promise.resolve({ actors: [], directors: [] }) : getTalentIndex(year),
+  ]);
+  const people = (rank === "actor" ? talent.actors : talent.directors).filter((p) => p.points !== 0).slice(0, 25);
   const thisYear = new Date().getUTCFullYear();
   const allYears = Array.from({ length: thisYear + 1 - CATALOG_OLDEST_YEAR + 1 }, (_, i) => thisYear + 1 - i);
-  // Early on, few movies have two ratings: show single ratings too until the board fills up.
-  const early = strict.length < 5;
-  const rows = rank === "ratings" && early ? await getTopRated("movie", 1, 100) : strict;
 
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-4 pb-16 pt-8">
@@ -85,29 +80,21 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
         <YearJump years={allYears} />
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-3">
-        <Link href="/talent" className="group flex items-start gap-3 rounded-2xl bg-card p-5 ring-1 ring-white/8 transition hover:ring-primary/50">
-          <UserRound className="mt-0.5 size-5 shrink-0 text-primary" />
-          <div>
-            <p className="font-semibold group-hover:underline">Actors & Directors</p>
-            <p className="text-sm text-muted-foreground">This season&apos;s stars and filmmakers, their movies and how they&apos;re scoring.</p>
-          </div>
-        </Link>
-        <Link href="/indie" className="group flex items-start gap-3 rounded-2xl bg-emerald-500/10 p-5 ring-1 ring-emerald-400/30 transition hover:ring-emerald-400/70">
-          <Sprout className="mt-0.5 size-5 shrink-0 text-emerald-300" />
-          <div>
-            <p className="font-semibold group-hover:underline">Indie Spotlight</p>
-            <p className="text-sm text-muted-foreground">Small movies, breakout hits and the new directors behind them.</p>
-          </div>
-        </Link>
-        <Link href="/greats" className="group flex items-start gap-3 rounded-2xl bg-amber-500/10 p-5 ring-1 ring-amber-400/30 transition hover:ring-amber-400/70">
-          <Crown className="mt-0.5 size-5 shrink-0 text-amber-300" />
-          <div>
-            <p className="font-semibold group-hover:underline">All-Time Greats</p>
-            <p className="text-sm text-muted-foreground">The FlicksPicks 100: the best movies, directors and stars ever, ranked.</p>
-          </div>
-        </Link>
-      </section>
+      <Link
+        href="/greats"
+        className="group relative flex items-center gap-5 overflow-hidden rounded-2xl p-6 ring-1 ring-slate-200/30 transition hover:-translate-y-0.5 hover:ring-slate-100/70 sm:p-8"
+        style={{ background: "radial-gradient(120% 140% at 0% 0%, rgba(226,232,240,0.22), transparent 55%), linear-gradient(135deg, #1b1d24, #0c0d11 60%, #2a2416)" }}
+      >
+        <span aria-hidden className="pointer-events-none absolute -right-6 -top-10 font-[family-name:var(--font-display)] text-[9rem] font-semibold leading-none text-white/5">100</span>
+        <span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-slate-100 to-slate-400 text-slate-900 shadow-[0_0_40px_rgba(226,232,240,0.35)] transition group-hover:scale-105">
+          <Crown className="size-8" />
+        </span>
+        <span className="relative min-w-0">
+          <span className="block text-xs font-semibold uppercase tracking-[0.3em] text-slate-300">All-Time Greats</span>
+          <span className="block font-[family-name:var(--font-display)] text-3xl font-semibold leading-tight text-white sm:text-4xl">The FlicksPicks 100</span>
+          <span className="block text-sm text-slate-300/80">The greatest movies, directors and stars ever, scored the FlicksPicks way.</span>
+        </span>
+      </Link>
 
       {/* Rankings: FlicksPicks points by default; player ratings stay separate. */}
       <section id="rankings" className="scroll-mt-24 space-y-3">
@@ -115,20 +102,16 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
           <div>
             <h2 className="text-xl font-bold">Rankings</h2>
             <p className="text-sm text-muted-foreground">
-              {rank === "ratings"
-                ? `Player ratings: everyone's 1.0–10.0 scores averaged. ${early ? "Early days: every rated movie shows." : "Two or more ratings to qualify."}`
-                : rank === "movie"
-                  ? `The highest-scoring movies of ${year} by FlicksPicks points.`
-                  : `This season's top ${rank === "actor" ? "actors" : "directors"} by FlicksPicks points.`}
+              The top {rank === "movie" ? "movies" : rank === "actor" ? "actors" : "directors"} of {year} by FlicksPicks points, scored exactly like the game.
             </p>
           </div>
-          {rank === "movie" && years.length > 0 && <RankYearSelect years={years} year={year} />}
+          {years.length > 0 && <RankYearSelect years={years} year={year} rank={rank} />}
         </div>
         <nav className="flex gap-1 overflow-x-auto border-b">
           {RANKS.map((t) => (
             <Link
               key={t.key}
-              href={`/top?rank=${t.key}#rankings`}
+              href={`/top?rank=${t.key}&year=${year}#rankings`}
               scroll={false}
               className={cn("-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium", rank === t.key ? "border-primary" : "border-transparent text-muted-foreground hover:text-foreground")}
             >
@@ -159,35 +142,14 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
               ))}
             </ol>
           )
-        ) : rank === "ratings" ? (
-          rows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No qualifying ratings yet. Rate a few movies to get the board started.</p>
-          ) : (
-            <ol className="space-y-2">
-              {rows.map((r, i) => (
-                <li key={r.id} className="flex items-center gap-3 rounded-lg bg-muted/30 p-2">
-                  <span className="w-7 text-right text-sm font-semibold tabular-nums text-muted-foreground">{i + 1}</span>
-                  {r.image ? (
-                    <Image src={r.image} alt="" width={40} height={60} className="h-15 w-10 shrink-0 rounded object-cover" unoptimized />
-                  ) : (
-                    <span className="size-10 shrink-0 rounded bg-muted" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <Link href={`/movies/${r.movieId ?? r.id}`} className="block truncate text-sm font-medium hover:underline">{r.name}</Link>
-                    <p className="text-xs text-muted-foreground">{r.sub} · {r.count} rating{r.count === 1 ? "" : "s"}</p>
-                  </div>
-                  <span className={cn("text-lg font-bold tabular-nums", scoreTone(r.avg))}>{formatScore(r.avg)}</span>
-                </li>
-              ))}
-            </ol>
-          )
         ) : (
           <>
             <ol className="grid gap-2 sm:grid-cols-2">
-              {people.slice(0, 20).map((p) => (
+              {people.length === 0 && <li className="text-sm text-muted-foreground">No scores for {year} yet.</li>}
+              {people.map((p, i) => (
                 <li key={p.id}>
                   <Link href={`/talent/${p.id}`} className="flex items-center gap-3 rounded-lg bg-muted/30 p-2 hover:bg-muted/50">
-                    <span className="w-7 text-right text-sm font-semibold tabular-nums text-muted-foreground">{p.rank}</span>
+                    <span className="w-7 text-right text-sm font-semibold tabular-nums text-muted-foreground">{i + 1}</span>
                     <span className="size-10 shrink-0 overflow-hidden rounded-full bg-muted">
                       {p.profile_url && (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -200,7 +162,7 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
                 </li>
               ))}
             </ol>
-            <Link href={`/talent?role=${rank}`} className="inline-block text-sm font-medium text-primary hover:underline">See every {rank === "actor" ? "actor" : "director"} →</Link>
+            <Link href={`/talent?role=${rank}`} className="inline-block text-sm font-medium text-primary hover:underline">This season&apos;s full {rank === "actor" ? "actor" : "director"} board →</Link>
           </>
         )}
       </section>

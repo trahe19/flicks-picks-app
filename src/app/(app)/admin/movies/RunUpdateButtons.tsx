@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { runUpdateNowAction, confirmUsReleasesAction, recomputePointsAction } from "./actions";
+import { runUpdateNowAction, confirmUsReleasesAction, recomputePointsAction, loadYearStatsAction } from "./actions";
 import type { DailyJobResult } from "@/services/jobs.service";
 
 export function RunUpdateButtons() {
@@ -10,6 +10,25 @@ export function RunUpdateButtons() {
   const [result, setResult] = useState<DailyJobResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [usMsg, setUsMsg] = useState<string | null>(null);
+
+  /** Past years newest-first, a batch at a time, until done or the data sources push back. */
+  function loadPastStats() {
+    setError(null);
+    start(async () => {
+      const thisYear = new Date().getUTCFullYear();
+      let total = 0;
+      for (let y = thisYear; y >= 1980; y--) {
+        for (let i = 0; i < 100; i++) {
+          const r = await loadYearStatsAction(y);
+          if (r.error) return setError(`${y}: ${r.error} (stopped; run again later to continue)`);
+          total += r.loaded ?? 0;
+          setUsMsg(`Scoring stats: ${total} movies loaded, now on ${y} (${r.remaining ?? 0} left this year)…`);
+          if (!r.remaining || !r.loaded) break;
+        }
+      }
+      setUsMsg(`Scoring stats loaded for ${total} movies, back to 1980.`);
+    });
+  }
 
   function recompute() {
     setError(null);
@@ -58,6 +77,9 @@ export function RunUpdateButtons() {
         </Button>
         <Button variant="outline" onClick={recompute} disabled={pending}>
           Recompute FlicksPicks points
+        </Button>
+        <Button variant="outline" onClick={loadPastStats} disabled={pending}>
+          Load scoring stats for past years
         </Button>
       </div>
       {usMsg && <p className="text-sm text-muted-foreground">{usMsg}</p>}
