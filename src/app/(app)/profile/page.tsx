@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Trash2, Mail } from "lucide-react";
+import { Mail } from "lucide-react";
 import { SignOutButton } from "@/components/layout/SignOutButton";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ProfileForm } from "@/components/profile/ProfileForm";
@@ -116,13 +116,11 @@ export default async function ProfilePage() {
 
       <Card className="border-destructive/30">
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm text-destructive flex items-center gap-2">
-            <Trash2 className="size-4" />Danger Zone
-          </CardTitle>
+          <CardTitle className="text-sm">Delete account</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-xs text-muted-foreground mb-3">
-            Deleting your account is permanent.
+            Removes your profile, ratings, posts and rosters for good. Guilds you own pass to another member.
           </p>
           <DeleteAccount />
         </CardContent>
