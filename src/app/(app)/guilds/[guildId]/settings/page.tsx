@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DraftTypePicker } from "@/components/guild/DraftTypePicker";
 import { EditGuildDialog } from "@/components/guild/EditGuildDialog";
 import { DeleteGuildDialog } from "@/components/guild/DeleteGuildDialog";
 import { InviteSection } from "@/components/guild/InviteSection";
@@ -36,9 +37,19 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+const SECTIONS = [
+  { id: "basics", label: "Basics" },
+  { id: "draft", label: "Draft" },
+  { id: "roster", label: "Roster" },
+  { id: "talent", label: "Actors & directors" },
+  { id: "scoring", label: "Scoring" },
+  { id: "vault", label: "Vault & trades" },
+  { id: "playoffs", label: "Playoffs" },
+];
+
+function Section({ id, title, action, children }: { id?: string; title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <Card>
+    <Card id={id} className="scroll-mt-32">
       <CardHeader className="flex-row items-center justify-between space-y-0 pb-1">
         <CardTitle className="text-sm">{title}</CardTitle>
         {action}
@@ -76,14 +87,25 @@ export default async function GuildSettingsPage({ params }: Props) {
         description={isOwner ? "You're the commissioner. Edit what you need below." : "How this guild is set up."}
       />
 
-      <Section title="Basics" action={isOwner ? <EditGuildDialog guild={guild} /> : undefined}>
+      {/* Jump to a section */}
+      <nav className="sticky top-14 z-20 -mx-4 flex gap-1.5 overflow-x-auto bg-background/90 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-full sm:px-2">
+        {[...SECTIONS, ...(isOwner ? [{ id: "invite", label: "Invite" }] : [])].map((x) => (
+          <a key={x.id} href={`#${x.id}`} className="shrink-0 rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-muted-foreground hover:border-primary/60 hover:text-foreground">
+            {x.label}
+          </a>
+        ))}
+      </nav>
+
+      <Section id="basics" title="Basics" action={isOwner ? <EditGuildDialog guild={guild} /> : undefined}>
         <Row label="Guild name" value={guild.name} />
+        <Row label="Description" value={guild.description || <span className="text-muted-foreground">None</span>} />
         <Row label="Season" value={`${guild.season_year} (April–December releases, playoffs January–March)`} />
         <Row label="Critics" value={`${guild.critics.length} of 12`} />
         <Row label="Commissioner" value={ownerProfile?.display_name ?? "—"} />
       </Section>
 
       <Section
+        id="draft"
         title="Draft"
         action={
           isOwner && draft?.status === "pending" ? (
@@ -93,7 +115,7 @@ export default async function GuildSettingsPage({ params }: Props) {
           ) : undefined
         }
       >
-        <Row label="Type" value={<span className="capitalize">{guild.draft_format}</span>} />
+        <Row label="Type" value={<DraftTypePicker guildId={guildId} initial={guild.draft_format} canEdit={isOwner && !draftStarted} />} />
         <Row
           label="Date"
           value={
@@ -115,7 +137,7 @@ export default async function GuildSettingsPage({ params }: Props) {
         />
       </Section>
 
-      <Section title="Roster & lineups">
+      <Section id="roster" title="Roster & lineups">
         <RosterRulesEditor
           guildId={guildId}
           bench={bench}
@@ -134,7 +156,7 @@ export default async function GuildSettingsPage({ params }: Props) {
         />
       </Section>
 
-      <Section title="Actors & directors">
+      <Section id="talent" title="Actors & directors">
         <TalentRulesEditor
           guildId={guildId}
           locked={!isOwner || draftStarted}
@@ -149,6 +171,7 @@ export default async function GuildSettingsPage({ params }: Props) {
       </Section>
 
       <Section
+        id="scoring"
         title="Scoring"
         action={
           <Link href="/how-to-play" className="text-xs text-primary hover:underline">
@@ -172,7 +195,7 @@ export default async function GuildSettingsPage({ params }: Props) {
         )}
       </Section>
 
-      <Section title="Vault & trades">
+      <Section id="vault" title="Vault & trades">
         <Row label="Vault Bucks" value={`$${guild.vault_budget ?? 100} per critic per season`} />
         <Row label="Bids" value="Blind. Settle every Wednesday morning. Ties go to the lower-ranked critic" />
         <Row label="Pickups" value="Movies that haven't opened yet, and actors or directors with a movie still to come this season" />
@@ -188,7 +211,7 @@ export default async function GuildSettingsPage({ params }: Props) {
         <Row label="Trade review" value="24 hours after acceptance; the commissioner can veto" />
       </Section>
 
-      <Section title="Playoffs">
+      <Section id="playoffs" title="Playoffs">
         <Row label="Format" value={playoffFormat(guild.critics.length)} />
         <Row label="Globes round" value="Golden Globe nominations and wins, plus Oscar nominations" />
         <Row label="Oscar Night" value="Oscar nominations and wins (wins count more, Best Picture most)" />
@@ -206,7 +229,7 @@ export default async function GuildSettingsPage({ params }: Props) {
 
       {isOwner ? (
         <>
-          <Section title="Invite critics">
+          <Section id="invite" title="Invite critics">
             <ShareInvite
               invite={{ code: guild.invite_code, guildName: guild.name, inviterName: ownerProfile?.display_name ?? null, season: guild.season_year, practice: !!guild.is_simulation }}
             />

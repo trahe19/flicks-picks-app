@@ -61,8 +61,12 @@ export async function updateGuildAction(
 
   const result = await updateGuild(guildId, parsed.data);
   if (!result) return { error: "Failed to update guild" };
+  // A draft that's scheduled but not started follows the new type.
+  if (parsed.data.draft_format) {
+    await createAdminClient().from("drafts").update({ format: parsed.data.draft_format }).eq("guild_id", guildId).eq("status", "pending");
+  }
 
-  revalidatePath(`/guilds/${guildId}`);
+  revalidatePath(`/guilds/${guildId}`, "layout");
   return {};
 }
 

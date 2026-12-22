@@ -22,11 +22,11 @@ export type CreateGuildFormValues = z.infer<typeof createGuildSchema>;
 
 // ── Update guild ──────────────────────────────────────────────────────────────
 
+/** Partial edits from Guild Settings: name/description, or the draft type. Roster size comes from bench spots. */
 export const updateGuildSchema = z.object({
-  name: z.string().min(3, "Name must be at least 3 characters").max(60),
+  name: z.string().min(3, "Name must be at least 3 characters").max(60).optional(),
   description: z.string().max(200).optional(),
-  draft_format: z.enum(["snake", "linear", "auction"]),
-  max_roster_size: z.number().int().min(4).max(20),
+  draft_format: z.enum(["snake", "linear"]).optional(),
 });
 
 export type UpdateGuildFormValues = z.infer<typeof updateGuildSchema>;
