@@ -1,6 +1,7 @@
 "use client";
 
 import { recordGoatAction } from "@/app/actions/challenge";
+import { ShareToLobby } from "@/components/arcade/ShareToLobby";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dices, Timer, Trophy, Users, Bot, CalendarDays, RotateCcw, Share2, Check } from "lucide-react";
 import type { AllTimeMovie } from "@/content/all-time-movies";
@@ -371,6 +372,7 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
               <button onClick={share} className="mx-auto flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
                 {copied ? <Check className="size-4" /> : <Share2 className="size-4" />} {copied ? "Copied!" : "Copy my results"}
               </button>
+              <ShareToLobby game="goat_daily" roundKey={todayKey()} />
             </>
           ) : (
             <p className="text-2xl font-black">{winner === -1 ? "It's a tie!" : `${teamName(winner!)} win${mode === "bot" && winner === 0 ? "" : "s"}!`}</p>

@@ -253,10 +253,10 @@ export default async function UserPage({ params, searchParams }: Props) {
       </section>
 
       {/* Arcade stats */}
-      {(arcade.monthly.entries > 0 || arcade.monthly.practiceRounds > 0 || arcade.goat.days > 0 || arcade.boxOffice.calls > 0) && (
+      {(arcade.monthly.entries > 0 || arcade.monthly.practiceRounds > 0 || arcade.goat.days > 0 || arcade.quiz.days > 0 || arcade.boxOffice.calls > 0) && (
         <section className="space-y-3">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Arcade stats</h2>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
             <Stat
               label="Monthly Challenge accuracy"
               value={arcade.monthly.accuracy !== null ? `${arcade.monthly.accuracy}%` : "—"}
@@ -271,6 +271,11 @@ export default async function UserPage({ params, searchParams }: Props) {
               label="Daily GOAT Draft"
               value={arcade.goat.best !== null ? `${Math.round(arcade.goat.best)}` : "—"}
               sub={arcade.goat.days ? `best · ${Math.round(arcade.goat.average ?? 0)} avg over ${arcade.goat.days} day${arcade.goat.days === 1 ? "" : "s"}` : "Not played yet"}
+            />
+            <Stat
+              label="Movie Quiz accuracy"
+              value={arcade.quiz.accuracy !== null ? `${arcade.quiz.accuracy}%` : "—"}
+              sub={arcade.quiz.days ? `over ${arcade.quiz.days} day${arcade.quiz.days === 1 ? "" : "s"}` : "Not played yet"}
             />
             <Stat
               label="Box Office Call accuracy"

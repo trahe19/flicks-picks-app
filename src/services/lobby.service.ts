@@ -9,6 +9,7 @@ import { visibleRaters, getRatingSocial, type RatingSocial } from "@/services/so
 import type { RatingRole } from "@/types/database";
 
 export interface Post {
+  kind: "rating";
   id: string;
   user: { id: string; name: string; avatar_url: string | null };
   role: RatingRole;
@@ -34,6 +35,7 @@ async function toPosts(rows: Row[], viewerId: string | null): Promise<Post[]> {
   const ok = rows.filter((r) => r.movies && !r.profiles?.is_bot);
   const social = await getRatingSocial(ok.map((r) => r.id), viewerId);
   return ok.map((r) => ({
+    kind: "rating" as const,
     id: r.id,
     user: { id: r.user_id, name: r.profiles?.display_name ?? "Critic", avatar_url: r.profiles?.avatar_url ?? null },
     role: r.role,
@@ -52,28 +54,78 @@ async function toPosts(rows: Row[], viewerId: string | null): Promise<Post[]> {
   }));
 }
 
+/** An Arcade result someone shared to the Lobby. */
+export interface ArcadePost {
+  kind: "arcade";
+  id: string;
+  user: { id: string; name: string; avatar_url: string | null };
+  game: "quiz_daily" | "goat_daily" | "monthly_practice";
+  headline: string;
+  detail: string | null;
+  at: string;
+  social: RatingSocial;
+}
+
+export type FeedEntry = Post | ArcadePost;
+
+type ARow = { id: string; user_id: string; game: ArcadePost["game"]; headline: string; detail: string | null; created_at: string; profiles: { display_name: string; avatar_url: string | null } | null };
+const ASELECT = "id, user_id, game, headline, detail, created_at, profiles!lobby_posts_user_id_fkey(display_name, avatar_url)";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const untyped = (a: ReturnType<typeof createAdminClient>) => a as unknown as { from: (t: string) => any };
+
+async function toArcade(rows: ARow[], viewerId: string | null): Promise<ArcadePost[]> {
+  const social = await getRatingSocial(rows.map((r) => r.id), viewerId);
+  return rows.map((r) => ({
+    kind: "arcade" as const,
+    id: r.id,
+    user: { id: r.user_id, name: r.profiles?.display_name ?? "Player", avatar_url: r.profiles?.avatar_url ?? null },
+    game: r.game,
+    headline: r.headline,
+    detail: r.detail,
+    at: r.created_at,
+    social: social.get(r.id)!,
+  }));
+}
+
+export async function getArcadePost(id: string, viewerId: string | null): Promise<ArcadePost | null> {
+  if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+  const admin = createAdminClient();
+  const { data } = await untyped(admin).from("lobby_posts").select(ASELECT).eq("id", id).maybeSingle();
+  const row = data as ARow | null;
+  if (!row || !(await visibleRaters(viewerId, [row.user_id], admin)).has(row.user_id)) return null;
+  return (await toArcade([row], viewerId))[0];
+}
+
 export const LOBBY_PAGE = 20;
 
 /**
  * Following: you + the people you follow (private ones only if you're friends).
  * Everyone: every public profile, plus your friends. Newest first; `before` pages back.
  */
-export async function getLobbyFeed(viewerId: string, mode: "following" | "everyone", before?: string): Promise<Post[]> {
+export async function getLobbyFeed(viewerId: string, mode: "following" | "everyone", before?: string): Promise<FeedEntry[]> {
   const admin = createAdminClient();
   let q = admin.from("ratings").select(SELECT).order("updated_at", { ascending: false }).limit(LOBBY_PAGE + 10);
-  if (before) q = q.lt("updated_at", before);
+  let aq = untyped(admin).from("lobby_posts").select(ASELECT).order("created_at", { ascending: false }).limit(LOBBY_PAGE);
+  if (before) {
+    q = q.lt("updated_at", before);
+    aq = aq.lt("created_at", before);
+  }
   if (mode === "following") {
     const { data: f } = await admin.from("follows").select("followee_id").eq("follower_id", viewerId);
     const ids = [...(await visibleRaters(viewerId, (f ?? []).map((x) => x.followee_id), admin)), viewerId];
     q = q.in("user_id", ids);
+    aq = aq.in("user_id", ids);
   }
-  const { data } = await q;
+  const [{ data }, { data: adata }] = await Promise.all([q, aq]);
   let rows = (data ?? []) as unknown as Row[];
+  let arows = (adata ?? []) as ARow[];
   if (mode === "everyone") {
-    const visible = await visibleRaters(viewerId, rows.map((r) => r.user_id), admin);
+    const visible = await visibleRaters(viewerId, [...rows.map((r) => r.user_id), ...arows.map((r) => r.user_id)], admin);
     rows = rows.filter((r) => visible.has(r.user_id));
+    arows = arows.filter((r) => visible.has(r.user_id));
   }
-  return toPosts(rows.slice(0, LOBBY_PAGE), viewerId);
+  const merged: FeedEntry[] = [...(await toPosts(rows, viewerId)), ...(await toArcade(arows, viewerId))];
+  return merged.sort((a, b) => b.at.localeCompare(a.at)).slice(0, LOBBY_PAGE);
 }
 
 /** One post, if the viewer can see it. */

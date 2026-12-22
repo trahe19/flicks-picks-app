@@ -61,37 +61,67 @@ export async function areFriends(a: string, b: string): Promise<boolean> {
   return (count ?? 0) === 2;
 }
 
-/** Like/dislike/comment counts for a batch of ratings, plus the viewer's own reaction. */
+// Ratings and shared Arcade results ("posts") both take likes and comments. Same id space
+// (UUIDs), different tables; `target()` works out which one an id is.
+type Kind = "rating" | "post";
+const TABLES: Record<Kind, { reactions: string; comments: string; fk: string }> = {
+  rating: { reactions: "rating_reactions", comments: "rating_comments", fk: "rating_id" },
+  post: { reactions: "post_reactions", comments: "post_comments", fk: "post_id" },
+};
+// The post tables aren't in the generated types, so these go through an untyped handle.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const raw = (admin: Admin) => admin as unknown as { from: (t: string) => any };
+
+interface Target {
+  kind: Kind;
+  id: string;
+  ownerId: string;
+  /** "your rating of Dune" / "your Movie Quiz score" */
+  what: string;
+  href: string;
+}
+
+async function target(id: string, admin: Admin): Promise<Target | null> {
+  const { data: r } = await admin.from("ratings").select("id, user_id, movies(title)").eq("id", id).maybeSingle();
+  if (r) {
+    const t = (r as unknown as { movies: { title: string } | null }).movies?.title ?? "a movie";
+    return { kind: "rating", id, ownerId: r.user_id, what: `rating of ${t}`, href: `/r/${id}` };
+  }
+  const { data: p } = await raw(admin).from("lobby_posts").select("id, user_id, headline").eq("id", id).maybeSingle();
+  if (p) return { kind: "post", id, ownerId: p.user_id, what: "Arcade post", href: `/r/${id}` };
+  return null;
+}
+
+async function visibleTarget(id: string, viewerId: string | null, admin: Admin): Promise<Target> {
+  const t = await target(id, admin);
+  if (!t) throw new Error("That post is gone.");
+  if (!(await visibleRaters(viewerId, [t.ownerId], admin)).has(t.ownerId)) throw new Error("This profile is private.");
+  return t;
+}
+
+/** Like/dislike/comment counts for a batch of ratings or posts, plus the viewer's own reaction. */
 export async function getRatingSocial(ratingIds: string[], viewerId: string | null): Promise<Map<string, RatingSocial>> {
   const map = new Map<string, RatingSocial>();
   const ids = [...new Set(ratingIds)];
   if (!ids.length) return map;
   const admin = createAdminClient();
-  const [{ data: reactions }, { data: comments }] = await Promise.all([
-    admin.from("rating_reactions").select("rating_id, user_id, value").in("rating_id", ids).limit(10000),
-    admin.from("rating_comments").select("rating_id").in("rating_id", ids).limit(10000),
-  ]);
   const get = (id: string) => map.get(id) ?? (map.set(id, { ...EMPTY }), map.get(id)!);
-  for (const r of reactions ?? []) {
-    const s = get(r.rating_id);
-    if (r.value > 0) s.likes++;
-    else s.dislikes++;
-    if (r.user_id === viewerId) s.mine = r.value > 0 ? 1 : -1;
+  for (const kind of ["rating", "post"] as const) {
+    const T = TABLES[kind];
+    const [{ data: reactions }, { data: comments }] = await Promise.all([
+      raw(admin).from(T.reactions).select(`${T.fk}, user_id, value`).in(T.fk, ids).limit(10000),
+      raw(admin).from(T.comments).select(T.fk).in(T.fk, ids).limit(10000),
+    ]);
+    for (const r of (reactions ?? []) as Array<Record<string, string | number>>) {
+      const s = get(String(r[T.fk]));
+      if (Number(r.value) > 0) s.likes++;
+      else s.dislikes++;
+      if (r.user_id === viewerId) s.mine = Number(r.value) > 0 ? 1 : -1;
+    }
+    for (const c of (comments ?? []) as Array<Record<string, string>>) get(c[T.fk]).comments++;
   }
-  for (const c of comments ?? []) get(c.rating_id).comments++;
   for (const id of ids) get(id);
   return map;
-}
-
-async function ratingFor(ratingId: string, viewerId: string, admin: Admin) {
-  const { data: r } = await admin
-    .from("ratings")
-    .select("id, user_id, movie_id, role, movies(title)")
-    .eq("id", ratingId)
-    .maybeSingle();
-  if (!r) throw new Error("That rating is gone.");
-  if (!(await visibleRaters(viewerId, [r.user_id], admin)).has(r.user_id)) throw new Error("This profile is private.");
-  return r as unknown as { id: string; user_id: string; movie_id: string; role: string; movies: { title: string } | null };
 }
 
 async function nameOf(userId: string, admin: Admin): Promise<string> {
@@ -102,18 +132,19 @@ async function nameOf(userId: string, admin: Admin): Promise<string> {
 /** value 1 = like, -1 = dislike, 0 = clear. */
 export async function reactToRating(viewerId: string, ratingId: string, value: 1 | -1 | 0): Promise<RatingSocial> {
   const admin = createAdminClient();
-  const r = await ratingFor(ratingId, viewerId, admin);
+  const t = await visibleTarget(ratingId, viewerId, admin);
+  const T = TABLES[t.kind];
   if (value === 0) {
-    await admin.from("rating_reactions").delete().eq("rating_id", ratingId).eq("user_id", viewerId);
+    await raw(admin).from(T.reactions).delete().eq(T.fk, ratingId).eq("user_id", viewerId);
   } else {
-    const { error } = await admin.from("rating_reactions").upsert({ rating_id: ratingId, user_id: viewerId, value }, { onConflict: "rating_id,user_id" });
+    const { error } = await raw(admin).from(T.reactions).upsert({ [T.fk]: ratingId, user_id: viewerId, value }, { onConflict: `${T.fk},user_id` });
     if (error) throw new Error(error.message);
-    if (value === 1 && r.user_id !== viewerId) {
+    if (value === 1 && t.ownerId !== viewerId) {
       await notify({
-        userId: r.user_id,
+        userId: t.ownerId,
         kind: "rating_like",
-        title: `${await nameOf(viewerId, admin)} liked your rating of ${r.movies?.title ?? "a movie"}`,
-        href: `/r/${ratingId}`,
+        title: `${await nameOf(viewerId, admin)} liked your ${t.what}`,
+        href: t.href,
         dedupeKey: `like:${ratingId}:${viewerId}`,
       }, admin);
     }
@@ -123,23 +154,24 @@ export async function reactToRating(viewerId: string, ratingId: string, value: 1
 
 export async function getComments(ratingId: string, viewerId: string | null): Promise<RatingComment[]> {
   const admin = createAdminClient();
-  const { data: r } = await admin.from("ratings").select("user_id").eq("id", ratingId).maybeSingle();
-  if (!r || !(await visibleRaters(viewerId, [r.user_id], admin)).has(r.user_id)) return [];
-  const { data } = await admin
-    .from("rating_comments")
+  const t = await visibleTarget(ratingId, viewerId, admin).catch(() => null);
+  if (!t) return [];
+  const T = TABLES[t.kind];
+  const { data } = await raw(admin)
+    .from(T.comments)
     .select("id, user_id, body, created_at, profiles(display_name, avatar_url)")
-    .eq("rating_id", ratingId)
+    .eq(T.fk, ratingId)
     .order("created_at")
     .limit(200);
   type C = { id: string; user_id: string; body: string; created_at: string; profiles: { display_name: string; avatar_url: string | null } | null };
-  return ((data ?? []) as unknown as C[]).map((c) => ({
+  return ((data ?? []) as C[]).map((c) => ({
     id: c.id,
     user_id: c.user_id,
     name: c.profiles?.display_name ?? "Critic",
     avatar_url: c.profiles?.avatar_url ?? null,
     body: c.body,
     at: c.created_at,
-    canDelete: c.user_id === viewerId || r.user_id === viewerId,
+    canDelete: c.user_id === viewerId || t.ownerId === viewerId,
   }));
 }
 
@@ -147,28 +179,30 @@ export async function addComment(viewerId: string, ratingId: string, body: strin
   const text = body.trim().slice(0, 500);
   if (!text) throw new Error("Write something first.");
   const admin = createAdminClient();
-  const r = await ratingFor(ratingId, viewerId, admin);
-  const { error } = await admin.from("rating_comments").insert({ rating_id: ratingId, user_id: viewerId, body: text });
+  const t = await visibleTarget(ratingId, viewerId, admin);
+  const T = TABLES[t.kind];
+  const { error } = await raw(admin).from(T.comments).insert({ [T.fk]: ratingId, user_id: viewerId, body: text });
   if (error) throw new Error(error.message);
-  // The rating's owner, plus everyone else already in the thread.
+  // The owner, plus everyone else already in the thread.
   const who = await nameOf(viewerId, admin);
-  const title = r.movies?.title ?? "a movie";
-  const { data: thread } = await admin.from("rating_comments").select("user_id").eq("rating_id", ratingId);
-  const others = [...new Set((thread ?? []).map((t) => t.user_id))].filter((u) => u !== viewerId && u !== r.user_id);
+  const { data: thread } = await raw(admin).from(T.comments).select("user_id").eq(T.fk, ratingId);
+  const others = [...new Set(((thread ?? []) as Array<{ user_id: string }>).map((x) => x.user_id))].filter((u) => u !== viewerId && u !== t.ownerId);
   await notify([
-    ...(r.user_id !== viewerId
-      ? [{ userId: r.user_id, kind: "rating_comment", title: `${who} commented on your rating of ${title}`, body: text.slice(0, 140), href: `/r/${ratingId}` }]
-      : []),
-    ...others.map((u) => ({ userId: u, kind: "rating_reply", title: `${who} also commented on a rating of ${title}`, body: text.slice(0, 140), href: `/r/${ratingId}` })),
+    ...(t.ownerId !== viewerId ? [{ userId: t.ownerId, kind: "rating_comment", title: `${who} commented on your ${t.what}`, body: text.slice(0, 140), href: t.href }] : []),
+    ...others.map((u) => ({ userId: u, kind: "rating_reply", title: `${who} also commented on a post you commented on`, body: text.slice(0, 140), href: t.href })),
   ], admin);
 }
 
-/** Your own comment, or any comment on your rating. */
+/** Your own comment, or any comment on your post. */
 export async function deleteComment(viewerId: string, commentId: string): Promise<void> {
   const admin = createAdminClient();
-  const { data: c } = await admin.from("rating_comments").select("id, user_id, ratings(user_id)").eq("id", commentId).maybeSingle();
-  const row = c as unknown as { id: string; user_id: string; ratings: { user_id: string } | null } | null;
-  if (!row) return;
-  if (row.user_id !== viewerId && row.ratings?.user_id !== viewerId) throw new Error("You can't delete that.");
-  await admin.from("rating_comments").delete().eq("id", commentId);
+  for (const kind of ["rating", "post"] as const) {
+    const T = TABLES[kind];
+    const { data: c } = await raw(admin).from(T.comments).select(`id, user_id, ${T.fk}`).eq("id", commentId).maybeSingle();
+    if (!c) continue;
+    const t = await target(c[T.fk], admin);
+    if (c.user_id !== viewerId && t?.ownerId !== viewerId) throw new Error("You can't delete that.");
+    await raw(admin).from(T.comments).delete().eq("id", commentId);
+    return;
+  }
 }

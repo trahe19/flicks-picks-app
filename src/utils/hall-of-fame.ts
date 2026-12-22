@@ -4,16 +4,15 @@ import { normalize } from "@/utils/fuzzy";
 /**
  * Hall of Fame tiers from the FlicksPicks 100 (all eras):
  *   Platinum = top 10, Gold = 11–25, for movies, directors and stars.
- *   Women in Film: the top 10 of the women lists also get Gold if not already tiered.
  * Anything with a tier gets the platinum/gold treatment across the site.
  */
 export interface HofEntry {
   rank: number;
   tier: Exclude<Tier, null>;
-  /** e.g. "Movies", "Directors", "Women in Film" */
+  /** e.g. "Movies", "Directors" */
   list: string;
   /** Which All-Time view to link to. */
-  view: "movies" | "directors" | "actors" | "women";
+  view: "movies" | "directors" | "actors";
 }
 
 const key = (title: string, year?: number | null) => `${normalize(title)}|${year ?? ""}`;
@@ -34,11 +33,6 @@ for (const kind of ["director", "actor"] as const) {
     const tier = tierFor(i + 1);
     if (tier) setPerson(kind, p.name, { rank: i + 1, tier, list: kind === "director" ? "Directors" : "Actors", view: kind === "director" ? "directors" : "actors" });
   });
-}
-for (const kind of ["director", "actor"] as const) {
-  rankedAllTimePeople(kind, { women: true })
-    .slice(0, 10)
-    .forEach((p, i) => setPerson(kind, p.name, { rank: i + 1, tier: "gold", list: "Women in Film", view: "women" }));
 }
 
 /** Tier for a movie, matched on title + release year (±1 for date quirks). */

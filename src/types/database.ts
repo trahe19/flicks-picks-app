@@ -660,7 +660,7 @@ export type RatingCommentRow = {
 export type ArcadeResultRow = {
   id: string;
   user_id: string;
-  game: "monthly_practice" | "goat_daily";
+  game: "monthly_practice" | "goat_daily" | "quiz_daily";
   round_key: string;
   score: number;
   max_score: number | null;

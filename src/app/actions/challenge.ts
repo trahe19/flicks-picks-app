@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { saveEntry } from "@/services/challenge.service";
-import { submitPractice, recordGoatDaily, type PracticeResult } from "@/services/arcade-stats.service";
+import { submitPractice, recordGoatDaily, recordQuizDaily, shareArcade, type PracticeResult } from "@/services/arcade-stats.service";
 import { isPremium } from "@/services/premium.service";
 import type { PickInput } from "@/utils/challenge";
 
@@ -38,4 +38,25 @@ export async function recordGoatAction(day: string, score: number): Promise<void
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (user) await recordGoatDaily(user.id, day, score);
+}
+
+/** Daily Movie Quiz: save today's score for the profile stats (first finish counts). */
+export async function recordQuizAction(day: string, score: number): Promise<void> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (user) await recordQuizDaily(user.id, day, score);
+}
+
+/** Share a finished Arcade round to the Lobby. */
+export async function shareArcadeAction(game: "quiz_daily" | "goat_daily" | "monthly_practice", roundKey: string, detail?: string): Promise<{ id?: string; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Sign in to share to the Lobby." };
+  try {
+    const id = await shareArcade(user.id, game, roundKey, detail);
+    revalidatePath("/lobby");
+    return { id };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Couldn't share that." };
+  }
 }

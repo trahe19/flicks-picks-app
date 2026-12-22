@@ -7,6 +7,7 @@ import { getLobbyFeed, LOBBY_PAGE } from "@/services/lobby.service";
 import { findPeople } from "@/services/ratings.service";
 import { PostCard } from "@/components/lobby/PostCard";
 import { PromoSlot } from "@/components/lobby/PromoSlot";
+import { ArcadeCard } from "@/components/lobby/ArcadeCard";
 import { FollowButton } from "@/components/ratings/FollowButton";
 import { LogMovieButton } from "@/components/ratings/LogMovieButton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -65,7 +66,7 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
           <div className="space-y-5">
             {posts.map((p, i) => (
               <Fragment key={p.id}>
-                <PostCard post={p} signedIn />
+                {p.kind === "arcade" ? <ArcadeCard post={p} signedIn /> : <PostCard post={p} signedIn />}
                 {i % 6 === 5 && <PromoSlot index={Math.floor(i / 6) + 1} />}
               </Fragment>
             ))}

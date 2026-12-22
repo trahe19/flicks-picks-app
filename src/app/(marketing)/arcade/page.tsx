@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarRange, Dices, Target, Trophy } from "lucide-react";
+import { CalendarRange, Dices, HelpCircle, Target, Trophy } from "lucide-react";
 import { monthLabel, openMonth } from "@/utils/challenge";
 import { ballotSeason } from "@/services/ballots.service";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,7 @@ type Cabinet = {
 
 const CABINETS: Cabinet[] = [
   { href: "/arcade/goat", icon: Dices, title: "GOAT Draft", tag: "Daily", body: () => "10 spins, all-time movies. Same spins for everyone, new ones every midnight.", color: "#f5b942" },
+  { href: "/arcade/quiz", icon: HelpCircle, title: "Movie Quiz", tag: "Daily", body: () => "10 questions, 15 seconds each: years, posters, directors, stars and box office.", color: "#ff8a3d" },
   { href: "/arcade/monthly", icon: CalendarRange, title: "Monthly Challenge", tag: "Monthly", body: () => `${monthLabel(openMonth())}: $100,000 for 3 movies, 2 actors and a director.`, color: "#ff4fa3" },
   { href: "/arcade/box-office", icon: Target, title: "Box Office Call", tag: "Weekly", body: () => "Call the opening weekend. Closest to the real number climbs the board.", color: "#3ee6c1" },
   { href: "/arcade/oscars", icon: Trophy, title: "Oscar Ballot", tag: "Yearly", body: () => "Pick the winner in every category before the show. Opens when the nominees are announced.", color: "#7aa2ff" },

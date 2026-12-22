@@ -1,0 +1,172 @@
+"use client";
+
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Check, Clock, Share2, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { buildQuiz, quizKindLabel, QUIZ_LENGTH, QUIZ_SECONDS } from "@/utils/quiz";
+import { dayKey } from "@/utils/streak";
+import { recordQuizAction } from "@/app/actions/challenge";
+import { ShareToLobby } from "@/components/arcade/ShareToLobby";
+
+type Saved = { day: string; answers: Array<string | null>; done: boolean };
+const key = (day: string) => `quiz-daily-${day}`;
+const subscribe = () => () => {};
+
+function load(day: string): Saved | null {
+  try {
+    const raw = localStorage.getItem(key(day));
+    return raw ? (JSON.parse(raw) as Saved) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Today's 10-question Movie Quiz. Same questions for everyone; one play a day; progress saves. */
+export function MovieQuiz({ posters }: { posters: Record<string, string> }) {
+  const day = useSyncExternalStore(subscribe, () => dayKey(), () => "");
+  if (!day) return <div className="h-96 animate-pulse rounded-2xl bg-card" />;
+  return <QuizRun key={day} day={day} posters={posters} />;
+}
+
+function QuizRun({ day, posters }: { day: string; posters: Record<string, string> }) {
+  const questions = useMemo(() => buildQuiz(day, posters), [day, posters]);
+  const [answers, setAnswers] = useState<Array<string | null>>(() => load(day)?.answers ?? []);
+  const [left, setLeft] = useState(QUIZ_SECONDS);
+  const [copied, setCopied] = useState(false);
+  const i = answers.length;
+  const done = i >= QUIZ_LENGTH;
+  const q = questions[Math.min(i, questions.length - 1)];
+  const [revealed, setRevealed] = useState<string | null | undefined>(undefined); // undefined = not answered yet
+  const score = answers.filter((a, n) => a === questions[n]?.answer).length;
+
+  // Save progress so leaving the page doesn't lose it.
+  useEffect(() => {
+    try {
+      localStorage.setItem(key(day), JSON.stringify({ day, answers, done } satisfies Saved));
+    } catch {
+      /* storage blocked */
+    }
+    if (done) recordQuizAction(day, score).catch(() => {});
+  }, [day, answers, done, score]);
+
+  // Clock: running out counts as a miss.
+  useEffect(() => {
+    if (done || revealed !== undefined) return;
+    if (left <= 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- time's up
+      setRevealed(null);
+      return;
+    }
+    const t = setTimeout(() => setLeft((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [left, done, revealed]);
+
+  const next = () => {
+    setAnswers((a) => [...a, revealed ?? null]);
+    setRevealed(undefined);
+    setLeft(QUIZ_SECONDS);
+  };
+
+  if (done) {
+    const grid = answers.map((a, n) => (a === questions[n]?.answer ? "🟩" : "🟥")).join("");
+    const share = `FlicksPicks Movie Quiz ${day}\n${score}/${QUIZ_LENGTH} ${grid}\nflicks-picks-app.vercel.app/arcade/quiz`;
+    return (
+      <div className="space-y-5 rounded-2xl bg-card p-6 text-center ring-1 ring-white/8">
+        <p className="text-sm text-muted-foreground">Today&apos;s score</p>
+        <p className="font-[family-name:var(--font-display)] text-6xl font-semibold text-primary">{score}/{QUIZ_LENGTH}</p>
+        <p className="text-2xl tracking-widest">{grid}</p>
+        <button
+          onClick={async () => {
+            try {
+              if (navigator.share) await navigator.share({ text: share });
+              else {
+                await navigator.clipboard.writeText(share);
+                setCopied(true);
+              }
+            } catch {
+              /* cancelled */
+            }
+          }}
+          className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground"
+        >
+          <Share2 className="size-4" /> {copied ? "Copied!" : "Share your score"}
+        </button>
+        <div>
+          <ShareToLobby game="quiz_daily" roundKey={day} detail={grid} />
+        </div>
+        <p className="text-xs text-muted-foreground">New questions at midnight.</p>
+        <ol className="space-y-1.5 text-left text-sm">
+          {questions.map((qq, n) => (
+            <li key={n} className="flex gap-2">
+              {answers[n] === qq.answer ? <Check className="mt-0.5 size-4 shrink-0 text-emerald-400" /> : <X className="mt-0.5 size-4 shrink-0 text-rose-400" />}
+              <span>
+                {qq.prompt} <span className="font-semibold">{qq.answer}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4 rounded-2xl bg-card p-5 ring-1 ring-white/8">
+      <div className="flex items-center justify-between text-sm">
+        <span className="font-mono text-xs uppercase tracking-[0.2em] text-primary">{quizKindLabel(q.kind)}</span>
+        <span className="flex items-center gap-3 tabular-nums text-muted-foreground">
+          <span>{i + 1}/{QUIZ_LENGTH}</span>
+          <span className={cn("flex items-center gap-1", left <= 5 && revealed === undefined && "text-rose-400")}>
+            <Clock className="size-3.5" /> {revealed === undefined ? left : "–"}
+          </span>
+        </span>
+      </div>
+      <div className="h-1 overflow-hidden rounded-full bg-muted">
+        <div className="h-full bg-primary transition-all" style={{ width: `${(i / QUIZ_LENGTH) * 100}%` }} />
+      </div>
+
+      <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+        {q.image && (
+          <div className="relative w-36 shrink-0 overflow-hidden rounded-lg ring-1 ring-white/10">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={q.image} alt="" className={cn("aspect-[2/3] w-full object-cover transition duration-500", q.blur && revealed === undefined && "scale-110 blur-md")} />
+          </div>
+        )}
+        <div className="w-full space-y-3">
+          <p className="text-lg font-semibold">{q.prompt}</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {q.options.map((o) => {
+              const isAnswer = o === q.answer;
+              const picked = revealed === o;
+              return (
+                <button
+                  key={o}
+                  disabled={revealed !== undefined}
+                  onClick={() => setRevealed(o)}
+                  className={cn(
+                    "rounded-xl border px-4 py-3 text-left text-sm font-medium transition",
+                    revealed === undefined && "hover:border-primary/60 hover:bg-white/5",
+                    revealed !== undefined && isAnswer && "border-emerald-400 bg-emerald-400/15 text-emerald-200",
+                    picked && !isAnswer && "border-rose-400 bg-rose-400/15 text-rose-200",
+                  )}
+                >
+                  {o}
+                </button>
+              );
+            })}
+          </div>
+          {revealed !== undefined && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-muted-foreground">
+                {revealed === q.answer ? "Correct! " : revealed === null ? "Time's up. " : "Not quite. "}
+                {q.fact}
+              </p>
+              <button onClick={next} className="rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground">
+                {i + 1 >= QUIZ_LENGTH ? "See your score" : "Next"}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

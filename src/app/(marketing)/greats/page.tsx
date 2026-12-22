@@ -15,14 +15,13 @@ const VIEWS = [
   { key: "movies", label: "Movies" },
   { key: "directors", label: "Directors" },
   { key: "actors", label: "Stars" },
-  { key: "women", label: "Women in Film" },
 ] as const;
 type View = (typeof VIEWS)[number]["key"];
 
 function href(view: View, era: Era) {
   const p = new URLSearchParams();
   if (view !== "movies") p.set("view", view);
-  if (era !== "all" && view !== "women") p.set("era", era);
+  if (era !== "all") p.set("era", era);
   return `/greats${p.size ? `?${p}` : ""}`;
 }
 
@@ -55,8 +54,7 @@ export default async function TheFlicksPicks100({ searchParams }: { searchParams
         ))}
       </nav>
 
-      {view !== "women" && (
-        <div className="space-y-2">
+      <div className="space-y-2">
           <nav className="flex flex-wrap justify-center gap-2">
             {[{ key: "all" as const, label: "All eras", years: "" }, ...ERAS].map((e) => (
               <Link
@@ -73,12 +71,10 @@ export default async function TheFlicksPicks100({ searchParams }: { searchParams
             ))}
           </nav>
           {eraInfo && <p className="text-center text-sm text-muted-foreground">{eraInfo.blurb}</p>}
-        </div>
-      )}
+      </div>
 
       {view === "movies" && <MoviesView era={era} />}
       {(view === "directors" || view === "actors") && <PeopleView kind={view === "directors" ? "director" : "actor"} era={era} />}
-      {view === "women" && <WomenView />}
 
       <details className="mx-auto max-w-xl rounded-2xl bg-card p-5 text-sm ring-1 ring-white/8">
         <summary className="cursor-pointer font-semibold">How the list works</summary>
@@ -144,26 +140,3 @@ async function PeopleView({ kind, era }: { kind: "director" | "actor"; era: Era 
   return <GreatsList items={await toPeopleItems(list, kind, global)} showBands={era === "all"} />;
 }
 
-async function WomenView() {
-  const [directors, stars] = await Promise.all([
-    toPeopleItems(rankedAllTimePeople("director", { women: true }).slice(0, 10), "director"),
-    toPeopleItems(rankedAllTimePeople("actor", { women: true }).slice(0, 10), "actor"),
-  ]);
-  // Women's tiers come from their own top 10s (all Gold), so drop the all-eras rank here.
-  const plain = (xs: GreatsItem[]) => xs.map((x) => ({ ...x, globalRank: null }));
-  return (
-    <div className="space-y-6">
-      <p className="text-center text-sm text-muted-foreground">The women behind and in front of the camera on our list. Each top 10 goes Gold.</p>
-      <div className="grid gap-10 md:grid-cols-2">
-        <section>
-          <h2 className="mb-2 font-[family-name:var(--font-display)] text-2xl font-semibold text-amber-300">Directors</h2>
-          <GreatsList items={plain(directors)} showBands={false} />
-        </section>
-        <section>
-          <h2 className="mb-2 font-[family-name:var(--font-display)] text-2xl font-semibold text-amber-300">Stars</h2>
-          <GreatsList items={plain(stars)} showBands={false} />
-        </section>
-      </div>
-    </div>
-  );
-}

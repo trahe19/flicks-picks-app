@@ -9,6 +9,7 @@ import { SALARY_CAP, SLOTS, validateLineup, type ChallengeKind, type PickInput, 
 import Link from "next/link";
 import { saveChallengeAction, practiceAction } from "@/app/actions/challenge";
 import type { PracticeResult } from "@/services/arcade-stats.service";
+import { ShareToLobby } from "@/components/arcade/ShareToLobby";
 import type { PoolItem } from "@/services/challenge.service";
 
 const money = (n: number) => `$${n.toLocaleString()}`;
@@ -165,7 +166,10 @@ export function ChallengeBuilder({ month, pool, initial, lockLabel, practice = f
                 ))}
               </ul>
             </div>
-            <Link href="/arcade/monthly/practice" className="inline-block rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Deal another month</Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href="/arcade/monthly/practice" className="inline-block rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Deal another month</Link>
+              <ShareToLobby game="monthly_practice" roundKey={month} detail={`${result.points.toFixed(1)} of ${result.best.toFixed(1)} possible points`} />
+            </div>
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-3">

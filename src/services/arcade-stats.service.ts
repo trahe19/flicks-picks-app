@@ -96,9 +96,19 @@ export async function recordGoatDaily(userId: string, day: string, score: number
   else await admin.from("arcade_results").insert({ user_id: userId, game: "goat_daily", round_key: day, score });
 }
 
+/** Keep the day's Movie Quiz score (out of 10). */
+export async function recordQuizDaily(userId: string, day: string, score: number): Promise<void> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isInteger(score) || score < 0 || score > 10) return;
+  const admin = createAdminClient();
+  const { data: prev } = await admin.from("arcade_results").select("id").eq("user_id", userId).eq("game", "quiz_daily").eq("round_key", day).maybeSingle();
+  if (prev) return; // one play a day
+  await admin.from("arcade_results").insert({ user_id: userId, game: "quiz_daily", round_key: day, score, max_score: 10, accuracy: score * 10 });
+}
+
 export interface ArcadeStats {
   monthly: { accuracy: number | null; entries: number; practiceAccuracy: number | null; practiceRounds: number };
   goat: { best: number | null; average: number | null; days: number };
+  quiz: { accuracy: number | null; days: number };
   boxOffice: { accuracy: number | null; calls: number; scored: number; rank: number | null; players: number };
 }
 
@@ -113,6 +123,7 @@ export async function getArcadeStats(userId: string): Promise<ArcadeStats> {
   ]);
   const practice = (results ?? []).filter((r) => r.game === "monthly_practice");
   const goat = (results ?? []).filter((r) => r.game === "goat_daily").map((r) => Number(r.score));
+  const quiz = (results ?? []).filter((r) => r.game === "quiz_daily").map((r) => Number(r.accuracy));
 
   // Real Monthly Challenge entries in finished months, as a % of that month's best lineup.
   const real: number[] = [];
@@ -125,8 +136,50 @@ export async function getArcadeStats(userId: string): Promise<ArcadeStats> {
   return {
     monthly: { accuracy: avg(real), entries: real.length, practiceAccuracy: avg(practice.map((r) => Number(r.accuracy))), practiceRounds: practice.length },
     goat: { best: goat.length ? Math.max(...goat) : null, average: avg(goat), days: goat.length },
+    quiz: { accuracy: avg(quiz), days: quiz.length },
     boxOffice: calls
       ? { accuracy: calls.stats.average ?? null, calls: calls.stats.calls, scored: calls.stats.scored, rank: calls.rank, players: calls.players }
       : { accuracy: null, calls: 0, scored: 0, rank: null, players: 0 },
   };
+}
+
+type ShareGame = "quiz_daily" | "goat_daily" | "monthly_practice";
+
+/**
+ * Share a finished Arcade round to the Lobby. The score comes from the saved result (not the
+ * browser), so posts can't be faked. One post per round.
+ */
+export async function shareArcade(userId: string, game: ShareGame, roundKey: string, detail?: string | null): Promise<string> {
+  const admin = createAdminClient();
+  const { data: res } = await admin
+    .from("arcade_results")
+    .select("score, accuracy, round_key")
+    .eq("user_id", userId)
+    .eq("game", game)
+    .eq("round_key", roundKey)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!res) throw new Error("Finish the round first (and be signed in) to share it.");
+  const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const headline =
+    game === "quiz_daily"
+      ? `Scored ${Number(res.score)}/10 on the Movie Quiz (${day(roundKey)})`
+      : game === "goat_daily"
+        ? `Drafted a ${Math.round(Number(res.score))}-point GOAT team (${day(roundKey)})`
+        : `Hit ${Number(res.accuracy)}% of the best lineup in ${monthLabelOf(roundKey)} practice`;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = admin as unknown as { from: (t: string) => any };
+  const { data, error } = await db
+    .from("lobby_posts")
+    .upsert({ user_id: userId, game, round_key: roundKey, headline, detail: detail?.slice(0, 120) || null, score: res.score }, { onConflict: "user_id,game,round_key" })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  return data.id as string;
+}
+
+function monthLabelOf(m: string): string {
+  const [y, mo] = m.split("-").map(Number);
+  return new Date(Date.UTC(y, mo - 1, 1, 12)).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 }

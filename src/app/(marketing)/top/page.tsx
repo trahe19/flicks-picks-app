@@ -2,14 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
-import { PosterGrid } from "@/components/movie/PosterGrid";
-import { getUpcomingPosterMovies } from "@/services/movie.service";
-import { GENRES, genreCovers, getTopScorers, scoredYears } from "@/services/browse.service";
+import { browseMovies, getTopScorers, scoredYears } from "@/services/browse.service";
 import { getTalentIndex } from "@/services/talent-pages.service";
 import { RankYearSelect } from "@/components/movie/RankYearSelect";
-import { YearJump } from "@/components/movie/YearJump";
-import { CATALOG_OLDEST_YEAR } from "@/services/catalog.service";
-import { Crown } from "lucide-react";
+import { Crown, Film } from "lucide-react";
 
 export const metadata: Metadata = { title: "Movies" };
 export const revalidate = 300;
@@ -23,19 +19,19 @@ const RANKS = [
 export default async function TopPage({ searchParams }: { searchParams: Promise<{ rank?: string; year?: string }> }) {
   const sp = await searchParams;
   const rank = RANKS.find((t) => t.key === sp.rank)?.key ?? "movie";
-  const [upcoming, covers, years] = await Promise.all([
-    getUpcomingPosterMovies(14).catch(() => []),
-    genreCovers().catch(() => ({}) as Record<string, string | null>),
+  const [soonPage, years] = await Promise.all([
+    browseMovies({ soon: true, sort: "points", page: 1 }).catch(() => ({ movies: [], total: 0 })),
     scoredYears().catch(() => [] as number[]),
   ]);
+  const soon = soonPage.movies.slice(0, 6);
+  const topYear = years[0] ?? new Date().getUTCFullYear();
+  const topSix = await getTopScorers(topYear, 6).catch(() => []);
   const year = years.includes(Number(sp.year)) ? Number(sp.year) : (years[0] ?? new Date().getUTCFullYear());
   const [scorers, talent] = await Promise.all([
     rank === "movie" ? getTopScorers(year, 25) : Promise.resolve([]),
     rank === "movie" ? Promise.resolve({ actors: [], directors: [] }) : getTalentIndex(year),
   ]);
   const people = (rank === "actor" ? talent.actors : talent.directors).filter((p) => p.points !== 0).slice(0, 25);
-  const thisYear = new Date().getUTCFullYear();
-  const allYears = Array.from({ length: thisYear + 1 - CATALOG_OLDEST_YEAR + 1 }, (_, i) => thisYear + 1 - i);
 
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-4 pb-16 pt-8">
@@ -47,37 +43,64 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
 
       </header>
 
-      <section className="space-y-3">
+      {/* Browse everything, then the year's best */}
+      <section className="space-y-4">
+        <Link
+          href="/movies"
+          className="group flex items-center justify-between gap-4 rounded-2xl bg-primary px-6 py-5 text-primary-foreground shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"
+        >
+          <span>
+            <span className="block font-[family-name:var(--font-display)] text-2xl font-semibold">Browse all movies</span>
+            <span className="block text-sm opacity-80">Every movie ever made, by year, genre and more</span>
+          </span>
+          <Film className="size-8 shrink-0 transition group-hover:scale-110" />
+        </Link>
+        {topSix.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-xl font-bold">Top scorers of {topYear}</h2>
+              <a href="#rankings" className="text-sm font-medium text-primary hover:underline">Full rankings</a>
+            </div>
+            <ol className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
+              {topSix.map((m, i) => (
+                <li key={m.id}>
+                  <Link href={`/movies/${m.id}`} className="group relative block aspect-[2/3] overflow-hidden rounded-lg bg-white/5 ring-1 ring-white/10 transition hover:ring-2 hover:ring-primary">
+                    {m.poster_url && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={m.poster_url} alt={m.title} loading="lazy" className="size-full object-cover" />
+                    )}
+                    <span className="absolute left-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-xs font-bold text-white">#{i + 1}</span>
+                    <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/90 to-transparent px-2 pb-1.5 pt-6 text-right text-sm font-bold tabular-nums text-primary">
+                      {m.fantasy_points.toFixed(1)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+      </section>
+
+      <section className="space-y-2">
         <div className="flex items-baseline justify-between">
           <h2 className="text-xl font-bold">Coming soon to theaters</h2>
-          <Link href="/movies?soon=1" className="text-sm font-medium text-primary hover:underline">
-            See all
-          </Link>
+          <Link href="/movies?soon=1" className="text-sm font-medium text-primary hover:underline">Browse all</Link>
         </div>
-        <PosterGrid movies={upcoming} />
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-xl font-bold">Browse by genre</h2>
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-          {GENRES.map((g) => (
-            <li key={g}>
-              <Link href={`/movies?genre=${encodeURIComponent(g)}`} className="group relative flex h-20 items-end overflow-hidden rounded-xl bg-card p-2.5 ring-1 ring-white/8 transition hover:ring-primary">
-                {covers[g] && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={covers[g]!} alt="" loading="lazy" className="absolute inset-0 size-full object-cover opacity-50 transition group-hover:opacity-70" />
-                )}
-                <span className="absolute inset-0 bg-linear-to-t from-black/80 to-transparent" />
-                <span className="relative text-sm font-bold">{g}</span>
-              </Link>
-            </li>
+        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
+          {soon.map((m) => (
+            <Link key={m.id} href={`/movies/${m.id}`} className="group relative block aspect-[2/3] overflow-hidden rounded-lg bg-white/5 ring-1 ring-white/10 transition hover:ring-2 hover:ring-primary">
+              {m.poster_url && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={m.poster_url} alt={m.title} loading="lazy" className="size-full object-cover" />
+              )}
+              {m.release_date && (
+                <span className="absolute left-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                  {new Date(`${m.release_date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}
+                </span>
+              )}
+            </Link>
           ))}
-        </ul>
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-xl font-bold">Browse by year</h2>
-        <YearJump years={allYears} />
+        </div>
       </section>
 
       <Link
