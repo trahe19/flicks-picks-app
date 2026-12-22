@@ -17,6 +17,7 @@ import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
 import { JoinCodeForm } from "@/components/hero/JoinCodeForm";
 import { GetStarted } from "@/components/dashboard/GetStarted";
 import { FantasyTools } from "@/components/dashboard/FantasyTools";
+import { FantasyBlog } from "@/components/dashboard/FantasyBlog";
 import { DailyStreakCard } from "@/components/arcade/DailyStreakCard";
 import { PosterRail } from "@/components/movie/PosterRail";
 import { getUpcomingPosterMovies } from "@/services/movie.service";
@@ -108,6 +109,8 @@ export default async function DashboardPage() {
       )}
 
       <FantasyTools />
+
+      <FantasyBlog />
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">

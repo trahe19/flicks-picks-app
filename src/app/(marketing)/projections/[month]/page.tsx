@@ -55,7 +55,7 @@ export default async function ProjectionsPage({ params }: Props) {
         </div>
       </header>
 
-      <section className="space-y-3 rounded-2xl border p-4">
+      <section id="start-sit" className="scroll-mt-24 space-y-3 rounded-2xl border p-4">
         <h2 className="text-lg font-bold">Start or sit: {label(month)}</h2>
         {tips.length === 0 && <p className="text-sm text-muted-foreground">Not enough releases on the calendar yet.</p>}
         <ul className="space-y-3">
