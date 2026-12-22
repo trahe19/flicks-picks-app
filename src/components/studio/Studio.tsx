@@ -1,0 +1,535 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import {
+  ArrowDown, ArrowUp, Check, Clapperboard, Mic, Music2, Pause, Play, Plus, Popcorn, Scissors, Search, Square, Trash2, Upload, Wand2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { SoundtrackPlayer } from "@/components/ratings/SoundtrackPlayer";
+import { loadYouTube, ytThumb, type YTPlayer } from "@/components/clips/youtube";
+import { EditEngine, editLength, playMusic } from "@/components/studio/engine";
+import { createEditAction, movieVideosAction, myIdAction, searchStudioMoviesAction, vibeTracksAction } from "@/app/actions/recast";
+import { createClient } from "@/lib/supabase/client";
+import type { ClipTrack, ClipVideo } from "@/services/clip.service";
+import type { EditData, EditMusic, EditSegment, StudioMovie } from "@/services/studio.service";
+import { cn } from "@/lib/utils";
+
+const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
+const MAX = 60;
+const VIBES = [
+  { label: "Phonk", tag: "phonk" },
+  { label: "Lo-fi", tag: "lofi" },
+  { label: "Trap", tag: "trap" },
+  { label: "Synthwave", tag: "synthwave" },
+  { label: "Epic", tag: "epic" },
+  { label: "Sad", tag: "sad" },
+  { label: "Chill", tag: "chill" },
+  { label: "Drill", tag: "drill" },
+  { label: "Dark", tag: "dark" },
+  { label: "Hip-hop", tag: "hiphop" },
+];
+const PRESETS: Array<{ label: string; rate: number; reverb: number; bass: number }> = [
+  { label: "Original", rate: 1, reverb: 0, bass: 0 },
+  { label: "Slowed + reverb", rate: 0.82, reverb: 0.7, bass: 3 },
+  { label: "Sped up", rate: 1.25, reverb: 0, bass: 0 },
+  { label: "Bass boosted", rate: 1, reverb: 0.1, bass: 10 },
+  { label: "Dreamy", rate: 0.9, reverb: 0.9, bass: 0 },
+];
+
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+/** FlicksPicks Studio: splice movie moments, change their speed, add music with effects and your voice. */
+export function Studio({ signedIn }: { signedIn: boolean }) {
+  // ── Edit state ────────────────────────────────────────────────────────
+  const [segments, setSegments] = useState<EditSegment[]>([]);
+  const [track, setTrack] = useState<ClipTrack | null>(null);
+  const [fx, setFx] = useState({ rate: 1, reverb: 0, bass: 0, volume: 0.85 });
+  const [clipVolume, setClipVolume] = useState(0);
+  const [voiceBlob, setVoiceBlob] = useState<Blob | null>(null);
+  const [voiceUrl, setVoiceUrl] = useState<string | null>(null);
+  const [voiceVolume, setVoiceVolume] = useState(1);
+  const [title, setTitle] = useState("");
+  const [caption, setCaption] = useState("");
+
+  const music: EditMusic | null = track ? { track, ...fx } : null;
+  const draft: EditData = useMemo(
+    () => ({ title, segments, music, voice: voiceUrl ? { url: voiceUrl, volume: voiceVolume } : null, clipVolume }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [title, segments, track, fx, voiceUrl, voiceVolume, clipVolume]
+  );
+  const total = editLength(draft);
+
+  // ── Preview stage ─────────────────────────────────────────────────────
+  const stage = useRef<HTMLDivElement | null>(null);
+  const engine = useRef<EditEngine | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => () => engine.current?.destroy(), []);
+  const preview = async () => {
+    if (!stage.current || !segments.length) return;
+    if (playing) {
+      engine.current?.stop();
+      setPlaying(false);
+      return;
+    }
+    engine.current?.destroy();
+    engine.current = new EditEngine(stage.current, draft, {
+      progress: (s) => setElapsed(s),
+      end: () => {
+        setPlaying(false);
+        setElapsed(0);
+      },
+    });
+    setPlaying(true);
+    await engine.current.play();
+  };
+
+  // ── Publish ───────────────────────────────────────────────────────────
+  const [posting, startPost] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [postedId, setPostedId] = useState<string | null>(null);
+  const publish = () =>
+    startPost(async () => {
+      setError(null);
+      engine.current?.stop();
+      setPlaying(false);
+      let voice: EditData["voice"] = null;
+      if (voiceBlob) {
+        const uid = await myIdAction();
+        if (!uid) return setError("Sign in to post.");
+        const type = voiceBlob.type || "audio/webm";
+        const ext = type.includes("mpeg") ? "mp3" : type.includes("mp4") || type.includes("m4a") ? "m4a" : type.includes("wav") ? "wav" : type.includes("ogg") ? "ogg" : "webm";
+        const path = `${uid}/${crypto.randomUUID()}.${ext}`;
+        const supabase = createClient();
+        const up = await supabase.storage.from("studio-audio").upload(path, voiceBlob, { contentType: type.split(";")[0] });
+        if (up.error) return setError(`Couldn't upload your voiceover: ${up.error.message}`);
+        voice = { url: supabase.storage.from("studio-audio").getPublicUrl(path).data.publicUrl, volume: voiceVolume };
+      }
+      const r = await createEditAction({ ...draft, voice }, caption);
+      if (r.id) setPostedId(r.id);
+      else setError(r.error ?? "Couldn't post your edit.");
+    });
+
+  if (postedId)
+    return (
+      <div className="mx-auto max-w-md space-y-3 rounded-2xl border p-8 text-center">
+        <Popcorn className="mx-auto size-12 text-primary" />
+        <p className="text-2xl font-bold">Your edit is live</p>
+        <p className="text-sm text-muted-foreground">It&apos;s in the Lobby now. Go see what people think.</p>
+        <div className="flex justify-center gap-2 pt-2">
+          <Button asChild><Link href={`/r/${postedId}`}>See your post</Link></Button>
+          <Button variant="outline" onClick={() => location.reload()}>Make another</Button>
+        </div>
+      </div>
+    );
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+      {/* Left: stage + timeline */}
+      <div className="space-y-4">
+        <div className="relative aspect-video overflow-hidden rounded-2xl bg-black ring-1 ring-white/10 [&_iframe]:pointer-events-none [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full">
+          <div ref={stage} className="absolute inset-0" />
+          {!segments.length && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center text-white/60">
+              <Clapperboard className="size-10" />
+              <p className="text-sm">Add clips on the right to start your edit</p>
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-3">
+          <Button onClick={preview} disabled={!segments.length} className="gap-1.5">
+            {playing ? <Square className="size-4" /> : <Play className="size-4" />} {playing ? "Stop" : "Play edit"}
+          </Button>
+          <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-white/10">
+            <div className="absolute inset-y-0 left-0 bg-primary" style={{ width: `${total ? Math.min(100, (elapsed / total) * 100) : 0}%` }} />
+          </div>
+          <span className={cn("w-24 text-right text-xs tabular-nums", total > MAX ? "text-destructive" : "text-muted-foreground")}>
+            {mmss(elapsed)} / {mmss(total)} {total > MAX && "(max 1:00)"}
+          </span>
+        </div>
+
+        {/* Timeline */}
+        <section className="space-y-2">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Scissors className="size-4" /> Timeline</h2>
+          {!segments.length && <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">Your clips line up here, in order.</p>}
+          <ol className="space-y-2">
+            {segments.map((s, i) => (
+              <li key={`${s.key}-${i}`} className="flex items-center gap-3 rounded-xl border bg-card/60 p-2">
+                <span className="w-5 text-center text-xs font-bold text-muted-foreground">{i + 1}</span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={ytThumb(s.key)} alt="" className="h-12 w-20 shrink-0 rounded object-cover" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{s.movie_title}</p>
+                  <p className="text-xs tabular-nums text-muted-foreground">
+                    {mmss(s.start)}–{mmss(s.end)} · plays {r1((s.end - s.start) / s.speed)}s
+                  </p>
+                </div>
+                <select
+                  value={s.speed}
+                  onChange={(e) => setSegments((x) => x.map((y, j) => (j === i ? { ...y, speed: Number(e.target.value) } : y)))}
+                  className="rounded-md border bg-background px-2 py-1 text-xs"
+                  aria-label="Speed"
+                >
+                  {SPEEDS.map((v) => (
+                    <option key={v} value={v}>{v}x{v < 1 ? " slo-mo" : v > 1 ? " fast" : ""}</option>
+                  ))}
+                </select>
+                <div className="flex flex-col">
+                  <button disabled={i === 0} onClick={() => setSegments((x) => { const y = [...x]; [y[i - 1], y[i]] = [y[i], y[i - 1]]; return y; })} className="rounded p-0.5 hover:bg-accent disabled:opacity-30" aria-label="Move up"><ArrowUp className="size-3.5" /></button>
+                  <button disabled={i === segments.length - 1} onClick={() => setSegments((x) => { const y = [...x]; [y[i + 1], y[i]] = [y[i], y[i + 1]]; return y; })} className="rounded p-0.5 hover:bg-accent disabled:opacity-30" aria-label="Move down"><ArrowDown className="size-3.5" /></button>
+                </div>
+                <button onClick={() => setSegments((x) => x.filter((_, j) => j !== i))} className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-destructive" aria-label="Remove"><Trash2 className="size-4" /></button>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {/* Publish */}
+        <section className="space-y-2 rounded-2xl border p-4">
+          <input value={title} onChange={(e) => setTitle(e.target.value.slice(0, 80))} placeholder="Name your edit" className="w-full rounded-md border bg-background px-3 py-2 text-sm font-semibold" />
+          <textarea value={caption} onChange={(e) => setCaption(e.target.value.slice(0, 500))} placeholder="Caption" rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          {error && <p className="text-sm text-destructive">{error}</p>}
+          {signedIn ? (
+            <Button onClick={publish} disabled={posting || !segments.length || total > MAX} className="w-full">
+              {posting ? "Posting…" : "Post to the Lobby"}
+            </Button>
+          ) : (
+            <Button asChild className="w-full"><Link href="/login?next=/studio">Sign in to post your edit</Link></Button>
+          )}
+        </section>
+      </div>
+
+      {/* Right: tools */}
+      <div className="space-y-4">
+        <ClipPicker onAdd={(seg) => setSegments((x) => [...x, seg])} />
+        <MusicPanel track={track} setTrack={setTrack} fx={fx} setFx={setFx} clipVolume={clipVolume} setClipVolume={setClipVolume} />
+        <VoicePanel
+          url={voiceUrl}
+          volume={voiceVolume}
+          setVolume={setVoiceVolume}
+          onChange={(blob) => {
+            if (voiceUrl) URL.revokeObjectURL(voiceUrl);
+            setVoiceBlob(blob);
+            setVoiceUrl(blob ? URL.createObjectURL(blob) : null);
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Find a movie, pick one of its videos, mark the moment, add it to the timeline. */
+function ClipPicker({ onAdd }: { onAdd: (s: EditSegment) => void }) {
+  const [q, setQ] = useState("");
+  const [movies, setMovies] = useState<StudioMovie[]>([]);
+  const [movie, setMovie] = useState<StudioMovie | null>(null);
+  const [videos, setVideos] = useState<ClipVideo[]>([]);
+  const [video, setVideo] = useState<ClipVideo | null>(null);
+  const [inT, setIn] = useState(0);
+  const [outT, setOut] = useState(4);
+  const [speed, setSpeed] = useState(1);
+  const host = useRef<HTMLDivElement | null>(null);
+  const player = useRef<YTPlayer | null>(null);
+
+  useEffect(() => {
+    if (q.trim().length < 2) return;
+    const t = setTimeout(() => searchStudioMoviesAction(q).then(setMovies), 300);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  useEffect(() => {
+    if (!video) return;
+    let p: YTPlayer | null = null;
+    let gone = false;
+    loadYouTube().then((YT) => {
+      if (gone || !host.current) return;
+      const el = document.createElement("div");
+      host.current.innerHTML = "";
+      host.current.appendChild(el);
+      p = new YT.Player(el, { videoId: video.key, width: "100%", height: "100%", playerVars: { controls: 1, modestbranding: 1, rel: 0, playsinline: 1 } });
+      player.current = p;
+    });
+    return () => {
+      gone = true;
+      p?.destroy();
+      player.current = null;
+    };
+  }, [video]);
+
+  const pickMovie = async (m: StudioMovie) => {
+    setMovie(m);
+    setMovies([]);
+    setQ("");
+    setVideo(null);
+    const v = await movieVideosAction(m.tmdb_id);
+    setVideos(v);
+    setVideo(v[0] ?? null);
+    setIn(0);
+    setOut(4);
+  };
+  const now = () => r1(player.current?.getCurrentTime() ?? 0);
+
+  return (
+    <section className="space-y-3 rounded-2xl border p-4">
+      <h2 className="flex items-center gap-1.5 text-sm font-semibold"><Clapperboard className="size-4 text-primary" /> Add clips</h2>
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={movie ? `Switch from ${movie.title}…` : "Search any movie"} className="w-full rounded-md border bg-background py-2 pl-8 pr-2 text-sm" />
+        {q.trim().length >= 2 && movies.length > 0 && (
+          <ul className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-md border bg-popover p-1 shadow-xl">
+            {movies.map((m) => (
+              <li key={m.tmdb_id}>
+                <button onClick={() => pickMovie(m)} className="flex w-full items-center gap-2 rounded p-1.5 text-left text-sm hover:bg-accent">
+                  {m.poster ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={m.poster} alt="" className="h-12 w-8 shrink-0 rounded object-cover" />
+                  ) : (
+                    <span className="h-12 w-8 shrink-0 rounded bg-muted" />
+                  )}
+                  <span className="min-w-0 truncate">{m.title} {m.year && <span className="text-muted-foreground">({m.year})</span>}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {movie && !videos.length && <p className="text-xs text-muted-foreground">No official videos for {movie.title} yet. Try another movie.</p>}
+      {videos.length > 1 && (
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {videos.map((v) => (
+            <button key={v.key} onClick={() => { setVideo(v); setIn(0); setOut(4); }} className={cn("w-28 shrink-0 overflow-hidden rounded-md text-left ring-2", v.key === video?.key ? "ring-primary" : "ring-transparent opacity-70 hover:opacity-100")}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ytThumb(v.key)} alt="" className="aspect-video w-full object-cover" />
+              <span className="block truncate px-1 py-0.5 text-[10px]">{v.type}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {video && movie && (
+        <>
+          <div className="relative aspect-video overflow-hidden rounded-lg bg-black [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full">
+            <div ref={host} className="absolute inset-0" />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="sm" variant="secondary" onClick={() => { const t = now(); setIn(t); if (outT <= t) setOut(r1(t + 3)); }}>Mark in · {mmss(inT)}</Button>
+            <Button size="sm" variant="secondary" onClick={() => { const t = now(); if (t > inT) setOut(t); }}>Mark out · {mmss(outT)}</Button>
+          </div>
+          <div className="flex items-center gap-2">
+            <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} className="rounded-md border bg-background px-2 py-1.5 text-xs" aria-label="Speed">
+              {SPEEDS.map((v) => (
+                <option key={v} value={v}>{v}x</option>
+              ))}
+            </select>
+            <Button
+              size="sm"
+              className="flex-1 gap-1"
+              onClick={() => onAdd({ tmdb_id: movie.tmdb_id, movie_title: movie.title, key: video.key, start: inT, end: Math.max(outT, inT + 0.5), speed })}
+            >
+              <Plus className="size-4" /> Add {r1((Math.max(outT, inT + 0.5) - inT) / speed)}s to timeline
+            </Button>
+          </div>
+          <p className="text-[11px] text-muted-foreground">Play the video, tap Mark in at the start of the moment and Mark out at the end.</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Royalty-free songs by vibe, with effects: slowed + reverb, sped up, bass boosted… */
+function MusicPanel({
+  track, setTrack, fx, setFx, clipVolume, setClipVolume,
+}: {
+  track: ClipTrack | null;
+  setTrack: (t: ClipTrack | null) => void;
+  fx: { rate: number; reverb: number; bass: number; volume: number };
+  setFx: (f: { rate: number; reverb: number; bass: number; volume: number }) => void;
+  clipVolume: number;
+  setClipVolume: (v: number) => void;
+}) {
+  const [q, setQ] = useState("");
+  const [vibe, setVibe] = useState("phonk");
+  const [tracks, setTracks] = useState<ClipTrack[]>([]);
+  const [configured, setConfigured] = useState(true);
+  const ctx = useRef<AudioContext | null>(null);
+  const stopTest = useRef<(() => void) | null>(null);
+  const [testing, setTesting] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => vibeTracksAction(q, q ? "" : vibe).then((r) => { setTracks(r.tracks); setConfigured(r.configured); }), 300);
+    return () => clearTimeout(t);
+  }, [q, vibe]);
+  useEffect(() => () => stopTest.current?.(), []);
+
+  const test = async () => {
+    if (!track) return;
+    if (testing) {
+      stopTest.current?.();
+      setTesting(false);
+      return;
+    }
+    ctx.current ??= new AudioContext();
+    await ctx.current.resume();
+    setTesting(true);
+    stopTest.current = await playMusic(ctx.current, { track, ...fx }, 20).catch(() => null);
+    setTimeout(() => { stopTest.current?.(); setTesting(false); }, 12000);
+  };
+
+  return (
+    <section className="space-y-3 rounded-2xl border p-4">
+      <h2 className="flex items-center gap-1.5 text-sm font-semibold"><Music2 className="size-4 text-primary" /> Music</h2>
+      {!configured ? (
+        <p className="text-xs text-muted-foreground">Music is almost ready.</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-1.5">
+            {VIBES.map((v) => (
+              <button key={v.tag} onClick={() => { setVibe(v.tag); setQ(""); }} className={cn("rounded-full border px-2.5 py-1 text-xs font-semibold", !q && vibe === v.tag ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary/60")}>
+                {v.label}
+              </button>
+            ))}
+          </div>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Or search songs" className="w-full rounded-md border bg-background py-1.5 pl-8 pr-2 text-sm" />
+          </div>
+          <ul className="max-h-52 space-y-1 overflow-y-auto rounded-lg border p-1">
+            {tracks.map((t) => (
+              <li key={t.id} className={cn("flex items-center gap-2 rounded-md p-1", track?.id === t.id && "bg-primary/10 ring-1 ring-primary/50")}>
+                {t.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={t.image} alt="" className="size-8 shrink-0 rounded object-cover" />
+                ) : (
+                  <span className="size-8 shrink-0 rounded bg-muted" />
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-medium">{t.name}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">{t.artist}</span>
+                </span>
+                <SoundtrackPlayer src={t.audio} size="sm" />
+                <button onClick={() => setTrack(track?.id === t.id ? null : t)} className={cn("rounded-full border px-2.5 py-0.5 text-[11px] font-semibold", track?.id === t.id ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary/60")}>
+                  {track?.id === t.id ? <Check className="size-3.5" /> : "Use"}
+                </button>
+              </li>
+            ))}
+            {!tracks.length && <li className="p-3 text-center text-xs text-muted-foreground">No songs found.</li>}
+          </ul>
+        </>
+      )}
+      {track && (
+        <div className="space-y-3 rounded-lg bg-muted/30 p-3">
+          <p className="flex items-center gap-1.5 text-xs font-semibold"><Wand2 className="size-3.5 text-primary" /> Effects</p>
+          <div className="flex flex-wrap gap-1.5">
+            {PRESETS.map((p) => {
+              const on = fx.rate === p.rate && fx.reverb === p.reverb && fx.bass === p.bass;
+              return (
+                <button key={p.label} onClick={() => setFx({ ...fx, rate: p.rate, reverb: p.reverb, bass: p.bass })} className={cn("rounded-full border px-2.5 py-1 text-[11px] font-semibold", on ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary/60")}>
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
+          {([
+            { k: "rate", label: "Speed", min: 0.6, max: 1.4, step: 0.01, show: (v: number) => `${v.toFixed(2)}x` },
+            { k: "reverb", label: "Reverb", min: 0, max: 1, step: 0.05, show: (v: number) => `${Math.round(v * 100)}%` },
+            { k: "bass", label: "Bass", min: 0, max: 12, step: 1, show: (v: number) => `+${v} dB` },
+            { k: "volume", label: "Music volume", min: 0, max: 1, step: 0.05, show: (v: number) => `${Math.round(v * 100)}%` },
+          ] as const).map((c) => (
+            <label key={c.k} className="flex items-center gap-2 text-[11px] text-muted-foreground">
+              <span className="w-20">{c.label}</span>
+              <input type="range" min={c.min} max={c.max} step={c.step} value={fx[c.k]} onChange={(e) => setFx({ ...fx, [c.k]: Number(e.target.value) })} className="flex-1 accent-[var(--primary)]" />
+              <span className="w-12 text-right tabular-nums text-foreground">{c.show(fx[c.k])}</span>
+            </label>
+          ))}
+          <Button size="sm" variant="outline" onClick={test} className="w-full gap-1.5">
+            {testing ? <Pause className="size-3.5" /> : <Play className="size-3.5" />} {testing ? "Stop" : "Hear it with effects"}
+          </Button>
+        </div>
+      )}
+      <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
+        <span className="w-20">Clip sound</span>
+        <input type="range" min={0} max={1} step={0.05} value={clipVolume} onChange={(e) => setClipVolume(Number(e.target.value))} className="flex-1 accent-[var(--primary)]" />
+        <span className="w-12 text-right tabular-nums text-foreground">{Math.round(clipVolume * 100)}%</span>
+      </label>
+    </section>
+  );
+}
+
+/** Record a voiceover right here, or upload one you already made. */
+function VoicePanel({ url, volume, setVolume, onChange }: { url: string | null; volume: number; setVolume: (v: number) => void; onChange: (b: Blob | null) => void }) {
+  const [recording, setRecording] = useState(false);
+  const [secs, setSecs] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const rec = useRef<MediaRecorder | null>(null);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const start = async () => {
+    setError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const chunks: Blob[] = [];
+      const r = new MediaRecorder(stream);
+      r.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      r.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        onChange(new Blob(chunks, { type: r.mimeType || "audio/webm" }));
+      };
+      r.start();
+      rec.current = r;
+      setRecording(true);
+      setSecs(0);
+      timer.current = setInterval(() => setSecs((s) => {
+        if (s + 1 >= MAX) stop();
+        return s + 1;
+      }), 1000);
+    } catch {
+      setError("Couldn't use your microphone. Check your browser's permission for this site.");
+    }
+  };
+  const stop = () => {
+    rec.current?.stop();
+    rec.current = null;
+    if (timer.current) clearInterval(timer.current);
+    setRecording(false);
+  };
+
+  return (
+    <section className="space-y-3 rounded-2xl border p-4">
+      <h2 className="flex items-center gap-1.5 text-sm font-semibold"><Mic className="size-4 text-primary" /> Voiceover</h2>
+      <p className="text-[11px] text-muted-foreground">Give your take: talk over the edit. Up to a minute.</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button size="sm" variant={recording ? "destructive" : "secondary"} onClick={recording ? stop : start} className="gap-1.5">
+          {recording ? <Square className="size-3.5" /> : <Mic className="size-3.5" />} {recording ? `Stop · ${secs}s` : url ? "Re-record" : "Record"}
+        </Button>
+        <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium hover:border-primary/60">
+          <Upload className="size-3.5" /> Upload
+          <input
+            type="file"
+            accept="audio/*"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              if (f.size > 10 * 1024 * 1024) return setError("Keep voiceovers under 10 MB.");
+              setError(null);
+              onChange(f);
+            }}
+          />
+        </label>
+      </div>
+      {error && <p className="text-xs text-destructive">{error}</p>}
+      {url && (
+        <div className="space-y-2">
+          <audio src={url} controls className="h-9 w-full" />
+          <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
+            <span className="w-20">Voice volume</span>
+            <input type="range" min={0} max={1} step={0.05} value={volume} onChange={(e) => setVolume(Number(e.target.value))} className="flex-1 accent-[var(--primary)]" />
+            <span className="w-12 text-right tabular-nums text-foreground">{Math.round(volume * 100)}%</span>
+          </label>
+          <button onClick={() => onChange(null)} className="text-xs text-muted-foreground hover:text-destructive">Remove voiceover</button>
+        </div>
+      )}
+    </section>
+  );
+}

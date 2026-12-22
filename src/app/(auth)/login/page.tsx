@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GoogleButton } from "@/components/auth/GoogleButton";
-import { TestLoginForm } from "@/components/auth/TestLoginForm";
+import { PasswordForms } from "@/components/auth/PasswordForms";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 
@@ -14,8 +14,7 @@ interface Props {
 export default async function LoginPage({ searchParams }: Props) {
   const { next, error, test, mode } = await searchParams;
   const signup = mode === "signup";
-  // Test-account form: preview deployments, local dev, or ?test=1 on the live site.
-  const showTest = process.env.VERCEL_ENV !== "production" || test === "1";
+  void test;
 
   return (
     <Card className="card-glow">
@@ -23,26 +22,26 @@ export default async function LoginPage({ searchParams }: Props) {
         <CardTitle>{next?.startsWith("/guilds/new") ? "Start your guild" : signup ? "Create your account" : "Welcome back"}</CardTitle>
         <CardDescription>
           {next?.startsWith("/guilds/new")
-            ? "Sign in with Google and you'll be setting up your guild in seconds. It's free."
+            ? "Sign in and you'll be setting up your guild in seconds. It's free."
             : signup
-              ? "It's free. Continue with Google and your FlicksPicks account is ready in seconds."
+              ? "It's free. Use Google, or pick a username and password."
               : "Sign in to your FlicksPicks account"}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {error && (
           <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-center text-sm text-destructive">
-            Sign-in didn&apos;t complete. Please try again — if it keeps happening, the account may not be on the invite list yet.
+            Sign-in didn&apos;t complete. Please try again.
           </p>
         )}
         <GoogleButton redirectTo={next} />
         <div className="relative">
           <Separator />
           <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-card px-2 text-xs text-muted-foreground">
-            Google sign-in only for now
+            or
           </span>
         </div>
-        {showTest && <TestLoginForm next={next} />}
+        <PasswordForms signup={signup} next={next} />
         <p className="text-center text-sm text-muted-foreground">
           {signup ? (
             <>Already have an account? <Link href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"} className="font-medium text-primary hover:underline">Sign in</Link></>

@@ -7,6 +7,7 @@
 import { cachedSoundtracks, type Soundtrack } from "@/services/soundtrack.service";
 import type { RecastData } from "@/services/recast.service";
 import type { ClipData } from "@/services/clip.service";
+import type { EditData } from "@/services/studio.service";
 import { arcadeVisuals, type ArcadeVisual } from "@/services/arcade-cards.service";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { visibleRaters, getRatingSocial, type RatingSocial } from "@/services/social.service";
@@ -71,7 +72,7 @@ export interface ArcadePost {
   kind: "arcade";
   id: string;
   user: { id: string; name: string; avatar_url: string | null };
-  game: "quiz_daily" | "goat_daily" | "monthly_practice" | "recast" | "clip";
+  game: "quiz_daily" | "goat_daily" | "monthly_practice" | "recast" | "clip" | "edit";
   headline: string;
   detail: string | null;
   at: string;
@@ -82,6 +83,8 @@ export interface ArcadePost {
   recast: RecastData | null;
   /** Clips: the video moment and the song. */
   clip: ClipData | null;
+  /** Studio edits. */
+  edit: EditData | null;
   /** The picture: drafted team, quiz film strip or practice lineup (when saved). */
   visual: ArcadeVisual | null;
 }
@@ -96,7 +99,7 @@ const untyped = (a: ReturnType<typeof createAdminClient>) => a as unknown as { f
 async function toArcade(rows: ARow[], viewerId: string | null): Promise<ArcadePost[]> {
   const [social, visuals, extras] = await Promise.all([
     getRatingSocial(rows.map((r) => r.id), viewerId),
-    arcadeVisuals(rows.filter((r) => r.game !== "recast" && r.game !== "clip")).catch(() => new Map<string, ArcadeVisual>()),
+    arcadeVisuals(rows.filter((r) => r.game !== "recast" && r.game !== "clip" && r.game !== "edit")).catch(() => new Map<string, ArcadeVisual>()),
     // Captions and recast details live in newer columns; asked for separately so the feed still
     // loads if they aren't there yet.
     rows.length
@@ -120,6 +123,7 @@ async function toArcade(rows: ARow[], viewerId: string | null): Promise<ArcadePo
     caption: extras.get(r.id)?.caption ?? null,
     recast: r.game === "recast" ? (extras.get(r.id)?.data as RecastData | null) ?? null : null,
     clip: r.game === "clip" ? (extras.get(r.id)?.data as unknown as ClipData | null) ?? null : null,
+    edit: r.game === "edit" ? (extras.get(r.id)?.data as unknown as EditData | null) ?? null : null,
   }));
 }
 

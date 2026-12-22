@@ -107,7 +107,10 @@ function Composer({ movieId, movieTitle, videos, signedIn, onClose }: { movieId:
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
             <h2 className="text-xl font-bold">Make a clip from {movieTitle}</h2>
-            <p className="text-sm text-muted-foreground">Pick a moment, add a song, post it to the Lobby.</p>
+            <p className="text-sm text-muted-foreground">
+              Pick a moment, add a song, post it to the Lobby. Want to splice clips, change speed or add your voice?{" "}
+              <Link href="/studio" className="font-medium text-primary hover:underline">Open the Studio</Link>
+            </p>
           </div>
           <button onClick={onClose} aria-label="Close" className="rounded-full p-1 hover:bg-accent">
             <X className="size-5" />

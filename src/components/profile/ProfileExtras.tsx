@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { autoplayAction, privacyAction, themeAction, topFourAction } from "@/app/actions/library";
+import { autoplayAction, privacyAction, searchCatalogMoviesAction, themeAction, topFourAction } from "@/app/actions/library";
 
 export function PrivacyToggle({ initial }: { initial: boolean }) {
   const [isPublic, setPublic] = useState(initial);
@@ -86,11 +86,40 @@ export function TopFourPicker({ options, initial }: { options: Array<{ id: strin
 }
 
 /** Music: soundtracks that play by themselves on movie pages and profiles, and your profile theme. */
-export function MusicSettings({ initialAutoplay, initialTheme, options }: { initialAutoplay: boolean; initialTheme: string | null; options: Array<{ id: string; title: string }> }) {
+export function MusicSettings({
+  initialAutoplay,
+  initialTheme,
+  numberOne,
+}: {
+  initialAutoplay: boolean;
+  initialTheme: { id: string; title: string } | null;
+  numberOne: { id: string; title: string } | null;
+}) {
   const [autoplay, setAuto] = useState(initialAutoplay);
-  const [theme, setTheme] = useState<string | null>(initialTheme);
+  const [theme, setTheme] = useState(initialTheme);
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<Array<{ id: string; title: string; year: string | null; poster: string | null }>>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
+
+  useEffect(() => {
+    if (q.trim().length < 2) return;
+    const t = setTimeout(() => {
+      searchCatalogMoviesAction(q).then(setHits);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  const save = (pick: { id: string; title: string } | null) =>
+    start(async () => {
+      const r = await themeAction(pick?.id ?? null);
+      if (r.error) return setMsg(r.error);
+      setTheme(pick);
+      setQ("");
+      setHits([]);
+      setMsg(r.found === false ? "Saved, but Apple Music doesn't have that soundtrack. Try another movie." : "Saved. Visit your profile to hear it.");
+    });
+
   return (
     <div id="music" className="space-y-4 rounded-xl border p-4">
       <div className="flex items-center justify-between gap-4">
@@ -116,28 +145,41 @@ export function MusicSettings({ initialAutoplay, initialTheme, options }: { init
       </div>
       <div className="space-y-2 border-t pt-4">
         <p className="text-sm font-medium">Your profile theme</p>
-        <p className="text-xs text-muted-foreground">Pick a movie whose soundtrack or score plays when people visit your profile.</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <select value={theme ?? ""} onChange={(e) => setTheme(e.target.value || null)} className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm">
-            <option value="">No theme</option>
-            {options.map((o) => (
-              <option key={o.id} value={o.id}>{o.title}</option>
-            ))}
-          </select>
-          <Button
-            size="sm"
-            disabled={pending || theme === initialTheme}
-            onClick={() =>
-              start(async () => {
-                const r = await themeAction(theme);
-                setMsg(r.error ?? (r.found === false ? "Saved, but we couldn't find that soundtrack on Apple Music. Try another movie." : "Saved."));
-              })
-            }
-          >
-            Save theme
-          </Button>
+        <p className="text-xs text-muted-foreground">
+          The soundtrack that plays when people visit your profile.{" "}
+          {theme ? (
+            <>
+              Now: <b className="text-foreground">{theme.title}</b>.{" "}
+              <button onClick={() => save(null)} className="text-primary hover:underline" disabled={pending}>Use my No. 1 instead</button>
+            </>
+          ) : numberOne ? (
+            <>Right now it plays your No. 1, <b className="text-foreground">{numberOne.title}</b>. Search to pick something else.</>
+          ) : (
+            "Search any movie, or pick a No. 1 in your Top Four and it'll play that."
+          )}
+        </p>
+        <div className="relative">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search any movie" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          {q.trim().length >= 2 && hits.length > 0 && (
+            <ul className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-md border bg-popover p-1 shadow-xl">
+              {hits.map((h) => (
+                <li key={h.id}>
+                  <button disabled={pending} onClick={() => save({ id: h.id, title: h.title })} className="flex w-full items-center gap-2 rounded p-1.5 text-left text-sm hover:bg-accent">
+                    {h.poster ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={h.poster} alt="" className="h-12 w-8 shrink-0 rounded object-cover" />
+                    ) : (
+                      <span className="h-12 w-8 shrink-0 rounded bg-muted" />
+                    )}
+                    <span className="min-w-0 truncate">{h.title} {h.year && <span className="text-muted-foreground">({h.year})</span>}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-        {msg && <p className="text-xs text-muted-foreground">{msg}</p>}
+        {pending && <p className="text-xs text-muted-foreground">Finding the soundtrack…</p>}
+        {msg && !pending && <p className="text-xs text-muted-foreground">{msg}</p>}
       </div>
     </div>
   );

@@ -235,7 +235,7 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
     return (
       <div className="grid gap-4 sm:grid-cols-3">
         <ModeCard icon={<CalendarDays className="size-6" />} title="Daily Draft" body={dailyBody} onClick={() => start("daily")} accent />
-        <ModeCard icon={<Users className="size-6" />} title="Versus" body={saved.versus ? "Your game is saved. Tap to pick up where you left off." : "Pass the phone. Two teams, alternating picks, winner takes bragging rights."} onClick={() => start("versus")} />
+        <ModeCard icon={<Users className="size-6" />} title="Versus" body={saved.versus ? "Your game is saved. Tap to pick up where you left off." : "Pass the phone. Two teams take turns picking, and the higher score wins."} onClick={() => start("versus")} />
         <ModeCard icon={<Bot className="size-6" />} title="vs Bot" body={saved.bot ? "Your game is saved. Tap to pick up where you left off." : "Practice against a bot that knows its movies. Mostly."} onClick={() => start("bot")} />
       </div>
     );

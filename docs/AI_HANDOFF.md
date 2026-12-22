@@ -546,3 +546,12 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Post or not: ratings.in_feed (existing true, new false). After rating (big bar or performance/soundtrack sliders) a "Share it in the Lobby?" prompt (PostPrompt) takes a caption and posts (setRatingPosted bumps updated_at) or "Just save it". Lobby feed, friends feed and profile Posts grid only show posted ratings.
 - Music: profiles.autoplay_music (default on) and profiles.theme_movie_id. Movie pages autoplay the soundtrack preview, profiles autoplay the owner's theme (ThemeMusic floating player; browsers may wait for a tap). Profile → Music: autoplay toggle and theme picker (from rated movies). Migration 20261222130000_post_choice_music_settings.sql.
 - Top Four on profiles: No. 1 crowned and set apart above #2–#4.
+
+## 2026-12-22 — Passwords, real account delete, Studio, one-sound-at-a-time, profile themes
+- Sign in with email or username + password (login page PasswordForms), sign up, forgot/reset password (/reset-password). Google stays.
+- Profile → Account: set a username; Delete account (type DELETE) transfers or deletes owned guilds, clears non-cascading rows, deletes the auth user, signs out, lands on /?deleted=1.
+- /studio: splice official YouTube clips (mark in/out), per-clip speed 0.25–2x, Jamendo music by vibe with Web Audio effects (slowed + reverb, sped up, bass, dreamy), voiceover recorded (MediaRecorder) or uploaded to the studio-audio bucket. Posts as lobby_posts game 'edit'; EditPlayer in the feed.
+- components/media/bus.ts: only one sound plays at a time; players pause when scrolled off screen.
+- Profile theme: search any movie in Profile → Music; defaults to your Top Four No. 1. Player always shows; autoplay setting only decides whether it starts on its own (starts on first tap if the browser blocks it).
+- Copy cleanup: removed "Danger Zone", "Dominate", "battle", "bragging rights".
+- Migration 20261222140000_accounts_studio.sql (username, 'edit' game, studio-audio bucket).

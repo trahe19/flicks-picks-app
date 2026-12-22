@@ -48,7 +48,7 @@ export async function movieVideos(tmdbId: number | null): Promise<ClipVideo[]> {
 }
 
 /** Royalty-free songs from Jamendo (Creative Commons; "no derivatives" tracks left out). */
-export async function searchTracks(q: string): Promise<{ tracks: ClipTrack[]; configured: boolean }> {
+export async function searchTracks(q: string, vibe?: string): Promise<{ tracks: ClipTrack[]; configured: boolean }> {
   const id = process.env.JAMENDO_CLIENT_ID;
   if (!id) return { tracks: [], configured: false };
   const url = new URL("https://api.jamendo.com/v3.0/tracks/");
@@ -59,7 +59,8 @@ export async function searchTracks(q: string): Promise<{ tracks: ClipTrack[]; co
   url.searchParams.set("ccnd", "false");
   url.searchParams.set("include", "licenses");
   if (q.trim()) url.searchParams.set("search", q.trim().slice(0, 80));
-  else url.searchParams.set("order", "popularity_week");
+  if (vibe && /^[a-z0-9+ ]{2,40}$/i.test(vibe)) url.searchParams.set("fuzzytags", vibe);
+  if (!q.trim()) url.searchParams.set("order", vibe ? "popularity_total" : "popularity_week");
   const res = await fetch(url.toString(), { next: { revalidate: 3600 } });
   if (!res.ok) return { tracks: [], configured: true };
   const data = (await res.json()) as {

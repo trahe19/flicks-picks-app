@@ -1,3 +1,4 @@
+import { Clapperboard } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
@@ -33,6 +34,9 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
             <h1 className="font-[family-name:var(--font-display)] text-3xl font-semibold">The Lobby</h1>
             <p className="text-sm text-muted-foreground">What everyone&apos;s watching, rating and arguing about.</p>
           </div>
+          <Link href="/studio" className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+            <Clapperboard className="size-4" /> Studio
+          </Link>
         </header>
         <nav className="flex border-b">
           {[

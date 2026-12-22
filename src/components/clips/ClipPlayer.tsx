@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { claimSound, useOffscreenPause } from "@/components/media/bus";
 import { Music2, Pause, Play } from "lucide-react";
 import { loadYouTube, ytThumb, type YTPlayer } from "@/components/clips/youtube";
 import type { ClipData } from "@/services/clip.service";
@@ -16,6 +17,13 @@ export function ClipPlayer({ clip }: { clip: ClipData }) {
   const loop = useRef<ReturnType<typeof setInterval> | null>(null);
   const [started, setStarted] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const box = useRef<HTMLDivElement | null>(null);
+  const pause = useCallback(() => {
+    player.current?.pauseVideo();
+    audio.current?.pause();
+    setPlaying(false);
+  }, []);
+  useOffscreenPause(box, pause);
 
   useEffect(
     () => () => {
@@ -26,6 +34,7 @@ export function ClipPlayer({ clip }: { clip: ClipData }) {
   );
 
   const start = async () => {
+    claimSound(pause, audio.current);
     setStarted(true);
     setPlaying(true);
     if (clip.track && audio.current) {
@@ -65,6 +74,7 @@ export function ClipPlayer({ clip }: { clip: ClipData }) {
       player.current?.pauseVideo();
       audio.current?.pause();
     } else {
+      claimSound(pause, audio.current);
       player.current?.playVideo();
       audio.current?.play().catch(() => {});
     }
@@ -72,7 +82,7 @@ export function ClipPlayer({ clip }: { clip: ClipData }) {
   };
 
   return (
-    <div className="relative aspect-video overflow-hidden bg-black">
+    <div ref={box} className="relative aspect-video overflow-hidden bg-black">
       {!started && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={ytThumb(clip.video.key)} alt="" className="absolute inset-0 size-full object-cover" />

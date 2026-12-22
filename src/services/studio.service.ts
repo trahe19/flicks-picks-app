@@ -1,0 +1,129 @@
+/**
+ * Studio edits: several moments from movies' official YouTube videos played back to back (each with
+ * its own speed), a royalty-free song with effects (slowed, reverb, bass…), and an optional voiceover.
+ * Nothing is downloaded or re-encoded: the edit is a recipe the player follows. SERVER-ONLY.
+ */
+import { randomUUID } from "node:crypto";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { searchMovies, tmdbPosterUrl } from "@/lib/tmdb/client";
+import { movieVideos, type ClipTrack } from "@/services/clip.service";
+
+export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2] as const;
+export const MAX_EDIT_SECONDS = 60;
+
+export interface EditSegment {
+  tmdb_id: number;
+  movie_title: string;
+  key: string;
+  start: number;
+  end: number;
+  speed: number;
+}
+
+export interface EditMusic {
+  track: ClipTrack;
+  /** Playback speed of the song (0.7 = slowed, 1.25 = sped up). Pitch moves with it. */
+  rate: number;
+  /** 0–1. */
+  reverb: number;
+  /** Low-end boost in dB, 0–12. */
+  bass: number;
+  /** 0–1. */
+  volume: number;
+}
+
+export interface EditData {
+  title: string;
+  segments: EditSegment[];
+  music: EditMusic | null;
+  voice: { url: string; volume: number } | null;
+  /** Volume of the movie clips themselves, 0–1. */
+  clipVolume: number;
+}
+
+export interface StudioMovie {
+  tmdb_id: number;
+  title: string;
+  year: string | null;
+  poster: string | null;
+}
+
+export async function searchStudioMovies(q: string): Promise<StudioMovie[]> {
+  if (q.trim().length < 2) return [];
+  const hits = (await searchMovies(q.trim())) as Array<Awaited<ReturnType<typeof searchMovies>>[number] & { original_language?: string; popularity?: number }>;
+  return hits
+    .filter((m) => m.original_language === "en" || !m.original_language)
+    .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
+    .slice(0, 8)
+    .map((m) => ({ tmdb_id: m.id, title: m.title, year: m.release_date?.slice(0, 4) ?? null, poster: m.poster_path ? tmdbPosterUrl(m.poster_path, "w185") : null }));
+}
+
+const num = (v: unknown, lo: number, hi: number, d: number) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
+};
+const clean = (s: unknown, n: number) => (typeof s === "string" ? s.trim().slice(0, n) : "");
+
+/** Check an edit against real data (videos belong to their movies, length cap) and post it. */
+export async function createEdit(userId: string, input: EditData, caption: string | null): Promise<string> {
+  const segs = (input.segments ?? []).slice(0, 20);
+  if (!segs.length) throw new Error("Add at least one clip.");
+  const byMovie = new Map<number, Set<string>>();
+  for (const id of new Set(segs.map((s) => Number(s.tmdb_id)))) {
+    byMovie.set(id, new Set((await movieVideos(id)).map((v) => v.key)));
+  }
+  let total = 0;
+  const segments: EditSegment[] = segs.map((s) => {
+    const tmdb = Number(s.tmdb_id);
+    if (!byMovie.get(tmdb)?.has(s.key)) throw new Error("One of the clips isn't from that movie's videos.");
+    const start = Math.max(0, Math.round(num(s.start, 0, 36000, 0) * 10) / 10);
+    const end = Math.max(start + 0.5, Math.round(num(s.end, 0, 36000, start + 3) * 10) / 10);
+    const speed = SPEEDS.includes(Number(s.speed) as (typeof SPEEDS)[number]) ? Number(s.speed) : 1;
+    total += (end - start) / speed;
+    return { tmdb_id: tmdb, movie_title: clean(s.movie_title, 120), key: s.key, start, end, speed };
+  });
+  if (total > MAX_EDIT_SECONDS + 0.5) throw new Error(`Edits can be up to ${MAX_EDIT_SECONDS} seconds.`);
+
+  const m = input.music;
+  const music: EditMusic | null =
+    m?.track && typeof m.track.audio === "string" && /^https:\/\/[\w.-]*jamendo\.com\//.test(m.track.audio)
+      ? {
+          track: {
+            id: clean(m.track.id, 20),
+            name: clean(m.track.name, 120),
+            artist: clean(m.track.artist, 120),
+            audio: m.track.audio,
+            image: typeof m.track.image === "string" && m.track.image.startsWith("https://") ? m.track.image : null,
+            share_url: clean(m.track.share_url, 300),
+            license_url: m.track.license_url ? clean(m.track.license_url, 300) : null,
+          },
+          rate: num(m.rate, 0.5, 1.5, 1),
+          reverb: num(m.reverb, 0, 1, 0),
+          bass: num(m.bass, 0, 12, 0),
+          volume: num(m.volume, 0, 1, 0.8),
+        }
+      : null;
+  const supa = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const v = input.voice;
+  const voice =
+    v && typeof v.url === "string" && supa && v.url.startsWith(`${supa}/storage/v1/object/public/studio-audio/${userId}/`)
+      ? { url: v.url, volume: num(v.volume, 0, 1, 1) }
+      : null;
+
+  const data: EditData = {
+    title: clean(input.title, 80) || `Edit: ${segments[0].movie_title}`,
+    segments,
+    music,
+    voice,
+    clipVolume: num(input.clipVolume, 0, 1, music || voice ? 0 : 1),
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = createAdminClient() as unknown as { from: (t: string) => any };
+  const { data: row, error } = await db
+    .from("lobby_posts")
+    .insert({ user_id: userId, game: "edit", round_key: `edit:${randomUUID().slice(0, 12)}`, headline: data.title, caption: clean(caption, 500) || null, data })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  return row.id as string;
+}

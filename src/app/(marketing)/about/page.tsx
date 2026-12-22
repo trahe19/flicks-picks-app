@@ -56,7 +56,7 @@ export default function AboutPage() {
 
       {/* Champions */}
       <section className="mt-16">
-        <h2 className="text-xl font-bold">Bragging rights</h2>
+        <h2 className="text-xl font-bold">Past champions</h2>
         <ol className="mt-5 space-y-3">
           {HALL_OF_FAME.map((h) => (
             <li key={h.season} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-white/8 pb-3">

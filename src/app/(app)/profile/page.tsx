@@ -13,8 +13,10 @@ import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
 import { getUserRatings } from "@/services/ratings.service";
 import { getTopFour } from "@/services/library.service";
+import { DeleteAccount, UsernameField } from "@/components/profile/AccountControls";
 import { MusicSettings, PrivacyToggle, TopFourPicker } from "@/components/profile/ProfileExtras";
 import { getMusicPrefs } from "@/services/music.service";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = { title: "My Profile" };
 
@@ -33,6 +35,9 @@ export default async function ProfilePage() {
   const [rated, topFour, music] = USE_MOCK
     ? [[], [null, null, null, null], { autoplay: true, themeMovieId: null }]
     : await Promise.all([getUserRatings(userId), getTopFour(userId), getMusicPrefs(userId)]);
+  const themeTitle = music.themeMovieId
+    ? ((await createAdminClient().from("movies").select("title").eq("id", music.themeMovieId).maybeSingle()).data?.title ?? null)
+    : null;
   const ratedMovies = [...new Map(rated.filter((r) => r.role === "movie").map((r) => [r.movie.id, { id: r.movie.id, title: r.movie.title }])).values()].sort((a, b) => a.title.localeCompare(b.title));
 
   if (!profile) redirect("/login");
@@ -83,9 +88,14 @@ export default async function ProfilePage() {
         <Link href="/lobby" className="rounded-md border px-3 py-1.5 text-sm font-medium hover:border-primary/60">Find friends</Link>
       </div>
 
+      <UsernameField initial={(profile as { username?: string | null }).username ?? null} />
       <PrivacyToggle initial={profile.is_public !== false} />
       <TopFourPicker options={ratedMovies} initial={topFour.map((m) => m?.id ?? null)} />
-      <MusicSettings initialAutoplay={music.autoplay} initialTheme={music.themeMovieId} options={ratedMovies} />
+      <MusicSettings
+        initialAutoplay={music.autoplay}
+        initialTheme={music.themeMovieId ? { id: music.themeMovieId, title: themeTitle ?? "Your pick" } : null}
+        numberOne={topFour[0] ? { id: topFour[0].id, title: topFour[0].title } : null}
+      />
 
       {/* Edit form */}
       <Card>
@@ -112,13 +122,9 @@ export default async function ProfilePage() {
         </CardHeader>
         <CardContent>
           <p className="text-xs text-muted-foreground mb-3">
-            Deleting your account is permanent and removes you from all guilds.
+            Deleting your account is permanent.
           </p>
-          <form action="/api/profile/delete" method="POST">
-            <button type="submit" className="text-xs text-destructive underline underline-offset-2 hover:no-underline">
-              Delete my account
-            </button>
-          </form>
+          <DeleteAccount />
         </CardContent>
       </Card>
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { claimSound, useOffscreenPause } from "@/components/media/bus";
 import { Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +13,9 @@ export function SoundtrackPlayer({ src, label, className, size = "md" }: { src: 
   const ref = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
+  const box = useRef<HTMLSpanElement | null>(null);
+  const pause = useCallback(() => ref.current?.pause(), []);
+  useOffscreenPause(box, pause);
 
   useEffect(() => {
     const stopOthers = (e: Event) => {
@@ -32,7 +36,7 @@ export function SoundtrackPlayer({ src, label, className, size = "md" }: { src: 
 
   const dim = size === "sm" ? "size-9" : "size-12";
   return (
-    <span className={cn("inline-flex items-center gap-2", className)}>
+    <span ref={box} className={cn("inline-flex items-center gap-2", className)}>
       <button
         type="button"
         onClick={toggle}
@@ -49,7 +53,10 @@ export function SoundtrackPlayer({ src, label, className, size = "md" }: { src: 
         ref={ref}
         src={src}
         preload="none"
-        onPlay={() => setPlaying(true)}
+        onPlay={() => {
+          setPlaying(true);
+          claimSound(pause, ref.current);
+        }}
         onPause={() => setPlaying(false)}
         onEnded={() => {
           setPlaying(false);

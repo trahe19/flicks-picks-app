@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { claimSound } from "@/components/media/bus";
 import Link from "next/link";
 import { Music2, Pause, Play, X } from "lucide-react";
 
@@ -9,8 +10,9 @@ import { Music2, Pause, Play, X } from "lucide-react";
  * itself; browsers sometimes block that until the visitor has tapped the page, so it then waits for
  * a tap on the little player. Turn it off for good under Profile → Music.
  */
-export function ThemeMusic({ src, title, artwork }: { src: string; title: string; artwork?: string | null }) {
+export function ThemeMusic({ src, title, artwork, autoplay = true }: { src: string; title: string; artwork?: string | null; autoplay?: boolean }) {
   const audio = useRef<HTMLAudioElement | null>(null);
+  const box = useRef<HTMLDivElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [closed, setClosed] = useState(false);
 
@@ -18,7 +20,18 @@ export function ThemeMusic({ src, title, artwork }: { src: string; title: string
     const a = audio.current;
     if (!a) return;
     a.volume = 0.45;
-    a.play().catch(() => {});
+    // Browsers often block sound until the visitor has interacted with the page: if so, start on
+    // their first tap or key press anywhere.
+    const kick = (e: Event) => {
+      if (box.current?.contains(e.target as Node)) return; // a tap on the player itself is handled by its button
+      a.play().catch(() => {});
+      window.removeEventListener("pointerdown", kick);
+      window.removeEventListener("keydown", kick);
+    };
+    if (autoplay) a.play().catch(() => {
+      window.addEventListener("pointerdown", kick, { once: true });
+      window.addEventListener("keydown", kick, { once: true });
+    });
     // Other previews on the page take over when they start.
     const other = (e: Event) => {
       if (e.target !== a) a.pause();
@@ -26,13 +39,15 @@ export function ThemeMusic({ src, title, artwork }: { src: string; title: string
     document.addEventListener("play", other, true);
     return () => {
       document.removeEventListener("play", other, true);
+      window.removeEventListener("pointerdown", kick);
+      window.removeEventListener("keydown", kick);
       a.pause();
     };
-  }, [src]);
+  }, [src, autoplay]);
 
   if (closed) return null;
   return (
-    <div className="fixed bottom-20 left-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full bg-black/85 py-1.5 pl-1.5 pr-2 text-white shadow-2xl ring-1 ring-white/15 backdrop-blur md:bottom-5">
+    <div ref={box} className="fixed bottom-20 left-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full bg-black/85 py-1.5 pl-1.5 pr-2 text-white shadow-2xl ring-1 ring-white/15 backdrop-blur md:bottom-5">
       {artwork ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={artwork} alt="" className={playing ? "size-8 animate-[spin_6s_linear_infinite] rounded-full object-cover" : "size-8 rounded-full object-cover"} />
@@ -58,7 +73,7 @@ export function ThemeMusic({ src, title, artwork }: { src: string; title: string
       <button onClick={() => { audio.current?.pause(); setClosed(true); }} aria-label="Close player" className="rounded-full p-1 text-white/60 hover:text-white">
         <X className="size-3.5" />
       </button>
-      <audio ref={audio} src={src} preload="auto" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
+      <audio ref={audio} src={src} preload="auto" loop onPlay={() => { setPlaying(true); claimSound(() => audio.current?.pause(), audio.current); }} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
     </div>
   );
 }

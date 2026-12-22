@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createRecast, searchActors, setCaption, type ActorHit, type RecastSwap } from "@/services/recast.service";
-import { createClip, searchTracks, type ClipTrack } from "@/services/clip.service";
+import { createClip, movieVideos, searchTracks, type ClipTrack } from "@/services/clip.service";
+import { createEdit, searchStudioMovies, type EditData } from "@/services/studio.service";
 
 async function me(): Promise<string> {
   const supabase = await createClient();
@@ -58,5 +59,48 @@ export async function createClipAction(input: { movieId: string; videoKey: strin
     return { id };
   } catch (e) {
     return fail(e, "Couldn't post your clip.");
+  }
+}
+
+export async function searchStudioMoviesAction(q: string) {
+  try {
+    return await searchStudioMovies(q);
+  } catch {
+    return [];
+  }
+}
+
+export async function movieVideosAction(tmdbId: number) {
+  try {
+    return await movieVideos(tmdbId);
+  } catch {
+    return [];
+  }
+}
+
+export async function vibeTracksAction(q: string, vibe: string) {
+  try {
+    return await searchTracks(q, vibe);
+  } catch {
+    return { tracks: [], configured: true };
+  }
+}
+
+export async function createEditAction(data: EditData, caption: string): Promise<{ id?: string; error?: string }> {
+  try {
+    const id = await createEdit(await me(), data, caption);
+    revalidatePath("/lobby");
+    return { id };
+  } catch (e) {
+    return fail(e, "Couldn't post your edit.");
+  }
+}
+
+/** The signed-in user's id (the Studio uploads voiceovers into a folder named after it). */
+export async function myIdAction(): Promise<string | null> {
+  try {
+    return await me();
+  } catch {
+    return null;
   }
 }

@@ -85,7 +85,6 @@ export default async function UserPage({ params, searchParams }: Props) {
   const isMe = user?.id === id;
   // Their profile theme (a soundtrack), played if the visitor hasn't turned autoplay off.
   const [ownerMusic, viewerMusic] = await Promise.all([getMusicPrefs(id), getMusicPrefs(user?.id ?? null)]);
-  const theme = ownerMusic.themeMovieId ? await getSoundtrack(ownerMusic.themeMovieId).catch(() => null) : null;
   const initials = profile.display_name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
 
   const header = (
@@ -104,11 +103,7 @@ export default async function UserPage({ params, searchParams }: Props) {
             </div>
           )}
           {profile.bio && <p className="mt-1 text-sm text-muted-foreground">{profile.bio}</p>}
-          {theme && ownerMusic.themeMovieId && (
-            <Link href={`/movies/${ownerMusic.themeMovieId}`} className="mt-1 inline-flex max-w-full items-center gap-1 text-xs text-primary hover:underline">
-              <Music2 className="size-3.5 shrink-0" /> <span className="truncate">Theme: {theme.album_name ?? "soundtrack"}</span>
-            </Link>
-          )}
+
           <p className="mt-1 text-sm text-muted-foreground">
             <Link href={`/u/${id}/followers`} className="hover:text-foreground">
               <span className="font-medium text-foreground">{profile.followers}</span> follower{profile.followers === 1 ? "" : "s"}
@@ -180,14 +175,24 @@ export default async function UserPage({ params, searchParams }: Props) {
   else if (active === "ranked") list = movies;
   else if (active === "actor" || active === "director") list = all.filter((r) => r.role === active);
   const social = await getRatingSocial(list.slice(0, 150).map((r) => r.id), user?.id ?? null);
+  // Profile theme: the soundtrack they picked, or their No. 1 movie's if they haven't picked one.
+  const themeMovieId = ownerMusic.themeMovieId ?? topFour[0]?.id ?? null;
+  const theme = themeMovieId
+    ? await Promise.race([getSoundtrack(themeMovieId).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 3500))])
+    : null;
 
 
   return (
     <main className="mx-auto max-w-4xl space-y-8 px-4 pb-16 pt-8">
-      {viewerMusic.autoplay && theme?.preview_url && (
-        <ThemeMusic src={theme.preview_url} title={`${profile.display_name}'s theme · ${theme.track_name ?? "Soundtrack"}`} artwork={theme.artwork_url} />
+      {theme?.preview_url && (
+        <ThemeMusic autoplay={viewerMusic.autoplay} src={theme.preview_url} title={`${profile.display_name}'s theme · ${theme.track_name ?? "Soundtrack"}`} artwork={theme.artwork_url} />
       )}
       {header}
+      {theme && themeMovieId && (
+        <Link href={`/movies/${themeMovieId}`} className="-mt-5 inline-flex max-w-full items-center gap-1.5 text-xs text-primary hover:underline">
+          <Music2 className="size-3.5 shrink-0" /> <span className="truncate">Theme: {theme.album_name ?? "soundtrack"}</span>
+        </Link>
+      )}
       {isMe && !profile.isPublic && (
         <p className="flex items-center gap-2 text-xs text-muted-foreground"><Lock className="size-3.5" /> Your profile is friends only: just people you follow back can see your ratings. Change it in Edit profile.</p>
       )}

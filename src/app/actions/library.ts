@@ -1,4 +1,5 @@
 "use server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { setAutoplay, setThemeMovie } from "@/services/music.service";
 import { getSoundtrack } from "@/services/soundtrack.service";
 
@@ -93,4 +94,17 @@ export async function themeAction(movieId: string | null): Promise<{ error?: str
   } catch (e) {
     return fail(e, "Couldn't set your theme.");
   }
+}
+
+/** Movies in our catalog by title, most popular first (for picking a profile theme). */
+export async function searchCatalogMoviesAction(q: string): Promise<Array<{ id: string; title: string; year: string | null; poster: string | null }>> {
+  const text = q.trim();
+  if (text.length < 2) return [];
+  const { data } = await createAdminClient()
+    .from("movies")
+    .select("id, title, release_date, poster_url, popularity")
+    .ilike("title", `%${text.replace(/[%_]/g, "")}%`)
+    .order("popularity", { ascending: false })
+    .limit(8);
+  return (data ?? []).map((m) => ({ id: m.id, title: m.title, year: m.release_date?.slice(0, 4) ?? null, poster: m.poster_url }));
 }

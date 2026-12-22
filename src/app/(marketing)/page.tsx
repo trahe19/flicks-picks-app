@@ -16,7 +16,7 @@ const FEATURES = [
   { icon: Trophy,     title: "3. Monthly matchups",  desc: "Start up to 3 movies a month and face one guild-mate head to head." },
   { icon: TrendingUp, title: "Box office + profit",  desc: "Points for every dollar a starter earns in its first 4 weeks, plus a bonus for beating its budget." },
   { icon: Star,       title: "Critics + audience",   desc: "Great reviews score big, and bombs can go negative." },
-  { icon: Calendar,   title: "Oscar playoffs",       desc: "The top teams battle through the Golden Globes to Oscar Night for the Flicks Cup." },
+  { icon: Calendar,   title: "Oscar playoffs",       desc: "The top teams meet in the playoffs, from the Golden Globes to Oscar Night, for the Flicks Cup." },
 ];
 
 /** Everything beyond the fantasy league, for people deciding whether to sign up. */

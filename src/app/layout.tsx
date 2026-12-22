@@ -29,7 +29,7 @@ export const metadata: Metadata = {
     template: "%s | Flicks Picks",
   },
   description:
-    "Draft movies. Compete with critics. Dominate the box office season.",
+    "Draft this year's movies, start your best each month, and score FlicksPoints from box office and reviews.",
   keywords: ["movies", "fantasy", "draft", "film", "box office"],
 };
 
