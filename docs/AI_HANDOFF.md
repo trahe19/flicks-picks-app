@@ -503,3 +503,4 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - FlicksPicks 100 shows point totals (Platinum cards + rows). Talent page: big marquee Actors/Directors switch and film-frame headshot cards.
 - `loading.tsx` skeletons for Fantasy, Lobby, guild pages, Movies, Talent, Arcade, News and profiles (navigation felt stuck while server data loaded).
 - Deleted ~80 non-English catalog movies that nobody rated, rostered, drafted or saved (7 in use remain).
+- Mock draft has a season picker: free = last season + upcoming, Premium = any season since 2000 (locked years link to /premium). Premium perks list updated.

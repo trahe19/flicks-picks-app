@@ -12,7 +12,7 @@ const FREE = [
   "Drafts, lineups, the Vault, trades and playoffs",
   "Rate and log movies, diary, watchlist, Wrapped",
   "Every Arcade game",
-  "Mock drafts, projections and the basic trade and draft analyzers",
+  "Mock drafts for last season and the upcoming one, projections, and the basic trade and draft analyzers",
   "Simulator: replay last season",
 ];
 

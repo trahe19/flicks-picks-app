@@ -83,6 +83,7 @@ export async function getTopScorers(year: number, limit = 25): Promise<ScorerRow
     .not("fantasy_points", "is", null)
     .gte("release_date", `${year}-01-01`)
     .lte("release_date", `${year}-12-31`)
+    .lte("release_date", new Date().toISOString().slice(0, 10))
     .order("fantasy_points", { ascending: false })
     .limit(limit);
   return ((data ?? []) as ScorerRow[]).map((r) => ({ ...r, fantasy_points: Number(r.fantasy_points) }));
@@ -91,10 +92,11 @@ export async function getTopScorers(year: number, limit = 25): Promise<ScorerRow
 /** Years that have scored movies, newest first. */
 export const scoredYears = unstable_cache(
   async (): Promise<number[]> => {
-    const { data } = await createAdminClient().from("movies").select("release_year").not("fantasy_points", "is", null).limit(20000);
+    const today = new Date().toISOString().slice(0, 10);
+    const { data } = await createAdminClient().from("movies").select("release_year").not("fantasy_points", "is", null).lte("release_date", today).limit(20000);
     return [...new Set((data ?? []).map((r) => r.release_year).filter((y): y is number => !!y))].sort((a, b) => b - a);
   },
-  ["scored-years-v1"],
+  ["scored-years-v2"],
   { revalidate: 3600 }
 );
 

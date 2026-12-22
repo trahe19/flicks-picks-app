@@ -15,6 +15,7 @@ export const PREMIUM_PERKS = [
   { title: "The why behind projections", body: "See why each movie is projected where it is, plus the monthly start-or-sit column." },
   { title: "Advanced trade and draft analysis", body: "Month-by-month impact and grades with the reasoning behind them." },
   { title: "Simulator back to 2015", body: "Replay any season since 2015. Free replays last season." },
+  { title: "Mock any season", body: "Mock draft any season since 2000. Free covers last season and the upcoming one." },
   { title: "Early Wrapped", body: "Your year in movies two days before everyone else." },
 ] as const;
 
