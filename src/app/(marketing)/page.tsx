@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Film, Trophy, Users, TrendingUp, Star, Calendar } from "lucide-react";
+import { Film, Trophy, Users, TrendingUp, Star, Calendar, Popcorn, Gamepad2, Crown, UserRound, Swords, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FilmStrip } from "@/components/hero/FilmStrip";
 import { JoinCodeForm } from "@/components/hero/JoinCodeForm";
@@ -17,6 +17,52 @@ const FEATURES = [
   { icon: TrendingUp, title: "Box office + profit",  desc: "Points for every dollar a starter earns in its first 4 weeks, plus a bonus for beating its budget." },
   { icon: Star,       title: "Critics + audience",   desc: "Great reviews score big, and bombs can go negative." },
   { icon: Calendar,   title: "Oscar playoffs",       desc: "The top teams battle through the Golden Globes to Oscar Night for the Flicks Cup." },
+];
+
+/** Everything beyond the fantasy league, for people deciding whether to sign up. */
+const MORE = [
+  {
+    icon: Popcorn,
+    title: "The Lobby",
+    desc: "Rate and review every movie you watch on a 1–10 scale. Follow friends, like and comment on their takes, and share your Arcade scores.",
+    href: "/lobby",
+    color: "#ff8a3d",
+  },
+  {
+    icon: Gamepad2,
+    title: "The Arcade",
+    desc: "Daily games between release days: the GOAT Draft, the Movie Quiz, the $100K Monthly Challenge and Box Office Call. Same daily puzzle for everyone.",
+    href: "/arcade",
+    color: "#ff4fa3",
+  },
+  {
+    icon: Film,
+    title: "Every movie, ranked",
+    desc: "Browse every movie ever made by year and genre, see what's coming to theaters, and check who scored the most each year.",
+    href: "/top",
+    color: "#3ee6c1",
+  },
+  {
+    icon: Crown,
+    title: "The FlicksPicks 100",
+    desc: "The greatest movies, directors and stars of all time, ranked the FlicksPicks way. Settle the debate.",
+    href: "/greats",
+    color: "#e2e8f0",
+  },
+  {
+    icon: Swords,
+    title: "Draft prep",
+    desc: "Free mock drafts with grades, monthly projections and start-or-sit picks, and a season simulator to practice before the real thing.",
+    href: "/mock-draft",
+    color: "#f5b942",
+  },
+  {
+    icon: UserRound,
+    title: "Your profile",
+    desc: "Top Four favorites, a trophy case of Flicks Cups (and Razzies), Arcade stats, and your year in movies with FlicksPicks Wrapped.",
+    href: "/login",
+    color: "#7aa2ff",
+  },
 ];
 
 export default async function LandingPage() {
@@ -81,6 +127,32 @@ export default async function LandingPage() {
               </li>
             ))}
           </ol>
+          {/* ── Beyond the league ── */}
+          <div className="mt-24">
+            <h2 className="font-[family-name:var(--font-display)] text-4xl font-semibold sm:text-5xl">More than a fantasy league</h2>
+            <p className="mt-3 max-w-xl text-lg text-muted-foreground">Something to play, rate or argue about every day of the year, even in the off-season.</p>
+            <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {MORE.map(({ icon: Icon, title, desc, href, color }) => (
+                <li key={title}>
+                  <Link
+                    href={href}
+                    className="group flex h-full flex-col rounded-2xl bg-card p-6 ring-1 ring-white/8 transition hover:-translate-y-0.5 hover:ring-white/20"
+                    style={{ boxShadow: `inset 0 2px 0 ${color}` }}
+                  >
+                    <Icon className="size-7" style={{ color }} />
+                    <h3 className="mt-4 flex items-center gap-1.5 text-xl font-semibold">
+                      {title} <ArrowUpRight className="size-4 opacity-0 transition group-hover:opacity-70" />
+                    </h3>
+                    <p className="mt-2 flex-1 leading-relaxed text-muted-foreground">{desc}</p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-6 text-sm text-muted-foreground">
+              Free to play. <Link href="/premium" className="text-primary underline underline-offset-4">Premium</Link> adds more guilds, deeper analysis and unlimited practice.
+            </p>
+          </div>
+
           <div className="mt-16 flex flex-col items-start gap-4 rounded-3xl bg-card p-8 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="font-[family-name:var(--font-display)] text-3xl font-semibold">Your friends are already arguing about movies.</p>
