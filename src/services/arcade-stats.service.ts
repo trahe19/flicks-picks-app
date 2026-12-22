@@ -36,14 +36,26 @@ async function readyMonth(month: string): Promise<boolean> {
   return rows.filter((r) => r.kind === "movie" && r.points !== 0).length >= MIN_SCORED_MOVIES;
 }
 
-/** A random finished month (since 2015) that's ready to play. */
+/**
+ * A random finished month (since 2015) that's ready to play: months whose movies already
+ * have box office and reviews on file come first (no waiting on the data source).
+ */
 export async function randomPracticeMonth(avoid?: string): Promise<string | null> {
   const last = addMonths(monthKey(new Date()), -2);
-  const months: string[] = [];
-  for (let m = last; m >= PRACTICE_OLDEST; m = addMonths(m, -1)) months.push(m);
-  for (let tries = 0; tries < 6; tries++) {
-    const m = months[Math.floor(Math.random() * months.length)];
-    if (m === avoid) continue;
+  const { data } = await createAdminClient()
+    .from("movies")
+    .select("release_date")
+    .not("fantasy_points", "is", null)
+    .eq("original_language", "en")
+    .gte("release_date", `${PRACTICE_OLDEST}-01`)
+    .lte("release_date", `${last}-31`)
+    .limit(20000);
+  const perMonth = new Map<string, number>();
+  for (const r of data ?? []) if (r.release_date) perMonth.set(r.release_date.slice(0, 7), (perMonth.get(r.release_date.slice(0, 7)) ?? 0) + 1);
+  const ready = [...perMonth.entries()].filter(([m, n]) => n >= MIN_SCORED_MOVIES && m !== avoid).map(([m]) => m);
+  for (let tries = 0; tries < 4 && ready.length; tries++) {
+    const i = Math.floor(Math.random() * ready.length);
+    const m = ready.splice(i, 1)[0];
     if (await readyMonth(m)) return m;
   }
   return null;
