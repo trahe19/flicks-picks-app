@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createRecast, searchActors, setCaption, type ActorHit, type RecastSwap } from "@/services/recast.service";
+import { createClip, searchTracks, type ClipTrack } from "@/services/clip.service";
 
 async function me(): Promise<string> {
   const supabase = await createClient();
@@ -39,5 +40,23 @@ export async function setCaptionAction(kind: "rating" | "post", id: string, text
     return {};
   } catch (e) {
     return fail(e, "Couldn't save the caption.");
+  }
+}
+
+export async function searchTracksAction(q: string) {
+  try {
+    return await searchTracks(q);
+  } catch {
+    return { tracks: [], configured: true };
+  }
+}
+
+export async function createClipAction(input: { movieId: string; videoKey: string; start: number; end: number; track: ClipTrack | null; caption: string }): Promise<{ id?: string; error?: string }> {
+  try {
+    const id = await createClip(await me(), input);
+    revalidatePath("/lobby");
+    return { id };
+  } catch (e) {
+    return fail(e, "Couldn't post your clip.");
   }
 }

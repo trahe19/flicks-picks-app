@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ArrowDown, CalendarRange, Check, Dices, DollarSign, HelpCircle, Shuffle, X } from "lucide-react";
+import { ArrowDown, Clapperboard, CalendarRange, Check, Dices, DollarSign, HelpCircle, Shuffle, X } from "lucide-react";
 import { Caption } from "@/components/lobby/Caption";
 import type { RecastData } from "@/services/recast.service";
+import { ClipPlayer } from "@/components/clips/ClipPlayer";
 import { quizShort, type CardTile, type QuizStrip } from "@/utils/arcade-visual";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { RatingSocial } from "@/components/ratings/RatingSocial";
@@ -14,6 +15,7 @@ const GAME = {
   goat_daily: { label: "GOAT Draft", href: "/arcade/goat", icon: Dices, color: "#f5b942" },
   monthly_practice: { label: "Monthly Challenge practice", href: "/arcade/monthly/practice", icon: CalendarRange, color: "#ff4fa3" },
   recast: { label: "a recast", href: "/movies", icon: Shuffle, color: "#7aa2ff" },
+  clip: { label: "a clip", href: "/movies", icon: Clapperboard, color: "#ff5c5c" },
 } as const;
 
 /** A shared Arcade result in the Lobby: neon cabinet-style card, reactions underneath. */
@@ -32,7 +34,11 @@ export function ArcadeCard({ post, signedIn, defaultOpen, comments, viewerId }: 
         </Link>
         <div className="min-w-0 flex-1 text-sm leading-tight">
           <Link href={`/u/${post.user.id}`} className="font-semibold hover:underline">{post.user.name}</Link>
-          {post.recast ? (
+          {post.clip ? (
+            <p className="truncate text-xs text-muted-foreground">
+              clipped <Link href={`/movies/${post.clip.movie_id}`} className="text-foreground hover:underline">{post.clip.movie_title}</Link>
+            </p>
+          ) : post.recast ? (
             <p className="truncate text-xs text-muted-foreground">
               recast <Link href={`/movies/${post.recast.movie_id}`} className="text-foreground hover:underline">{post.recast.movie_title}</Link>
             </p>
@@ -42,7 +48,22 @@ export function ArcadeCard({ post, signedIn, defaultOpen, comments, viewerId }: 
         </div>
         <Link href={`/r/${post.id}`} className="text-xs text-muted-foreground hover:text-foreground">{ago(post.at)}</Link>
       </header>
-      {post.recast ? (
+      {post.clip ? (
+        <div className="mx-4 overflow-hidden rounded-xl ring-1 ring-white/10">
+          <ClipPlayer clip={post.clip} />
+          {post.clip.track && (
+            <p className="bg-neutral-950 px-3 py-1.5 text-[11px] text-white/60">
+              ♪ <a href={post.clip.track.share_url} target="_blank" rel="noopener noreferrer" className="hover:underline">{post.clip.track.name}</a> by {post.clip.track.artist} · Jamendo
+              {post.clip.track.license_url && (
+                <>
+                  {" "}
+                  (<a href={post.clip.track.license_url} target="_blank" rel="noopener noreferrer" className="hover:underline">license</a>)
+                </>
+              )}
+            </p>
+          )}
+        </div>
+      ) : post.recast ? (
         <RecastCard recast={post.recast} />
       ) : post.visual?.goat ? (
         <TeamCard href={g.href} color={g.color} title="GOAT Draft" sub={post.headline} score={post.visual.score} tiles={post.visual.goat} cta="Draft today's spins" />

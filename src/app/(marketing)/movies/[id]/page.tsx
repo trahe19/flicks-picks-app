@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { RefreshSoon } from "@/components/movie/detail/RefreshSoon";
 import { RecastButton } from "@/components/recast/RecastButton";
+import { ClipMaker } from "@/components/clips/ClipMaker";
+import { movieVideos } from "@/services/clip.service";
 import { Button } from "@/components/ui/button";
 import { MovieDetailHero } from "@/components/movie/detail/MovieDetailHero";
 import { MovieTrailer } from "@/components/movie/detail/MovieTrailer";
@@ -50,6 +52,7 @@ export default async function MoviePage({ params }: Props) {
     soundtrackFor(movie.id),
     soundtrackAverage(movie.id).catch(() => null),
   ]);
+  const videos = await movieVideos(movie.tmdb_id ?? null).catch(() => []);
 
   return (
     <main className="pb-16">
@@ -70,6 +73,15 @@ export default async function MoviePage({ params }: Props) {
           <MovieRatingPanel soundtrack={soundtrack} soundtrackAvg={soundtrackAvg} movieId={movie.id} panel={panel} signedIn={!!user} distribution={distribution} />
 
           <MovieTrailer url={trailerUrl} title={movie.title} />
+          {videos.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-white/15 p-4">
+              <p className="text-sm">
+                <span className="font-semibold">Got a favorite moment?</span>{" "}
+                <span className="text-muted-foreground">Clip it, set it to music, post it to the Lobby.</span>
+              </p>
+              <ClipMaker movieId={movie.id} movieTitle={movie.title} videos={videos} signedIn={!!user} />
+            </div>
+          )}
 
           <WhereToWatch tmdbId={movie.tmdb_id ?? null} title={movie.title} />
 
