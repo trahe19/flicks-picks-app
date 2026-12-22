@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Users } from "lucide-react";
-import { getFeed } from "@/services/ratings.service";
 import { latestWrappedYear, isWrappedOut, hasWrappedRatings } from "@/services/wrapped.service";
 import { clockFor } from "@/utils/clock";
-import { RatingFeed } from "@/components/ratings/RatingFeed";
 import { monthLabel, openMonth } from "@/utils/challenge";
 import { SectionLabel } from "@/components/layout/SectionLabel";
 import { GuildCard } from "@/components/guild/GuildCard";
@@ -58,7 +56,7 @@ export default async function DashboardPage() {
   const matchups = perGuild.filter((x) => x.matchup);
   // Practice simulations don't use up a guild spot.
   const canAddGuild = guilds.filter((g) => !g.is_simulation).length < MAX_GUILDS;
-  const [feed, upcoming] = await Promise.all([USE_MOCK ? [] : getFeed(userId, 6), getUpcomingPosterMovies(14)]);
+  const upcoming = await getUpcomingPosterMovies(14);
   const wrappedYear = latestWrappedYear();
   const showWrapped = new Date().getUTCMonth() === 11 && isWrappedOut(wrappedYear) && !USE_MOCK && (await hasWrappedRatings(userId, wrappedYear));
 
@@ -144,20 +142,6 @@ export default async function DashboardPage() {
       )}
 
       <PosterRail movies={upcoming} title="Coming soon to theaters" subtitle="Your draft pool. Tap a poster to scout it." />
-
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <SectionLabel>From people you follow</SectionLabel>
-          <Link href="/lobby" className="text-xs font-medium text-primary hover:underline">{feed.length ? "Open the Lobby" : "Find friends"}</Link>
-        </div>
-        {feed.length ? (
-          <RatingFeed items={feed} />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Rate movies you&apos;ve seen and follow friends to compare. Ratings run 1.0 to 10.0.
-          </p>
-        )}
-      </section>
 
       {!canAddGuild && (
         <p className="text-center text-xs text-muted-foreground">You&apos;re in {MAX_GUILDS} guilds, the most on the free plan.</p>

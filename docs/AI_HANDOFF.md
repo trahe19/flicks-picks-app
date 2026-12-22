@@ -497,3 +497,4 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Post permalink `/r/[id]` with comments open; all rating notifications link there. Comments now also notify everyone already in the thread (`rating_reply`). Likes notify (deduped); dislikes don't.
 - Profile "Diary" tab is now **Posts**: 3-column poster grid with score and like/comment counts, each opening its post (`?tab=diary` still works). Phone tab bar sizes its columns to the number of tabs (6 signed in).
 - Fantasy page: no "Fantasy tools" heading; Mock draft and Season simulator are two big buttons. New **Blog** section (`FantasyBlog`): this month's projections, start/sit (`/projections/YYYY-MM#start-sit`) and non-review editorial pieces. Add future fantasy articles to `content/editorial.ts`.
+- Fantasy page: "From people you follow" removed (that lives in the Lobby). Mock draft / Season simulator are ticket-stub buttons (gold "Admit one", red "Now showing").
