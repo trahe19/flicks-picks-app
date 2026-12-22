@@ -16,6 +16,7 @@ import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
 import { JoinCodeForm } from "@/components/hero/JoinCodeForm";
 import { GetStarted } from "@/components/dashboard/GetStarted";
+import { FantasyTools } from "@/components/dashboard/FantasyTools";
 import { DailyStreakCard } from "@/components/arcade/DailyStreakCard";
 import { PosterRail } from "@/components/movie/PosterRail";
 import { getUpcomingPosterMovies } from "@/services/movie.service";
@@ -106,6 +107,8 @@ export default async function DashboardPage() {
         </section>
       )}
 
+      <FantasyTools />
+
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <SectionLabel>Play today</SectionLabel>
@@ -142,7 +145,7 @@ export default async function DashboardPage() {
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <SectionLabel>From people you follow</SectionLabel>
-          <Link href="/people" className="text-xs font-medium text-primary hover:underline">{feed.length ? "See all" : "Find friends"}</Link>
+          <Link href="/feed" className="text-xs font-medium text-primary hover:underline">{feed.length ? "Open feed" : "Find friends"}</Link>
         </div>
         {feed.length ? (
           <RatingFeed items={feed} />

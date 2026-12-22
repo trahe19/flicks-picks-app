@@ -4,7 +4,6 @@ import Image from "next/image";
 import { getTopRated } from "@/services/ratings.service";
 import { formatScore, scoreTone } from "@/utils/rating";
 import { cn } from "@/lib/utils";
-import { Swords, UserRound, Sprout, TrendingUp } from "lucide-react";
 import { PosterGrid } from "@/components/movie/PosterGrid";
 import { getUpcomingPosterMovies } from "@/services/movie.service";
 import { GENRES, genreCovers } from "@/services/browse.service";
@@ -32,9 +31,12 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
 
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-4 pb-16 pt-8">
-      <header>
-        <h1 className="text-4xl font-semibold">Movies</h1>
-        <p className="mt-1 text-muted-foreground">Scout this season&apos;s releases, browse every movie ever made, and rate what you&apos;ve seen.</p>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-4xl font-semibold">Movies</h1>
+          <p className="mt-1 text-muted-foreground">Scout this season&apos;s releases, browse every movie ever made, and rate what you&apos;ve seen.</p>
+        </div>
+        <Link href="/feed" className="rounded-full border px-4 py-1.5 text-sm font-medium hover:border-primary/60">Friends&apos; feed</Link>
       </header>
 
       <section className="space-y-3">
@@ -68,40 +70,6 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
       <section className="space-y-3">
         <h2 className="text-xl font-bold">Browse by year</h2>
         <YearJump years={years} />
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-xl font-bold">Fantasy tools</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Link href="/projections" className="group flex items-start gap-3 rounded-2xl bg-card p-5 ring-1 ring-white/8 transition hover:ring-primary/50">
-            <TrendingUp className="mt-0.5 size-5 shrink-0 text-primary" />
-            <div>
-              <p className="font-semibold group-hover:underline">Projections</p>
-              <p className="text-sm text-muted-foreground">Projected points for upcoming releases, plus start-or-sit.</p>
-            </div>
-          </Link>
-          <Link href="/talent" className="group flex items-start gap-3 rounded-2xl bg-card p-5 ring-1 ring-white/8 transition hover:ring-primary/50">
-            <UserRound className="mt-0.5 size-5 shrink-0 text-primary" />
-            <div>
-              <p className="font-semibold group-hover:underline">Actors & Directors</p>
-              <p className="text-sm text-muted-foreground">Fantasy points and upcoming movies for the top talent.</p>
-            </div>
-          </Link>
-          <Link href="/mock-draft" className="group flex items-start gap-3 rounded-2xl bg-card p-5 ring-1 ring-white/8 transition hover:ring-primary/50">
-            <Swords className="mt-0.5 size-5 shrink-0 text-primary" />
-            <div>
-              <p className="font-semibold group-hover:underline">Mock draft</p>
-              <p className="text-sm text-muted-foreground">Practice your draft against bots and get graded.</p>
-            </div>
-          </Link>
-          <Link href="/indie" className="group flex items-start gap-3 rounded-2xl bg-emerald-500/10 p-5 ring-1 ring-emerald-400/30 transition hover:ring-emerald-400/70">
-            <Sprout className="mt-0.5 size-5 shrink-0 text-emerald-300" />
-            <div>
-              <p className="font-semibold group-hover:underline">Indie Spotlight</p>
-              <p className="text-sm text-muted-foreground">Small movies and breakout hits. Cheap hits are fantasy gold.</p>
-            </div>
-          </Link>
-        </div>
       </section>
 
       <header>

@@ -10,11 +10,11 @@ export function PrivacyToggle({ initial }: { initial: boolean }) {
   return (
     <div className="flex items-center justify-between gap-4 rounded-xl border p-4">
       <div>
-        <p className="text-sm font-medium">{isPublic ? "Public profile" : "Private profile"}</p>
+        <p className="text-sm font-medium">{isPublic ? "Public profile" : "Friends only"}</p>
         <p className="text-xs text-muted-foreground">
           {isPublic
-            ? "Anyone can see your ratings, Top Four, watchlist and trophy case."
-            : "Only you can see your profile. Your ratings still count toward FlicksPicks scores."}
+            ? "Anyone can see your ratings, Top Four, watchlist and trophy case, and like or comment on your ratings."
+            : "Only friends (people you follow who follow you back) can see your profile, ratings and comments. Your ratings still count toward FlicksPicks scores."}
         </p>
       </div>
       <Button
@@ -28,7 +28,7 @@ export function PrivacyToggle({ initial }: { initial: boolean }) {
           })
         }
       >
-        Make {isPublic ? "private" : "public"}
+        {isPublic ? "Make friends only" : "Make public"}
       </Button>
     </div>
   );

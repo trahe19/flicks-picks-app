@@ -12,6 +12,8 @@ import { PremiumBadge } from "@/components/premium/PremiumBadge";
 import { CofounderBadge } from "@/components/premium/CofounderBadge";
 import { getLists } from "@/services/lists.service";
 import { FollowButton } from "@/components/ratings/FollowButton";
+import { RatingSocial } from "@/components/ratings/RatingSocial";
+import { canSeeRatings, getRatingSocial } from "@/services/social.service";
 import { ScoreBadge } from "@/components/ratings/ScoreBadge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { formatScore, scoreTone } from "@/utils/rating";
@@ -87,8 +89,13 @@ export default async function UserPage({ params, searchParams }: Props) {
           )}
           {profile.bio && <p className="mt-1 text-sm text-muted-foreground">{profile.bio}</p>}
           <p className="mt-1 text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">{profile.followers}</span> followers ·{" "}
-            <span className="font-medium text-foreground">{profile.following}</span> following
+            <Link href={`/u/${id}/followers`} className="hover:text-foreground">
+              <span className="font-medium text-foreground">{profile.followers}</span> follower{profile.followers === 1 ? "" : "s"}
+            </Link>
+            {" · "}
+            <Link href={`/u/${id}/following`} className="hover:text-foreground">
+              <span className="font-medium text-foreground">{profile.following}</span> following
+            </Link>
           </p>
         </div>
       </div>
@@ -109,12 +116,20 @@ export default async function UserPage({ params, searchParams }: Props) {
     </header>
   );
 
-  if (!profile.isPublic && !isMe) {
+  if (!(await canSeeRatings(id, user?.id ?? null))) {
     return (
       <main className="mx-auto max-w-4xl space-y-8 px-4 pb-16 pt-8">
         {header}
-        <div className="flex items-center gap-3 rounded-xl border p-6 text-muted-foreground">
-          <Lock className="size-5" /> This profile is private.
+        <div className="flex items-start gap-3 rounded-xl border p-6 text-muted-foreground">
+          <Lock className="mt-0.5 size-5 shrink-0" />
+          <div>
+            <p className="font-medium text-foreground">This profile is friends only.</p>
+            <p className="text-sm">
+              {profile.viewerFollows
+                ? "You follow them. Once they follow you back, you'll see their ratings."
+                : "Friends follow each other. Follow them, and once they follow back you'll see their ratings."}
+            </p>
+          </div>
         </div>
       </main>
     );
@@ -138,13 +153,14 @@ export default async function UserPage({ params, searchParams }: Props) {
   if (active === "diary") list = [...movies].sort((a, b) => b.created_at.localeCompare(a.created_at));
   else if (active === "ranked") list = movies;
   else if (active === "actor" || active === "director") list = all.filter((r) => r.role === active);
+  const social = await getRatingSocial(list.slice(0, 150).map((r) => r.id), user?.id ?? null);
 
 
   return (
     <main className="mx-auto max-w-4xl space-y-8 px-4 pb-16 pt-8">
       {header}
       {isMe && !profile.isPublic && (
-        <p className="flex items-center gap-2 text-xs text-muted-foreground"><Lock className="size-3.5" /> Your profile is private. Only you can see this page. Change it in Edit profile.</p>
+        <p className="flex items-center gap-2 text-xs text-muted-foreground"><Lock className="size-3.5" /> Your profile is friends only: just people you follow back can see your ratings. Change it in Edit profile.</p>
       )}
 
       {/* Top Four */}
@@ -305,6 +321,7 @@ export default async function UserPage({ params, searchParams }: Props) {
                     {r.role === "movie" ? r.movie.release_date?.slice(0, 4) : `in ${r.movie.title}`}
                     {r.review && <> · &ldquo;{r.review}&rdquo;</>}
                   </p>
+                  {social.get(r.id) && <RatingSocial ratingId={r.id} initial={social.get(r.id)!} signedIn={!!user} />}
                 </div>
                 {r.role === "movie" && site.get(r.movie.id) && (
                   <span className="hidden text-xs text-muted-foreground sm:inline">

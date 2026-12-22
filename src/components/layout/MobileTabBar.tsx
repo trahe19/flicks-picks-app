@@ -14,7 +14,7 @@ export function MobileTabBar({ signedIn, avatar }: { signedIn: boolean; avatar: 
   const pathname = usePathname() ?? "";
   if (pathname.includes("/draft")) return null;
   const items = signedIn ? SIGNED_IN_NAV : SIGNED_OUT_NAV;
-  const meActive = pathname.startsWith("/profile") || pathname.startsWith("/people") || pathname.startsWith("/u/");
+  const meActive = pathname.startsWith("/profile") || pathname.startsWith("/feed") || pathname.startsWith("/u/");
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">

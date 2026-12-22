@@ -12,7 +12,7 @@ const ITEMS = [
   { href: "/u/me?tab=diary", label: "Diary & ratings", icon: Star },
   { href: "/u/me?tab=watchlist", label: "Watchlist", icon: Bookmark },
   { href: "/u/me?tab=lists", label: "My lists", icon: ListOrdered },
-  { href: "/people", label: "Friends", icon: Users },
+  { href: "/feed", label: "Feed", icon: Users },
   { href: "/following", label: "Followed actors & directors", icon: BellRing },
   { href: "/wrapped", label: "My Wrapped", icon: Sparkles },
   { href: "/simulate", label: "Season simulator", icon: FlaskConical },

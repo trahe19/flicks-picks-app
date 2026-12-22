@@ -8,6 +8,7 @@ import { getMovieDetails } from "@/lib/tmdb/client";
 import { saveCredits } from "@/services/talent-catalog.service";
 import { canRate, parseScore } from "@/utils/rating";
 import { notify } from "@/services/notifications.service";
+import { visibleRaters, getRatingSocial, type RatingSocial } from "@/services/social.service";
 import type { RatingRole } from "@/types/database";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -179,12 +180,13 @@ export async function getMovieRatingPanel(movieId: string, releaseDate: string |
     });
 
   let friends: FriendRating[] = [];
-  if (following.length) {
+  const visible = viewerId ? [...(await visibleRaters(viewerId, following, admin))] : [];
+  if (visible.length) {
     const { data } = await admin
       .from("ratings")
       .select("user_id, role, score, review, profiles(display_name, avatar_url), people(name)")
       .eq("movie_id", movieId)
-      .in("user_id", following)
+      .in("user_id", visible)
       .order("updated_at", { ascending: false })
       .limit(40);
     type F = { user_id: string; role: RatingRole; score: number; review: string | null; profiles: { display_name: string; avatar_url: string | null } | null; people: { name: string } | null };
@@ -276,6 +278,7 @@ export async function getPublicProfile(userId: string, viewerId: string | null):
 }
 
 export interface FeedItem {
+  id: string;
   user_id: string;
   name: string;
   avatar_url: string | null;
@@ -285,38 +288,42 @@ export interface FeedItem {
   at: string;
   movie: { id: string; title: string; poster_url: string | null };
   person_name: string | null;
+  social: RatingSocial;
 }
 
-/** Recent ratings from the people you follow. */
+/** Recent ratings from the people you follow (private profiles only if you're friends). */
 export async function getFeed(viewerId: string, limit = 20): Promise<FeedItem[]> {
   const admin = createAdminClient();
-  const ids = await followingIds(admin, viewerId);
+  const following = await followingIds(admin, viewerId);
+  const ids = [...(await visibleRaters(viewerId, following, admin))];
   if (!ids.length) return [];
   const { data } = await admin
     .from("ratings")
-    .select("user_id, role, score, review, updated_at, profiles(display_name, avatar_url), movies(id, title, poster_url), people(name)")
+    .select("id, user_id, role, score, review, updated_at, profiles(display_name, avatar_url), movies(id, title, poster_url), people(name)")
     .in("user_id", ids)
     .order("updated_at", { ascending: false })
     .limit(limit);
   type F = {
-    user_id: string; role: RatingRole; score: number; review: string | null; updated_at: string;
+    id: string; user_id: string; role: RatingRole; score: number; review: string | null; updated_at: string;
     profiles: { display_name: string; avatar_url: string | null } | null;
     movies: { id: string; title: string; poster_url: string | null } | null;
     people: { name: string } | null;
   };
-  return ((data ?? []) as unknown as F[])
-    .filter((f) => f.movies)
-    .map((f) => ({
-      user_id: f.user_id,
-      name: f.profiles?.display_name ?? "Critic",
-      avatar_url: f.profiles?.avatar_url ?? null,
-      role: f.role,
-      score: Number(f.score),
-      review: f.review,
-      at: f.updated_at,
-      movie: f.movies!,
-      person_name: f.people?.name ?? null,
-    }));
+  const rows = ((data ?? []) as unknown as F[]).filter((f) => f.movies);
+  const social = await getRatingSocial(rows.map((r) => r.id), viewerId);
+  return rows.map((f) => ({
+    id: f.id,
+    user_id: f.user_id,
+    name: f.profiles?.display_name ?? "Critic",
+    avatar_url: f.profiles?.avatar_url ?? null,
+    role: f.role,
+    score: Number(f.score),
+    review: f.review,
+    at: f.updated_at,
+    movie: f.movies!,
+    person_name: f.people?.name ?? null,
+    social: social.get(f.id)!,
+  }));
 }
 
 export interface PersonCard {

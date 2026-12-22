@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarRange, Crown, Gamepad2, Target, Trophy } from "lucide-react";
-import { ArcadeTabs } from "@/components/arcade/ArcadeTabs";
 import { DailyStreakCard } from "@/components/arcade/DailyStreakCard";
 import { monthLabel, openMonth } from "@/utils/challenge";
 
@@ -23,7 +22,6 @@ const GAMES = [
 export default function ArcadeHub() {
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-4 py-10">
-      <ArcadeTabs active="all" />
       <header className="space-y-1 text-center">
         <h1 className="flex items-center justify-center gap-2 text-4xl font-black tracking-tight">
           <Gamepad2 className="size-8 text-primary" /> Arcade

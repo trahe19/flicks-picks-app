@@ -477,3 +477,10 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 
 ## 2026-12-21 — "Watched this year" on ratings
 - `ratings.watched_earlier` (migration 20261221300000, applied). Rating box and Log dialog show a "Watched this year" checkbox (ticked by default); unticked = seen before, kept out of Wrapped (the movie's cast/director ratings too).
+
+## 2026-12-21 — Feed reactions, friends-only profiles, tidy-ups
+- `rating_reactions` (1/-1) and `rating_comments` (migration 20261221400000, applied; RLS on, no policies, server-only). `services/social.service.ts`: `visibleRaters`/`canSeeRatings` (public, self, or friends = mutual follows), counts, react/comment/delete with notifications (`rating_like`, `rating_comment`). `components/ratings/RatingSocial.tsx` sits under feed items and profile rating rows.
+- Private profile = "Friends only". ratings_select RLS tightened to match. Feed and movie-page friend ratings filter by visibility. Wrapped share pages are still open by link (owner shares them on purpose).
+- `/u/[id]/followers` and `/following` pages; header counts link there.
+- People page moved to `/feed` (old `/people` redirects); avatar menu says Feed; Movies page header links "Friends' feed".
+- Fantasy tools moved off the Movies page into `components/dashboard/FantasyTools.tsx` on the Fantasy page. Arcade hub drops the duplicate tab row (cards are the menu; tabs stay on game pages).

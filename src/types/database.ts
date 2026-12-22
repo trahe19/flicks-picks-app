@@ -96,6 +96,18 @@ export interface Database {
         Update: Partial<RatingRow>;
         Relationships: [];
       };
+      rating_reactions: {
+        Row: RatingReactionRow;
+        Insert: Omit<RatingReactionRow, "created_at">;
+        Update: Partial<RatingReactionRow>;
+        Relationships: [];
+      };
+      rating_comments: {
+        Row: RatingCommentRow;
+        Insert: Omit<RatingCommentRow, "id" | "created_at">;
+        Update: Partial<RatingCommentRow>;
+        Relationships: [];
+      };
       feedback: {
         Row: FeedbackRow;
         Insert: Omit<FeedbackRow, "id" | "created_at">;
@@ -620,6 +632,21 @@ export type RatingRow = {
   watched_earlier: boolean; // movie ratings: seen before this year, so not in Wrapped
   created_at: string;
   updated_at: string;
+};
+
+export type RatingReactionRow = {
+  rating_id: string;
+  user_id: string;
+  value: number; // 1 like, -1 dislike
+  created_at: string;
+};
+
+export type RatingCommentRow = {
+  id: string;
+  rating_id: string;
+  user_id: string;
+  body: string;
+  created_at: string;
 };
 
 export type FeedbackRow = {
