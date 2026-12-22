@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getProfileById } from "@/services/auth.service";
 import { runDailyJob, type DailyJobResult } from "@/services/jobs.service";
-import { backfillYear, confirmUsReleases } from "@/services/catalog.service";
+import { backfillYear, confirmUsReleases, recomputeFantasyPoints } from "@/services/catalog.service";
 
 async function assertAppAdmin(): Promise<string | null> {
   const supabase = await createClient();
@@ -50,5 +50,18 @@ export async function confirmUsReleasesAction(): Promise<{ error?: string; check
     return { checked: r.checked, remaining: r.remaining, ...(r.errors[0] ? { error: r.errors[0] } : {}) };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Check failed" };
+  }
+}
+
+/** Store FlicksPicks points on every movie with stats (rankings + "FlicksPicks points" sort). */
+export async function recomputePointsAction(): Promise<{ error?: string; done?: number }> {
+  const denied = await assertAppAdmin();
+  if (denied) return { error: denied };
+  try {
+    const done = await recomputeFantasyPoints();
+    revalidatePath("/top");
+    return { done };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Failed" };
   }
 }

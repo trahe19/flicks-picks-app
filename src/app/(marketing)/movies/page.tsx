@@ -15,7 +15,7 @@ export default async function BrowseMoviesPage({ searchParams }: Props) {
   const thisYear = new Date().getUTCFullYear();
   const years = Array.from({ length: thisYear + 1 - CATALOG_OLDEST_YEAR + 1 }, (_, i) => thisYear + 1 - i);
   const year = Number(sp.year) || undefined;
-  const sort = (sp.sort && sp.sort in SORTS ? sp.sort : "popular") as BrowseSort;
+  const sort = (sp.sort && sp.sort in SORTS ? sp.sort : "points") as BrowseSort;
   const page = Math.max(1, Number(sp.page) || 1);
   const { movies, total } = await browseMovies({ year, genre: sp.genre, sort, q: sp.q, page, released: sp.released === "1", soon: sp.soon === "1" });
   const title = sp.soon === "1" ? "Coming soon to theaters" : [year, sp.genre].filter(Boolean).join(" ") ? `${[year, sp.genre].filter(Boolean).join(" ")} movies` : "All movies";

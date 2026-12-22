@@ -524,7 +524,8 @@ export type MovieRow = {
   genres: string[];
   runtime_minutes: number | null;
   popularity: number;            // TMDB popularity, used to order the draft pool
-  us_release?: "wide" | "limited" | "none" | null; // kind of US theatrical release (upcoming lists)
+  us_release?: "wide" | "limited" | "none" | null;
+  fantasy_points?: number | null; // FlicksPicks points from the latest stats (null = no stats yet) // kind of US theatrical release (upcoming lists)
   release_checked_at?: string | null; // when release_date was confirmed as the US theatrical date
   credits_checked_at?: string | null; // when top-billed cast + directors were loaded
   original_language?: string | null; // ISO 639-1 from TMDB; pool keeps "en" (null until next catalog sync)

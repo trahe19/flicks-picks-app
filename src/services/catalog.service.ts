@@ -9,6 +9,7 @@
  * - ensureSnapshots: freezes stats at the start of each month so monthly
  *   matchups only score what a movie earned during that month.
  */
+import { moviePoints } from "@/utils/scoring-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   discoverTheatricalReleases,
@@ -203,6 +204,23 @@ export async function confirmUsReleases(limit = 150): Promise<{ checked: number;
   return { checked: results.length, remaining: count ?? 0, errors: errors.slice(0, 5).map((e) => `release date ${e.item.tmdb_id}: ${e.error}`) };
 }
 
+/** Store FlicksPicks points on every movie that has stats (for rankings and sorting). */
+export async function recomputeFantasyPoints(): Promise<number> {
+  const admin = createAdminClient();
+  let done = 0;
+  for (let page = 0; page < 50; page++) {
+    const { data } = await admin.from("movie_stats").select("*").order("movie_id").range(page * 500, page * 500 + 499);
+    const rows = (data ?? []) as MovieStatsRow[];
+    await mapLimit(rows, 10, async (s) => {
+      await admin.from("movies").update({ fantasy_points: moviePoints(s).total }).eq("id", s.movie_id);
+      return true;
+    });
+    done += rows.length;
+    if (rows.length < 500) break;
+  }
+  return done;
+}
+
 /** Distinct movie ids that are on any roster for the season. */
 export async function getRosteredMovieIds(seasonYear: number): Promise<string[]> {
   const admin = createAdminClient();
@@ -300,7 +318,7 @@ export async function refreshMovieStats(
       .upsert({ ...stats, updated_at: new Date().toISOString() }, { onConflict: "movie_id" });
     if (error) throw new Error(error.message);
 
-    const patch: Record<string, unknown> = {};
+    const patch: Record<string, unknown> = { fantasy_points: moviePoints(stats).total };
     if (imdbId && imdbId !== m.imdb_id) patch.imdb_id = imdbId;
     if (popularity !== null) patch.popularity = Math.round(popularity * 100) / 100;
     if (Object.keys(patch).length) {

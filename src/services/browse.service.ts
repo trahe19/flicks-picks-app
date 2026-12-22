@@ -12,6 +12,7 @@ export const GENRES = [
 ];
 
 export const SORTS = {
+  points: { label: "FlicksPicks points", column: "fantasy_points", ascending: false },
   popular: { label: "Most popular", column: "popularity", ascending: false },
   newest: { label: "Newest", column: "release_date", ascending: false },
   oldest: { label: "Oldest", column: "release_date", ascending: true },
@@ -40,7 +41,7 @@ export interface BrowseMovie {
 
 export async function browseMovies(f: BrowseFilters): Promise<{ movies: BrowseMovie[]; total: number }> {
   const admin = createAdminClient();
-  const sort = SORTS[f.sort] ?? SORTS.popular;
+  const sort = SORTS[f.sort] ?? SORTS.points;
   let q = admin
     .from("movies")
     .select("id, title, poster_url, release_date, genres", { count: "exact" })
@@ -55,13 +56,47 @@ export async function browseMovies(f: BrowseFilters): Promise<{ movies: BrowseMo
   if (f.released) q = q.lte("release_date", today);
   if (f.soon) q = q.gt("release_date", today).or(US_UPCOMING_FILTER);
   const from = (f.page - 1) * BROWSE_PAGE_SIZE;
-  const order = f.soon && f.sort === "popular" ? { column: "release_date", ascending: true } : sort;
+  // Coming soon has no points yet: soonest first by default.
+  const order = f.soon && (f.sort === "points" || f.sort === "popular") ? { column: "release_date", ascending: true } : sort;
   const { data, count } = await q
     .order(order.column, { ascending: order.ascending, nullsFirst: false })
+    .order("popularity", { ascending: false })
     .order("id")
     .range(from, from + BROWSE_PAGE_SIZE - 1);
   return { movies: (data ?? []) as BrowseMovie[], total: count ?? 0 };
 }
+
+export interface ScorerRow {
+  id: string;
+  title: string;
+  poster_url: string | null;
+  release_date: string | null;
+  fantasy_points: number;
+}
+
+/** A year's highest-scoring movies by FlicksPicks points. */
+export async function getTopScorers(year: number, limit = 25): Promise<ScorerRow[]> {
+  const { data } = await createAdminClient()
+    .from("movies")
+    .select("id, title, poster_url, release_date, fantasy_points")
+    .or(POOL_LANGUAGE_FILTER)
+    .not("fantasy_points", "is", null)
+    .gte("release_date", `${year}-01-01`)
+    .lte("release_date", `${year}-12-31`)
+    .order("fantasy_points", { ascending: false })
+    .limit(limit);
+  return ((data ?? []) as ScorerRow[]).map((r) => ({ ...r, fantasy_points: Number(r.fantasy_points) }));
+}
+
+/** Years that have scored movies, newest first. */
+export const scoredYears = unstable_cache(
+  async (): Promise<number[]> => {
+    const { data } = await createAdminClient().from("movies").select("release_year").not("fantasy_points", "is", null).limit(20000);
+    return [...new Set((data ?? []).map((r) => r.release_year).filter((y): y is number => !!y))].sort((a, b) => b - a);
+  },
+  ["scored-years-v1"],
+  { revalidate: 3600 }
+);
 
 /** One backdrop per genre (its most popular released movie) for the Browse by genre tiles. */
 export const genreCovers = unstable_cache(

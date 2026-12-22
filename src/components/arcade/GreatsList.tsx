@@ -115,7 +115,10 @@ function Card({ item }: { item: GreatsItem }) {
         </span>
       </div>
       <p className="mt-6 line-clamp-2 font-semibold leading-tight group-hover:underline">{item.title}</p>
-      <p className="text-xs text-muted-foreground">{item.sub}</p>
+      <p className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+        <span className="truncate">{item.sub}</span>
+        <span className="shrink-0 text-sm font-bold tabular-nums text-slate-100">{Math.round(item.score)} pts</span>
+      </p>
     </Wrap>
   );
 }
@@ -148,7 +151,7 @@ function Rows({ items }: { items: GreatsItem[] }) {
                   {tier === "platinum" ? "Platinum" : "Gold"}
                 </span>
               )}
-              <span className="w-14 text-right text-lg font-bold tabular-nums">{Math.round(i.score)}</span>
+              <span className="w-16 text-right text-lg font-bold tabular-nums">{Math.round(i.score)}<span className="ml-0.5 text-xs font-medium text-muted-foreground">pts</span></span>
             </Wrap>
           </li>
         );

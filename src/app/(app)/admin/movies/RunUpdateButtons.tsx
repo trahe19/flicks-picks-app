@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { runUpdateNowAction, confirmUsReleasesAction } from "./actions";
+import { runUpdateNowAction, confirmUsReleasesAction, recomputePointsAction } from "./actions";
 import type { DailyJobResult } from "@/services/jobs.service";
 
 export function RunUpdateButtons() {
@@ -10,6 +10,15 @@ export function RunUpdateButtons() {
   const [result, setResult] = useState<DailyJobResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [usMsg, setUsMsg] = useState<string | null>(null);
+
+  function recompute() {
+    setError(null);
+    start(async () => {
+      const r = await recomputePointsAction();
+      if (r.error) setError(r.error);
+      else setUsMsg(`FlicksPicks points saved for ${r.done} movies.`);
+    });
+  }
 
   function confirmUs() {
     setError(null);
@@ -46,6 +55,9 @@ export function RunUpdateButtons() {
         </Button>
         <Button variant="outline" onClick={confirmUs} disabled={pending}>
           Confirm US releases
+        </Button>
+        <Button variant="outline" onClick={recompute} disabled={pending}>
+          Recompute FlicksPicks points
         </Button>
       </div>
       {usMsg && <p className="text-sm text-muted-foreground">{usMsg}</p>}

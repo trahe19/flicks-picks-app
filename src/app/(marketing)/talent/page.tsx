@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTalentIndex, type TalentCard } from "@/services/talent-pages.service";
+import { Clapperboard, Drama } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Actors & Directors" };
@@ -21,6 +22,9 @@ function Face({ p, className }: { p: TalentCard; className?: string }) {
   );
 }
 
+// Film-strip sprocket holes along the top and bottom of each headshot.
+const SPROCKETS = { backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.28) 1.5px, transparent 2px)", backgroundSize: "10px 6px", backgroundRepeat: "repeat-x", backgroundPosition: "center" } as const;
+
 const stat = (p: TalentCard) => (p.points ? `${p.points.toFixed(1)} pts` : `${p.seasonMovies} movie${p.seasonMovies === 1 ? "" : "s"} coming`);
 
 /** Everyone you can draft, ranked by fantasy points this season: a podium, then the field. */
@@ -40,25 +44,33 @@ export default async function TalentIndexPage({ searchParams }: { searchParams: 
           <h1 className="text-4xl font-semibold">Actors & Directors</h1>
           <p className="text-muted-foreground">Everyone who can score this season, ranked by fantasy points. Not out yet? Ranked by buzz.</p>
         </div>
-        <nav className="flex rounded-full border border-white/10 p-1">
-          {[
-            { key: "actor", label: "Actors" },
-            { key: "director", label: "Directors" },
-          ].map((t) => (
+      </header>
+
+      {/* Marquee-style switch */}
+      <nav className="grid grid-cols-2 gap-3">
+        {[
+          { key: "actor", label: "Actors", icon: Drama },
+          { key: "director", label: "Directors", icon: Clapperboard },
+        ].map(({ key, label, icon: Icon }) => {
+          const on = (key === "director") === isDir;
+          return (
             <Link
-              key={t.key}
-              href={`/talent?role=${t.key}`}
-              aria-current={(t.key === "director") === isDir ? "page" : undefined}
+              key={key}
+              href={`/talent?role=${key}`}
+              aria-current={on ? "page" : undefined}
               className={cn(
-                "rounded-full px-4 py-1.5 text-sm font-medium transition",
-                (t.key === "director") === isDir ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                "group relative flex items-center justify-center gap-3 rounded-2xl border-2 border-dotted px-4 py-5 font-[family-name:var(--font-display)] text-2xl font-semibold transition sm:text-3xl",
+                on
+                  ? "border-amber-300 bg-linear-to-b from-amber-400/25 to-amber-600/10 text-amber-100 shadow-[0_0_30px_rgba(245,185,66,0.25)]"
+                  : "border-white/15 bg-card text-muted-foreground hover:border-amber-300/60 hover:text-foreground",
               )}
             >
-              {t.label}
+              <Icon className={cn("size-7 transition group-hover:scale-110", on ? "text-amber-300" : "")} />
+              {label}
             </Link>
-          ))}
-        </nav>
-      </header>
+          );
+        })}
+      </nav>
 
       {list.length === 0 ? (
         <p className="text-sm text-muted-foreground">Cast and crew load as the season&apos;s catalog syncs. Check back soon.</p>
@@ -93,17 +105,26 @@ export default async function TalentIndexPage({ searchParams }: { searchParams: 
             })}
           </ol>
 
-          {/* The field */}
-          <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {/* The field: film-frame headshots */}
+          <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {rest.map((p) => (
               <li key={p.id}>
-                <Link href={`/talent/${p.id}`} className="group flex items-center gap-3 rounded-xl bg-card/60 p-2.5 ring-1 ring-white/6 transition hover:bg-card hover:ring-primary/50">
-                  <span className="w-8 text-right text-sm font-semibold tabular-nums text-muted-foreground">{p.rank}</span>
-                  <Face p={p} className="size-11 shrink-0" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium group-hover:underline">{p.name}</span>
-                    <span className={cn("block text-xs tabular-nums", p.points ? (p.points > 0 ? "text-primary" : "text-rose-400") : "text-muted-foreground")}>{stat(p)}</span>
-                  </span>
+                <Link href={`/talent/${p.id}`} className="group block rounded-xl bg-neutral-950 p-1.5 ring-1 ring-white/10 transition hover:-translate-y-0.5 hover:ring-amber-300/70">
+                  <div aria-hidden className="mb-1 h-1.5" style={SPROCKETS} />
+                  <div className="relative aspect-[3/4] overflow-hidden rounded-md bg-white/5">
+                    {p.profile_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.profile_url} alt={p.name} loading="lazy" className="size-full object-cover transition duration-300 group-hover:scale-105" />
+                    ) : (
+                      <span className="flex size-full items-center justify-center text-lg font-semibold text-muted-foreground">{p.name.split(" ").map((n) => n[0]).join("").slice(0, 2)}</span>
+                    )}
+                    <span className="absolute left-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[11px] font-bold text-amber-300">#{p.rank}</span>
+                    <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/90 to-transparent px-2 pb-1.5 pt-6">
+                      <span className="block truncate text-sm font-semibold text-white">{p.name}</span>
+                      <span className={cn("block text-xs font-medium tabular-nums", p.points ? (p.points > 0 ? "text-amber-300" : "text-rose-400") : "text-white/60")}>{stat(p)}</span>
+                    </span>
+                  </div>
+                  <div aria-hidden className="mt-1 h-1.5" style={SPROCKETS} />
                 </Link>
               </li>
             ))}

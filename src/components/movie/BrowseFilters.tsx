@@ -47,7 +47,7 @@ export function BrowseFilters({ years, genres, sorts }: { years: number[]; genre
           </option>
         ))}
       </select>
-      <select aria-label="Sort" className={field} value={params.get("sort") ?? "popular"} onChange={(e) => set("sort", e.target.value === "popular" ? "" : e.target.value)}>
+      <select aria-label="Sort" className={field} value={params.get("sort") ?? "points"} onChange={(e) => set("sort", e.target.value === "points" ? "" : e.target.value)}>
         {sorts.map((s) => (
           <option key={s.key} value={s.key}>
             {s.label}
