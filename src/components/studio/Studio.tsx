@@ -27,7 +27,8 @@ const VIBES = [
   { label: "Chill", tag: "chill" },
   { label: "Drill", tag: "drill" },
   { label: "Dark", tag: "dark" },
-  { label: "Hip-hop", tag: "hiphop" },
+  { label: "Hip-hop", tag: "hip hop" },
+  { label: "Slowed", tag: "slowed" },
 ];
 const PRESETS: Array<{ label: string; rate: number; reverb: number; bass: number }> = [
   { label: "Original", rate: 1, reverb: 0, bass: 0 },

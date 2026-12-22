@@ -48,9 +48,9 @@ export async function movieVideos(tmdbId: number | null): Promise<ClipVideo[]> {
 }
 
 /** Royalty-free songs from Jamendo (Creative Commons; "no derivatives" tracks left out). */
-export async function searchTracks(q: string, vibe?: string): Promise<{ tracks: ClipTrack[]; configured: boolean }> {
-  const id = process.env.JAMENDO_CLIENT_ID;
-  if (!id) return { tracks: [], configured: false };
+type JamendoTrack = { id: string; name: string; artist_name: string; audio: string; image?: string; shareurl: string; license_ccurl?: string };
+
+async function jamendo(id: string, extra: Record<string, string>): Promise<JamendoTrack[]> {
   const url = new URL("https://api.jamendo.com/v3.0/tracks/");
   url.searchParams.set("client_id", id);
   url.searchParams.set("format", "json");
@@ -58,20 +58,34 @@ export async function searchTracks(q: string, vibe?: string): Promise<{ tracks: 
   url.searchParams.set("audioformat", "mp32");
   url.searchParams.set("ccnd", "false");
   url.searchParams.set("include", "licenses");
-  if (q.trim()) url.searchParams.set("search", q.trim().slice(0, 80));
-  if (vibe && /^[a-z0-9+ ]{2,40}$/i.test(vibe)) url.searchParams.set("fuzzytags", vibe);
-  if (!q.trim()) url.searchParams.set("order", vibe ? "popularity_total" : "popularity_week");
-  const res = await fetch(url.toString(), { next: { revalidate: 3600 } });
-  if (!res.ok) return { tracks: [], configured: true };
-  const data = (await res.json()) as {
-    results?: Array<{ id: string; name: string; artist_name: string; audio: string; image?: string; shareurl: string; license_ccurl?: string }>;
-  };
-  return {
-    configured: true,
-    tracks: (data.results ?? [])
-      .filter((t) => t.audio?.startsWith("https://"))
-      .map((t) => ({ id: t.id, name: t.name, artist: t.artist_name, audio: t.audio, image: t.image || null, share_url: t.shareurl, license_url: t.license_ccurl ?? null })),
-  };
+  for (const [k, v] of Object.entries(extra)) url.searchParams.set(k, v);
+  const res = await fetch(url.toString(), { next: { revalidate: 3600 } }).catch(() => null);
+  if (!res?.ok) return [];
+  return ((await res.json()) as { results?: JamendoTrack[] }).results ?? [];
+}
+
+/**
+ * Royalty-free songs from Jamendo. A vibe (phonk, lo-fi…) searches titles and descriptions first,
+ * where producers actually write "phonk" or "slowed", then fills in from Jamendo's own tags.
+ */
+export async function searchTracks(q: string, vibe?: string): Promise<{ tracks: ClipTrack[]; configured: boolean }> {
+  const id = process.env.JAMENDO_CLIENT_ID;
+  if (!id) return { tracks: [], configured: false };
+  const text = q.trim().slice(0, 80);
+  const v = vibe && /^[a-z0-9+ -]{2,40}$/i.test(vibe) ? vibe : null;
+  const lists = text
+    ? [await jamendo(id, { search: text })]
+    : v
+      ? await Promise.all([jamendo(id, { search: v, order: "relevance" }), jamendo(id, { fuzzytags: v.replace(/[ -]/g, ""), order: "popularity_total" })])
+      : [await jamendo(id, { order: "popularity_week" })];
+  const seen = new Set<string>();
+  const tracks: ClipTrack[] = [];
+  for (const t of lists.flat()) {
+    if (!t.audio?.startsWith("https://") || seen.has(t.id)) continue;
+    seen.add(t.id);
+    tracks.push({ id: t.id, name: t.name, artist: t.artist_name, audio: t.audio, image: t.image || null, share_url: t.shareurl, license_url: t.license_ccurl ?? null });
+  }
+  return { configured: true, tracks: tracks.slice(0, 30) };
 }
 
 const clean = (s: unknown, n: number) => (typeof s === "string" ? s.trim().slice(0, n) : "");
