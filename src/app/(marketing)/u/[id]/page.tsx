@@ -280,7 +280,7 @@ export default async function UserPage({ params, searchParams }: Props) {
               label="Daily GOAT Draft"
               gold={badges.includes("goat")}
               value={arcade.goat.best !== null ? `${Math.round(arcade.goat.best)}` : "—"}
-              sub={arcade.goat.days ? `best · ${Math.round(arcade.goat.average ?? 0)} avg over ${arcade.goat.days} day${arcade.goat.days === 1 ? "" : "s"}` : "Not played yet"}
+              sub={arcade.goat.days > 1 ? `best · ${Math.round(arcade.goat.average ?? 0)} avg over ${arcade.goat.days} days` : arcade.goat.days ? "best · 1 day played" : "Not played yet"}
             />
             <Stat
               label="Movie Quiz accuracy"

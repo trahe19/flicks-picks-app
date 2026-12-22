@@ -54,6 +54,8 @@ export function ShareInvite({ invite }: { invite: InviteInfo }) {
           {copied === "message" ? <Check className="mr-1 size-3.5" /> : <Copy className="mr-1 size-3.5" />}
           {copied === "message" ? "Copied" : "Copy message"}
         </Button>
+        {!canShare && (
+        <>
         <Button type="button" size="sm" variant="outline" asChild>
           <a href={`sms:?&body=${encodeURIComponent(message)}`}>
             <MessageSquare className="mr-1 size-3.5" /> Text
@@ -64,6 +66,8 @@ export function ShareInvite({ invite }: { invite: InviteInfo }) {
             <Mail className="mr-1 size-3.5" /> Email
           </a>
         </Button>
+        </>
+        )}
         <button type="button" onClick={() => copy("code")} className="ml-auto rounded-md border px-2 py-1 font-mono text-xs text-muted-foreground hover:text-foreground" title="Copy the invite code">
           {copied === "code" ? "Code copied" : invite.code}
         </button>

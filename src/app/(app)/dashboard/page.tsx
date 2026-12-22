@@ -68,7 +68,7 @@ export default async function DashboardPage() {
         <div>
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">FlicksPicks Fantasy</p>
-            <h1 className="text-3xl font-black tracking-tight">{guilds.length ? "Your guilds" : "Let\u2019s get your guild going"}</h1>
+            <h1 className="text-3xl font-black tracking-tight">{guilds.length ? "Your guilds" : "Let’s get your guild going"}</h1>
           </div>
         </div>
         {guilds.length > 0 && canAddGuild && (
@@ -119,14 +119,14 @@ export default async function DashboardPage() {
         </div>
         <div className="grid gap-4 md:grid-cols-3">
           <DailyStreakCard playedDays={playedDays} />
-          <Link href="/arcade/monthly" className="block rounded-2xl border border-primary/40 bg-primary/5 p-5 transition hover:border-primary">
+          <Link href="/arcade/monthly" className="block rounded-2xl border bg-card/40 p-5 transition hover:border-primary">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Monthly Challenge</p>
-            <p className="mt-1 text-xl font-black">{monthLabel(openMonth())}: $100,000 to spend</p>
+            <p className="mt-1 text-xl font-bold">{monthLabel(openMonth())}: $100,000 to spend</p>
             <p className="mt-1 text-sm text-muted-foreground">3 movies, 2 actors and a director under the cap.</p>
           </Link>
-          <Link href="/arcade/box-office" className="block rounded-2xl border p-5 transition hover:border-primary">
+          <Link href="/arcade/box-office" className="block rounded-2xl border bg-card/40 p-5 transition hover:border-primary">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Box Office Call</p>
-            <p className="mt-1 text-xl font-black">Call this weekend&apos;s openings</p>
+            <p className="mt-1 text-xl font-bold">Call this weekend&apos;s openings</p>
             <p className="mt-1 text-sm text-muted-foreground">Closest to the real number wins. Your accuracy builds over time.</p>
           </Link>
         </div>
@@ -143,7 +143,7 @@ export default async function DashboardPage() {
         </Link>
       )}
 
-      <PosterRail movies={upcoming} title="Coming soon to theaters" subtitle="Your draft pool. Tap a poster to scout it." />
+      <PosterRail movies={upcoming} title="Most anticipated" subtitle="The draft pool’s biggest names. Tap a poster to scout it." />
 
       {!canAddGuild && (
         <p className="text-center text-xs text-muted-foreground">You&apos;re in {MAX_GUILDS} guilds, the most on the free plan.</p>

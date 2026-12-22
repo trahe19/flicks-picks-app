@@ -24,14 +24,16 @@ export function GuildCard({ guild, memberCount, role, record }: GuildCardProps) 
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-2">
           <CardTitle className="text-base line-clamp-1">{guild.name}</CardTitle>
-          {role && (
+          {guild.is_simulation ? (
+            <Badge variant="secondary" className="shrink-0">Replay</Badge>
+          ) : role && (
             <Badge variant={role === "owner" ? "gold" : "secondary"} className="shrink-0 capitalize">
               {role}
             </Badge>
           )}
         </div>
-        {guild.description && (
-          <CardDescription className="line-clamp-2 text-xs">{guild.description}</CardDescription>
+        {guild.description && !guild.is_simulation && (
+          <CardDescription className="line-clamp-1 text-xs">{guild.description}</CardDescription>
         )}
       </CardHeader>
 

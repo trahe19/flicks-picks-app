@@ -8,13 +8,11 @@ import { MovieCastGrid } from "@/components/movie/detail/MovieCastGrid";
 import { MovieFantasyStats } from "@/components/movie/detail/MovieFantasyStats";
 import { getMovieDetail } from "@/services/movie-detail.service";
 import { getMovieRatingPanel } from "@/services/ratings.service";
-import { RatingsStrip } from "@/components/movie/detail/RatingsStrip";
 import { WhereToWatch } from "@/components/movie/detail/WhereToWatch";
 import { cameosFor } from "@/content/cameos";
 import { getRatingDistribution } from "@/services/rating-distribution.service";
 import { movieHof } from "@/utils/hall-of-fame";
 import { MovieRatingPanel } from "@/components/ratings/MovieRatingPanel";
-import { ScoreBadge } from "@/components/ratings/ScoreBadge";
 import { createClient } from "@/lib/supabase/server";
 import { isOnWatchlist } from "@/services/library.service";
 import { WatchlistButton } from "@/components/ratings/WatchlistButton";
@@ -61,15 +59,6 @@ export default async function MoviePage({ params }: Props) {
           {/* Rating comes first: it's the main thing people do on a movie page. */}
           <MovieRatingPanel movieId={movie.id} panel={panel} signedIn={!!user} distribution={distribution} />
 
-          <RatingsStrip
-            rt={movie.stats?.rt_score ?? null}
-            meta={movie.stats?.meta_score ?? null}
-            imdb={movie.stats?.imdb_rating != null ? Number(movie.stats.imdb_rating) : null}
-            site={panel.site ? { avg: panel.site.avg, count: panel.site.count } : null}
-            tmdbId={movie.tmdb_id ?? null}
-            imdbId={movie.imdb_id ?? null}
-          />
-
           <MovieTrailer url={trailerUrl} title={movie.title} />
 
           <WhereToWatch tmdbId={movie.tmdb_id ?? null} title={movie.title} />
@@ -85,13 +74,7 @@ export default async function MoviePage({ params }: Props) {
         </div>
 
         <aside className="space-y-4 md:pt-0">
-          {panel.site && (
-            <div className="rounded-xl border p-5 text-center">
-              <ScoreBadge avg={panel.site.avg} count={panel.site.count} size="lg" />
-              <p className="mt-1 text-xs text-muted-foreground">FlicksPicks score</p>
-            </div>
-          )}
-          <MovieFantasyStats stats={movie.stats} anticipationRank={anticipationRank} />
+          <MovieFantasyStats stats={movie.stats} anticipationRank={anticipationRank} points={movie.fantasy_points ?? null} tmdbId={movie.tmdb_id ?? null} imdbId={movie.imdb_id ?? null} />
 {!user && (
           <div className="rounded-xl border border-primary/30 bg-primary/5 p-5 text-center">
             <p className="mb-3 text-sm">Want {movie.title} on your roster?</p>

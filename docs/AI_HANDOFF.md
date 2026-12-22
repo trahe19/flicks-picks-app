@@ -521,3 +521,11 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Wording: FlicksPicks is "the fantasy movie league" (no "fantasy football" anywhere on the site: landing, How to play, help, invites, join page).
 - Streak: now counts Daily GOAT Draft or Movie Quiz days, from the account (arcade_results via getPlayedDays, passed to DailyStreakCard on the dashboard) merged with this device's list (localStorage "arcade-days", old "goat-streak" rebuilt). Was device-only before, so it showed 0 on other devices.
 - Arcade badges: gold "Top 10%" on a profile Arcade stat tile when the player is in the top 10% (rounded up) of that game among players with enough plays (getArcadeBadges; minimums in MIN_PLAYS: Monthly 3 finished months, Practice 5, GOAT 5 days, Quiz 5 days, Box Office 5 scored calls; minimums not shown on the site).
+- Polish pass (Dec 22):
+  - Fantasy: the three Play today cards share one style; the bottom rail is "Most anticipated" (Movies page owns "Coming soon to theaters") and shows the year on dates outside this year; replay guilds get a "Replay" badge and no long description; guild descriptions are one line.
+  - Guild invite: Text and Email buttons only show when the device has no share sheet.
+  - Lobby: removed the second Log button (it's in the top bar).
+  - Movies: new "Top actors & directors of {year}" row (4 actors, 2 directors) linking to /talent (the page had no way in after Rankings went); Coming soon skips movies without posters.
+  - Movie page: removed the duplicate ratings strip and the duplicate FlicksPicks score card; Fantasy stats now show FlicksPoints (released movies), budget, and IMDb/Letterboxd links.
+  - News: removed the placeholder sample review and the "Placeholder guide" line.
+  - Profile: GOAT tile no longer repeats the same number as best and average after one day.

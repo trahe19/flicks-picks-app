@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { browseMovies, getTopScorers, scoredYears } from "@/services/browse.service";
 import { Crown, Film } from "lucide-react";
+import { getTalentIndex } from "@/services/talent-pages.service";
 
 export const metadata: Metadata = { title: "Movies" };
 export const revalidate = 300;
@@ -11,9 +12,16 @@ export default async function TopPage() {
     browseMovies({ soon: true, sort: "points", page: 1 }).catch(() => ({ movies: [], total: 0 })),
     scoredYears().catch(() => [] as number[]),
   ]);
-  const soon = soonPage.movies.slice(0, 6);
+  const soon = soonPage.movies.filter((m) => m.poster_url).slice(0, 6);
   const topYear = years[0] ?? new Date().getUTCFullYear();
-  const topSix = await getTopScorers(topYear, 6).catch(() => []);
+  const [topSix, talent] = await Promise.all([
+    getTopScorers(topYear, 6).catch(() => []),
+    getTalentIndex(topYear),
+  ]);
+  const people = [
+    ...talent.actors.slice(0, 4).map((p) => ({ ...p, label: "Actor" })),
+    ...talent.directors.slice(0, 2).map((p) => ({ ...p, label: "Director" })),
+  ];
 
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-4 pb-16 pt-8">
@@ -62,6 +70,33 @@ export default async function TopPage() {
           </div>
         )}
       </section>
+
+      {people.length > 0 && (
+        <section className="space-y-2">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-xl font-bold">Top actors &amp; directors of {topYear}</h2>
+            <Link href="/talent" className="text-sm font-medium text-primary hover:underline">See all</Link>
+          </div>
+          <ol className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
+            {people.map((p) => (
+              <li key={`${p.label}-${p.id}`}>
+                <Link href={`/talent/${p.id}`} className="group block text-center">
+                  <span className="relative mx-auto block aspect-square w-full max-w-28 overflow-hidden rounded-full bg-white/5 ring-1 ring-white/10 transition group-hover:ring-2 group-hover:ring-primary">
+                    {p.profile_url && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.profile_url} alt={p.name} loading="lazy" className="size-full object-cover" />
+                    )}
+                  </span>
+                  <span className="mt-2 block truncate text-sm font-semibold">{p.name}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {p.label} · <span className="font-semibold tabular-nums text-primary">{p.points.toFixed(1)}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       <section className="space-y-2">
         <div className="flex items-baseline justify-between">

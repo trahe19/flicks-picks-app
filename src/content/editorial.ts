@@ -25,27 +25,11 @@ export const EDITORIAL: EditorialPost[] = [
     author: "Grant Geyer",
     date: "2026-12-18",
     body: [
-      "Placeholder guide. Swap in your own voice.",
       "1. Cover every month. A month with no movie of yours releasing scores zero, and zeros lose matchups.",
       "2. Cheap horror is gold. Profit is scored on how many times a movie earns back its budget, so a $10M horror hit can outscore a $250M superhero movie.",
       "3. Watch the release calendar. Delays are injuries. A movie that slides out of the season scores nothing.",
       "4. Don't overpay for hype. The most anticipated movie isn't always the most profitable.",
       "5. Save Vault Bucks for summer. The best free agents show up when release dates shuffle.",
-    ],
-  },
-  {
-    slug: "crew-review-template",
-    kind: "Review",
-    title: "Crew review: what a FlicksPicks review looks like",
-    dek: "Quick take, our score, and the fantasy angle: should you draft it, bench it or fade it?",
-    author: "The FlicksPicks crew",
-    date: "2026-12-17",
-    score: 8.4,
-    movieTitle: "Sample Movie",
-    body: [
-      "Placeholder review. Each crew review gives a quick take, a score out of 10, and a fantasy verdict.",
-      "The take: two or three sentences on what worked and what didn't.",
-      "Fantasy verdict: Start it in its release month, it should outperform its budget.",
     ],
   },
 ];

@@ -9,7 +9,6 @@ import { PostCard } from "@/components/lobby/PostCard";
 import { PromoSlot } from "@/components/lobby/PromoSlot";
 import { ArcadeCard } from "@/components/lobby/ArcadeCard";
 import { FollowButton } from "@/components/ratings/FollowButton";
-import { LogMovieButton } from "@/components/ratings/LogMovieButton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
@@ -34,7 +33,6 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
             <h1 className="font-[family-name:var(--font-display)] text-3xl font-semibold">The Lobby</h1>
             <p className="text-sm text-muted-foreground">What everyone&apos;s watching, rating and arguing about.</p>
           </div>
-          <LogMovieButton />
         </header>
         <nav className="flex border-b">
           {[

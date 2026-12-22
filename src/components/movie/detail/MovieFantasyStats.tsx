@@ -1,3 +1,4 @@
+import { ExternalLink } from "lucide-react";
 import type { MovieStats } from "@/types";
 
 function formatMoney(usd: number | null | undefined) {
@@ -13,17 +14,21 @@ function formatMoney(usd: number | null | undefined) {
 export function MovieFantasyStats({
   stats,
   anticipationRank,
+  points,
+  tmdbId,
+  imdbId,
 }: {
   stats: MovieStats | null;
   anticipationRank: number | null;
+  points?: number | null;
+  tmdbId?: number | null;
+  imdbId?: string | null;
 }) {
+  const released = stats?.box_office_usd != null || stats?.rt_score != null;
   const rows: Array<{ label: string; value: string | null; pending: string }> = [
-    {
-      label: "Anticipation rank",
-      value: anticipationRank ? `#${anticipationRank}` : null,
-      pending: "Released",
-    },
+    ...(anticipationRank ? [{ label: "Anticipation rank", value: `#${anticipationRank}`, pending: "" }] : []),
     { label: "Box office", value: formatMoney(stats?.box_office_usd), pending: "After release" },
+    { label: "Budget", value: formatMoney(stats?.budget_usd), pending: "Not reported" },
     {
       label: "Rotten Tomatoes",
       value: stats?.rt_score != null ? `${stats.rt_score}%` : null,
@@ -48,7 +53,14 @@ export function MovieFantasyStats({
 
   return (
     <section className="rounded-xl border border-white/10 bg-white/[0.03] p-5">
-      <h2 className="mb-4 text-lg font-bold">Fantasy stats</h2>
+      <h2 className="text-lg font-bold">Fantasy stats</h2>
+      {points != null && released ? (
+        <p className="mb-4 mt-1 text-3xl font-bold tabular-nums text-primary">
+          {points.toFixed(1)} <span className="text-sm font-medium text-muted-foreground">FlicksPoints</span>
+        </p>
+      ) : (
+        <div className="mb-4" />
+      )}
       <dl className="space-y-3">
         {rows.map((row) => (
           <div key={row.label} className="flex items-baseline justify-between gap-4 text-sm">
@@ -59,6 +71,20 @@ export function MovieFantasyStats({
           </div>
         ))}
       </dl>
+      {(imdbId || tmdbId) && (
+        <div className="mt-4 flex gap-4 border-t border-white/10 pt-3 text-xs">
+          {imdbId && (
+            <a href={`https://www.imdb.com/title/${imdbId}/`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
+              IMDb <ExternalLink className="size-3" />
+            </a>
+          )}
+          {tmdbId && (
+            <a href={`https://letterboxd.com/tmdb/${tmdbId}/`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
+              Letterboxd reviews <ExternalLink className="size-3" />
+            </a>
+          )}
+        </div>
+      )}
     </section>
   );
 }

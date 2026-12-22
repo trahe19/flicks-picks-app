@@ -3,7 +3,9 @@ import type { Movie } from "@/types";
 
 function monthDay(iso: string | null): string {
   if (!iso) return "";
-  return new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const d = new Date(`${iso}T12:00:00`);
+  const thisYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString("en-US", thisYear ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
 }
 
 /** Horizontal, swipeable row of posters. Posters do the talking. */
