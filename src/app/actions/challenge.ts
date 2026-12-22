@@ -1,5 +1,7 @@
 "use server";
 
+import { setCaption } from "@/services/recast.service";
+
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { saveEntry } from "@/services/challenge.service";
@@ -48,12 +50,13 @@ export async function recordQuizAction(day: string, score: number): Promise<void
 }
 
 /** Share a finished Arcade round to the Lobby. */
-export async function shareArcadeAction(game: "quiz_daily" | "goat_daily" | "monthly_practice", roundKey: string, detail?: string): Promise<{ id?: string; error?: string }> {
+export async function shareArcadeAction(game: "quiz_daily" | "goat_daily" | "monthly_practice", roundKey: string, detail?: string, caption?: string): Promise<{ id?: string; error?: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Sign in to share to the Lobby." };
   try {
     const id = await shareArcade(user.id, game, roundKey, detail);
+    if (caption?.trim()) await setCaption(user.id, "post", id, caption).catch(() => {});
     revalidatePath("/lobby");
     return { id };
   } catch (e) {

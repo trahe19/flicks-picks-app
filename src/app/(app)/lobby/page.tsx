@@ -64,7 +64,7 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
           <div className="space-y-5">
             {posts.map((p, i) => (
               <Fragment key={p.id}>
-                {p.kind === "arcade" ? <ArcadeCard post={p} signedIn /> : <PostCard post={p} signedIn />}
+                {p.kind === "arcade" ? <ArcadeCard post={p} signedIn viewerId={user.id} /> : <PostCard post={p} signedIn viewerId={user.id} />}
                 {i % 6 === 5 && <PromoSlot index={Math.floor(i / 6) + 1} />}
               </Fragment>
             ))}

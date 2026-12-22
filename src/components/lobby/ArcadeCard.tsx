@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { CalendarRange, Check, Dices, DollarSign, HelpCircle, X } from "lucide-react";
+import { ArrowDown, CalendarRange, Check, Dices, DollarSign, HelpCircle, Shuffle, X } from "lucide-react";
+import { Caption } from "@/components/lobby/Caption";
+import type { RecastData } from "@/services/recast.service";
 import { quizShort, type CardTile, type QuizStrip } from "@/utils/arcade-visual";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { RatingSocial } from "@/components/ratings/RatingSocial";
@@ -11,10 +13,11 @@ const GAME = {
   quiz_daily: { label: "Movie Quiz", href: "/arcade/quiz", icon: HelpCircle, color: "#ff8a3d" },
   goat_daily: { label: "GOAT Draft", href: "/arcade/goat", icon: Dices, color: "#f5b942" },
   monthly_practice: { label: "Monthly Challenge practice", href: "/arcade/monthly/practice", icon: CalendarRange, color: "#ff4fa3" },
+  recast: { label: "a recast", href: "/movies", icon: Shuffle, color: "#7aa2ff" },
 } as const;
 
 /** A shared Arcade result in the Lobby: neon cabinet-style card, reactions underneath. */
-export function ArcadeCard({ post, signedIn, defaultOpen, comments }: { post: ArcadePost; signedIn: boolean; defaultOpen?: boolean; comments?: RatingComment[] | null }) {
+export function ArcadeCard({ post, signedIn, defaultOpen, comments, viewerId }: { post: ArcadePost; signedIn: boolean; defaultOpen?: boolean; comments?: RatingComment[] | null; viewerId?: string | null }) {
   const g = GAME[post.game];
   const Icon = g.icon;
   const initials = post.user.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
@@ -29,11 +32,19 @@ export function ArcadeCard({ post, signedIn, defaultOpen, comments }: { post: Ar
         </Link>
         <div className="min-w-0 flex-1 text-sm leading-tight">
           <Link href={`/u/${post.user.id}`} className="font-semibold hover:underline">{post.user.name}</Link>
-          <p className="truncate text-xs text-muted-foreground">played <Link href={g.href} className="text-foreground hover:underline">{g.label}</Link></p>
+          {post.recast ? (
+            <p className="truncate text-xs text-muted-foreground">
+              recast <Link href={`/movies/${post.recast.movie_id}`} className="text-foreground hover:underline">{post.recast.movie_title}</Link>
+            </p>
+          ) : (
+            <p className="truncate text-xs text-muted-foreground">played <Link href={g.href} className="text-foreground hover:underline">{g.label}</Link></p>
+          )}
         </div>
         <Link href={`/r/${post.id}`} className="text-xs text-muted-foreground hover:text-foreground">{ago(post.at)}</Link>
       </header>
-      {post.visual?.goat ? (
+      {post.recast ? (
+        <RecastCard recast={post.recast} />
+      ) : post.visual?.goat ? (
         <TeamCard href={g.href} color={g.color} title="GOAT Draft" sub={post.headline} score={post.visual.score} tiles={post.visual.goat} cta="Draft today's spins" />
       ) : post.visual?.lineup ? (
         <TeamCard href={g.href} color={g.color} title="Monthly Challenge practice" sub={post.headline} tiles={post.visual.lineup} cta="Try a practice month" cols={3} />
@@ -49,6 +60,7 @@ export function ArcadeCard({ post, signedIn, defaultOpen, comments }: { post: Ar
         </Link>
       )}
       <div className="px-4 pb-3 pt-2">
+        <Caption kind="post" id={post.id} initial={post.caption} mine={!!viewerId && viewerId === post.user.id} />
         <RatingSocial ratingId={post.id} initial={post.social} signedIn={signedIn} defaultOpen={defaultOpen} initialComments={comments ?? null} />
       </div>
     </article>
@@ -150,5 +162,43 @@ function QuizCard({ href, color, sub, strip }: { href: string; color: string; su
       </div>
       <p className="px-4 pb-3 pt-2 text-right font-mono text-[11px] font-bold uppercase tracking-widest group-hover:underline" style={{ color }}>Take today&apos;s quiz →</p>
     </Frame>
+  );
+}
+
+/** A recast: the movie, then each role with the original actor crossed out and the new pick. */
+function RecastCard({ recast }: { recast: RecastData }) {
+  const art = recast.backdrop_url ?? recast.poster_url;
+  return (
+    <Link href={`/movies/${recast.movie_id}`} className="group mx-4 block overflow-hidden rounded-xl ring-1 ring-white/10">
+      <div className="relative h-28 bg-muted">
+        {art && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={art} alt="" className="size-full object-cover" />
+        )}
+        <span className="absolute inset-0 bg-linear-to-t from-black via-black/50 to-transparent" />
+        <span className="absolute bottom-2 left-3 right-3">
+          <span className="block text-[11px] font-bold uppercase tracking-[0.2em] text-[#7aa2ff]">Recast</span>
+          <span className="line-clamp-1 font-[family-name:var(--font-display)] text-2xl font-semibold text-white">{recast.movie_title}</span>
+        </span>
+      </div>
+      <ul className="grid gap-px bg-white/5 sm:grid-cols-2">
+        {recast.swaps.map((s, i) => (
+          <li key={i} className="flex items-center gap-3 bg-neutral-950 p-3">
+            <span className="relative flex shrink-0 flex-col items-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {s.from.photo ? <img src={s.from.photo} alt="" className="size-9 rounded-full object-cover opacity-50 grayscale" /> : <span className="size-9 rounded-full bg-white/10" />}
+              <ArrowDown className="my-0.5 size-3 text-[#7aa2ff]" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {s.to.photo ? <img src={s.to.photo} alt="" className="size-12 rounded-full object-cover ring-2 ring-[#7aa2ff]" /> : <span className="size-12 rounded-full bg-white/10 ring-2 ring-[#7aa2ff]" />}
+            </span>
+            <span className="min-w-0">
+              {s.character && <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-white/50">{s.character}</span>}
+              <span className="block truncate text-xs text-white/50 line-through">{s.from.name}</span>
+              <span className="block truncate text-base font-semibold text-white">{s.to.name}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Link>
   );
 }

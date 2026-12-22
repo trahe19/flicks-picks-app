@@ -33,9 +33,9 @@ export default async function PostPage({ params }: Props) {
         <ChevronLeft className="size-4" /> The Lobby
       </Link>
       {post ? (
-        <PostCard post={post} signedIn={!!user} defaultOpen comments={await getComments(id, user?.id ?? null)} />
+        <PostCard post={post} signedIn={!!user} viewerId={user?.id ?? null} defaultOpen comments={await getComments(id, user?.id ?? null)} />
       ) : arcade ? (
-        <ArcadeCard post={arcade} signedIn={!!user} defaultOpen comments={await getComments(id, user?.id ?? null)} />
+        <ArcadeCard post={arcade} signedIn={!!user} viewerId={user?.id ?? null} defaultOpen comments={await getComments(id, user?.id ?? null)} />
       ) : (
         <p className="flex items-center gap-2 rounded-xl border p-6 text-sm text-muted-foreground">
           <Lock className="size-4" /> This post is gone, or it&apos;s on a friends-only profile.

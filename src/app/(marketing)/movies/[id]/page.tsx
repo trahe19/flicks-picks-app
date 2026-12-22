@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { RefreshSoon } from "@/components/movie/detail/RefreshSoon";
+import { RecastButton } from "@/components/recast/RecastButton";
 import { Button } from "@/components/ui/button";
 import { MovieDetailHero } from "@/components/movie/detail/MovieDetailHero";
 import { MovieTrailer } from "@/components/movie/detail/MovieTrailer";
@@ -77,6 +78,16 @@ export default async function MoviePage({ params }: Props) {
               <h2 className="text-xl font-bold">Summary</h2>
               <p className="leading-relaxed text-muted-foreground">{movie.overview}</p>
             </section>
+          )}
+
+          {credits.cast.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-white/15 p-4">
+              <p className="text-sm">
+                <span className="font-semibold">Think you could cast it better?</span>{" "}
+                <span className="text-muted-foreground">Swap the stars and see what the Lobby says.</span>
+              </p>
+              <RecastButton movieId={movie.id} movieTitle={movie.title} cast={credits.cast} signedIn={!!user} />
+            </div>
           )}
 
           <MovieCastGrid cast={credits.cast} cameos={cameosFor(movie.title, movie.release_year ?? (movie.release_date ? Number(movie.release_date.slice(0, 4)) : null))} />

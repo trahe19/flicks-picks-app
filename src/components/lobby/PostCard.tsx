@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { RatingSocial } from "@/components/ratings/RatingSocial";
 import { SoundtrackPlayer } from "@/components/ratings/SoundtrackPlayer";
+import { Caption } from "@/components/lobby/Caption";
 import { formatScore, scoreTone, scoreWord } from "@/utils/rating";
 import { cn } from "@/lib/utils";
 import type { Post } from "@/services/lobby.service";
@@ -18,7 +19,7 @@ export function ago(iso: string): string {
 }
 
 /** A rating as a social post: who, the movie's art with the score on it, the review, reactions. */
-export function PostCard({ post, signedIn, defaultOpen, comments }: { post: Post; signedIn: boolean; defaultOpen?: boolean; comments?: RatingComment[] | null }) {
+export function PostCard({ post, signedIn, defaultOpen, comments, viewerId }: { post: Post; signedIn: boolean; defaultOpen?: boolean; comments?: RatingComment[] | null; viewerId?: string | null }) {
   const art = post.movie.backdrop_url ?? post.movie.poster_url;
   const initials = post.user.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
   return (
@@ -85,7 +86,7 @@ export function PostCard({ post, signedIn, defaultOpen, comments }: { post: Post
       </Link>
 
       <div className="px-4 pb-3 pt-2">
-        {post.review && <p className="mb-1 text-sm [overflow-wrap:anywhere]">{post.review}</p>}
+        <Caption kind="rating" id={post.id} initial={post.review} mine={!!viewerId && viewerId === post.user.id} />
         <RatingSocial ratingId={post.id} initial={post.social} signedIn={signedIn} defaultOpen={defaultOpen} initialComments={comments ?? null} />
       </div>
     </article>

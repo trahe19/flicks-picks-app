@@ -5,6 +5,7 @@
  * SERVER-ONLY.
  */
 import { cachedSoundtracks, type Soundtrack } from "@/services/soundtrack.service";
+import type { RecastData } from "@/services/recast.service";
 import { arcadeVisuals, type ArcadeVisual } from "@/services/arcade-cards.service";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { visibleRaters, getRatingSocial, type RatingSocial } from "@/services/social.service";
@@ -69,11 +70,15 @@ export interface ArcadePost {
   kind: "arcade";
   id: string;
   user: { id: string; name: string; avatar_url: string | null };
-  game: "quiz_daily" | "goat_daily" | "monthly_practice";
+  game: "quiz_daily" | "goat_daily" | "monthly_practice" | "recast";
   headline: string;
   detail: string | null;
   at: string;
   social: RatingSocial;
+  /** What the poster wrote with it. */
+  caption: string | null;
+  /** Recasts: the movie and the swaps. */
+  recast: RecastData | null;
   /** The picture: drafted team, quiz film strip or practice lineup (when saved). */
   visual: ArcadeVisual | null;
 }
@@ -86,9 +91,18 @@ const ASELECT = "id, user_id, game, round_key, headline, detail, created_at, pro
 const untyped = (a: ReturnType<typeof createAdminClient>) => a as unknown as { from: (t: string) => any };
 
 async function toArcade(rows: ARow[], viewerId: string | null): Promise<ArcadePost[]> {
-  const [social, visuals] = await Promise.all([
+  const [social, visuals, extras] = await Promise.all([
     getRatingSocial(rows.map((r) => r.id), viewerId),
-    arcadeVisuals(rows).catch(() => new Map<string, ArcadeVisual>()),
+    arcadeVisuals(rows.filter((r) => r.game !== "recast")).catch(() => new Map<string, ArcadeVisual>()),
+    // Captions and recast details live in newer columns; asked for separately so the feed still
+    // loads if they aren't there yet.
+    rows.length
+      ? untyped(createAdminClient())
+          .from("lobby_posts")
+          .select("id, caption, data")
+          .in("id", rows.map((r) => r.id))
+          .then((res: { data: Array<{ id: string; caption: string | null; data: RecastData | null }> | null }) => new Map((res.data ?? []).map((x) => [x.id, x])))
+      : Promise.resolve(new Map<string, { id: string; caption: string | null; data: RecastData | null }>()),
   ]);
   return rows.map((r) => ({
     kind: "arcade" as const,
@@ -100,6 +114,8 @@ async function toArcade(rows: ARow[], viewerId: string | null): Promise<ArcadePo
     at: r.created_at,
     social: social.get(r.id)!,
     visual: visuals.get(r.id) ?? null,
+    caption: extras.get(r.id)?.caption ?? null,
+    recast: r.game === "recast" ? (extras.get(r.id)?.data as RecastData | null) ?? null : null,
   }));
 }
 
