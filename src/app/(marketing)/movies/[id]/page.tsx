@@ -7,6 +7,7 @@ import { MovieTrailer } from "@/components/movie/detail/MovieTrailer";
 import { MovieCastGrid } from "@/components/movie/detail/MovieCastGrid";
 import { MovieFantasyStats } from "@/components/movie/detail/MovieFantasyStats";
 import { getMovieDetail } from "@/services/movie-detail.service";
+import { refreshMovieStats } from "@/services/catalog.service";
 import { getMovieRatingPanel } from "@/services/ratings.service";
 import { WhereToWatch } from "@/components/movie/detail/WhereToWatch";
 import { cameosFor } from "@/content/cameos";
@@ -29,8 +30,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function MoviePage({ params }: Props) {
   const { id } = await params;
-  const detail = await getMovieDetail(id);
+  let detail = await getMovieDetail(id);
   if (!detail) notFound();
+  detail = await withStats(id, detail);
+  const today = new Date().toISOString().slice(0, 10);
 
   const { movie, anticipationRank, trailerUrl, credits, studios } = detail;
   const supabase = await createClient();
@@ -74,7 +77,7 @@ export default async function MoviePage({ params }: Props) {
         </div>
 
         <aside className="space-y-4 md:pt-0">
-          <MovieFantasyStats stats={movie.stats} anticipationRank={anticipationRank} points={movie.fantasy_points ?? null} tmdbId={movie.tmdb_id ?? null} imdbId={movie.imdb_id ?? null} />
+          <MovieFantasyStats released={!!movie.release_date && movie.release_date <= today} stats={movie.stats} anticipationRank={anticipationRank} points={movie.fantasy_points ?? null} tmdbId={movie.tmdb_id ?? null} imdbId={movie.imdb_id ?? null} />
 {!user && (
           <div className="rounded-xl border border-primary/30 bg-primary/5 p-5 text-center">
             <p className="mb-3 text-sm">Want {movie.title} on your roster?</p>
@@ -90,4 +93,21 @@ export default async function MoviePage({ params }: Props) {
       </div>
     </main>
   );
+}
+
+/**
+ * Older movies may not have their stats loaded yet: fetch them the first time someone looks (one
+ * lookup per movie, then saved), so every released movie shows real numbers. Also retries a movie
+ * whose earlier lookup came back empty (for example when the daily data limit was hit).
+ */
+async function withStats(id: string, detail: NonNullable<Awaited<ReturnType<typeof getMovieDetail>>>) {
+  const today = new Date().toISOString().slice(0, 10);
+  const st = detail.movie.stats;
+  const emptyStats = !!st && st.rt_score == null && st.imdb_rating == null && st.box_office_usd == null && Date.now() - new Date(st.updated_at ?? 0).getTime() > 86_400_000;
+  if ((st && !emptyStats) || !detail.movie.release_date || detail.movie.release_date > today) return detail;
+  const loaded = await Promise.race([
+    refreshMovieStats([detail.movie.id]).then((r) => r.refreshed > 0).catch(() => false),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 7000)),
+  ]);
+  return loaded ? (await getMovieDetail(id)) ?? detail : detail;
 }

@@ -14,40 +14,44 @@ function formatMoney(usd: number | null | undefined) {
 export function MovieFantasyStats({
   stats,
   anticipationRank,
+  released: isOut = false,
   points,
   tmdbId,
   imdbId,
 }: {
   stats: MovieStats | null;
   anticipationRank: number | null;
+  /** Out in theaters already: missing numbers read "Not on file" instead of "After release". */
+  released?: boolean;
   points?: number | null;
   tmdbId?: number | null;
   imdbId?: string | null;
 }) {
-  const released = stats?.box_office_usd != null || stats?.rt_score != null;
+  const released = isOut || stats?.box_office_usd != null || stats?.rt_score != null;
+  const missing = (later: string) => (released ? "Not on file" : later);
   const rows: Array<{ label: string; value: string | null; pending: string }> = [
     ...(anticipationRank ? [{ label: "Anticipation rank", value: `#${anticipationRank}`, pending: "" }] : []),
-    { label: "Box office", value: formatMoney(stats?.box_office_usd), pending: "After release" },
+    { label: "Box office", value: formatMoney(stats?.box_office_usd), pending: missing("After release") },
     { label: "Budget", value: formatMoney(stats?.budget_usd), pending: "Not reported" },
     {
       label: "Rotten Tomatoes",
       value: stats?.rt_score != null ? `${stats.rt_score}%` : null,
-      pending: "When reviews land",
+      pending: missing("When reviews land"),
     },
     {
       label: "Metacritic",
       value: stats?.meta_score != null ? `${stats.meta_score}` : null,
-      pending: "When reviews land",
+      pending: missing("When reviews land"),
     },
     {
       label: "IMDb",
       value: stats?.imdb_rating != null ? `${stats.imdb_rating}/10` : null,
-      pending: "When reviews land",
+      pending: missing("When reviews land"),
     },
     {
       label: "Award wins",
       value: stats?.award_wins ? `${stats.award_wins}` : null,
-      pending: "Awards season",
+      pending: released ? (stats ? "None" : "Not on file") : "Awards season",
     },
   ];
 
