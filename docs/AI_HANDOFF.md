@@ -488,3 +488,4 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Fix: ratings→profiles embeds must name `profiles!ratings_user_id_fkey` (rating_reactions makes PostgREST see a second path). This had emptied the feed.
 - `movies.us_release` (wide/limited/none, migration 20261221500000). `confirmUsReleases()` runs in the catalog sync and from Admin → Movies → "Confirm US releases". Upcoming rails and Coming soon use `US_UPCOMING_FILTER` (wide, or limited with popularity ≥ 3).
 - Arcade hub is a grid of neon "cabinets" (GOAT, Monthly, Box Office, Oscars, Greats). Streak moved to a slim `StreakReminder` at the top of the Fantasy page. "How to play" isn't in Fantasy tools.
+- Actors & Directors index only counts English-language season movies with a US release (was every credit in the catalog, so Indian/Korean stars topped it).

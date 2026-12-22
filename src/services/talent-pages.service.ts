@@ -88,8 +88,22 @@ const talentIndex = unstable_cache(
   async (): Promise<{ actors: TalentCard[]; directors: TalentCard[] }> => {
     const admin = createAdminClient();
     const { from, to } = seasonWindow(currentSeasonYear());
-    const { data: credits } = await admin.from("movie_credits").select("person_id, role, billing, movie_id");
-    const scoring = ((credits ?? []) as CreditJoin[]).filter((c) => c.role === "director" || c.billing <= 1);
+    // Scoring credits on this season's English-language movies with a US release (no Bollywood, K-film, etc.).
+    const scoring: CreditJoin[] = [];
+    for (let page = 0; page < 10; page++) {
+      const { data } = await admin
+        .from("movie_credits")
+        .select("person_id, role, billing, movie_id, movies!inner(original_language, release_date, us_release)")
+        .eq("movies.original_language", "en")
+        .gte("movies.release_date", from)
+        .lte("movies.release_date", to)
+        .or("us_release.is.null,us_release.neq.none", { referencedTable: "movies" })
+        .or("role.eq.director,billing.lte.1")
+        .range(page * 1000, page * 1000 + 999);
+      const rows = (data ?? []) as unknown as CreditJoin[];
+      scoring.push(...rows.filter((c) => c.role === "director" || c.billing <= 1));
+      if (rows.length < 1000) break;
+    }
     const ids = [...new Set(scoring.map((c) => c.person_id))];
     if (!ids.length) return { actors: [], directors: [] };
 
@@ -98,8 +112,7 @@ const talentIndex = unstable_cache(
       const { data } = await admin.from("people").select("id, name, profile_url, popularity").in("id", ids.slice(i, i + 500));
       people.push(...(data ?? []).map((p) => ({ ...p, popularity: Number(p.popularity ?? 0) })));
     }
-    const { data: seasonMovies } = await admin.from("movies").select("id").gte("release_date", from).lte("release_date", to);
-    const inSeason = new Set((seasonMovies ?? []).map((m) => m.id));
+    const inSeason = new Set(scoring.map((c) => c.movie_id));
 
     const build = (role: TalentRole, limit: number): TalentCard[] => {
       const mine = new Map<string, number>();
