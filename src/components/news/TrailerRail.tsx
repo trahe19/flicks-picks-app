@@ -17,8 +17,8 @@ export function TrailerRail({ trailers }: { trailers: TrailerCard[] }) {
     <section aria-label="Trailers and clips">
       <div className="mb-4 flex items-end justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em]" style={{ color: "var(--neon-magenta)" }}>Trailers & clips</p>
-          <h2 className="text-xl font-bold">Scout the draft pool</h2>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em]" style={{ color: "var(--neon-magenta)" }}>Videos</p>
+          <h2 className="text-xl font-bold">Trailers for the draft pool</h2>
         </div>
       </div>
 

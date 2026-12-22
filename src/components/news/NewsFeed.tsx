@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Zap, PenLine, Star, ArrowUpRight, Gamepad2, Flame, Trophy, Clapperboard, Users, DollarSign, Building2, Film, Sprout } from "lucide-react";
+import { Zap, PenLine, Star, ArrowUpRight, Gamepad2, Trophy, Clapperboard, Users, DollarSign, Building2, Film, Sprout } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CATEGORY_STYLE, timeAgo } from "./NewsCard";
 import type { NewsCategory, NewsItem } from "@/services/news.service";
@@ -10,7 +10,7 @@ import type { EditorialPost } from "@/content/editorial";
 import type { CrewReview } from "@/services/crew-reviews.service";
 
 type Filter = "All" | "Crew" | "Fantasy impact" | NewsCategory;
-const FILTERS: Filter[] = ["All", "Crew", "Indie", "Fantasy impact", "Box Office", "Awards", "Trailers", "Casting", "Celebs", "Industry"];
+const FILTERS: Filter[] = ["All", "Crew", "Indie", "Fantasy impact", "Box Office", "Awards", "Trailers", "Casting", "Reviews", "Industry"];
 const PAGE = 12;
 
 /** Colorful fallback art when a story has no image. */
@@ -20,7 +20,7 @@ const CATEGORY_ART: Record<NewsCategory, { icon: typeof Film; bg: string }> = {
   Awards: { icon: Trophy, bg: "from-rose-900/50 to-stone-900" },
   Trailers: { icon: Clapperboard, bg: "from-slate-700/50 to-stone-900" },
   Casting: { icon: Users, bg: "from-stone-600/40 to-stone-900" },
-  Celebs: { icon: Flame, bg: "from-red-900/40 to-stone-900" },
+  Reviews: { icon: Star, bg: "from-red-900/40 to-stone-900" },
   Industry: { icon: Building2, bg: "from-zinc-700/40 to-stone-900" },
 };
 
@@ -96,6 +96,8 @@ export function NewsFeed({
         </section>
       )}
 
+      {filter === "All" && <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">{trailers}</div>}
+
       {/* ── Tabs ─────────────────────────────────────────────────────────── */}
       <div className="sticky top-14 z-30 -mx-4 overflow-x-auto border-y border-white/10 bg-background/85 px-4 backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex gap-2 py-2.5">
@@ -143,9 +145,8 @@ export function NewsFeed({
                 {feed.slice(0, 2).map((item) => <BigCard key={item.id} item={item} />)}
               </div>
               <div className="mt-4">
-                {feed.slice(2, shown).map((item, i) => (
+                {feed.slice(2, shown).map((item) => (
                   <div key={item.id}>
-                    {i === 4 && filter === "All" && <div className="my-6 rounded-2xl border border-white/10 bg-white/[0.02] p-5">{trailers}</div>}
                     <Row item={item} />
                   </div>
                 ))}

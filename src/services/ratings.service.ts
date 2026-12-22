@@ -184,7 +184,7 @@ export async function getMovieRatingPanel(movieId: string, releaseDate: string |
   if (visible.length) {
     const { data } = await admin
       .from("ratings")
-      .select("user_id, role, score, review, profiles(display_name, avatar_url), people(name)")
+      .select("user_id, role, score, review, profiles!ratings_user_id_fkey(display_name, avatar_url), people(name)")
       .eq("movie_id", movieId)
       .in("user_id", visible)
       .order("updated_at", { ascending: false })
@@ -299,7 +299,7 @@ export async function getFeed(viewerId: string, limit = 20): Promise<FeedItem[]>
   if (!ids.length) return [];
   const { data } = await admin
     .from("ratings")
-    .select("id, user_id, role, score, review, updated_at, profiles(display_name, avatar_url), movies(id, title, poster_url), people(name)")
+    .select("id, user_id, role, score, review, updated_at, profiles!ratings_user_id_fkey(display_name, avatar_url), movies(id, title, poster_url), people(name)")
     .in("user_id", ids)
     .order("updated_at", { ascending: false })
     .limit(limit);

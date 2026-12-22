@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export const revalidate = 1800; // feeds refresh every 30 minutes
 
 export default async function NewsPage() {
-  const [news, trailers, reviews] = await Promise.all([getNews(), getUpcomingTrailers(8), getCrewReviews(4)]);
+  const [news, trailers, reviews] = await Promise.all([getNews(), getUpcomingTrailers(12), getCrewReviews(4)]);
 
   return (
     <main className="mx-auto w-full max-w-7xl overflow-x-clip px-4 py-10 sm:px-6">

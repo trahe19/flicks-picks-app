@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookOpen, CalendarClock, FlaskConical, Sprout, Swords, TrendingUp, UserRound } from "lucide-react";
+import { CalendarClock, FlaskConical, Sprout, Swords, TrendingUp, UserRound } from "lucide-react";
 import { SectionLabel } from "@/components/layout/SectionLabel";
 
 const TOOLS = [
@@ -9,7 +9,6 @@ const TOOLS = [
   { href: "/talent", icon: UserRound, title: "Actors & directors", body: "Fantasy points and upcoming movies for the top talent." },
   { href: "/following", icon: CalendarClock, title: "Talent you follow", body: "Release dates for the actors and directors you follow." },
   { href: "/indie", icon: Sprout, title: "Indie Spotlight", body: "Small movies and breakout hits. Cheap picks that score." },
-  { href: "/how-to-play", icon: BookOpen, title: "How to play", body: "Drafting, lineups, trades and what earns points." },
 ];
 
 /** Every league-wide fantasy tool. Trades and draft grades live inside each guild. */

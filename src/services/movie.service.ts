@@ -70,6 +70,8 @@ export function withStats(row: MovieJoinRow): MovieWithStats {
 export const POOL_MIN_POPULARITY = 3;
 /** English-language releases only (no Bollywood, anime, foreign-language films). */
 export const POOL_LANGUAGE_FILTER = "original_language.eq.en";
+/** Upcoming lists: a confirmed US wide release, or a limited one people actually know about. */
+export const US_UPCOMING_FILTER = "us_release.eq.wide,and(us_release.eq.limited,popularity.gte.3)";
 
 export async function getDraftPool(draftId: string, seasonYear: number, now: Date = new Date()): Promise<MovieWithStats[]> {
   if (USE_MOCK_SUPPORTING_DATA) {
@@ -201,6 +203,7 @@ export async function getUpcomingPosterMovies(limit: number): Promise<Movie[]> {
     .gte("release_date", today)
     .not("poster_url", "is", null)
     .or(POOL_LANGUAGE_FILTER)
+    .or(US_UPCOMING_FILTER)
     .order("popularity", { ascending: false })
     .limit(limit);
   return data ?? [];

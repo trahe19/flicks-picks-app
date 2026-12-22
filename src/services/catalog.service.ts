@@ -14,6 +14,7 @@ import {
   discoverTheatricalReleases,
   getGenreMap,
   getMovieDetails,
+  usReleaseKind,
   usTheatricalDate,
   tmdbPosterUrl,
   discoverByYear,
@@ -112,32 +113,9 @@ export async function syncSeasonCatalog(
     }
   }
 
-  // Confirm US theatrical dates for upcoming movies (most anticipated first, re-checked weekly).
-  const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const today = new Date().toISOString().slice(0, 10);
-  const { data: toCheck } = await admin
-    .from("movies")
-    .select("id, tmdb_id, release_date")
-    .not("tmdb_id", "is", null)
-    .gte("release_date", today)
-    .lte("release_date", `${seasonYear + 1}-12-31`)
-    .or(`release_checked_at.is.null,release_checked_at.lt.${weekAgo}`)
-    .order("popularity", { ascending: false })
-    .limit(RELEASE_CHECK_BATCH);
-  const { errors: dateErrors } = await mapLimit(toCheck ?? [], 6, async (m) => {
-    const d = await getMovieDetails(m.tmdb_id as number, true);
-    const us = usTheatricalDate(d);
-    await admin
-      .from("movies")
-      .update({
-        ...(us ? { release_date: us, release_year: Number(us.slice(0, 4)) } : {}),
-        release_checked_at: new Date().toISOString(),
-      })
-      .eq("id", m.id);
-    await saveCredits(admin, m.id, d); // cast billing can change before release
-    return true;
-  });
-  dateErrors.forEach((e) => errors.push(`release date ${e.item.tmdb_id}: ${e.error}`));
+  // Confirm US theatrical dates (and wide/limited/none) for upcoming movies, most anticipated first.
+  const check = await confirmUsReleases(RELEASE_CHECK_BATCH);
+  errors.push(...check.errors);
 
   // Older rows imported before we stored the language: look it up so the English-only
   // filter doesn't hide English movies (or let foreign ones through).
@@ -187,6 +165,44 @@ export async function syncSeasonCatalog(
   return { discovered: rows.length, upserted, detailsFilled: results.length, errors };
 }
 
+/**
+ * Check upcoming movies against TMDB's US release dates: move release_date to the US
+ * theatrical date and record whether it's a wide, limited or no US release. Unchecked
+ * movies first, then anything not checked in a week. Returns how many are still unchecked.
+ */
+export async function confirmUsReleases(limit = 150): Promise<{ checked: number; remaining: number; errors: string[] }> {
+  const admin = createAdminClient();
+  const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const today = new Date().toISOString().slice(0, 10);
+  const base = () => admin.from("movies").select("id, tmdb_id", { count: "exact" }).not("tmdb_id", "is", null).gte("release_date", today);
+  const { data: fresh } = await base().is("us_release", null).order("popularity", { ascending: false }).limit(limit);
+  let rows = fresh ?? [];
+  if (rows.length < limit) {
+    const { data: stale } = await base()
+      .not("us_release", "is", null)
+      .or(`release_checked_at.is.null,release_checked_at.lt.${weekAgo}`)
+      .order("popularity", { ascending: false })
+      .limit(limit - rows.length);
+    rows = [...rows, ...(stale ?? [])];
+  }
+  const { results, errors } = await mapLimit(rows, 6, async (m) => {
+    const d = await getMovieDetails(m.tmdb_id as number, true);
+    const us = usTheatricalDate(d);
+    await admin
+      .from("movies")
+      .update({
+        ...(us ? { release_date: us, release_year: Number(us.slice(0, 4)) } : {}),
+        us_release: usReleaseKind(d),
+        release_checked_at: new Date().toISOString(),
+      })
+      .eq("id", m.id);
+    await saveCredits(admin, m.id, d); // cast billing can change before release
+    return true;
+  });
+  const { count } = await base().is("us_release", null).limit(1);
+  return { checked: results.length, remaining: count ?? 0, errors: errors.slice(0, 5).map((e) => `release date ${e.item.tmdb_id}: ${e.error}`) };
+}
+
 /** Distinct movie ids that are on any roster for the season. */
 export async function getRosteredMovieIds(seasonYear: number): Promise<string[]> {
   const admin = createAdminClient();
@@ -220,6 +236,7 @@ export async function refreshMovieStats(
         .from("movies")
         .update({
           ...(us ? { release_date: us, release_year: Number(us.slice(0, 4)) } : {}),
+          us_release: usReleaseKind(d),
           ...(d.popularity !== undefined ? { popularity: Math.round(d.popularity * 100) / 100 } : {}),
           release_checked_at: new Date().toISOString(),
         })

@@ -1,7 +1,7 @@
 /** The Movies browser: every catalog movie, filterable by year and genre. SERVER-ONLY. */
 import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { POOL_LANGUAGE_FILTER } from "@/services/movie.service";
+import { POOL_LANGUAGE_FILTER, US_UPCOMING_FILTER } from "@/services/movie.service";
 import { CATALOG_OLDEST_YEAR } from "@/services/catalog.service";
 
 export const BROWSE_PAGE_SIZE = 48;
@@ -53,7 +53,7 @@ export async function browseMovies(f: BrowseFilters): Promise<{ movies: BrowseMo
   if (f.q?.trim()) q = q.ilike("title", `%${f.q.trim().slice(0, 80)}%`);
   const today = new Date().toISOString().slice(0, 10);
   if (f.released) q = q.lte("release_date", today);
-  if (f.soon) q = q.gt("release_date", today);
+  if (f.soon) q = q.gt("release_date", today).or(US_UPCOMING_FILTER);
   const from = (f.page - 1) * BROWSE_PAGE_SIZE;
   const order = f.soon && f.sort === "popular" ? { column: "release_date", ascending: true } : sort;
   const { data, count } = await q

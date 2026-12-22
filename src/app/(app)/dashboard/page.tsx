@@ -17,7 +17,7 @@ import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
 import { JoinCodeForm } from "@/components/hero/JoinCodeForm";
 import { GetStarted } from "@/components/dashboard/GetStarted";
 import { FantasyTools } from "@/components/dashboard/FantasyTools";
-import { DailyStreakCard } from "@/components/arcade/DailyStreakCard";
+import { StreakReminder } from "@/components/arcade/StreakReminder";
 import { PosterRail } from "@/components/movie/PosterRail";
 import { getUpcomingPosterMovies } from "@/services/movie.service";
 
@@ -83,6 +83,8 @@ export default async function DashboardPage() {
         )}
       </div>
 
+      <StreakReminder />
+
       {guilds.length === 0 ? (
         <GetStarted />
       ) : (
@@ -114,8 +116,7 @@ export default async function DashboardPage() {
           <SectionLabel>Play today</SectionLabel>
           <Link href="/arcade" className="text-xs font-medium text-primary hover:underline">All games</Link>
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
-          <DailyStreakCard />
+        <div className="grid gap-4 md:grid-cols-2">
           <Link href="/arcade/monthly" className="block rounded-2xl border border-primary/40 bg-primary/5 p-5 transition hover:border-primary">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Monthly Challenge</p>
             <p className="mt-1 text-xl font-black">{monthLabel(openMonth())}: $100,000 to spend</p>

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getProfileById } from "@/services/auth.service";
 import { runDailyJob, type DailyJobResult } from "@/services/jobs.service";
-import { backfillYear } from "@/services/catalog.service";
+import { backfillYear, confirmUsReleases } from "@/services/catalog.service";
 
 async function assertAppAdmin(): Promise<string | null> {
   const supabase = await createClient();
@@ -37,5 +37,18 @@ export async function backfillYearAction(year: number): Promise<{ error?: string
     return r.errors.length ? { error: r.errors[0], saved: r.saved } : { saved: r.saved };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Backfill failed" };
+  }
+}
+
+/** Check a batch of upcoming movies for their US release (the admin page loops until none are left). */
+export async function confirmUsReleasesAction(): Promise<{ error?: string; checked?: number; remaining?: number }> {
+  const denied = await assertAppAdmin();
+  if (denied) return { error: denied };
+  try {
+    const r = await confirmUsReleases(120);
+    revalidatePath("/admin/movies");
+    return { checked: r.checked, remaining: r.remaining, ...(r.errors[0] ? { error: r.errors[0] } : {}) };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Check failed" };
   }
 }

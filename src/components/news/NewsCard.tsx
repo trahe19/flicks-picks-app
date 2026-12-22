@@ -9,7 +9,7 @@ export const CATEGORY_STYLE: Record<NewsCategory, string> = {
   Awards: "border-[var(--neon-magenta)]/40 bg-[var(--neon-magenta)]/10 text-[var(--neon-magenta)]",
   Trailers: "border-[var(--neon-cyan)]/40 bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)]",
   Casting: "border-[var(--neon-blue)]/40 bg-[var(--neon-blue)]/10 text-[var(--neon-blue)]",
-  Celebs: "border-pink-400/40 bg-pink-400/10 text-pink-300",
+  Reviews: "border-pink-400/40 bg-pink-400/10 text-pink-300",
   Industry: "border-white/15 bg-white/5 text-muted-foreground",
 };
 

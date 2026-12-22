@@ -41,13 +41,13 @@
   },
   {
     "id": "placeholder-5",
-    "title": "[Placeholder] Celebs story #1 \u2014 live headlines appear here when the news feeds load",
+    "title": "[Placeholder] Reviews story #1 \u2014 live headlines appear here when the news feeds load",
     "url": "https://www.eonline.com/",
     "source": "E! News",
     "publishedAt": null,
     "excerpt": "Sample text for layout only. On the live site this card shows a real headline, a one-line excerpt and a link to the full article.",
     "imageUrl": null,
-    "category": "Celebs"
+    "category": "Reviews"
   },
   {
     "id": "placeholder-6",
@@ -101,13 +101,13 @@
   },
   {
     "id": "placeholder-11",
-    "title": "[Placeholder] Celebs story #2 \u2014 live headlines appear here when the news feeds load",
+    "title": "[Placeholder] Reviews story #2 \u2014 live headlines appear here when the news feeds load",
     "url": "https://variety.com/",
     "source": "Variety",
     "publishedAt": null,
     "excerpt": "Sample text for layout only. On the live site this card shows a real headline, a one-line excerpt and a link to the full article.",
     "imageUrl": null,
-    "category": "Celebs"
+    "category": "Reviews"
   },
   {
     "id": "placeholder-12",

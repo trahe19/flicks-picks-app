@@ -64,6 +64,14 @@ export function usTheatricalDate(d: TmdbMovieDetails): string | null {
   return pick(3) ?? pick(2);
 }
 
+/** Wide (TMDB type 3), limited (type 2) or no US theatrical release on file. */
+export function usReleaseKind(d: TmdbMovieDetails): "wide" | "limited" | "none" {
+  const us = d.release_dates?.results?.find((r) => r.iso_3166_1 === "US")?.release_dates ?? [];
+  if (us.some((r) => r.type === 3)) return "wide";
+  if (us.some((r) => r.type === 2)) return "limited";
+  return "none";
+}
+
 /**
  * US theatrical releases (limited + wide) in a date window, most popular first.
  * Used to build each season's draftable movie pool.

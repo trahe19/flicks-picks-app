@@ -2,13 +2,28 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { runUpdateNowAction } from "./actions";
+import { runUpdateNowAction, confirmUsReleasesAction } from "./actions";
 import type { DailyJobResult } from "@/services/jobs.service";
 
 export function RunUpdateButtons() {
   const [pending, start] = useTransition();
   const [result, setResult] = useState<DailyJobResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [usMsg, setUsMsg] = useState<string | null>(null);
+
+  function confirmUs() {
+    setError(null);
+    start(async () => {
+      let total = 0;
+      for (let i = 0; i < 20; i++) {
+        const r = await confirmUsReleasesAction();
+        if (r.error && !r.checked) return setError(r.error);
+        total += r.checked ?? 0;
+        setUsMsg(`Checked ${total} upcoming movies${r.remaining ? `, ${r.remaining} to go…` : ". All confirmed."}`);
+        if (!r.remaining || !r.checked) break;
+      }
+    });
+  }
 
   function run(forceCatalog: boolean) {
     setError(null);
@@ -29,7 +44,11 @@ export function RunUpdateButtons() {
         <Button variant="outline" onClick={() => run(false)} disabled={pending}>
           Update stats & scores now
         </Button>
+        <Button variant="outline" onClick={confirmUs} disabled={pending}>
+          Confirm US releases
+        </Button>
       </div>
+      {usMsg && <p className="text-sm text-muted-foreground">{usMsg}</p>}
       {error && <p className="text-sm text-destructive">{error}</p>}
       {result && (
         <div className="rounded-lg border p-4 text-sm space-y-1">
