@@ -8,6 +8,7 @@ import { Swords, UserRound, Sprout, TrendingUp } from "lucide-react";
 import { PosterGrid } from "@/components/movie/PosterGrid";
 import { getUpcomingPosterMovies } from "@/services/movie.service";
 import { GENRES, genreCovers } from "@/services/browse.service";
+import { YearJump } from "@/components/movie/YearJump";
 import { CATALOG_OLDEST_YEAR } from "@/services/catalog.service";
 
 export const metadata: Metadata = { title: "Movies" };
@@ -33,7 +34,7 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
     <main className="mx-auto max-w-5xl space-y-8 px-4 pb-16 pt-8">
       <header>
         <h1 className="text-4xl font-semibold">Movies</h1>
-        <p className="mt-1 text-muted-foreground">Scout this season&apos;s releases, browse every movie since 2015, and rate what you&apos;ve seen.</p>
+        <p className="mt-1 text-muted-foreground">Scout this season&apos;s releases, browse every movie ever made, and rate what you&apos;ve seen.</p>
       </header>
 
       <section className="space-y-3">
@@ -66,13 +67,7 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
 
       <section className="space-y-3">
         <h2 className="text-xl font-bold">Browse by year</h2>
-        <div className="flex flex-wrap gap-2">
-          {years.map((y) => (
-            <Link key={y} href={`/movies?year=${y}`} className="rounded-full border px-4 py-1.5 text-sm font-semibold tabular-nums hover:border-primary hover:text-primary">
-              {y}
-            </Link>
-          ))}
-        </div>
+        <YearJump years={years} />
       </section>
 
       <section className="space-y-3">

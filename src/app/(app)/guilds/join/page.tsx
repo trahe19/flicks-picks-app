@@ -50,7 +50,7 @@ export default async function JoinGuildPage({ searchParams }: Props) {
   const { code } = await searchParams;
 
   if (!code) {
-    redirect("/guilds");
+    redirect("/dashboard");
   }
 
   // Auth check

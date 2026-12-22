@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { CreateDraftDialog } from "@/components/guild/CreateDraftDialog";
 import { DraftCountdown, LocalDateTime } from "@/components/draft/DraftCountdown";
 import { ShareInvite } from "@/components/guild/ShareInvite";
+import type { InviteInfo } from "@/utils/invite";
 import { cn } from "@/lib/utils";
 import type { Draft } from "@/types";
 
@@ -12,7 +13,7 @@ interface NextStepCardProps {
   guildId: string;
   isOwner: boolean;
   criticCount: number;
-  inviteCode: string;
+  invite: InviteInfo;
   draft: Draft | null;
   seasonYear: number;
   benchSize?: number;
@@ -20,7 +21,7 @@ interface NextStepCardProps {
 }
 
 /** Season checklist: tells every critic exactly what happens next. */
-export function NextStepCard({ guildId, isOwner, criticCount, inviteCode, draft, seasonYear, benchSize, talentPicks }: NextStepCardProps) {
+export function NextStepCard({ guildId, isOwner, criticCount, invite, draft, seasonYear, benchSize, talentPicks }: NextStepCardProps) {
   const steps = [
     { label: "Invite at least one friend", done: criticCount >= 2 },
     { label: "Schedule the draft", done: !!draft },
@@ -54,7 +55,7 @@ export function NextStepCard({ guildId, isOwner, criticCount, inviteCode, draft,
     body = isOwner
       ? "A guild needs at least 2 critics to draft. Send friends your invite link, or add practice bots to try a draft right now."
       : "A guild needs at least 2 critics to draft. Send friends the invite link — they sign in with Google and they're in.";
-    action = <ShareInvite inviteCode={inviteCode} />;
+    action = <ShareInvite invite={invite} />;
   } else if (!draft) {
     headline = isOwner ? "Schedule your draft" : "Waiting on the draft";
     body = isOwner

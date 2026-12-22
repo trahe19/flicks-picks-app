@@ -46,7 +46,7 @@ export default async function AdminMoviesPage() {
       <section className="space-y-2 rounded-xl border p-4">
         <h2 className="text-sm font-semibold">Past years (Movies browser)</h2>
         <p className="max-w-2xl text-xs text-muted-foreground">
-          Loads up to 500 US theatrical, English-language releases per year (titles almost nobody saw are skipped). Each year takes a few seconds. Safe to re-run.
+          Loads English-language movies by year: up to 500 a year since 2000 (US theatrical), 300 for the 1970s–90s, 160 for 1930–69, 80 before that. Titles almost nobody saw are skipped. Each year takes a few seconds. Safe to re-run.
         </p>
         <BackfillYears counts={await catalogCounts()} />
       </section>

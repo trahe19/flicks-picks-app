@@ -67,6 +67,13 @@ export default async function GuildPage({ params }: Props) {
   const draftStarted = draft?.status === "active" || drafted;
   const criticProfiles = await getProfilesByIds(guild.critics.map((c) => c.critic_id));
   const botCount = criticProfiles.filter((p) => p.is_bot).length;
+  const invite = {
+    code: guild.invite_code,
+    guildName: guild.name,
+    inviterName: criticProfiles.find((p) => p.id === currentUserId)?.display_name ?? null,
+    season: guild.season_year,
+    practice: !!guild.is_simulation,
+  };
 
   // This month's scoreboard (or the nearest scheduled month).
   const clock = clockFor(guild.sim_date);
@@ -99,7 +106,7 @@ export default async function GuildPage({ params }: Props) {
               guildId={guildId}
               isOwner={isOwner}
               criticCount={guild.critics.length}
-              inviteCode={guild.invite_code}
+              invite={invite}
               draft={draft}
               seasonYear={guild.season_year}
               benchSize={guild.bench_size ?? undefined}
@@ -189,7 +196,7 @@ export default async function GuildPage({ params }: Props) {
                 <CardTitle className="text-sm">Invite more critics</CardTitle>
               </CardHeader>
               <CardContent>
-                <ShareInvite inviteCode={guild.invite_code} />
+                <ShareInvite invite={invite} />
               </CardContent>
             </Card>
           )}

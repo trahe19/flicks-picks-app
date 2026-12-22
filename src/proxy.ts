@@ -37,6 +37,13 @@ export async function proxy(request: NextRequest) {
   const isProtected = PROTECTED_PATHS.some((p) => pathname.startsWith(p))
   const isAuthPath = AUTH_PATHS.some((p) => pathname.startsWith(p))
 
+  // Signed-out invite links go to the public invite page (shows the guild, then sign up).
+  if (pathname === '/guilds/join' && !user) {
+    const inviteUrl = request.nextUrl.clone()
+    inviteUrl.pathname = '/join'
+    return NextResponse.redirect(inviteUrl)
+  }
+
   if (isProtected && !user) {
     const loginUrl = request.nextUrl.clone()
     loginUrl.pathname = '/login'

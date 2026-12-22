@@ -16,6 +16,7 @@ import {
   getMovieDetails,
   usTheatricalDate,
   tmdbPosterUrl,
+  discoverByYear,
 } from "@/lib/tmdb/client";
 import {
   getMovieByImdbId,
@@ -354,9 +355,15 @@ export async function ensureSnapshots(periodStart: string, movieIds: string[]): 
 
 
 /** Oldest year in the browsable movie catalog. */
-export const CATALOG_OLDEST_YEAR = 2015;
-const BACKFILL_PAGES = 25; // 20 per page → up to 500 movies a year
-const BACKFILL_MIN_VOTES = 15;
+export const CATALOG_OLDEST_YEAR = 1900;
+
+/** How deep each era goes (20 movies per page). Older years: fewer, better-known movies. */
+function backfillPlan(year: number): { pages: number; minVotes: number } {
+  if (year >= 2000) return { pages: 25, minVotes: 15 }; // up to 500
+  if (year >= 1970) return { pages: 15, minVotes: 20 }; // up to 300
+  if (year >= 1930) return { pages: 8, minVotes: 20 }; // up to 160
+  return { pages: 4, minVotes: 10 }; // silent era: up to 80
+}
 
 /**
  * Loads one past year's US theatrical, English-language releases (most popular first, skipping
@@ -368,8 +375,13 @@ export async function backfillYear(year: number): Promise<{ year: number; saved:
   const genres = await getGenreMap();
   const errors: string[] = [];
   const rows: Array<Record<string, unknown>> = [];
-  for (let page = 1; page <= BACKFILL_PAGES; page++) {
-    const data = await discoverTheatricalReleases(`${year}-01-01`, `${year}-12-31`, page, BACKFILL_MIN_VOTES);
+  const plan = backfillPlan(year);
+  for (let page = 1; page <= plan.pages; page++) {
+    // Modern years: US theatrical releases. Before 2000, TMDB rarely has US theatrical dates, so use first release.
+    const data =
+      year >= 2000
+        ? await discoverTheatricalReleases(`${year}-01-01`, `${year}-12-31`, page, plan.minVotes)
+        : await discoverByYear(year, page, plan.minVotes);
     for (const m of data.results) {
       if (!m.release_date || !m.title) continue;
       rows.push({

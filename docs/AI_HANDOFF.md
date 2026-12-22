@@ -468,3 +468,9 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Profile header: name/badges in their own column, buttons on their own row on phones.
 - Default avatars (`components/ui/avatar.tsx`): initials fallback → movie icon (clapperboard, popcorn, film…) on a tinted circle, picked from the initials.
 - Movie page: the rating panel is now first in the main column (watchlist just above it).
+
+## 2026-12-21 — Invites with a message, catalog back to 1900, year dropdown, Top Four
+- Invites (`utils/invite.ts`, `ShareInvite`): ready-made message (who's inviting, what FlicksPicks is, guild name, link, code; practice guilds get their own wording) with Send (share sheet), Copy message, Text, Email, and the code. Links now go to the public `/join?code=` page: signed out → see the invite (owner, guild, members) and sign up; signed in → joins via `/guilds/join`. The proxy sends signed-out `/guilds/join` links to `/join` too.
+- Catalog: `CATALOG_OLDEST_YEAR = 1900`. Before 2000, `discoverByYear` (first release year, English) since TMDB rarely has US theatrical dates; depth by era (500/300/160/80). Admin "Load the N empty years".
+- Movies page: Browse by year is a dropdown (`YearJump`).
+- Top Four picker: a movie in one slot disappears from the other slots' lists.

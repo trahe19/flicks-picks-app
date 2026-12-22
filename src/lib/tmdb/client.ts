@@ -95,6 +95,22 @@ export async function discoverTheatricalReleases(
   );
 }
 
+/**
+ * English-language movies first released in a year, most popular first. Used for older years,
+ * where TMDB often has no US theatrical date on file.
+ */
+export async function discoverByYear(year: number, page: number, minVotes: number): Promise<{ results: TmdbDiscoverResult[]; total_pages: number }> {
+  return tmdbFetch("/discover/movie", {
+    primary_release_year: String(year),
+    with_original_language: "en",
+    "vote_count.gte": String(minVotes),
+    sort_by: "popularity.desc",
+    include_adult: "false",
+    include_video: "false",
+    page: String(page),
+  });
+}
+
 let genreCache: Map<number, string> | null = null;
 
 export async function getGenreMap(): Promise<Map<number, string>> {

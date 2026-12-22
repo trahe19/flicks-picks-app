@@ -56,9 +56,12 @@ export function TopFourPicker({ options, initial }: { options: Array<{ id: strin
               className="rounded-md border bg-background px-3 py-2 text-sm"
             >
               <option value="">#{i + 1}: none</option>
-              {options.map((o) => (
-                <option key={o.id} value={o.id}>{o.title}</option>
-              ))}
+              {/* Each movie can only fill one slot. */}
+              {options
+                .filter((o) => o.id === picks[i] || !picks.some((p, j) => j !== i && p === o.id))
+                .map((o) => (
+                  <option key={o.id} value={o.id}>{o.title}</option>
+                ))}
             </select>
           ))}
         </div>

@@ -2,6 +2,7 @@
 import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { POOL_LANGUAGE_FILTER } from "@/services/movie.service";
+import { CATALOG_OLDEST_YEAR } from "@/services/catalog.service";
 
 export const BROWSE_PAGE_SIZE = 48;
 
@@ -46,7 +47,7 @@ export async function browseMovies(f: BrowseFilters): Promise<{ movies: BrowseMo
     .or(POOL_LANGUAGE_FILTER)
     .not("poster_url", "is", null)
     .not("release_date", "is", null)
-    .gte("release_date", "2015-01-01");
+    .gte("release_date", `${CATALOG_OLDEST_YEAR}-01-01`);
   if (f.year) q = q.gte("release_date", `${f.year}-01-01`).lte("release_date", `${f.year}-12-31`);
   if (f.genre && GENRES.includes(f.genre)) q = q.contains("genres", [f.genre]);
   if (f.q?.trim()) q = q.ilike("title", `%${f.q.trim().slice(0, 80)}%`);

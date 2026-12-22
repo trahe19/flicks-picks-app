@@ -207,7 +207,9 @@ export default async function GuildSettingsPage({ params }: Props) {
       {isOwner ? (
         <>
           <Section title="Invite critics">
-            <ShareInvite inviteCode={guild.invite_code} />
+            <ShareInvite
+              invite={{ code: guild.invite_code, guildName: guild.name, inviterName: ownerProfile?.display_name ?? null, season: guild.season_year, practice: !!guild.is_simulation }}
+            />
           </Section>
           <InviteSection guildId={guildId} initialInvitations={invitations} />
           <Card className="border-destructive/30">
