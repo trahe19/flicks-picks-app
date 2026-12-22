@@ -16,10 +16,10 @@ function ago(iso: string): string {
 }
 
 /** Like / dislike / comment row under a rating. Comments open in place. */
-export function RatingSocial({ ratingId, initial, signedIn }: { ratingId: string; initial: Social; signedIn: boolean }) {
+export function RatingSocial({ ratingId, initial, signedIn, defaultOpen = false, initialComments = null }: { ratingId: string; initial: Social; signedIn: boolean; defaultOpen?: boolean; initialComments?: RatingComment[] | null }) {
   const [s, setS] = useState(initial);
-  const [open, setOpen] = useState(false);
-  const [comments, setComments] = useState<RatingComment[] | null>(null);
+  const [open, setOpen] = useState(defaultOpen);
+  const [comments, setComments] = useState<RatingComment[] | null>(initialComments);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();

@@ -50,7 +50,7 @@ export async function followAction(userId: string, follow: boolean): Promise<{ e
   try {
     await setFollow(await me(), userId, follow);
     revalidatePath(`/u/${userId}`);
-    revalidatePath("/feed");
+    revalidatePath("/lobby");
     return {};
   } catch (e) {
     return fail(e, "Couldn't update.");

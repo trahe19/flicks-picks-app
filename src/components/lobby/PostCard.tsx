@@ -1,0 +1,64 @@
+import Link from "next/link";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { RatingSocial } from "@/components/ratings/RatingSocial";
+import { formatScore, scoreTone, scoreWord } from "@/utils/rating";
+import { cn } from "@/lib/utils";
+import type { Post } from "@/services/lobby.service";
+import type { RatingComment } from "@/services/social.service";
+
+export function ago(iso: string): string {
+  const mins = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (mins < 60) return `${mins}m`;
+  const h = Math.round(mins / 60);
+  if (h < 24) return `${h}h`;
+  const d = Math.round(h / 24);
+  if (d < 7) return `${d}d`;
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+/** A rating as a social post: who, the movie's art with the score on it, the review, reactions. */
+export function PostCard({ post, signedIn, defaultOpen, comments }: { post: Post; signedIn: boolean; defaultOpen?: boolean; comments?: RatingComment[] | null }) {
+  const art = post.movie.backdrop_url ?? post.movie.poster_url;
+  const initials = post.user.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
+  return (
+    <article className="overflow-hidden rounded-2xl bg-card ring-1 ring-white/8">
+      <header className="flex items-center gap-3 px-4 py-3">
+        <Link href={`/u/${post.user.id}`}>
+          <Avatar className="size-9">
+            <AvatarImage src={post.user.avatar_url ?? undefined} className="object-cover" />
+            <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+          </Avatar>
+        </Link>
+        <div className="min-w-0 flex-1 text-sm leading-tight">
+          <Link href={`/u/${post.user.id}`} className="font-semibold hover:underline">{post.user.name}</Link>
+          <p className="truncate text-xs text-muted-foreground">
+            rated {post.role !== "movie" && <>{post.person_name} in </>}
+            <Link href={`/movies/${post.movie.id}`} className="text-foreground hover:underline">{post.movie.title}</Link>
+            {post.movie.year && ` (${post.movie.year})`}
+          </p>
+        </div>
+        <Link href={`/r/${post.id}`} className="text-xs text-muted-foreground hover:text-foreground">{ago(post.at)}</Link>
+      </header>
+
+      <Link href={`/movies/${post.movie.id}`} className="relative block aspect-[16/9] bg-muted">
+        {art && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={art} alt="" loading="lazy" className="size-full object-cover" />
+        )}
+        <span className="absolute inset-0 bg-linear-to-t from-black/75 via-black/10 to-transparent" />
+        <span className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-3">
+          <span className="line-clamp-1 font-[family-name:var(--font-display)] text-xl font-semibold text-white drop-shadow">{post.movie.title}</span>
+          <span className="shrink-0 rounded-xl bg-black/60 px-3 py-1.5 text-center backdrop-blur">
+            <span className={cn("block text-2xl font-black leading-none tabular-nums", scoreTone(post.score))}>{formatScore(post.score)}</span>
+            <span className="text-[10px] text-white/70">{scoreWord(post.score)}</span>
+          </span>
+        </span>
+      </Link>
+
+      <div className="px-4 pb-3 pt-2">
+        {post.review && <p className="mb-1 text-sm [overflow-wrap:anywhere]">{post.review}</p>}
+        <RatingSocial ratingId={post.id} initial={post.social} signedIn={signedIn} defaultOpen={defaultOpen} initialComments={comments ?? null} />
+      </div>
+    </article>
+  );
+}

@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const TABS = [
-  { key: "diary", label: "Diary" },
+  { key: "posts", label: "Posts" },
   { key: "ranked", label: "Ranked" },
   { key: "watchlist", label: "Watchlist" },
   { key: "lists", label: "Lists" },
@@ -63,10 +63,11 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
 
 export default async function UserPage({ params, searchParams }: Props) {
   const { id } = await params;
-  const { tab = "diary" } = await searchParams;
+  const { tab: rawTab = "posts" } = await searchParams;
+  const tab = rawTab === "diary" ? "posts" : rawTab;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (id === "me") redirect(user ? `/u/${user.id}${tab !== "diary" ? `?tab=${tab}` : ""}` : "/login");
+  if (id === "me") redirect(user ? `/u/${user.id}${tab !== "posts" ? `?tab=${tab}` : ""}` : "/login");
 
   const profile = await getPublicProfile(id, user?.id ?? null);
   if (!profile) notFound();
@@ -148,11 +149,11 @@ export default async function UserPage({ params, searchParams }: Props) {
   const year = new Date().getUTCFullYear();
   const movies = all.filter((r) => r.role === "movie");
   const thisYear = movies.filter((r) => r.created_at.startsWith(String(year)) || r.created_at.startsWith(String(year - 1) + "-12"));
-  const active = TABS.some((t) => t.key === tab) ? tab : "diary";
+  const active = TABS.some((t) => t.key === tab) ? tab : "posts";
   const site = await getMovieScores(movies.map((r) => r.movie.id));
 
   let list: UserRating[] = [];
-  if (active === "diary") list = [...movies].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  if (active === "posts") list = [...movies].sort((a, b) => b.created_at.localeCompare(a.created_at));
   else if (active === "ranked") list = movies;
   else if (active === "actor" || active === "director") list = all.filter((r) => r.role === active);
   const social = await getRatingSocial(list.slice(0, 150).map((r) => r.id), user?.id ?? null);
@@ -316,6 +317,27 @@ export default async function UserPage({ params, searchParams }: Props) {
           ) : (
             <p className="text-sm text-muted-foreground">{isMe ? "Nothing saved. Tap Log, find a movie and hit Watchlist." : "Nothing on the watchlist."}</p>
           )
+        ) : active === "posts" && list.length > 0 ? (
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+            {list.map((r) => {
+              const s = social.get(r.id);
+              return (
+                <Link key={r.id} href={`/r/${r.id}`} className="group relative block overflow-hidden rounded-lg bg-muted ring-1 ring-white/8" title={r.movie.title}>
+                  {r.movie.poster_url ? (
+                    <Image src={r.movie.poster_url} alt={r.movie.title} width={240} height={360} className="aspect-[2/3] w-full object-cover transition group-hover:scale-105" unoptimized />
+                  ) : (
+                    <div className="flex aspect-[2/3] items-center justify-center p-2 text-center text-xs">{r.movie.title}</div>
+                  )}
+                  <span className="absolute inset-x-0 bottom-0 flex items-end justify-between bg-linear-to-t from-black/85 to-transparent px-2 pb-1.5 pt-6">
+                    <span className="text-[11px] text-white/85">
+                      {s && (s.likes || s.comments) ? `♥ ${s.likes}${s.comments ? ` · 💬 ${s.comments}` : ""}` : r.review ? "Review" : ""}
+                    </span>
+                    <span className={cn("text-base font-black tabular-nums drop-shadow", scoreTone(r.score))}>{formatScore(r.score)}</span>
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
         ) : list.length === 0 ? (
           <p className="text-sm text-muted-foreground">{isMe ? "Nothing here yet. Tap Log in the header to rate a movie you've seen." : "Nothing here yet."}</p>
         ) : (

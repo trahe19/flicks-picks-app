@@ -113,7 +113,7 @@ export async function reactToRating(viewerId: string, ratingId: string, value: 1
         userId: r.user_id,
         kind: "rating_like",
         title: `${await nameOf(viewerId, admin)} liked your rating of ${r.movies?.title ?? "a movie"}`,
-        href: `/movies/${r.movie_id}`,
+        href: `/r/${ratingId}`,
         dedupeKey: `like:${ratingId}:${viewerId}`,
       }, admin);
     }
@@ -150,15 +150,17 @@ export async function addComment(viewerId: string, ratingId: string, body: strin
   const r = await ratingFor(ratingId, viewerId, admin);
   const { error } = await admin.from("rating_comments").insert({ rating_id: ratingId, user_id: viewerId, body: text });
   if (error) throw new Error(error.message);
-  if (r.user_id !== viewerId) {
-    await notify({
-      userId: r.user_id,
-      kind: "rating_comment",
-      title: `${await nameOf(viewerId, admin)} commented on your rating of ${r.movies?.title ?? "a movie"}`,
-      body: text.slice(0, 140),
-      href: `/movies/${r.movie_id}`,
-    }, admin);
-  }
+  // The rating's owner, plus everyone else already in the thread.
+  const who = await nameOf(viewerId, admin);
+  const title = r.movies?.title ?? "a movie";
+  const { data: thread } = await admin.from("rating_comments").select("user_id").eq("rating_id", ratingId);
+  const others = [...new Set((thread ?? []).map((t) => t.user_id))].filter((u) => u !== viewerId && u !== r.user_id);
+  await notify([
+    ...(r.user_id !== viewerId
+      ? [{ userId: r.user_id, kind: "rating_comment", title: `${who} commented on your rating of ${title}`, body: text.slice(0, 140), href: `/r/${ratingId}` }]
+      : []),
+    ...others.map((u) => ({ userId: u, kind: "rating_reply", title: `${who} also commented on a rating of ${title}`, body: text.slice(0, 140), href: `/r/${ratingId}` })),
+  ], admin);
 }
 
 /** Your own comment, or any comment on your rating. */

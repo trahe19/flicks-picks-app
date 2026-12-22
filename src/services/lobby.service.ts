@@ -1,0 +1,99 @@
+/**
+ * The Lobby: FlicksPicks' social town square. A feed of rating "posts" (yours and
+ * the people you follow, or everyone public), single-post pages and profile grids.
+ * Privacy follows social.service (public profiles, or friends = mutual follows).
+ * SERVER-ONLY.
+ */
+import { createAdminClient } from "@/lib/supabase/admin";
+import { visibleRaters, getRatingSocial, type RatingSocial } from "@/services/social.service";
+import type { RatingRole } from "@/types/database";
+
+export interface Post {
+  id: string;
+  user: { id: string; name: string; avatar_url: string | null };
+  role: RatingRole;
+  person_name: string | null;
+  score: number;
+  review: string | null;
+  at: string;
+  movie: { id: string; title: string; poster_url: string | null; backdrop_url: string | null; year: string | null };
+  social: RatingSocial;
+}
+
+const SELECT =
+  "id, user_id, role, score, review, updated_at, profiles!ratings_user_id_fkey(display_name, avatar_url, is_bot), movies(id, title, poster_url, backdrop_url, release_date), people(name)";
+
+type Row = {
+  id: string; user_id: string; role: RatingRole; score: number; review: string | null; updated_at: string;
+  profiles: { display_name: string; avatar_url: string | null; is_bot: boolean | null } | null;
+  movies: { id: string; title: string; poster_url: string | null; backdrop_url: string | null; release_date: string | null } | null;
+  people: { name: string } | null;
+};
+
+async function toPosts(rows: Row[], viewerId: string | null): Promise<Post[]> {
+  const ok = rows.filter((r) => r.movies && !r.profiles?.is_bot);
+  const social = await getRatingSocial(ok.map((r) => r.id), viewerId);
+  return ok.map((r) => ({
+    id: r.id,
+    user: { id: r.user_id, name: r.profiles?.display_name ?? "Critic", avatar_url: r.profiles?.avatar_url ?? null },
+    role: r.role,
+    person_name: r.people?.name ?? null,
+    score: Number(r.score),
+    review: r.review,
+    at: r.updated_at,
+    movie: {
+      id: r.movies!.id,
+      title: r.movies!.title,
+      poster_url: r.movies!.poster_url,
+      backdrop_url: r.movies!.backdrop_url,
+      year: r.movies!.release_date?.slice(0, 4) ?? null,
+    },
+    social: social.get(r.id)!,
+  }));
+}
+
+export const LOBBY_PAGE = 20;
+
+/**
+ * Following: you + the people you follow (private ones only if you're friends).
+ * Everyone: every public profile, plus your friends. Newest first; `before` pages back.
+ */
+export async function getLobbyFeed(viewerId: string, mode: "following" | "everyone", before?: string): Promise<Post[]> {
+  const admin = createAdminClient();
+  let q = admin.from("ratings").select(SELECT).order("updated_at", { ascending: false }).limit(LOBBY_PAGE + 10);
+  if (before) q = q.lt("updated_at", before);
+  if (mode === "following") {
+    const { data: f } = await admin.from("follows").select("followee_id").eq("follower_id", viewerId);
+    const ids = [...(await visibleRaters(viewerId, (f ?? []).map((x) => x.followee_id), admin)), viewerId];
+    q = q.in("user_id", ids);
+  }
+  const { data } = await q;
+  let rows = (data ?? []) as unknown as Row[];
+  if (mode === "everyone") {
+    const visible = await visibleRaters(viewerId, rows.map((r) => r.user_id), admin);
+    rows = rows.filter((r) => visible.has(r.user_id));
+  }
+  return toPosts(rows.slice(0, LOBBY_PAGE), viewerId);
+}
+
+/** One post, if the viewer can see it. */
+export async function getPost(ratingId: string, viewerId: string | null): Promise<Post | null> {
+  if (!/^[0-9a-f-]{36}$/.test(ratingId)) return null;
+  const admin = createAdminClient();
+  const { data } = await admin.from("ratings").select(SELECT).eq("id", ratingId).maybeSingle();
+  const row = data as unknown as Row | null;
+  if (!row || !(await visibleRaters(viewerId, [row.user_id], admin)).has(row.user_id)) return null;
+  return (await toPosts([row], viewerId))[0] ?? null;
+}
+
+/** A profile's movie posts for the Posts grid, newest first. */
+export async function getProfilePosts(userId: string, viewerId: string | null, limit = 120): Promise<Post[]> {
+  const { data } = await createAdminClient()
+    .from("ratings")
+    .select(SELECT)
+    .eq("user_id", userId)
+    .eq("role", "movie")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  return toPosts((data ?? []) as unknown as Row[], viewerId);
+}

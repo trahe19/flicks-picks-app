@@ -37,7 +37,7 @@ export default async function TopPage({ searchParams }: { searchParams: Promise<
           <h1 className="text-4xl font-semibold">Movies</h1>
           <p className="mt-1 text-muted-foreground">Scout this season&apos;s releases, browse every movie ever made, and rate what you&apos;ve seen.</p>
         </div>
-        <Link href="/feed" className="rounded-full border px-4 py-1.5 text-sm font-medium hover:border-primary/60">Friends&apos; feed</Link>
+
       </header>
 
       <section className="space-y-3">

@@ -145,7 +145,7 @@ export default async function DashboardPage() {
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <SectionLabel>From people you follow</SectionLabel>
-          <Link href="/feed" className="text-xs font-medium text-primary hover:underline">{feed.length ? "Open feed" : "Find friends"}</Link>
+          <Link href="/lobby" className="text-xs font-medium text-primary hover:underline">{feed.length ? "Open the Lobby" : "Find friends"}</Link>
         </div>
         {feed.length ? (
           <RatingFeed items={feed} />
