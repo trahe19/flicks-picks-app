@@ -114,10 +114,11 @@ export function MusicSettings({
     start(async () => {
       const r = await themeAction(pick?.id ?? null);
       if (r.error) return setMsg(r.error);
+      if (r.found === false) return setMsg(`Apple Music doesn't have a soundtrack for ${pick?.title ?? "that movie"}. Try another one.`);
       setTheme(pick);
       setQ("");
       setHits([]);
-      setMsg(r.found === false ? "Saved, but Apple Music doesn't have that soundtrack. Try another movie." : "Saved. Visit your profile to hear it.");
+      setMsg(pick ? "Saved. Visit your profile to hear it." : "Done. Your No. 1 plays now.");
     });
 
   return (

@@ -86,8 +86,10 @@ export async function autoplayAction(on: boolean): Promise<{ error?: string }> {
 export async function themeAction(movieId: string | null): Promise<{ error?: string; found?: boolean }> {
   try {
     const userId = await me();
-    await setThemeMovie(userId, movieId);
+    // Only save a theme that can actually play.
     const found = movieId ? !!(await getSoundtrack(movieId))?.preview_url : true;
+    if (!found) return { found: false };
+    await setThemeMovie(userId, movieId);
     revalidatePath(`/u/${userId}`);
     revalidatePath("/profile");
     return { found };

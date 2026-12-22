@@ -176,10 +176,18 @@ export default async function UserPage({ params, searchParams }: Props) {
   else if (active === "actor" || active === "director") list = all.filter((r) => r.role === active);
   const social = await getRatingSocial(list.slice(0, 150).map((r) => r.id), user?.id ?? null);
   // Profile theme: the soundtrack they picked, or their No. 1 movie's if they haven't picked one.
-  const themeMovieId = ownerMusic.themeMovieId ?? topFour[0]?.id ?? null;
-  const theme = themeMovieId
-    ? await Promise.race([getSoundtrack(themeMovieId).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 3500))])
-    : null;
+  const soundtrackOf = (mid: string) =>
+    Promise.race([getSoundtrack(mid).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 3500))]);
+  let themeMovieId: string | null = null;
+  let theme: Awaited<ReturnType<typeof getSoundtrack>> = null;
+  for (const mid of [...new Set([ownerMusic.themeMovieId, topFour[0]?.id].filter((x): x is string => !!x))]) {
+    const s = await soundtrackOf(mid);
+    if (s?.preview_url) {
+      themeMovieId = mid;
+      theme = s;
+      break;
+    }
+  }
 
 
   return (
