@@ -358,6 +358,12 @@ export interface TmdbRecResult {
 }
 
 /** TMDB's "people who liked this also liked" list for one movie (first page, ~20). */
+/** Movies trending on TMDB this week (what people are looking at across the web). */
+export async function getTrendingMovies(): Promise<Array<{ id: number; title: string; original_language: string; adult?: boolean; release_date?: string }>> {
+  const data = await tmdbFetch<{ results: Array<{ id: number; title: string; original_language: string; adult?: boolean; release_date?: string }> }>("/trending/movie/week", { language: "en-US" });
+  return data.results ?? [];
+}
+
 export async function getMovieRecommendations(tmdbId: number): Promise<TmdbRecResult[]> {
   const data = await tmdbFetch<{ results?: TmdbRecResult[] }>(`/movie/${tmdbId}/recommendations`, { language: "en-US", page: "1" });
   return data.results ?? [];

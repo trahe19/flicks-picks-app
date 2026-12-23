@@ -1,11 +1,12 @@
 /**
  * Studio library: saved clips (the part of a video you trimmed, with speed and effects) and saved
- * songs/sounds, plus "Popular" clips: what's being used in FlicksPicks edits, topped up with the
- * most-watched new movie clips on YouTube. SERVER-ONLY.
+ * songs/sounds, plus "Popular" clips: what's being used in FlicksPicks edits, topped up with clips
+ * from the movies trending this week. SERVER-ONLY.
  */
 import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { TRACK_URL, type ClipTrack } from "@/services/clip.service";
+import { TRACK_URL, movieVideos, type ClipTrack } from "@/services/clip.service";
+import { getTrendingMovies } from "@/lib/tmdb/client";
 import type { EditSegment } from "@/services/studio.service";
 
 // studio_saved / lobby_posts aren't in the generated types.
@@ -91,7 +92,7 @@ export interface PopularClip {
   title: string;
   movie_title: string;
   tmdb_id: number;
-  /** "On FlicksPicks" (used in members' edits) or "Trending" (most-watched on YouTube). */
+  /** "On FlicksPicks" (used in members' edits) or "Trending" (a movie trending this week). */
   source: "flickspicks" | "youtube";
   uses?: number;
 }
@@ -118,35 +119,26 @@ const popularHere = unstable_cache(
   { revalidate: 3600 },
 );
 
-const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
-/** "Dune: Part Two (2024) - The Worm Ride Scene | Movieclips" → movie "Dune: Part Two", scene "The Worm Ride". */
-function splitTitle(t: string): { movie: string; scene: string } {
-  const x = decode(t).replace(/\s*\|\s*Movieclips.*$/i, "");
-  const m = /^(.*?)\s*\((\d{4})\)\s*-\s*(.+)$/.exec(x);
-  return m ? { movie: m[1].trim(), scene: m[3].replace(/\s+Scene$/i, "").trim() } : { movie: x.split(" - ")[0].trim(), scene: x };
-}
-
-/** The most-watched movie clips posted this month (Movieclips, the official clips channel). One search a day. */
-async function popularOnYoutube(): Promise<PopularClip[]> {
-  const key = process.env.YOUTUBE_API_KEY;
-  if (!key) return [];
-  const url = new URL("https://www.googleapis.com/youtube/v3/search");
-  url.searchParams.set("key", key);
-  url.searchParams.set("part", "snippet");
-  url.searchParams.set("type", "video");
-  url.searchParams.set("channelId", "UC3gNmTGu-TTbFPpfSs5kNkg");
-  url.searchParams.set("order", "viewCount");
-  url.searchParams.set("maxResults", "24");
-  url.searchParams.set("videoEmbeddable", "true");
-  url.searchParams.set("publishedAfter", new Date(Date.now() - 45 * 86_400_000).toISOString().slice(0, 10) + "T00:00:00Z");
-  const res = await fetch(url.toString(), { next: { revalidate: 86400 } }).catch(() => null);
-  if (!res?.ok) return [];
-  const data = (await res.json()) as { items?: Array<{ id: { videoId: string }; snippet: { title: string } }> };
-  return (data.items ?? []).map((it) => {
-    const { movie, scene } = splitTitle(it.snippet.title);
-    return { key: it.id.videoId, title: scene, movie_title: movie, tmdb_id: 0, source: "youtube" as const };
-  });
-}
+/**
+ * Clips from the movies trending this week (TMDB's trending list, built from activity across the
+ * web): each movie's official clip, or its trailer when it has no clip. English-language movies
+ * only. No YouTube quota used.
+ */
+const popularOnWeb = unstable_cache(
+  async (): Promise<PopularClip[]> => {
+    const trending = (await getTrendingMovies().catch(() => [])).filter((m) => !m.adult && m.original_language === "en").slice(0, 16);
+    const lists = await Promise.all(trending.map((m) => movieVideos(m.id).catch(() => [])));
+    const out: PopularClip[] = [];
+    trending.forEach((m, k) => {
+      const vids = lists[k];
+      const pick = vids.filter((v) => v.type === "Clip").slice(0, 2);
+      for (const v of pick.length ? pick : vids.slice(0, 1)) out.push({ key: v.key, title: v.name, movie_title: m.title, tmdb_id: m.id, source: "youtube" });
+    });
+    return out;
+  },
+  ["studio-popular-web-v2"],
+  { revalidate: 43200 },
+);
 
 /** Songs used most in FlicksPicks edits and clips over the last 60 days (2+ uses). */
 export const popularSongs = unstable_cache(
@@ -168,7 +160,7 @@ export const popularSongs = unstable_cache(
 );
 
 export async function popularClips(): Promise<PopularClip[]> {
-  const [here, web] = await Promise.all([popularHere().catch(() => []), popularOnYoutube().catch(() => [])]);
+  const [here, web] = await Promise.all([popularHere().catch(() => []), popularOnWeb().catch(() => [])]);
   const keys = new Set(here.map((c) => c.key));
   return [...here, ...web.filter((c) => !keys.has(c.key))].slice(0, 24);
 }

@@ -767,7 +767,7 @@ function ClipPicker({
       {mode === "upload" && <UploadPicker signedIn={signedIn} maxLength={MAX} onAdd={onAdd} />}
       {mode === "popular" && (
         <div className="space-y-2">
-          <p className="text-[11px] text-muted-foreground">What people are using in FlicksPicks edits, plus the most-watched new movie clips online. Tap one to trim it.</p>
+          <p className="text-[11px] text-muted-foreground">What people are using in FlicksPicks edits, plus clips from the movies trending this week. Tap one to trim it.</p>
           {popular === null ? (
             <p className="text-xs text-muted-foreground">Loading…</p>
           ) : !popular.length ? (
@@ -781,7 +781,7 @@ function ClipPicker({
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={ytThumb(c.key)} alt="" className="size-full object-cover transition group-hover:scale-105" />
                       <span className="absolute left-1 top-1 rounded bg-black/75 px-1 py-0.5 text-[9px] font-semibold text-white">
-                        {c.source === "flickspicks" ? `🔥 ${c.uses} edits` : "Trending"}
+                        {c.source === "flickspicks" ? `🔥 ${c.uses} edits` : "Trending movie"}
                       </span>
                     </span>
                     <span className="mt-1 block truncate text-[11px] font-medium">{c.title}</span>
