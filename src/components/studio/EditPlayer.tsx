@@ -14,6 +14,7 @@ export function EditPlayer({ edit }: { edit: EditData }) {
   const [started, setStarted] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [loading, setLoading] = useState(false);
   const total = editLength(edit);
   const box = useRef<HTMLDivElement | null>(null);
   const pause = useCallback(() => {
@@ -28,7 +29,7 @@ export function EditPlayer({ edit }: { edit: EditData }) {
     if (!host.current) return;
     if (!playing) claimSound(pause);
     if (!engine.current) {
-      engine.current = new EditEngine(host.current, edit, { progress: (s) => setProgress(s / total), loop: true });
+      engine.current = new EditEngine(host.current, edit, { progress: (s) => setProgress(s / total), loop: true, state: (st) => setLoading(st === "loading") });
       setStarted(true);
       setPlaying(true);
       await engine.current.play();
@@ -45,11 +46,19 @@ export function EditPlayer({ edit }: { edit: EditData }) {
 
   return (
     <div ref={box} className="relative aspect-video overflow-hidden bg-black [&_iframe]:pointer-events-none [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full">
-      {!started && edit.segments[0] && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={ytThumb(edit.segments[0].key)} alt="" className="absolute inset-0 size-full object-cover" />
-      )}
       <div ref={host} className="absolute inset-0" />
+      {(!started || loading) && edit.segments[0] && (
+        <div className="absolute inset-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={ytThumb(edit.segments[0].key)} alt="" className="size-full object-cover" />
+          {loading && (
+            <span className="absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+              <span className="size-8 animate-spin rounded-full border-[3px] border-white/30 border-t-white" />
+            </span>
+          )}
+        </div>
+      )}
+      {started && !playing && !loading && <div className="pointer-events-none absolute inset-0 bg-black/30" />}
       <button onClick={toggle} aria-label={playing ? "Pause edit" : "Play edit"} className="absolute inset-0 flex items-center justify-center">
         {!playing && (
           <span className="flex size-16 items-center justify-center rounded-full bg-white/90 text-black shadow-2xl">

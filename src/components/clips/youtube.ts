@@ -10,6 +10,11 @@ export interface YTPlayer {
   mute(): void;
   unMute(): void;
   destroy(): void;
+  getPlayerState?(): number;
+  loadVideoById?(o: { videoId: string; startSeconds?: number }): void;
+  cueVideoById?(o: { videoId: string; startSeconds?: number }): void;
+  setPlaybackRate?(r: number): void;
+  setVolume?(v: number): void;
 }
 
 type YTNamespace = {

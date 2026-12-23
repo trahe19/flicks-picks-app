@@ -8,18 +8,25 @@ import {
 import { Button } from "@/components/ui/button";
 import { SoundtrackPlayer } from "@/components/ratings/SoundtrackPlayer";
 import { loadYouTube, ytThumb, type YTPlayer } from "@/components/clips/youtube";
-import { EditEngine, editLength, playMusic } from "@/components/studio/engine";
+import { EditEngine, editLength, playMusic, segmentTimes } from "@/components/studio/engine";
 import { createEditAction, movieVideosAction, myIdAction, sceneSearchAction, searchStudioMoviesAction, vibeTracksAction } from "@/app/actions/recast";
 import { createClient } from "@/lib/supabase/client";
 import type { ClipTrack, ClipVideo } from "@/services/clip.service";
 import type { EditData, EditMusic, EditSegment, StudioMovie } from "@/services/studio.service";
 import { cn } from "@/lib/utils";
 import { TrimBar } from "@/components/studio/TrimBar";
+import { EditorTimeline } from "@/components/studio/EditorTimeline";
 import { clearCurrent, currentDraftId, deleteDraft, listDrafts, loadVoice, saveDraft, saveVoice, type StudioDraft } from "@/components/studio/drafts";
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
 const MAX = 180; // seconds per edit (and per voiceover)
 const VIBES = [
+  { label: "Romance", tag: "romance" },
+  { label: "Hype", tag: "hype" },
+  { label: "Emotional", tag: "emotional" },
+  { label: "Cinematic", tag: "cinematic" },
+  { label: "Happy", tag: "happy" },
+  { label: "R&B", tag: "r&b" },
   { label: "Phonk", tag: "phonk" },
   { label: "Lo-fi", tag: "lofi" },
   { label: "Trap", tag: "trap" },
@@ -71,26 +78,65 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   // ── Preview stage ─────────────────────────────────────────────────────
   const stage = useRef<HTMLDivElement | null>(null);
   const engine = useRef<EditEngine | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
+  const [engState, setEngState] = useState<"idle" | "loading" | "playing" | "paused" | "ended">("idle");
+  const [time, setTime] = useState(0);
+  const [curClip, setCurClip] = useState(0);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [voiceLength, setVoiceLength] = useState<number | null>(null);
+  const playing = engState === "playing" || engState === "loading";
   useEffect(() => () => engine.current?.destroy(), []);
-  const preview = async () => {
-    if (!stage.current || !segments.length) return;
-    if (playing) {
-      engine.current?.stop();
-      setPlaying(false);
+  const getEngine = () => {
+    if (!engine.current && stage.current && segments.length) {
+      engine.current = new EditEngine(stage.current, draft, { progress: (t) => setTime(t), state: setEngState, clip: setCurClip });
+    }
+    return engine.current;
+  };
+  // Keep the player in step with the edit as you change it.
+  useEffect(() => {
+    if (!segments.length) {
+      engine.current?.destroy();
+      engine.current = null;
       return;
     }
-    engine.current?.destroy();
-    engine.current = new EditEngine(stage.current, draft, {
-      progress: (s) => setElapsed(s),
-      end: () => {
-        setPlaying(false);
-        setElapsed(0);
-      },
-    });
-    setPlaying(true);
-    await engine.current.play();
+    engine.current?.update(draft);
+  }, [draft, segments.length]);
+  const togglePlay = () => {
+    const e = getEngine();
+    if (!e) return;
+    if (e.playing) e.pause();
+    else void e.play();
+  };
+  const seek = (t: number) => {
+    setTime(t);
+    void getEngine()?.seek(t);
+  };
+  // Space bar plays/pauses (unless you're typing).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (e.code !== "Space" || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      e.preventDefault();
+      togglePlay();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  useEffect(() => {
+    if (!voiceUrl) return;
+    const a = new Audio(voiceUrl);
+    const done = () => setVoiceLength(Number.isFinite(a.duration) ? a.duration : null);
+    a.addEventListener("loadedmetadata", done);
+    return () => a.removeEventListener("loadedmetadata", done);
+  }, [voiceUrl]);
+  const setSeg = (i: number, patch: Partial<EditSegment>) => setSegments((x) => x.map((y, j) => (j === i ? { ...y, ...patch } : y)));
+  const splitAtPlayhead = () => {
+    if (selected === null) return;
+    const times = segmentTimes({ segments });
+    const span = times[selected];
+    const s = segments[selected];
+    if (!span || time <= span.from + 0.3 || time >= span.to - 0.3) return;
+    const cut = Math.round((s.start + (time - span.from) * s.speed) * 10) / 10;
+    setSegments((x) => [...x.slice(0, selected), { ...s, end: cut }, { ...s, start: cut }, ...x.slice(selected + 1)]);
   };
 
   // ── Drafts: autosave on this device, so leaving the page never loses work ──
@@ -100,8 +146,10 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   const loaded = useRef(false);
 
   const openDraft = useCallback(async (d: StudioDraft | null) => {
-    engine.current?.stop();
-    setPlaying(false);
+    engine.current?.destroy();
+    engine.current = null;
+    setTime(0);
+    setSelected(null);
     setDraftId(d?.id ?? crypto.randomUUID());
     setSegments(d?.segments ?? []);
     setTrack(d?.track ?? null);
@@ -114,7 +162,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     setVoiceBlob(blob);
     setVoiceUrl(blob ? URL.createObjectURL(blob) : null);
     setSavedAt(d?.updatedAt ?? null);
-  }, []);
+  }, [setSelected]);
 
   // Reopen what you were working on (or start fresh) once, after mount.
   useEffect(() => {
@@ -171,8 +219,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   const publish = () =>
     startPost(async () => {
       setError(null);
-      engine.current?.stop();
-      setPlaying(false);
+      engine.current?.pause();
       let voice: EditData["voice"] = null;
       if (voiceBlob) {
         const uid = await myIdAction();
@@ -227,7 +274,10 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
       {/* Left: stage + timeline */}
       <div className="space-y-4">
-        <div className="relative aspect-video overflow-hidden rounded-2xl bg-black ring-1 ring-white/10 [&_iframe]:pointer-events-none [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full">
+        <div
+          className="relative aspect-video cursor-pointer overflow-hidden rounded-2xl bg-black ring-1 ring-white/10 [&_iframe]:pointer-events-none [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full"
+          onClick={togglePlay}
+        >
           <div ref={stage} className="absolute inset-0" />
           {!segments.length && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center text-white/60">
@@ -235,53 +285,86 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
               <p className="text-sm">Add clips on the right to start your edit</p>
             </div>
           )}
+          {/* Our own covers: nothing of YouTube's player chrome shows between clips or while paused. */}
+          {segments.length > 0 && (engState === "idle" || engState === "ended") && (
+            <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${ytThumb(segments[0].key)})` }}>
+              <div className="absolute inset-0 flex items-center justify-center bg-black/45">
+                <span className="flex size-16 items-center justify-center rounded-full bg-white/90 text-black shadow-2xl"><Play className="ml-1 size-7 fill-black" /></span>
+              </div>
+            </div>
+          )}
+          {engState === "loading" && segments[curClip] && (
+            <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${ytThumb(segments[curClip].key)})` }}>
+              <div className="absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+                <span className="size-9 animate-spin rounded-full border-[3px] border-white/30 border-t-white" />
+              </div>
+            </div>
+          )}
+          {engState === "paused" && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black/25">
+              <span className="flex size-14 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur"><Play className="ml-1 size-6 fill-white" /></span>
+            </div>
+          )}
+          {/* Hide YouTube's top title bar and bottom-right watermark area while playing. */}
+          {playing && <div className="pointer-events-none absolute inset-x-0 top-0 h-[14%] bg-gradient-to-b from-black to-transparent" />}
         </div>
-        <div className="flex items-center gap-3">
-          <Button onClick={preview} disabled={!segments.length} className="gap-1.5">
-            {playing ? <Square className="size-4" /> : <Play className="size-4" />} {playing ? "Stop" : "Play edit"}
+        <div className="flex items-center gap-2">
+          <Button onClick={togglePlay} disabled={!segments.length} size="icon" aria-label={playing ? "Pause" : "Play"} className="size-10 rounded-full">
+            {playing ? <Pause className="size-5" /> : <Play className="ml-0.5 size-5" />}
           </Button>
-          <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-white/10">
-            <div className="absolute inset-y-0 left-0 bg-primary" style={{ width: `${total ? Math.min(100, (elapsed / total) * 100) : 0}%` }} />
-          </div>
-          <span className={cn("w-24 text-right text-xs tabular-nums", total > MAX ? "text-destructive" : "text-muted-foreground")}>
-            {mmss(elapsed)} / {mmss(total)} {total > MAX && "(max 3:00)"}
+          <Button onClick={() => seek(0)} disabled={!segments.length} size="sm" variant="ghost">⏮ Start</Button>
+          <span className={cn("ml-auto text-xs tabular-nums", total > MAX ? "text-destructive" : "text-muted-foreground")}>
+            {mmss(time)} / {mmss(total)} {total > MAX && "(max 3:00)"}
           </span>
         </div>
 
         {/* Timeline */}
         <section className="space-y-2">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Scissors className="size-4" /> Timeline</h2>
-          {!segments.length && <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">Your clips line up here, in order.</p>}
-          <ol className="space-y-2">
-            {segments.map((s, i) => (
-              <li key={`${s.key}-${i}`} className="flex items-center gap-3 rounded-xl border bg-card/60 p-2">
-                <span className="w-5 text-center text-xs font-bold text-muted-foreground">{i + 1}</span>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={ytThumb(s.key)} alt="" className="h-12 w-20 shrink-0 rounded object-cover" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{s.movie_title}</p>
-                  <p className="text-xs tabular-nums text-muted-foreground">
-                    {mmss(s.start)}–{mmss(s.end)} · plays {r1((s.end - s.start) / s.speed)}s
-                  </p>
-                </div>
-                <select
-                  value={s.speed}
-                  onChange={(e) => setSegments((x) => x.map((y, j) => (j === i ? { ...y, speed: Number(e.target.value) } : y)))}
-                  className="rounded-md border bg-background px-2 py-1 text-xs"
-                  aria-label="Speed"
-                >
-                  {SPEEDS.map((v) => (
-                    <option key={v} value={v}>{v}x{v < 1 ? " slo-mo" : v > 1 ? " fast" : ""}</option>
-                  ))}
-                </select>
-                <div className="flex flex-col">
-                  <button disabled={i === 0} onClick={() => setSegments((x) => { const y = [...x]; [y[i - 1], y[i]] = [y[i], y[i - 1]]; return y; })} className="rounded p-0.5 hover:bg-accent disabled:opacity-30" aria-label="Move up"><ArrowUp className="size-3.5" /></button>
-                  <button disabled={i === segments.length - 1} onClick={() => setSegments((x) => { const y = [...x]; [y[i + 1], y[i]] = [y[i], y[i + 1]]; return y; })} className="rounded p-0.5 hover:bg-accent disabled:opacity-30" aria-label="Move down"><ArrowDown className="size-3.5" /></button>
-                </div>
-                <button onClick={() => setSegments((x) => x.filter((_, j) => j !== i))} className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-destructive" aria-label="Remove"><Trash2 className="size-4" /></button>
-              </li>
-            ))}
-          </ol>
+          {!segments.length ? (
+            <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">Your clips line up here, in order.</p>
+          ) : (
+            <EditorTimeline
+              segments={segments}
+              total={total}
+              time={time}
+              selected={selected}
+              musicLabel={track ? `${track.name} · ${track.artist}${fx.rate < 0.95 ? " (slowed)" : fx.rate > 1.05 ? " (sped up)" : ""}` : null}
+              voiceLength={voiceUrl ? voiceLength : null}
+              onSeek={seek}
+              onSelect={setSelected}
+              onMove={(from, to) => {
+                setSegments((x) => {
+                  const y = [...x];
+                  const [m] = y.splice(from, 1);
+                  y.splice(to, 0, m);
+                  return y;
+                });
+                setSelected(to);
+              }}
+            />
+          )}
+          {selected !== null && segments[selected] && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card/60 p-2 text-sm">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ytThumb(segments[selected].key)} alt="" className="h-9 w-16 shrink-0 rounded object-cover" />
+              <span className="min-w-0 flex-1 truncate font-medium">{segments[selected].movie_title}</span>
+              <select
+                value={segments[selected].speed}
+                onChange={(e) => setSeg(selected, { speed: Number(e.target.value) })}
+                className="rounded-md border bg-background px-2 py-1 text-xs"
+                aria-label="Speed"
+              >
+                {SPEEDS.map((v) => (
+                  <option key={v} value={v}>{v}x{v < 1 ? " slo-mo" : v > 1 ? " fast" : ""}</option>
+                ))}
+              </select>
+              <Button size="sm" variant="secondary" onClick={splitAtPlayhead} className="gap-1"><Scissors className="size-3.5" /> Split at playhead</Button>
+              <Button size="sm" variant="ghost" disabled={selected === 0} onClick={() => { setSegments((x) => { const y = [...x]; [y[selected - 1], y[selected]] = [y[selected], y[selected - 1]]; return y; }); setSelected(selected - 1); }} aria-label="Move left"><ArrowUp className="size-3.5 -rotate-90" /></Button>
+              <Button size="sm" variant="ghost" disabled={selected === segments.length - 1} onClick={() => { setSegments((x) => { const y = [...x]; [y[selected + 1], y[selected]] = [y[selected], y[selected + 1]]; return y; }); setSelected(selected + 1); }} aria-label="Move right"><ArrowDown className="size-3.5 -rotate-90" /></Button>
+              <Button size="sm" variant="ghost" onClick={() => { setSegments((x) => x.filter((_, j) => j !== selected)); setSelected(null); }} className="text-destructive" aria-label="Delete clip"><Trash2 className="size-4" /></Button>
+            </div>
+          )}
         </section>
 
         {/* Publish */}
@@ -687,7 +770,7 @@ function MusicPanel({
           </div>
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Or search songs" className="w-full rounded-md border bg-background py-1.5 pl-8 pr-2 text-sm" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a song, artist or vibe (romance, sad r&b, epic…)" className="w-full rounded-md border bg-background py-1.5 pl-8 pr-2 text-sm" />
           </div>
           <ul className="max-h-52 space-y-1 overflow-y-auto rounded-lg border p-1">
             {tracks.map((t) => (

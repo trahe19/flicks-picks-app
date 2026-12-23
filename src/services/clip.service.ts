@@ -104,6 +104,12 @@ const AUDIUS_VIBE: Record<string, string[]> = {
   "sped up": ["sped up"],
   "jersey club": ["jersey club"],
   edit: ["edit audio", "sigma edit"],
+  romance: ["love song"],
+  hype: ["hype"],
+  emotional: ["emotional"],
+  cinematic: ["cinematic"],
+  happy: ["feel good"],
+  "r&b": ["rnb"],
 };
 
 async function audius(path: string, params: Record<string, string>): Promise<AudiusTrack[]> {
@@ -131,14 +137,78 @@ function fromAudius(t: AudiusTrack): ClipTrack | null {
   };
 }
 
+/** Feelings and genres people search for, mapped to Audius's own mood and genre tags. */
+const MOOD_WORDS: Array<[RegExp, string[]]> = [
+  [/\b(romanc\w*|romantic|love|lovers?|date|crush|wedding|kiss)\b/i, ["Romantic", "Sensual", "Tender"]],
+  [/\b(sad|emotional|heartbreak\w*|cry\w*|tears?|lonely|grief|nostalgi\w*)\b/i, ["Melancholy", "Yearning", "Sentimental"]],
+  [/\b(hype|energy|energetic|workout|gym|intense|pump\w*|fight)\b/i, ["Energizing", "Aggressive", "Excited"]],
+  [/\b(chill|calm|relax\w*|peaceful|soft|sleepy)\b/i, ["Easygoing", "Peaceful", "Cool"]],
+  [/\b(epic|cinematic|trailer|heroic|inspir\w*|triumph\w*|victory)\b/i, ["Stirring", "Empowering"]],
+  [/\b(dark|creepy|horror|scary|villain|menac\w*|eerie)\b/i, ["Brooding", "Gritty", "Serious"]],
+  [/\b(happy|upbeat|fun|funny|party|summer|feel ?good)\b/i, ["Upbeat", "Excited", "Easygoing"]],
+  [/\b(angry|rage|mad|aggressive)\b/i, ["Aggressive", "Defiant", "Fiery"]],
+  [/\b(sexy|sensual|smooth)\b/i, ["Sensual", "Cool"]],
+];
+const GENRE_WORDS: Array<[RegExp, string]> = [
+  [/\b(r&b|rnb|soul)\b/i, "R&B/Soul"],
+  [/\b(hip ?hop|rap)\b/i, "Hip-Hop/Rap"],
+  [/\btrap\b/i, "Trap"],
+  [/\blo-?fi\b/i, "Lo-Fi"],
+  [/\bpop\b/i, "Pop"],
+  [/\brock\b/i, "Rock"],
+  [/\bcountry\b/i, "Country"],
+  [/\bjazz\b/i, "Jazz"],
+  [/\bclassical|orchestra\w*|piano\b/i, "Classical"],
+  [/\blatin|reggaeton\b/i, "Latin"],
+  [/\bhouse\b/i, "House"],
+  [/\btechno\b/i, "Techno"],
+  [/\bdubstep\b/i, "Dubstep"],
+  [/\bjersey club\b/i, "Jersey Club"],
+  [/\bdrum ?(and|&|n) ?bass|dnb\b/i, "Drum & Bass"],
+  [/\bambient\b/i, "Ambient"],
+  [/\bsoundtrack|score\b/i, "Soundtrack"],
+  [/\bacoustic\b/i, "Acoustic"],
+  [/\bfunk\b/i, "Funk"],
+  [/\belectronic|edm\b/i, "Electronic"],
+  [/\bhyperpop\b/i, "Hyperpop"],
+  [/\bvaporwave\b/i, "Vaporwave"],
+];
+
+/**
+ * Songs from Audius for a search: song names and artists match directly, and feelings or genres
+ * ("romance", "sad", "r&b", "epic") also pull the most-played tracks tagged with that mood/genre.
+ */
 async function audiusTracks(q: string, vibe: string | null): Promise<ClipTrack[]> {
-  const queries = q ? [q] : vibe ? AUDIUS_VIBE[vibe.toLowerCase()] ?? [vibe] : [];
-  const lists = queries.length
-    ? await Promise.all(queries.map((query) => audius("/tracks/search", { query, limit: "40" })))
-    : [await audius("/tracks/trending", { time: "week" })];
+  const text = q || "";
+  const vibeWords = vibe ? AUDIUS_VIBE[vibe.toLowerCase()] ?? [vibe] : [];
+  const probe = `${text} ${vibe ?? ""}`;
+  const moods = [...new Set(MOOD_WORDS.filter(([re]) => re.test(probe)).flatMap(([, m]) => m))].slice(0, 3);
+  const genres = [...new Set(GENRE_WORDS.filter(([re]) => re.test(probe)).map(([, g]) => g))].slice(0, 2);
+  const calls: Array<Promise<AudiusTrack[]>> = [];
+  // Exact words (song names, artists, "phonk"…): best matches, and the popular ones.
+  for (const query of text ? [text] : vibeWords) {
+    calls.push(audius("/tracks/search", { query, limit: "40" }));
+    calls.push(audius("/tracks/search", { query, limit: "40", sort_method: "popular" }));
+  }
+  // Feelings: the most-played tracks tagged with each mood (in the genre too, if one was named).
+  for (const mood of moods) {
+    calls.push(audius("/tracks/search", { query: "", mood, sort_method: "popular", limit: "40" }));
+    for (const genre of genres) calls.push(audius("/tracks/search", { query: "", mood, genre, sort_method: "popular", limit: "30" }));
+  }
+  // Genres: what's trending in them now and all time.
+  for (const genre of genres) {
+    calls.push(audius("/tracks/trending", { genre, time: "month" }));
+    calls.push(audius("/tracks/trending", { genre, time: "allTime" }));
+  }
+  if (!calls.length) calls.push(audius("/tracks/trending", { time: "week" }));
+  const lists = await Promise.all(calls.map((c) => c.catch(() => [] as AudiusTrack[])));
+  const seen = new Set<string>();
+  const words = text.toLowerCase().split(/\s+/).filter((w) => w.length > 2 && !MOOD_WORDS.some(([re]) => re.test(w)) && !GENRE_WORDS.some(([re]) => re.test(w)));
+  const nameMatch = (t: AudiusTrack) => words.length > 0 && words.every((w) => `${t.title} ${t.user?.name ?? ""}`.toLowerCase().includes(w));
   return lists
     .flat()
-    .sort((a, b) => (b.play_count ?? 0) - (a.play_count ?? 0))
+    .filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true)))
+    .sort((a, b) => Number(nameMatch(b)) - Number(nameMatch(a)) || (b.play_count ?? 0) - (a.play_count ?? 0))
     .map(fromAudius)
     .filter((t): t is ClipTrack => !!t);
 }
@@ -149,13 +219,13 @@ async function audiusTracks(q: string, vibe: string | null): Promise<ClipTrack[]
  */
 export async function searchTracks(q: string, vibe?: string): Promise<{ tracks: ClipTrack[]; configured: boolean }> {
   const text = q.trim().slice(0, 80);
-  const v = vibe && /^[a-z0-9+ -]{2,40}$/i.test(vibe) ? vibe : null;
+  const v = vibe && /^[a-z0-9+ &-]{2,40}$/i.test(vibe) ? vibe : null;
   const id = process.env.JAMENDO_CLIENT_ID;
   // Audius first (bigger, closer to what people edit to), Jamendo after as a backup.
   const [fromA, fromJ] = await Promise.all([audiusTracks(text, v).catch(() => []), id ? jamendoTracks(id, text, v) : Promise.resolve([])]);
   const seen = new Set<string>();
-  const tracks = [...fromA.slice(0, 30), ...fromJ].filter((t) => (seen.has(t.audio) ? false : (seen.add(t.audio), true)));
-  return { configured: true, tracks: tracks.slice(0, 40) };
+  const tracks = [...fromA.slice(0, 60), ...fromJ].filter((t) => (seen.has(t.audio) ? false : (seen.add(t.audio), true)));
+  return { configured: true, tracks: tracks.slice(0, 70) };
 }
 
 async function jamendoTracks(id: string, text: string, v: string | null): Promise<ClipTrack[]> {
