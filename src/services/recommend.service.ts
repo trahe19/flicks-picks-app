@@ -2,7 +2,7 @@
  * "For you": movie picks from what someone rated highly, their Top Four and the genres they lean
  * toward. Seeds are their best-rated movies; each seed pulls TMDB's "people who liked this also
  * liked" list, and candidates that show up for several favorites (and fit their genres) rise.
- * English-language only, nothing they've already rated. SERVER-ONLY.
+ * English-language only, nothing they've already rated or marked watched. SERVER-ONLY.
  */
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getGenreMap, getMovieRecommendations, tmdbPosterUrl } from "@/lib/tmdb/client";
@@ -23,10 +23,11 @@ const MAX_SEEDS = 8;
 
 export async function getRecommendations(userId: string, limit = 18): Promise<{ picks: Recommendation[]; rated: number }> {
   const admin = createAdminClient();
-  const [{ data: ratingRows }, { data: topRows }, { data: profile }] = await Promise.all([
+  const [{ data: ratingRows }, { data: topRows }, { data: profile }, { data: watchedRows }] = await Promise.all([
     admin.from("ratings").select("score, movie:movies(id, title, tmdb_id, genres)").eq("user_id", userId).eq("role", "movie").limit(2000),
     admin.from("top_four").select("movie:movies(id, title, tmdb_id, genres)").eq("user_id", userId),
     admin.from("profiles").select("favorite_genre").eq("id", userId).maybeSingle(),
+    admin.from("watched").select("movie:movies(tmdb_id)").eq("user_id", userId).limit(5000),
   ]);
   type M = { id: string; title: string; tmdb_id: number | null; genres: string[] | null };
   const ratings = ((ratingRows ?? []) as unknown as Array<{ score: number; movie: M | null }>).filter((r) => r.movie);
@@ -49,6 +50,7 @@ export async function getRecommendations(userId: string, limit = 18): Promise<{ 
   const maxLean = Math.max(1, ...[...lean.values()].map(Math.abs));
 
   const seen = new Set(ratings.map((r) => r.movie!.tmdb_id).filter((x): x is number => !!x));
+  for (const w of (watchedRows ?? []) as unknown as Array<{ movie: { tmdb_id: number | null } | null }>) if (w.movie?.tmdb_id) seen.add(w.movie.tmdb_id);
   const seeds = [...weight.values()].filter((s) => s.m.tmdb_id).sort((a, b) => b.w - a.w).slice(0, MAX_SEEDS);
   if (!seeds.length) return { picks: [], rated: ratings.length };
 

@@ -34,6 +34,37 @@ export async function getWatchlist(userId: string): Promise<LibraryMovie[]> {
   return ((data ?? []) as unknown as R[]).map((r) => r.movies!).filter(Boolean);
 }
 
+export async function isWatched(userId: string, movieId: string): Promise<boolean> {
+  const { data } = await createAdminClient().from("watched").select("movie_id").eq("user_id", userId).eq("movie_id", movieId).maybeSingle();
+  return !!data;
+}
+
+/** Mark seen / unseen. Seeing a movie takes it off your watchlist. */
+export async function setWatched(userId: string, movieId: string, on: boolean): Promise<void> {
+  const admin = createAdminClient();
+  if (on) {
+    const { error } = await admin.from("watched").upsert({ user_id: userId, movie_id: movieId }, { onConflict: "user_id,movie_id", ignoreDuplicates: true });
+    if (error) throw new Error(error.message);
+    await admin.from("watchlist").delete().eq("user_id", userId).eq("movie_id", movieId);
+  } else {
+    await admin.from("watched").delete().eq("user_id", userId).eq("movie_id", movieId);
+  }
+}
+
+/** Everything you've seen: movies you marked watched plus movies you rated, newest first. */
+export async function getWatched(userId: string): Promise<LibraryMovie[]> {
+  const admin = createAdminClient();
+  const [{ data: marked }, { data: rated }] = await Promise.all([
+    admin.from("watched").select("created_at, movies(id, title, poster_url, release_date)").eq("user_id", userId).order("created_at", { ascending: false }).limit(1000),
+    admin.from("ratings").select("created_at, movies(id, title, poster_url, release_date)").eq("user_id", userId).eq("role", "movie").order("created_at", { ascending: false }).limit(2000),
+  ]);
+  type R = { created_at: string; movies: LibraryMovie | null };
+  const rows = [...((marked ?? []) as unknown as R[]), ...((rated ?? []) as unknown as R[])].filter((r) => r.movies);
+  rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const seen = new Set<string>();
+  return rows.filter((r) => !seen.has(r.movies!.id) && seen.add(r.movies!.id)).map((r) => r.movies!);
+}
+
 export async function getTopFour(userId: string): Promise<Array<LibraryMovie | null>> {
   const { data } = await createAdminClient().from("top_four").select("slot, movies(id, title, poster_url, release_date)").eq("user_id", userId);
   type R = { slot: number; movies: LibraryMovie | null };

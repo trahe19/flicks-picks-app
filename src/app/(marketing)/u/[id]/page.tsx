@@ -9,7 +9,7 @@ import { getSoundtrack } from "@/services/soundtrack.service";
 import { ThemeMusic } from "@/components/ratings/ThemeMusic";
 import { createClient } from "@/lib/supabase/server";
 import { getPublicProfile, getUserRatings, getMovieScores, type UserRating } from "@/services/ratings.service";
-import { getWatchlist, getTopFour, type LibraryMovie } from "@/services/library.service";
+import { getWatchlist, getWatched, getTopFour, type LibraryMovie } from "@/services/library.service";
 import { getCareer, monthShort } from "@/services/career.service";
 import { getPredictor } from "@/services/predictions.service";
 import { getFollowedTalent } from "@/services/talent-follows.service";
@@ -38,6 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 const TABS = [
   { key: "posts", label: "Posts" },
   { key: "ranked", label: "Ranked" },
+  { key: "watched", label: "Watched" },
   { key: "watchlist", label: "Watchlist" },
   { key: "lists", label: "Lists" },
   { key: "actor", label: "Actors" },
@@ -151,7 +152,7 @@ export default async function UserPage({ params, searchParams }: Props) {
     );
   }
 
-  const [all, watchlist, topFour, career, calls, lists, talent, arcade, badges, playedDays] = await Promise.all([
+  const [all, watchlist, topFour, career, calls, lists, talent, arcade, badges, playedDays, watched] = await Promise.all([
     getUserRatings(id),
     getWatchlist(id),
     getTopFour(id),
@@ -162,6 +163,7 @@ export default async function UserPage({ params, searchParams }: Props) {
     getArcadeStats(id),
     getArcadeBadges(id).catch((): BadgeGame[] => []),
     getPlayedDays(id).catch((): string[] => []),
+    getWatched(id).catch((): LibraryMovie[] => []),
   ]);
   const year = new Date().getUTCFullYear();
   const movies = all.filter((r) => r.role === "movie");
@@ -356,7 +358,7 @@ export default async function UserPage({ params, searchParams }: Props) {
       <section className="space-y-3">
         <div className="flex items-baseline justify-between">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Movies</h2>
-          <p className="text-xs text-muted-foreground">{thisYear.length} rated this year · {movies.length} all time · {watchlist.length} on watchlist</p>
+          <p className="text-xs text-muted-foreground">{thisYear.length} rated this year · {watched.length} watched · {watchlist.length} on watchlist</p>
         </div>
         <nav className="flex gap-1 overflow-x-auto border-b">
           {TABS.map((t) => (
@@ -403,6 +405,14 @@ export default async function UserPage({ params, searchParams }: Props) {
               <p className="text-sm text-muted-foreground">{isMe ? "Make a list: your all-time favorites, best heist movies, anything." : "No lists yet."}</p>
             )}
           </div>
+        ) : active === "watched" ? (
+          watched.length ? (
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {watched.map((m) => <Poster key={m.id} m={m} />)}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">{isMe ? "Nothing yet. Rate a movie or tap Mark watched on its page." : "Nothing watched yet."}</p>
+          )
         ) : active === "watchlist" ? (
           watchlist.length ? (
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">

@@ -8,7 +8,7 @@ import { getSoundtrack } from "@/services/soundtrack.service";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { ensureMovieFromTmdb } from "@/services/movie-import.service";
-import { setWatchlist, setTopFour, setProfilePublic } from "@/services/library.service";
+import { setWatchlist, setWatched, setTopFour, setProfilePublic } from "@/services/library.service";
 import { getNotifications, markAllRead } from "@/services/notifications.service";
 import type { NotificationRow } from "@/types/database";
 
@@ -31,6 +31,21 @@ export async function watchlistAction(input: { movieId?: string; tmdbId?: number
     return { movieId };
   } catch (e) {
     return fail(e, "Couldn't update your watchlist.");
+  }
+}
+
+/** Mark a movie watched (or not). Watched movies leave your watchlist and your "For you" picks. */
+export async function watchedAction(input: { movieId?: string; tmdbId?: number; on: boolean }): Promise<{ error?: string; movieId?: string }> {
+  try {
+    const userId = await me();
+    const movieId = input.movieId ?? (input.tmdbId ? await ensureMovieFromTmdb(input.tmdbId) : null);
+    if (!movieId) throw new Error("Unknown movie.");
+    await setWatched(userId, movieId, input.on);
+    revalidatePath(`/u/${userId}`);
+    revalidatePath("/top");
+    return { movieId };
+  } catch (e) {
+    return fail(e, "Couldn't update your watched list.");
   }
 }
 

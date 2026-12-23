@@ -180,6 +180,12 @@ export interface Database {
         Update: Partial<{ user_id: string; movie_id: string }>;
         Relationships: [];
       };
+      watched: {
+        Row: { user_id: string; movie_id: string; created_at: string };
+        Insert: { user_id: string; movie_id: string };
+        Update: Partial<{ user_id: string; movie_id: string }>;
+        Relationships: [];
+      };
       top_four: {
         Row: { user_id: string; slot: number; movie_id: string };
         Insert: { user_id: string; slot: number; movie_id: string };

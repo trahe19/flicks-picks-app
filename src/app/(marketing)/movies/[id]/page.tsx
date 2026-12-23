@@ -23,7 +23,7 @@ import { getRatingDistribution } from "@/services/rating-distribution.service";
 import { movieHof } from "@/utils/hall-of-fame";
 import { MovieRatingPanel } from "@/components/ratings/MovieRatingPanel";
 import { createClient } from "@/lib/supabase/server";
-import { isOnWatchlist } from "@/services/library.service";
+import { isOnWatchlist, isWatched } from "@/services/library.service";
 import { WatchlistButton } from "@/components/ratings/WatchlistButton";
 
 // Public page: anyone can open it from the homepage poster strip.
@@ -47,12 +47,13 @@ export default async function MoviePage({ params }: Props) {
   const { movie, anticipationRank, trailerUrl, credits, studios } = detail;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const [panel, distribution, onWatchlist, soundtrack, soundtrackAvg] = await Promise.all([
+  const [panel, distribution, onWatchlist, soundtrack, soundtrackAvg, watched] = await Promise.all([
     getMovieRatingPanel(movie.id, movie.release_date, user?.id ?? null),
     getRatingDistribution(movie.id),
     user ? isOnWatchlist(user.id, movie.id) : Promise.resolve(false),
     soundtrackFor(movie.id),
     soundtrackAverage(movie.id).catch(() => null),
+    user ? isWatched(user.id, movie.id).catch(() => false) : Promise.resolve(false),
   ]);
   const [videos, music] = await Promise.all([movieVideos(movie.tmdb_id ?? null).catch(() => []), getMusicPrefs(user?.id ?? null)]);
 
@@ -72,7 +73,7 @@ export default async function MoviePage({ params }: Props) {
 
       <div className="mx-auto grid max-w-5xl gap-10 px-4 md:grid-cols-[1fr_280px]">
         <div className="min-w-0 space-y-10">
-          <WatchlistButton movieId={movie.id} initial={onWatchlist} signedIn={!!user} />
+          <WatchlistButton movieId={movie.id} initial={onWatchlist} initialWatched={watched} rated={!!panel.mine} signedIn={!!user} />
 
           {/* Rating comes first: it's the main thing people do on a movie page. */}
           <MovieRatingPanel soundtrack={soundtrack} soundtrackAvg={soundtrackAvg} movieId={movie.id} panel={panel} signedIn={!!user} distribution={distribution} />

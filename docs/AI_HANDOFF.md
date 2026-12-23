@@ -580,3 +580,10 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Assistant fixes: explicit 'go to' first, plain page names last (so 'upcoming comedies'/'movies with X' answer instead of navigating); exact-title preference for movie facts; free 'movies like X' via TMDB recommendations.
 - YouTube overlay workaround: YouTube shows its title/pause icon for the first ~3s of playback. EditEngine now pre-rolls: the next clip is warmed (loaded, paused) and starts rolling out of sight PREROLL (3.2s) before its cut, from start - remaining, so at the cut it's already clean (no seek). Play/resume/seek start with our cover (thumbnail + spinner) while the clip rolls ~3s to the target frame, then reveal + start clock/music. Paused = clip thumbnail + our play button. ClipPlayer (Lobby clips) does the same: starts 3s early under the cover, resume rolls back 3s.
 - Studio uploads: 'Your video' tab (UploadPicker) uploads to storage bucket studio-video (50 MB, own folder) on first add, trims with TrimBar, grabs a JPEG frame as the clip thumb. Segments have kind 'upload' + url + thumb; createEdit checks the url is in the user's studio-video folder. EditEngine plays uploads in two <video> slots (vslots) alongside the YouTube slots, warming the next clip of either kind. Migration 20261223110000_studio_video.sql.
+
+## 2026-12-23 — Watched list + search clear button
+- New `watched` table (migration 20261223120000_watched.sql; public read, server writes). `setWatched` also removes the movie from the watchlist.
+- Movie page: "Mark watched" / "Watched" next to the watchlist button (WatchlistButton now holds both; rated movies show Watched, locked on). Watchlist button hides once watched.
+- "For you": each poster has a "Seen it" chip (ForYouList.tsx) that marks it watched and hides it; recommend.service skips watched movies along with rated ones.
+- Profile: new "Watched" tab = marked-watched + rated movies, newest first.
+- Search: the dialog X now clears the query and keeps the box open (closes only when already empty). DialogContent got a `hideClose` prop.

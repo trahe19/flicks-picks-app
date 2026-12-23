@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Search, Film, User, Clapperboard, HelpCircle, Loader2, Building2 } from "lucide-react";
+import { Search, Film, User, Clapperboard, HelpCircle, Loader2, Building2, X } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { SearchResults } from "@/services/search.service";
 import type { AssistantAnswer } from "@/services/assistant.service";
@@ -30,6 +30,7 @@ export function GlobalSearch() {
   const [thinking, setThinking] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abort = useRef<AbortController | null>(null);
+  const input = useRef<HTMLInputElement | null>(null);
   const askTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const askAbort = useRef<AbortController | null>(null);
 
@@ -113,11 +114,12 @@ export function GlobalSearch() {
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="top-[12%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl">
+        <DialogContent hideClose className="top-[12%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl">
           <DialogTitle className="sr-only">Search FlicksPicks</DialogTitle>
           <div className="flex items-center gap-2 border-b px-4">
             <Search className="size-4 shrink-0 text-muted-foreground" />
             <input
+              ref={input}
               autoFocus
               value={q}
               onChange={(e) => onChange(e.target.value)}
@@ -132,6 +134,19 @@ export function GlobalSearch() {
               className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
             {(loading || thinking) && <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />}
+            {/* X clears the search and keeps it open; with nothing typed it closes. */}
+            <button
+              type="button"
+              onClick={() => {
+                if (!q) return setOpen(false);
+                onChange("");
+                input.current?.focus();
+              }}
+              aria-label={q ? "Clear search" : "Close search"}
+              className="shrink-0 rounded-sm p-1 text-muted-foreground transition hover:text-foreground"
+            >
+              <X className="size-4" />
+            </button>
           </div>
 
           <div className="max-h-[65vh] overflow-y-auto p-2">
