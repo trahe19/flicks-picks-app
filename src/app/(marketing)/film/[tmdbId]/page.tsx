@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { CalendarDays, Clapperboard } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { ensureMovieFromTmdb } from "@/services/movie-import.service";
 import { getMovieDetails, getTrailerForTmdb, tmdbPosterUrl, tmdbProfileUrl, usTheatricalDate } from "@/lib/tmdb/client";
 import { MovieTrailer } from "@/components/movie/detail/MovieTrailer";
 import { WhereToWatch } from "@/components/movie/detail/WhereToWatch";
@@ -26,11 +27,19 @@ async function load(tmdbId: string) {
     const { data } = await createAdminClient().from("movies").select("id").eq("tmdb_id", Number(tmdbId)).maybeSingle();
     if (data) redirect(`/movies/${data.id}`);
   }
+  let d: Awaited<ReturnType<typeof getMovieDetails>> | null = null;
   try {
-    return await getMovieDetails(Number(tmdbId));
+    d = await getMovieDetails(Number(tmdbId));
   } catch {
     return null;
   }
+  // English-language movies get the full page (stats, FlicksPoints, soundtrack, ratings): add it
+  // to the catalog on first open. Anything else keeps this lighter page.
+  if (d.original_language === "en" && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    const id = await ensureMovieFromTmdb(d.id).catch(() => null);
+    if (id) redirect(`/movies/${id}`);
+  }
+  return d;
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ tmdbId: string }> }): Promise<Metadata> {

@@ -279,9 +279,38 @@ export async function loadYearStats(year: number, batch = 25): Promise<{ loaded:
  * (newest years first) until `maxMovies` are loaded, the deadline passes, or the data
  * source says stop.
  */
+/**
+ * The most popular released movies (any year) that still have no stats: these are the ones people
+ * actually open, so they go first.
+ */
+async function loadPopularStats(batch: number): Promise<{ loaded: number; remaining: number; errors: string[] }> {
+  const admin = createAdminClient();
+  const today = new Date().toISOString().slice(0, 10);
+  const { data } = await admin
+    .from("movies")
+    .select("id, movie_stats(movie_id)")
+    .lte("release_date", today)
+    .eq("original_language", "en")
+    .not("tmdb_id", "is", null)
+    .order("popularity", { ascending: false })
+    .limit(4000);
+  type R = { id: string; movie_stats: { movie_id: string } | { movie_id: string }[] | null };
+  const todo = ((data ?? []) as unknown as R[]).filter((r) => !r.movie_stats || (Array.isArray(r.movie_stats) && !r.movie_stats.length)).map((r) => r.id);
+  const chunk = todo.slice(0, batch);
+  const res = await refreshMovieStats(chunk);
+  return { loaded: res.refreshed, remaining: Math.max(0, todo.length - chunk.length), errors: res.errors.slice(0, 3) };
+}
+
 export async function loadPastStats(maxMovies: number, deadline: number): Promise<{ loaded: number; year: number | null }> {
   let loaded = 0;
   let year: number | null = null;
+  // Most popular movies first, whatever the year.
+  while (loaded < maxMovies * 0.7 && Date.now() < deadline) {
+    const r = await loadPopularStats(Math.min(25, maxMovies - loaded));
+    loaded += r.loaded;
+    if (r.errors.length && !r.loaded) return { loaded, year }; // daily limit reached
+    if (!r.remaining || !r.loaded) break;
+  }
   for (let y = new Date().getUTCFullYear(); y >= 1980 && loaded < maxMovies && Date.now() < deadline; y--) {
     year = y;
     for (let i = 0; i < 100 && loaded < maxMovies && Date.now() < deadline; i++) {

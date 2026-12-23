@@ -21,7 +21,12 @@ async function omdbFetch(
 
 export async function getMovieByImdbId(imdbId: string, fresh = false): Promise<OmdbResult | null> {
   const data = await omdbFetch({ i: imdbId, plot: "short" }, fresh);
-  if (data.Response === "False") return null;
+  if (data.Response === "False") {
+    // Out of daily lookups (or a key problem): fail loudly so empty stats aren't saved for a
+    // movie that does have them. "Not found" is a real answer, so that one returns null.
+    if (/limit|api key/i.test(data.Error ?? "")) throw new Error(`OMDB: ${data.Error}`);
+    return null;
+  }
   return data;
 }
 

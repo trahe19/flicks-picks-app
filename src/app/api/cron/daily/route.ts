@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     const result = await runDailyJob({ forceCatalog });
     // Then fill in past years' scores with what's left of today's free movie-data budget
     // (about 400 lookups, leaving room for the game's own refresh), until ~4.5 minutes in.
-    const past = await loadPastStats(400, started + 270_000).catch(() => null);
+    const past = await loadPastStats(600, started + 270_000).catch(() => null);
     return NextResponse.json({ ...result, past });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Job failed" }, { status: 500 });

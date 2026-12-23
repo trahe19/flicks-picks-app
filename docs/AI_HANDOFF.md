@@ -613,3 +613,8 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Quiz Duel: buildQuiz(`duel-${seed}`) on both screens. Answer = 100 + up to 50 for speed (server time decides ms). A question closes when both answer, or anyone calls quizTimeout after 15.4s. 3s reveal (both picks) between questions.
 - GOAT: GoatDraft got `online` mode. The player on the clock picks/re-spins locally and sends the whole draft (goatMove, version checked, shape checked). If someone goes quiet past 25s + 8s grace, the other screen auto-picks for them. Server totals the rosters at the end.
 - Results: winner, scores, Rematch (new match, notification).
+
+## 2026-12-23 — Movies missing IMDb/fantasy stats/music
+- Cause 1: search, actor/director pages and All-Time Greats link movies that aren't in the catalog to /film/[tmdbId], a lighter TMDB-only page with no stats, FlicksPoints or soundtrack. Now /film adds English-language movies to the catalog on first open and redirects to /movies/[id] (full page, which lazily loads stats + soundtrack). Non-English titles keep the light page.
+- Cause 2: only ~1,100 of ~27,300 released catalog movies had stats; the nightly backfill went year by year (newest first), grinding through obscure 2026 titles before popular older ones. loadPastStats now spends ~70% of its run on the most popular released movies of any year (loadPopularStats), then continues the year loop. Daily cap 400 → 600 (OMDb free tier is 1,000/day; page visits use the rest).
+- OMDb "Request limit reached" / bad key now throws instead of saving an empty stats row (which hid the movie from retries for 24h).
