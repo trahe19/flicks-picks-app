@@ -650,3 +650,12 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 ## 2026-12-23 — Seamless splits; clip effects
 - Splits: engine.continues(i) = next clip is the same video picking up where this one ends (|start − end| < 0.35s). At that boundary playback just carries on in the same player (index advances, speed changes via setPlaybackRate, shift carried). warmNext/pre-roll skip the run and prepare the next real cut (runEnd). No reload, no cover, no YouTube overlay.
 - Clip effects (segment.fx, cleaned server-side by cleanFx): fade in/out (0.5/1/2s, black layer), flash in (white layer), looks (CSS filters: B&W, Vintage, Vivid, Dramatic, Cool, Warm, Dreamy) and slow zoom in/out (scale on the active wrap). paintFx() runs every tick and on reveal. Effect and volume changes apply live (update() fast path compares cuts only). UI: "Effects" button in the selected-clip bar → ClipEffects panel.
+
+## 2026-12-23 — Studio: undo, join, layers, saved library, popular, zoomed trim
+- Undo/Redo (buttons above the timeline, ⌘Z / ⇧⌘Z): snapshots of segments, song, song effects and sound layers (debounced 350ms, last 60).
+- Join: unsplits a clip with the neighbor it was split from (same key, contiguous). Duplicate clip. Bookmark saves a clip for other edits.
+- Trim after adding (ClipTrimmer) starts zoomed in on the clip (±20% padding, min 1s); dragging near an edge widens the view; "Whole video" / "Zoom to clip" toggle. TrimBar got a `view` prop.
+- Music panel: clear "In your edit" song card (Change / Remove); TrackBrowser rows have a big "+ Add to edit" button and a bookmark; chips start with 🔥 Trending (FlicksPicks members' most-used songs first, then Audius trending) and Saved.
+- Sound layers (EditData.layers, up to 4, cleaned server-side): extra songs/sounds placed at the playhead with start nudges, length, from-song offset and volume; engine.syncLayers plays them as plain audio in sync; shown on their own timeline lane. Tap the song or a layer on the timeline to jump to its settings.
+- Clip text (fx.text): words on screen over a clip.
+- Add clips tabs: Movies / Popular / Saved / Your video. Popular = clips used in 2+ FlicksPicks edits (last 60 days) + most-watched Movieclips uploads from the last 45 days (one YouTube search a day, cached). Saved = studio_saved table (migration 20261223140000; kind clip|sound, data jsonb).

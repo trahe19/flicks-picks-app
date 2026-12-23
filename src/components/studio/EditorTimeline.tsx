@@ -20,9 +20,11 @@ export function EditorTimeline({
   selected,
   musicLabel,
   voiceLength,
+  layers = [],
   onSeek,
   onSelect,
   onMove,
+  onEditSound,
 }: {
   segments: EditSegment[];
   total: number;
@@ -30,7 +32,11 @@ export function EditorTimeline({
   selected: number | null;
   musicLabel: string | null;
   voiceLength: number | null;
+  /** Extra sound layers, drawn on their own lane. */
+  layers?: Array<{ label: string; at: number; length: number }>;
   onSeek: (t: number) => void;
+  /** Tap the song or a sound layer to edit it. */
+  onEditSound?: (which: "music" | number) => void;
   onSelect: (i: number | null) => void;
   onMove: (from: number, to: number) => void;
 }) {
@@ -172,13 +178,44 @@ export function EditorTimeline({
           {/* Music lane */}
           <div className="relative h-7 border-t border-white/5">
             {musicLabel ? (
-              <div className="absolute inset-y-1 flex items-center gap-1 overflow-hidden rounded bg-emerald-500/25 px-1.5 text-[10px] text-emerald-200 ring-1 ring-emerald-400/30" style={{ left: 12, width: Math.max(20, total * pxs) }}>
+              <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onEditSound?.("music");
+                }}
+                title="Edit the song"
+                className="absolute inset-y-1 flex items-center gap-1 overflow-hidden rounded bg-emerald-500/25 px-1.5 text-left text-[10px] text-emerald-200 ring-1 ring-emerald-400/30 transition hover:bg-emerald-500/40 hover:ring-emerald-300"
+                style={{ left: 12, width: Math.max(20, total * pxs) }}
+              >
                 <Music2 className="size-3 shrink-0" /> <span className="truncate">{musicLabel}</span>
-              </div>
+              </button>
             ) : (
               <span className="absolute left-3 top-1.5 text-[10px] text-white/30">♪ Add a song on the right</span>
             )}
           </div>
+          {/* Sound layers lane */}
+          {layers.length > 0 && (
+            <div className="relative h-7 border-t border-white/5">
+              {layers.map((l, k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEditSound?.(k);
+                  }}
+                  title="Edit this sound"
+                  className="absolute inset-y-1 flex items-center overflow-hidden rounded bg-sky-500/25 px-1.5 text-left text-[10px] text-sky-200 ring-1 ring-sky-400/30 transition hover:bg-sky-500/40"
+                  style={{ left: 12 + l.at * pxs, width: Math.max(16, Math.min(l.length, Math.max(0, total - l.at)) * pxs) }}
+                >
+                  <span className="truncate">{l.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {/* Voice lane */}
           <div className="relative h-7 border-t border-white/5">
             {voiceLength ? (

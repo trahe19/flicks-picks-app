@@ -189,6 +189,55 @@ export class EditEngine {
   /** Per clip: how far past its start it was shown (see leadIn). */
   private shift = new Map<number, number>();
   private shade: HTMLDivElement | null = null;
+  private words: HTMLDivElement | null = null;
+  /** Extra sound layers that are playing right now, by layer index. */
+  private layerEls = new Map<number, HTMLAudioElement>();
+
+  /** Start, keep in sync, or stop each sound layer for the current moment. */
+  private syncLayers(hold = false) {
+    const layers = this.data.layers ?? [];
+    layers.forEach((l, k) => {
+      const on = !hold && this.state === "playing" && this.t >= l.at && this.t < l.at + l.length;
+      let el = this.layerEls.get(k);
+      if (!on) {
+        if (el) {
+          el.pause();
+          if (!hold) this.layerEls.delete(k);
+        }
+        return;
+      }
+      const want = l.start + (this.t - l.at);
+      if (!el) {
+        el = new Audio(l.track.audio);
+        el.preload = "auto";
+        this.layerEls.set(k, el);
+        try {
+          el.currentTime = want;
+        } catch {
+          /* not loaded yet */
+        }
+      } else if (Math.abs(el.currentTime - want) > 0.6) {
+        try {
+          el.currentTime = want;
+        } catch {
+          /* seeking not ready */
+        }
+      }
+      el.volume = Math.min(1, Math.max(0, l.volume));
+      if (el.paused) el.play().catch(() => {});
+    });
+    for (const [k, el] of this.layerEls) if (k >= layers.length) {
+      el.pause();
+      this.layerEls.delete(k);
+    }
+  }
+  private stopLayers() {
+    for (const el of this.layerEls.values()) {
+      el.pause();
+      el.removeAttribute("src");
+    }
+    this.layerEls.clear();
+  }
   private flashEl: HTMLDivElement | null = null;
 
   /**
@@ -220,6 +269,7 @@ export class EditEngine {
       if (w.style.transform) w.style.transform = "";
     }
     if (!s || !span) {
+      if (this.words) this.words.style.opacity = "0";
       if (this.shade) this.shade.style.opacity = "0";
       if (this.flashEl) this.flashEl.style.opacity = "0";
       return;
@@ -232,6 +282,10 @@ export class EditEngine {
     if (fx.fadeOut) dark = Math.max(dark, 1 - (dur - local) / fx.fadeOut);
     if (this.shade) this.shade.style.opacity = String(Math.min(1, Math.max(0, dark)));
     if (this.flashEl) this.flashEl.style.opacity = String(fx.flash && local < 0.4 ? 1 - local / 0.4 : 0);
+    if (this.words) {
+      if (this.words.textContent !== (fx.text ?? "")) this.words.textContent = fx.text ?? "";
+      this.words.style.opacity = fx.text ? "1" : "0";
+    }
     if (active) {
       active.style.filter = CLIP_FILTERS[fx.filter ?? "none"] ?? "";
       const p = local / dur;
@@ -277,6 +331,8 @@ export class EditEngine {
     // Effects don't change what plays where, so they apply live too.
     const cuts = (d: EditData) => JSON.stringify(d.segments.map((x) => [x.key, x.start, x.end, x.speed, x.url ?? ""]));
     if ((data.segments === prev.segments || cuts(data) === cuts(prev)) && sameMusic && data.voice?.url === prev.voice?.url) {
+      // New or changed sound layers restart on the next tick with their new settings.
+      if (JSON.stringify(prev.layers ?? []) !== JSON.stringify(data.layers ?? [])) this.stopLayers();
       this.data = data;
       this.applyVolumes();
       this.paintFx();
@@ -364,6 +420,13 @@ export class EditEngine {
       };
       this.shade = layer("#000");
       this.flashEl = layer("#fff");
+      // Words on screen (clip text).
+      const words = document.createElement("div");
+      words.style.cssText =
+        "position:absolute;left:6%;right:6%;bottom:9%;z-index:6;text-align:center;pointer-events:none;color:#fff;font-weight:800;font-size:clamp(14px,4.2cqw,34px);line-height:1.15;text-shadow:0 2px 10px rgba(0,0,0,.85),0 0 2px #000;opacity:0;transition:opacity 150ms";
+      this.host.style.containerType = "inline-size";
+      this.host.appendChild(words);
+      this.words = words;
       await Promise.all(this.slots.map((s) => s.ready));
     });
     return this.built;
@@ -637,6 +700,7 @@ export class EditEngine {
     if (p?.getPlayerState?.() === YT_BUFFERING || (curV && curV.readyState < 3 && !curV.ended)) {
       if (this.ctx?.state === "running") void this.ctx.suspend();
       this.voice?.pause();
+      this.syncLayers(true);
       return;
     }
     if (this.ctx?.state === "suspended") {
@@ -645,6 +709,7 @@ export class EditEngine {
     }
     this.t = Math.min(this.total, this.t + dt);
     this.on.progress?.(this.t, this.total);
+    this.syncLayers();
     const i = this.index;
     const seg = this.times[i];
     const s = this.data.segments[i];
@@ -723,6 +788,7 @@ export class EditEngine {
     this.stopMusic?.();
     this.stopMusic = null;
     this.voice?.pause();
+    this.stopLayers();
   }
 
   async play() {
@@ -771,6 +837,7 @@ export class EditEngine {
 
   destroy() {
     this.stop();
+    this.stopLayers();
     this.slots.forEach((s) => s.player?.destroy());
     this.slots = [];
     this.vslots.forEach((v) => {

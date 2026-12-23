@@ -4,7 +4,7 @@ import { segThumb } from "@/components/studio/thumb";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import {
-  ArrowDown, ArrowUp, Check, Clapperboard, Mic, Music2, Pause, Play, Plus, Popcorn, Scissors, Search, Square, Trash2, Upload, Wand2,
+  ArrowDown, ArrowUp, Bookmark, Check, Clapperboard, Copy, Layers, Merge, Mic, Music2, Pause, Play, Plus, Popcorn, Redo2, Scissors, Search, Square, Trash2, Undo2, Upload, Wand2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SoundtrackPlayer } from "@/components/ratings/SoundtrackPlayer";
@@ -13,11 +13,13 @@ import { EditEngine, editLength, playMusic, segmentTimes } from "@/components/st
 import { createEditAction, movieVideosAction, myIdAction, sceneSearchAction, searchStudioMoviesAction, vibeTracksAction } from "@/app/actions/recast";
 import { createClient } from "@/lib/supabase/client";
 import type { ClipTrack, ClipVideo } from "@/services/clip.service";
-import type { ClipFx, EditData, EditMusic, EditSegment, StudioMovie } from "@/services/studio.service";
+import { MAX_LAYERS, type ClipFx, type EditData, type EditLayer, type EditMusic, type EditSegment, type StudioMovie } from "@/services/studio.service";
 import { cn } from "@/lib/utils";
 import { TrimBar } from "@/components/studio/TrimBar";
 import { claimSound } from "@/components/media/bus";
 import { UploadPicker } from "@/components/studio/UploadPicker";
+import { deleteSavedAction, popularClipsAction, popularSongsAction, saveItemAction, savedListAction } from "@/app/actions/studio-library";
+import type { PopularClip, SavedItem } from "@/services/studio-library.service";
 import { EditorTimeline } from "@/components/studio/EditorTimeline";
 import { clearCurrent, currentDraftId, deleteDraft, listDrafts, loadVoice, saveDraft, saveVoice, type StudioDraft } from "@/components/studio/drafts";
 
@@ -71,12 +73,103 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   const [voiceVolume, setVoiceVolume] = useState(1);
   const [title, setTitle] = useState("");
   const [caption, setCaption] = useState("");
+  const [layers, setLayers] = useState<EditLayer[]>([]);
+
+  // ── Saved clips and sounds (your library for other edits) ──
+  const [saved, setSaved] = useState<SavedItem[]>([]);
+  const [note, setNote] = useState<string | null>(null);
+  const flash = (text: string) => {
+    setNote(text);
+    setTimeout(() => setNote((n) => (n === text ? null : n)), 2600);
+  };
+  useEffect(() => {
+    if (signedIn) savedListAction().then((r) => setSaved(r.items));
+  }, [signedIn]);
+  const saveForLater = (seg: EditSegment) => {
+    if (!signedIn) return flash("Sign in to save clips.");
+    void saveItemAction("clip", seg).then((r) => {
+      if (r.item) {
+        setSaved((x) => [r.item!, ...x]);
+        flash("Saved. Find it under Add clips → Saved.");
+      } else flash(r.error ?? "Couldn't save that clip.");
+    });
+  };
+  const removeSaved = (id: string) => {
+    setSaved((x) => x.filter((y) => y.id !== id));
+    void deleteSavedAction(id);
+  };
+  const savedSounds = saved.filter((x) => x.kind === "sound" && x.sound).map((x) => x.sound!);
+  const toggleSaveSound = (t: ClipTrack) => {
+    if (!signedIn) return flash("Sign in to save songs.");
+    const have = saved.find((x) => x.kind === "sound" && x.sound?.audio === t.audio);
+    if (have) return removeSaved(have.id);
+    void saveItemAction("sound", t).then((r) => {
+      if (r.item) {
+        setSaved((x) => [r.item!, ...x.filter((y) => !(y.kind === "sound" && y.sound?.audio === t.audio))]);
+        flash(`Saved "${t.name}". Find it under Saved in the song list.`);
+      } else flash(r.error ?? "Couldn't save that song.");
+    });
+  };
+
+  const [selected, setSelected] = useState<number | null>(null);
+
+  // ── Undo / redo (clips, song, effects, sound layers) ──
+  type Snap = { segments: EditSegment[]; track: ClipTrack | null; fx: Fx; layers: EditLayer[] };
+  const history = useRef<{ list: Snap[]; at: number; skip: boolean }>({ list: [], at: -1, skip: false });
+  // What the buttons need to know, kept in state so render never reads the ref.
+  const [undoState, setUndoState] = useState({ canUndo: false, canRedo: false });
+  const bump = () => {
+    const h = history.current;
+    setUndoState({ canUndo: h.at > 0, canRedo: h.at < h.list.length - 1 });
+  };
+  useEffect(() => {
+    const h = history.current;
+    if (h.skip) {
+      h.skip = false;
+      return;
+    }
+    const t = setTimeout(() => {
+      const snap: Snap = { segments, track, fx, layers };
+      const last = h.list[h.at];
+      if (last && JSON.stringify(last) === JSON.stringify(snap)) return;
+      h.list = [...h.list.slice(0, h.at + 1), snap].slice(-60);
+      h.at = h.list.length - 1;
+      bump();
+    }, 350);
+    return () => clearTimeout(t);
+  }, [segments, track, fx, layers]);
+  const restore = (to: number) => {
+    const h = history.current;
+    const snap = h.list[to];
+    if (!snap) return;
+    h.at = to;
+    h.skip = true;
+    setSegments(snap.segments);
+    setTrack(snap.track);
+    setFx(snap.fx);
+    setLayers(snap.layers);
+    setSelected(null);
+    bump();
+  };
+  const { canUndo, canRedo } = undoState;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || tag === "INPUT" || tag === "TEXTAREA") return;
+      e.preventDefault();
+      const h = history.current;
+      if (e.shiftKey) restore(h.at + 1);
+      else restore(h.at - 1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const music: EditMusic | null = track ? { track, ...fx } : null;
   const draft: EditData = useMemo(
-    () => ({ title, segments, music, voice: voiceUrl ? { url: voiceUrl, volume: voiceVolume } : null, clipVolume }),
+    () => ({ title, segments, music, layers, voice: voiceUrl ? { url: voiceUrl, volume: voiceVolume } : null, clipVolume }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [title, segments, track, fx, voiceUrl, voiceVolume, clipVolume]
+    [title, segments, track, fx, layers, voiceUrl, voiceVolume, clipVolume]
   );
   const total = editLength(draft);
 
@@ -86,7 +179,6 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   const [engState, setEngState] = useState<"idle" | "loading" | "playing" | "paused" | "ended">("idle");
   const [time, setTime] = useState(0);
   const [curClip, setCurClip] = useState(0);
-  const [selected, setSelected] = useState<number | null>(null);
   const [trimming, setTrimming] = useState(false);
   const [effecting, setEffecting] = useState(false);
   const [voiceLength, setVoiceLength] = useState<number | null>(null);
@@ -165,6 +257,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     setSegments(d?.segments ?? []);
     setTrack(d?.track ?? null);
     setFx({ start: 0, ...(d?.fx ?? { rate: 1, reverb: 0, bass: 0, volume: 0.85 }) });
+    setLayers(d?.layers ?? []);
     setClipVolume(d?.clipVolume ?? 1);
     setVoiceVolume(d?.voiceVolume ?? 1);
     setTitle(d?.title ?? "");
@@ -189,9 +282,9 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   const snapshot = useCallback(
     (): StudioDraft | null =>
       draftId && hasWork
-        ? { id: draftId, updatedAt: Date.now(), title, caption, segments, track, fx, clipVolume, voiceVolume, hasVoice: !!voiceBlob }
+        ? { id: draftId, updatedAt: Date.now(), title, caption, segments, track, fx, layers, clipVolume, voiceVolume, hasVoice: !!voiceBlob }
         : null,
-    [draftId, hasWork, title, caption, segments, track, fx, clipVolume, voiceVolume, voiceBlob],
+    [draftId, hasWork, title, caption, segments, track, fx, layers, clipVolume, voiceVolume, voiceBlob],
   );
   // Save half a second after any change…
   useEffect(() => {
@@ -332,7 +425,14 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
 
         {/* Timeline */}
         <section className="space-y-2">
-          <h2 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Scissors className="size-4" /> Timeline</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Scissors className="size-4" /> Timeline</h2>
+            <div className="ml-auto flex items-center gap-1">
+              <Button size="sm" variant="outline" disabled={!canUndo} onClick={() => restore(history.current.at - 1)} className="h-7 gap-1 px-2 text-xs" title="Undo (⌘Z)"><Undo2 className="size-3.5" /> Undo</Button>
+              <Button size="sm" variant="ghost" disabled={!canRedo} onClick={() => restore(history.current.at + 1)} className="h-7 px-2 text-xs" title="Redo (⇧⌘Z)" aria-label="Redo"><Redo2 className="size-3.5" /></Button>
+            </div>
+          </div>
+          {note && <p className="rounded-md bg-primary/10 px-3 py-1.5 text-xs text-primary">{note}</p>}
           {!segments.length ? (
             <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">Your clips line up here, in order.</p>
           ) : (
@@ -343,6 +443,14 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
               selected={selected}
               musicLabel={track ? `${track.name} · ${track.artist}${fx.rate < 0.95 ? " (slowed)" : fx.rate > 1.05 ? " (sped up)" : ""}` : null}
               voiceLength={voiceUrl ? voiceLength : null}
+              layers={layers.map((l) => ({ label: l.track.name, at: l.at, length: l.length }))}
+              onEditSound={(which) => {
+                const el = document.getElementById(which === "music" ? "studio-music" : `studio-layer-${which}`);
+                if (!el) return;
+                el.scrollIntoView({ behavior: "smooth", block: "center" });
+                el.classList.add("ring-2", "ring-primary");
+                setTimeout(() => el.classList.remove("ring-2", "ring-primary"), 1400);
+              }}
               onSeek={seek}
               onSelect={setSelected}
               onMove={(from, to) => {
@@ -374,6 +482,24 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
               <Button size="sm" variant={trimming ? "default" : "secondary"} onClick={() => setTrimming((v) => !v)} className="gap-1">Trim</Button>
               <Button size="sm" variant={effecting ? "default" : "secondary"} onClick={() => setEffecting((v) => !v)} className="gap-1"><Wand2 className="size-3.5" /> Effects</Button>
               <Button size="sm" variant="secondary" onClick={splitAtPlayhead} className="gap-1"><Scissors className="size-3.5" /> Split at playhead</Button>
+              {(() => {
+                // Unsplit: join this clip with the piece right after (or before) it from the same split.
+                const joins = (a: EditSegment | undefined, b: EditSegment | undefined) => !!a && !!b && a.key === b.key && Math.abs(b.start - a.end) < 0.35;
+                const withNext = joins(segments[selected], segments[selected + 1]);
+                const withPrev = joins(segments[selected - 1], segments[selected]);
+                if (!withNext && !withPrev) return null;
+                const at = withNext ? selected : selected - 1;
+                return (
+                  <Button size="sm" variant="secondary" className="gap-1" onClick={() => {
+                    setSegments((x) => [...x.slice(0, at), { ...x[at], end: x[at + 1].end }, ...x.slice(at + 2)]);
+                    setSelected(at);
+                  }}>
+                    <Merge className="size-3.5" /> Join
+                  </Button>
+                );
+              })()}
+              <Button size="sm" variant="ghost" onClick={() => { setSegments((x) => [...x.slice(0, selected + 1), { ...x[selected] }, ...x.slice(selected + 1)]); setSelected(selected + 1); }} aria-label="Duplicate clip" title="Duplicate"><Copy className="size-3.5" /></Button>
+              <Button size="sm" variant="ghost" onClick={() => saveForLater(segments[selected])} aria-label="Save this clip for other edits" title="Save for other edits"><Bookmark className="size-3.5" /></Button>
               <Button size="sm" variant="ghost" disabled={selected === 0} onClick={() => { setSegments((x) => { const y = [...x]; [y[selected - 1], y[selected]] = [y[selected], y[selected - 1]]; return y; }); setSelected(selected - 1); }} aria-label="Move left"><ArrowUp className="size-3.5 -rotate-90" /></Button>
               <Button size="sm" variant="ghost" disabled={selected === segments.length - 1} onClick={() => { setSegments((x) => { const y = [...x]; [y[selected + 1], y[selected]] = [y[selected], y[selected + 1]]; return y; }); setSelected(selected + 1); }} aria-label="Move right"><ArrowDown className="size-3.5 -rotate-90" /></Button>
               <Button size="sm" variant="ghost" onClick={() => { setSegments((x) => x.filter((_, j) => j !== selected)); setSelected(null); }} className="text-destructive" aria-label="Delete clip"><Trash2 className="size-4" /></Button>
@@ -387,22 +513,17 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
             const span = segmentTimes({ segments })[selected];
             const videoAt = span ? Math.min(s.end, Math.max(s.start, s.start + (time - span.from) * s.speed)) : s.start;
             return (
-              <div className="space-y-1 rounded-xl border bg-card/40 p-3">
-                <p className="text-xs text-muted-foreground">Drag the handles to change where this clip starts and ends.</p>
-                <TrimBar
-                  maxLength={MAX}
-                  duration={s.dur ?? Math.max(s.end + 60, 120)}
-                  start={s.start}
-                  end={s.end}
-                  playhead={videoAt}
-                  onChange={(a, b) => setSeg(selected, { start: Math.round(a * 10) / 10, end: Math.round(Math.max(b, a + 0.5) * 10) / 10 })}
-                  onSeek={(t) => {
-                    if (!span) return;
-                    const at = Math.min(s.end, Math.max(s.start, t));
-                    seek(span.from + (at - s.start) / s.speed);
-                  }}
-                />
-              </div>
+              <ClipTrimmer
+                key={`${selected}-${s.key}`}
+                seg={s}
+                playhead={videoAt}
+                onChange={(a, b) => setSeg(selected, { start: Math.round(a * 10) / 10, end: Math.round(Math.max(b, a + 0.5) * 10) / 10 })}
+                onSeek={(t) => {
+                  if (!span) return;
+                  const at = Math.min(s.end, Math.max(s.start, t));
+                  seek(span.from + (at - s.start) / s.speed);
+                }}
+              />
             );
           })()}
         </section>
@@ -424,8 +545,9 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
 
       {/* Right: tools */}
       <div className="space-y-4">
-        <ClipPicker signedIn={signedIn} onAdd={(seg) => setSegments((x) => [...x, seg])} />
-        <MusicPanel track={track} setTrack={setTrack} fx={fx} setFx={setFx} clipVolume={clipVolume} setClipVolume={setClipVolume} editSeconds={total} />
+        <ClipPicker signedIn={signedIn} onAdd={(seg) => setSegments((x) => [...x, seg])} saved={saved} onSave={saveForLater} onDeleteSaved={removeSaved} />
+        <MusicPanel track={track} setTrack={setTrack} fx={fx} setFx={setFx} clipVolume={clipVolume} setClipVolume={setClipVolume} editSeconds={total} savedSounds={savedSounds} onToggleSave={toggleSaveSound} />
+        <SoundLayers layers={layers} setLayers={setLayers} time={time} total={total} savedSounds={savedSounds} onToggleSave={toggleSaveSound} />
         <VoicePanel
           url={voiceUrl}
           volume={voiceVolume}
@@ -515,8 +637,34 @@ function DraftsBar({
 }
 
 /** Find a movie, pick one of its videos, mark the moment, add it to the timeline. */
-function ClipPicker({ onAdd, signedIn }: { onAdd: (s: EditSegment) => void; signedIn: boolean }) {
-  const [mode, setMode] = useState<"movies" | "upload">("movies");
+function ClipPicker({
+  onAdd,
+  signedIn,
+  saved,
+  onSave,
+  onDeleteSaved,
+}: {
+  onAdd: (s: EditSegment) => void;
+  signedIn: boolean;
+  saved: SavedItem[];
+  onSave: (s: EditSegment) => void;
+  onDeleteSaved: (id: string) => void;
+}) {
+  const [mode, setMode] = useState<"movies" | "popular" | "saved" | "upload">("movies");
+  const [popular, setPopular] = useState<PopularClip[] | null>(null);
+  useEffect(() => {
+    if (mode === "popular" && popular === null) popularClipsAction().then(setPopular);
+  }, [mode, popular]);
+  // Open a popular clip in the trimmer.
+  const openPopular = (c: PopularClip) => {
+    setMovie({ tmdb_id: c.tmdb_id, title: c.movie_title || c.title, year: null, poster: null });
+    setVideos([{ key: c.key, name: c.title, type: "Clip" }]);
+    setScenes(null);
+    setVideo({ key: c.key, name: c.title, type: "Clip" });
+    setIn(0);
+    setOut(4);
+    setMode("movies");
+  };
   const [q, setQ] = useState("");
   const [movies, setMovies] = useState<StudioMovie[]>([]);
   const [movie, setMovie] = useState<StudioMovie | null>(null);
@@ -609,14 +757,69 @@ function ClipPicker({ onAdd, signedIn }: { onAdd: (s: EditSegment) => void; sign
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 text-sm font-semibold"><Clapperboard className="size-4 text-primary" /> Add clips</h2>
         <div className="flex rounded-full border p-0.5 text-xs">
-          {(["movies", "upload"] as const).map((m) => (
-            <button key={m} onClick={() => setMode(m)} className={cn("rounded-full px-2.5 py-0.5", mode === m ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-              {m === "movies" ? "Movie clips" : "Your video"}
+          {(["movies", "popular", "saved", "upload"] as const).map((m) => (
+            <button key={m} onClick={() => setMode(m)} className={cn("rounded-full px-2 py-0.5", mode === m ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+              {m === "movies" ? "Movies" : m === "popular" ? "Popular" : m === "saved" ? "Saved" : "Your video"}
             </button>
           ))}
         </div>
       </div>
       {mode === "upload" && <UploadPicker signedIn={signedIn} maxLength={MAX} onAdd={onAdd} />}
+      {mode === "popular" && (
+        <div className="space-y-2">
+          <p className="text-[11px] text-muted-foreground">What people are using in FlicksPicks edits, plus the most-watched new movie clips online. Tap one to trim it.</p>
+          {popular === null ? (
+            <p className="text-xs text-muted-foreground">Loading…</p>
+          ) : !popular.length ? (
+            <p className="text-xs text-muted-foreground">Nothing trending right now. Search a movie instead.</p>
+          ) : (
+            <ul className="grid max-h-96 grid-cols-2 gap-2 overflow-y-auto pr-1">
+              {popular.map((c) => (
+                <li key={c.key}>
+                  <button onClick={() => openPopular(c)} className="group block w-full text-left">
+                    <span className="relative block aspect-video overflow-hidden rounded-md bg-muted">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={ytThumb(c.key)} alt="" className="size-full object-cover transition group-hover:scale-105" />
+                      <span className="absolute left-1 top-1 rounded bg-black/75 px-1 py-0.5 text-[9px] font-semibold text-white">
+                        {c.source === "flickspicks" ? `🔥 ${c.uses} edits` : "Trending"}
+                      </span>
+                    </span>
+                    <span className="mt-1 block truncate text-[11px] font-medium">{c.title}</span>
+                    <span className="block truncate text-[10px] text-muted-foreground">{c.movie_title}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {mode === "saved" && (
+        <div className="space-y-2">
+          {!signedIn ? (
+            <p className="text-xs text-muted-foreground">Sign in to save clips for later edits.</p>
+          ) : !saved.some((x) => x.kind === "clip") ? (
+            <p className="text-xs text-muted-foreground">Trim a moment and tap Save (or the bookmark on a clip in your timeline) to keep it for other edits.</p>
+          ) : (
+            <ul className="max-h-96 space-y-1.5 overflow-y-auto pr-1">
+              {saved.filter((x) => x.kind === "clip" && x.clip).map((x) => {
+                const c = x.clip!;
+                return (
+                  <li key={x.id} className="flex items-center gap-2 rounded-lg bg-muted/30 p-1.5">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={segThumb(c)} alt="" className="h-10 w-16 shrink-0 rounded object-cover" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-xs font-medium">{c.movie_title}</span>
+                      <span className="block text-[10px] text-muted-foreground">{r1((c.end - c.start) / c.speed)}s{c.speed !== 1 ? ` · ${c.speed}x` : ""}</span>
+                    </span>
+                    <Button size="sm" className="h-7 gap-1 px-2 text-[11px]" onClick={() => onAdd({ ...c })}><Plus className="size-3" /> Add</Button>
+                    <Button size="sm" variant="ghost" className="h-7 px-1.5 text-destructive" onClick={() => onDeleteSaved(x.id)} aria-label="Remove saved clip"><Trash2 className="size-3.5" /></Button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
       {mode === "movies" && (<>
       <div className="relative">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -760,12 +963,65 @@ function ClipPicker({ onAdd, signedIn }: { onAdd: (s: EditSegment) => void; sign
             >
               <Plus className="size-4" /> Add {r1((Math.max(outT, inT + 0.5) - inT) / speed)}s to timeline
             </Button>
+            {signedIn && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1"
+                title="Save this moment for other edits"
+                onClick={() => onSave({ tmdb_id: movie.tmdb_id, movie_title: movie.title, key: video.key, start: inT, end: Math.max(outT, inT + 0.5), speed, dur: duration || undefined })}
+              >
+                <Bookmark className="size-3.5" /> Save
+              </Button>
+            )}
           </div>
           <p className="text-[11px] text-muted-foreground">Drag the yellow handles to where the moment starts and ends, or drag the highlighted part to slide it. Tap the bar to jump around.</p>
         </>
       )}
       </>)}
     </section>
+  );
+}
+
+/**
+ * Trim a clip that's already in the edit. The bar starts zoomed in on the part you picked (it fills
+ * most of the bar); drag toward an edge and it widens to show more of the video it came from.
+ */
+function ClipTrimmer({ seg, playhead, onChange, onSeek }: { seg: EditSegment; playhead: number; onChange: (a: number, b: number) => void; onSeek: (t: number) => void }) {
+  const dur = seg.dur ?? Math.max(seg.end + 60, 120);
+  const fit = (a: number, b: number): [number, number] => {
+    const pad = Math.max(1, (b - a) * 0.2);
+    return [Math.max(0, a - pad), Math.min(dur, b + pad)];
+  };
+  const [view, setView] = useState<[number, number]>(() => fit(seg.start, seg.end));
+  const whole = view[0] <= 0 && view[1] >= dur;
+  return (
+    <div className="space-y-1 rounded-xl border bg-card/40 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">Drag the handles to change where this clip starts and ends. Drag toward an edge to see more.</p>
+        <button type="button" onClick={() => setView(whole ? fit(seg.start, seg.end) : [0, dur])} className="shrink-0 text-[11px] font-medium text-primary hover:underline">
+          {whole ? "Zoom to clip" : "Whole video"}
+        </button>
+      </div>
+      <TrimBar
+        maxLength={MAX}
+        duration={dur}
+        start={seg.start}
+        end={seg.end}
+        view={view}
+        playhead={playhead}
+        onChange={(a, b) => {
+          onChange(a, b);
+          // Near an edge: open up more of the source video on that side.
+          const w = view[1] - view[0];
+          let [v0, v1] = view;
+          if (a <= v0 + w * 0.04 && v0 > 0) v0 = Math.max(0, v0 - w * 0.25);
+          if (b >= v1 - w * 0.04 && v1 < dur) v1 = Math.min(dur, v1 + w * 0.25);
+          if (v0 !== view[0] || v1 !== view[1]) setView([v0, v1]);
+        }}
+        onSeek={onSeek}
+      />
+    </div>
   );
 }
 
@@ -805,6 +1061,15 @@ function ClipEffects({ fx, onChange }: { fx: ClipFx; onChange: (fx: ClipFx) => v
           <button key={l.k} onClick={() => set({ filter: l.k === "none" ? undefined : l.k })} className={chip((fx.filter ?? "none") === l.k)}>{l.label}</button>
         ))}
       </div>
+      <label className="flex items-center gap-1.5">
+        <span className="w-16 text-muted-foreground">Text</span>
+        <input
+          value={fx.text ?? ""}
+          onChange={(e) => set({ text: e.target.value.slice(0, 80) || undefined })}
+          placeholder="Words on screen over this clip"
+          className="min-w-0 flex-1 rounded-md border bg-background px-2 py-1 text-xs"
+        />
+      </label>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="w-16 text-muted-foreground">Motion</span>
         <button onClick={() => set({ zoom: undefined })} className={chip(!fx.zoom)}>None</button>
@@ -816,9 +1081,172 @@ function ClipEffects({ fx, onChange }: { fx: ClipFx; onChange: (fx: ClipFx) => v
   );
 }
 
+/** Browse royalty-free songs by vibe or search; each row previews and has one clear add button. */
+function TrackBrowser({
+  actionLabel,
+  activeId,
+  onPick,
+  saved = [],
+  onToggleSave,
+}: {
+  actionLabel: string;
+  activeId: string | null;
+  onPick: (t: ClipTrack) => void;
+  saved?: ClipTrack[];
+  onToggleSave?: (t: ClipTrack) => void;
+}) {
+  const [q, setQ] = useState("");
+  // "" = trending right now; "saved" = your saved songs and sounds.
+  const [vibe, setVibe] = useState("");
+  const [tracks, setTracks] = useState<ClipTrack[]>([]);
+  const [configured, setConfigured] = useState(true);
+  useEffect(() => {
+    if (!q && vibe === "saved") return;
+    const t = setTimeout(async () => {
+      // Trending: songs FlicksPicks members use most come first, then what's trending on Audius.
+      const [r, ours] = await Promise.all([vibeTracksAction(q, q ? "" : vibe), !q && !vibe ? popularSongsAction() : Promise.resolve([] as ClipTrack[])]);
+      const seen = new Set(ours.map((x) => x.audio));
+      setTracks([...ours, ...r.tracks.filter((x) => !seen.has(x.audio))]);
+      setConfigured(r.configured);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [q, vibe]);
+  if (!configured) return <p className="text-xs text-muted-foreground">Music is almost ready.</p>;
+  const savedAudio = new Set(saved.map((x) => x.audio));
+  const list = !q && vibe === "saved" ? saved : tracks;
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5">
+        {[{ label: "🔥 Trending", tag: "" }, ...(onToggleSave ? [{ label: "Saved", tag: "saved" }] : []), ...VIBES].map((v) => (
+          <button key={v.tag || "trending"} onClick={() => { setVibe(v.tag); setQ(""); }} className={cn("rounded-full border px-2.5 py-1 text-xs font-semibold", !q && vibe === v.tag ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary/60")}>
+            {v.label}
+          </button>
+        ))}
+      </div>
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a song, artist, vibe or sound (whoosh, crowd…)" className="w-full rounded-md border bg-background py-1.5 pl-8 pr-2 text-sm" />
+      </div>
+      <ul className="max-h-60 space-y-1 overflow-y-auto rounded-lg border p-1">
+        {list.map((t) => (
+          <li key={t.id + t.audio} className={cn("flex items-center gap-2 rounded-md p-1", activeId === t.id && "bg-primary/10 ring-1 ring-primary/50")}>
+            {t.image ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={t.image} alt="" className="size-8 shrink-0 rounded object-cover" />
+            ) : (
+              <span className="size-8 shrink-0 rounded bg-muted" />
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-xs font-medium">{t.name}</span>
+              <span className="block truncate text-[11px] text-muted-foreground">{t.artist}</span>
+            </span>
+            <SoundtrackPlayer src={t.audio} size="sm" />
+            {onToggleSave && (
+              <button onClick={() => onToggleSave(t)} aria-label={savedAudio.has(t.audio) ? "Unsave" : "Save for later"} title={savedAudio.has(t.audio) ? "Saved" : "Save for later"} className={cn("rounded p-1", savedAudio.has(t.audio) ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
+                <Bookmark className={cn("size-3.5", savedAudio.has(t.audio) && "fill-current")} />
+              </button>
+            )}
+            {activeId === t.id ? (
+              <span className="flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground"><Check className="size-3" /> Added</span>
+            ) : (
+              <button onClick={() => onPick(t)} className="flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground hover:bg-primary/90">
+                <Plus className="size-3" /> {actionLabel}
+              </button>
+            )}
+          </li>
+        ))}
+        {!list.length && <li className="p-3 text-center text-xs text-muted-foreground">{!q && vibe === "saved" ? "Tap the bookmark on any song to save it here." : "No songs found."}</li>}
+      </ul>
+    </div>
+  );
+}
+
+/** Extra sounds on top of the edit: a second song, a sound effect, placed on the timeline. */
+function SoundLayers({
+  layers,
+  setLayers,
+  time,
+  total,
+  savedSounds,
+  onToggleSave,
+}: {
+  layers: EditLayer[];
+  setLayers: (l: EditLayer[]) => void;
+  time: number;
+  total: number;
+  savedSounds: ClipTrack[];
+  onToggleSave: (t: ClipTrack) => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const set = (k: number, patch: Partial<EditLayer>) => setLayers(layers.map((l, j) => (j === k ? { ...l, ...patch } : l)));
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  return (
+    <section className="space-y-3 rounded-2xl border p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold"><Layers className="size-4 text-primary" /> Sound layers</h2>
+        {layers.length < MAX_LAYERS && !adding && (
+          <Button size="sm" variant="outline" onClick={() => setAdding(true)} className="gap-1"><Plus className="size-3.5" /> Add a sound</Button>
+        )}
+      </div>
+      <p className="text-[11px] text-muted-foreground">Stack extra sounds on top of your song: a second track, a whoosh, a crowd. Each one starts where you put it on the timeline.</p>
+      {adding && (
+        <div className="space-y-2 rounded-lg border p-2">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium">Add at {mmss(time)} (the playhead)</p>
+            <button onClick={() => setAdding(false)} className="text-[11px] text-muted-foreground hover:text-foreground">Cancel</button>
+          </div>
+          <TrackBrowser
+            actionLabel="Add here"
+            activeId={null}
+            saved={savedSounds}
+            onToggleSave={onToggleSave}
+            onPick={(t) => {
+              setLayers([...layers, { track: t, at: r1(Math.min(time, Math.max(0, total - 1))), start: 0, length: r1(Math.min(8, Math.max(1, total - time))), volume: 0.8 }]);
+              setAdding(false);
+            }}
+          />
+        </div>
+      )}
+      {layers.map((l, k) => (
+        <div key={k} id={`studio-layer-${k}`} className="space-y-2 rounded-lg bg-muted/30 p-2.5 text-[11px] transition-shadow">
+          <div className="flex items-center gap-2">
+            <SoundtrackPlayer src={l.track.audio} size="sm" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-xs font-medium text-foreground">{l.track.name}</span>
+              <span className="block text-muted-foreground">Plays {mmss(l.at)} to {mmss(Math.min(total, l.at + l.length))}</span>
+            </span>
+            <Button size="sm" variant="ghost" onClick={() => setLayers(layers.filter((_, j) => j !== k))} aria-label="Remove sound" className="text-destructive"><Trash2 className="size-4" /></Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="w-14 text-muted-foreground">Starts at</span>
+            <Button size="sm" variant="outline" className="h-6 px-2 text-[11px]" onClick={() => set(k, { at: r1(Math.max(0, l.at - 0.5)) })}>−0.5s</Button>
+            <Button size="sm" variant="outline" className="h-6 px-2 text-[11px]" onClick={() => set(k, { at: r1(Math.min(Math.max(0, total - 0.5), l.at + 0.5)) })}>+0.5s</Button>
+            <Button size="sm" variant="outline" className="h-6 px-2 text-[11px]" onClick={() => set(k, { at: r1(Math.min(time, Math.max(0, total - 0.5))) })}>Move to playhead</Button>
+          </div>
+          <label className="flex items-center gap-2 text-muted-foreground">
+            <span className="w-14">Length</span>
+            <input type="range" min={0.5} max={Math.max(1, Math.min(60, total))} step={0.5} value={l.length} onChange={(e) => set(k, { length: Number(e.target.value) })} className="flex-1 accent-[var(--primary)]" />
+            <span className="w-10 text-right tabular-nums text-foreground">{l.length}s</span>
+          </label>
+          <label className="flex items-center gap-2 text-muted-foreground">
+            <span className="w-14">From song</span>
+            <input type="range" min={0} max={120} step={0.5} value={l.start} onChange={(e) => set(k, { start: Number(e.target.value) })} className="flex-1 accent-[var(--primary)]" />
+            <span className="w-10 text-right tabular-nums text-foreground">{mmss(l.start)}</span>
+          </label>
+          <label className="flex items-center gap-2 text-muted-foreground">
+            <span className="w-14">Volume</span>
+            <input type="range" min={0} max={1} step={0.05} value={l.volume} onChange={(e) => set(k, { volume: Number(e.target.value) })} className="flex-1 accent-[var(--primary)]" />
+            <span className="w-10 text-right tabular-nums text-foreground">{Math.round(l.volume * 100)}%</span>
+          </label>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 /** Royalty-free songs by vibe, with effects: slowed + reverb, sped up, bass boosted… */
 function MusicPanel({
-  track, setTrack, fx, setFx, clipVolume, setClipVolume, editSeconds,
+  track, setTrack, fx, setFx, clipVolume, setClipVolume, editSeconds, savedSounds, onToggleSave,
 }: {
   track: ClipTrack | null;
   setTrack: (t: ClipTrack | null) => void;
@@ -828,6 +1256,8 @@ function MusicPanel({
   setClipVolume: (v: number) => void;
   /** Length of the edit: how much of the song it uses. */
   editSeconds: number;
+  savedSounds: ClipTrack[];
+  onToggleSave: (t: ClipTrack) => void;
 }) {
   // The song's length, so you can pick which part plays under the edit.
   const [songLength, setSongLength] = useState(0);
@@ -844,18 +1274,10 @@ function MusicPanel({
     };
   }, [track]);
   const used = Math.max(1, editSeconds * fx.rate);
-  const [q, setQ] = useState("");
-  const [vibe, setVibe] = useState("phonk");
-  const [tracks, setTracks] = useState<ClipTrack[]>([]);
-  const [configured, setConfigured] = useState(true);
   const ctx = useRef<AudioContext | null>(null);
   const stopTest = useRef<(() => void) | null>(null);
   const [testing, setTesting] = useState(false);
 
-  useEffect(() => {
-    const t = setTimeout(() => vibeTracksAction(q, q ? "" : vibe).then((r) => { setTracks(r.tracks); setConfigured(r.configured); }), 300);
-    return () => clearTimeout(t);
-  }, [q, vibe]);
   useEffect(() => () => stopTest.current?.(), []);
 
   const test = async () => {
@@ -873,45 +1295,39 @@ function MusicPanel({
     setTimeout(() => { stopTest.current?.(); setTesting(false); }, 12000);
   };
 
+  const [browsing, setBrowsing] = useState(false);
+  const pickSong = (t: ClipTrack) => {
+    setTrack(t);
+    setSongLength(0);
+    setFx({ ...fx, start: 0 });
+    setBrowsing(false);
+  };
+
   return (
-    <section className="space-y-3 rounded-2xl border p-4">
+    <section id="studio-music" className="space-y-3 rounded-2xl border p-4 transition-shadow">
       <h2 className="flex items-center gap-1.5 text-sm font-semibold"><Music2 className="size-4 text-primary" /> Music</h2>
-      {!configured ? (
-        <p className="text-xs text-muted-foreground">Music is almost ready.</p>
+      {track && !browsing ? (
+        <div className="flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 p-2">
+          {track.image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={track.image} alt="" className="size-10 shrink-0 rounded object-cover" />
+          ) : (
+            <span className="flex size-10 shrink-0 items-center justify-center rounded bg-muted"><Music2 className="size-4" /></span>
+          )}
+          <span className="min-w-0 flex-1">
+            <span className="block text-[10px] font-semibold uppercase tracking-wider text-primary">In your edit</span>
+            <span className="block truncate text-sm font-medium">{track.name}</span>
+            <span className="block truncate text-[11px] text-muted-foreground">{track.artist}</span>
+          </span>
+          <Button size="sm" variant="outline" onClick={() => setBrowsing(true)}>Change</Button>
+          <Button size="sm" variant="ghost" onClick={() => setTrack(null)} aria-label="Remove song" className="text-destructive"><Trash2 className="size-4" /></Button>
+        </div>
       ) : (
         <>
-          <div className="flex flex-wrap gap-1.5">
-            {VIBES.map((v) => (
-              <button key={v.tag} onClick={() => { setVibe(v.tag); setQ(""); }} className={cn("rounded-full border px-2.5 py-1 text-xs font-semibold", !q && vibe === v.tag ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary/60")}>
-                {v.label}
-              </button>
-            ))}
-          </div>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a song, artist or vibe (romance, sad r&b, epic…)" className="w-full rounded-md border bg-background py-1.5 pl-8 pr-2 text-sm" />
-          </div>
-          <ul className="max-h-52 space-y-1 overflow-y-auto rounded-lg border p-1">
-            {tracks.map((t) => (
-              <li key={t.id} className={cn("flex items-center gap-2 rounded-md p-1", track?.id === t.id && "bg-primary/10 ring-1 ring-primary/50")}>
-                {t.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={t.image} alt="" className="size-8 shrink-0 rounded object-cover" />
-                ) : (
-                  <span className="size-8 shrink-0 rounded bg-muted" />
-                )}
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-medium">{t.name}</span>
-                  <span className="block truncate text-[11px] text-muted-foreground">{t.artist}</span>
-                </span>
-                <SoundtrackPlayer src={t.audio} size="sm" />
-                <button onClick={() => { setTrack(track?.id === t.id ? null : t); setSongLength(0); setFx({ ...fx, start: 0 }); }} className={cn("rounded-full border px-2.5 py-0.5 text-[11px] font-semibold", track?.id === t.id ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary/60")}>
-                  {track?.id === t.id ? <Check className="size-3.5" /> : "Use"}
-                </button>
-              </li>
-            ))}
-            {!tracks.length && <li className="p-3 text-center text-xs text-muted-foreground">No songs found.</li>}
-          </ul>
+          {track && (
+            <button onClick={() => setBrowsing(false)} className="text-xs text-muted-foreground hover:text-foreground">← Keep {track.name}</button>
+          )}
+          <TrackBrowser actionLabel="Add to edit" activeId={track?.id ?? null} onPick={pickSong} saved={savedSounds} onToggleSave={onToggleSave} />
         </>
       )}
       {track && (
@@ -941,7 +1357,8 @@ function MusicPanel({
       )}
       {track && (
         <div className="space-y-3 rounded-lg bg-muted/30 p-3">
-          <p className="flex items-center gap-1.5 text-xs font-semibold"><Wand2 className="size-3.5 text-primary" /> Effects</p>
+          <p className="flex items-center gap-1.5 text-xs font-semibold"><Wand2 className="size-3.5 text-primary" /> Song effects</p>
+          <p className="text-[11px] text-muted-foreground">Changes go straight into your edit. Press play on the edit (or &quot;Hear it with effects&quot;) to hear them.</p>
           <div className="flex flex-wrap gap-1.5">
             {PRESETS.map((p) => {
               const on = fx.rate === p.rate && fx.reverb === p.reverb && fx.bass === p.bass;

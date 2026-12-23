@@ -24,6 +24,8 @@ export interface ClipFx {
   filter?: string;
   /** Slow push in or pull out over the clip. */
   zoom?: "in" | "out";
+  /** Words on screen over the clip. */
+  text?: string;
 }
 const FILTER_NAMES = ["none", "bw", "vintage", "vivid", "dramatic", "cool", "warm", "dream"];
 function cleanFx(v: unknown): ClipFx | undefined {
@@ -36,6 +38,7 @@ function cleanFx(v: unknown): ClipFx | undefined {
   if (f.flash === true) out.flash = true;
   if (typeof f.filter === "string" && FILTER_NAMES.includes(f.filter) && f.filter !== "none") out.filter = f.filter;
   if (f.zoom === "in" || f.zoom === "out") out.zoom = f.zoom;
+  if (typeof f.text === "string" && f.text.trim()) out.text = f.text.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 80);
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -74,10 +77,26 @@ export interface EditMusic {
   start?: number;
 }
 
+/** An extra sound on top of the edit (a second song, a sound effect), placed on the timeline. */
+export interface EditLayer {
+  track: ClipTrack;
+  /** When it starts in the edit (seconds). */
+  at: number;
+  /** Where in the song it starts (seconds). */
+  start: number;
+  /** How long it plays (seconds). */
+  length: number;
+  /** 0–1. */
+  volume: number;
+}
+export const MAX_LAYERS = 4;
+
 export interface EditData {
   title: string;
   segments: EditSegment[];
   music: EditMusic | null;
+  /** Extra sounds layered on top. */
+  layers?: EditLayer[];
   voice: { url: string; volume: number } | null;
   /** Volume of the movie clips themselves, 0–1. */
   clipVolume: number;
@@ -164,20 +183,21 @@ export async function createEdit(userId: string, input: EditData, caption: strin
   });
   if (total > MAX_EDIT_SECONDS + 0.5) throw new Error(`Edits can be up to ${MAX_EDIT_SECONDS} seconds.`);
 
+  const cleanTrack = (t: ClipTrack): ClipTrack => ({
+    id: clean(t.id, 20),
+    name: clean(t.name, 120),
+    artist: clean(t.artist, 120),
+    audio: t.audio,
+    image: typeof t.image === "string" && t.image.startsWith("https://") ? t.image : null,
+    share_url: clean(t.share_url, 300),
+    license_url: t.license_url ? clean(t.license_url, 300) : null,
+    source: trackSource(t),
+  });
   const m = input.music;
   const music: EditMusic | null =
     m?.track && typeof m.track.audio === "string" && TRACK_URL.test(m.track.audio)
       ? {
-          track: {
-            id: clean(m.track.id, 20),
-            name: clean(m.track.name, 120),
-            artist: clean(m.track.artist, 120),
-            audio: m.track.audio,
-            image: typeof m.track.image === "string" && m.track.image.startsWith("https://") ? m.track.image : null,
-            share_url: clean(m.track.share_url, 300),
-            license_url: m.track.license_url ? clean(m.track.license_url, 300) : null,
-            source: trackSource(m.track),
-          },
+          track: cleanTrack(m.track),
           rate: num(m.rate, 0.5, 1.5, 1),
           reverb: num(m.reverb, 0, 1, 0),
           bass: num(m.bass, 0, 12, 0),
@@ -192,10 +212,16 @@ export async function createEdit(userId: string, input: EditData, caption: strin
       ? { url: v.url, volume: num(v.volume, 0, 1, 1) }
       : null;
 
+  const layers: EditLayer[] = (Array.isArray(input.layers) ? input.layers : [])
+    .filter((l) => l?.track && typeof l.track.audio === "string" && TRACK_URL.test(l.track.audio))
+    .slice(0, MAX_LAYERS)
+    .map((l) => ({ track: cleanTrack(l.track), at: num(l.at, 0, MAX_EDIT_SECONDS, 0), start: num(l.start, 0, 3600, 0), length: num(l.length, 0.5, MAX_EDIT_SECONDS, 5), volume: num(l.volume, 0, 1, 0.8) }));
+
   const data: EditData = {
     title: clean(input.title, 80) || `Edit: ${segments[0].movie_title}`,
     segments,
     music,
+    ...(layers.length ? { layers } : {}),
     voice,
     clipVolume: num(input.clipVolume, 0, 1, music || voice ? 0 : 1),
   };

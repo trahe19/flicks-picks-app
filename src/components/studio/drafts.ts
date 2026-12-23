@@ -1,7 +1,7 @@
 "use client";
 
 import type { ClipTrack } from "@/services/clip.service";
-import type { EditSegment } from "@/services/studio.service";
+import type { EditLayer, EditSegment } from "@/services/studio.service";
 
 /**
  * Studio drafts live on this device: the edit itself in localStorage, a voiceover recording in
@@ -14,7 +14,8 @@ export interface StudioDraft {
   caption: string;
   segments: EditSegment[];
   track: ClipTrack | null;
-  fx: { rate: number; reverb: number; bass: number; volume: number };
+  fx: { rate: number; reverb: number; bass: number; volume: number; start?: number };
+  layers?: EditLayer[];
   clipVolume: number;
   voiceVolume: number;
   hasVoice: boolean;

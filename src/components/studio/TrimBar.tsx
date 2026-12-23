@@ -16,6 +16,7 @@ export function TrimBar({
   end,
   playhead,
   maxLength = 60,
+  view,
   onChange,
   onSeek,
 }: {
@@ -24,17 +25,21 @@ export function TrimBar({
   end: number;
   playhead: number;
   maxLength?: number;
+  /** Show only this part of the video (zoomed in), [from, to] in seconds. */
+  view?: [number, number];
   onChange: (start: number, end: number) => void;
   onSeek: (t: number) => void;
 }) {
   const track = useRef<HTMLDivElement | null>(null);
   const [drag, setDrag] = useState<null | { kind: "start" | "end" | "move"; grab: number; s0: number; e0: number }>(null);
   const d = Math.max(1, duration);
-  const pct = (t: number) => `${Math.min(100, Math.max(0, (t / d) * 100))}%`;
+  const v0 = view ? Math.max(0, Math.min(view[0], d - 0.5)) : 0;
+  const v1 = view ? Math.min(d, Math.max(view[1], v0 + 0.5)) : d;
+  const pct = (t: number) => `${Math.min(100, Math.max(0, ((t - v0) / (v1 - v0)) * 100))}%`;
 
   const timeAt = (clientX: number) => {
     const r = track.current!.getBoundingClientRect();
-    return Math.min(d, Math.max(0, ((clientX - r.left) / r.width) * d));
+    return Math.min(d, Math.max(0, v0 + ((clientX - r.left) / r.width) * (v1 - v0)));
   };
 
   useEffect(() => {
@@ -108,6 +113,12 @@ export function TrimBar({
           className={cn("absolute inset-y-0 cursor-grab touch-none border-y-2 border-primary bg-primary/25", drag?.kind === "move" && "cursor-grabbing")}
           style={{ left: pct(start), width: `calc(${pct(end)} - ${pct(start)})` }}
         />
+        {view && (
+          <>
+            <span className="pointer-events-none absolute left-1 top-0.5 text-[9px] tabular-nums text-white/35">{mmss(v0)}</span>
+            <span className="pointer-events-none absolute right-1 top-0.5 text-[9px] tabular-nums text-white/35">{mmss(v1)}</span>
+          </>
+        )}
         {/* playhead */}
         <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-white" style={{ left: pct(playhead) }} />
         {handle("start")}
