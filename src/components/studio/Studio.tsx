@@ -306,6 +306,8 @@ function ClipPicker({ onAdd }: { onAdd: (s: EditSegment) => void }) {
     const r = await sceneSearchAction(movie.title, movie.year, text);
     setFinding(false);
     if (!r.configured) return setSceneMsg("Scene search isn't switched on yet. The official videos below still work.");
+    if (r.problem === "quota") return setSceneMsg("Scene search is maxed out for today. It resets overnight; the official videos below still work.");
+    if (r.problem) return setSceneMsg("Scene search can't reach YouTube right now. The official videos below still work.");
     setScenes(r.scenes);
     if (!r.scenes.length) return setSceneMsg("No scenes found for that. Try other words, like the line people quote or what happens.");
     setVideo(r.scenes[0]);

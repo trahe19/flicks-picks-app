@@ -82,7 +82,7 @@ export async function sceneSearchAction(title: string, year: string | null, q: s
   try {
     return await searchMovieScenes(title, year, q);
   } catch {
-    return { configured: true, scenes: [] };
+    return { configured: true, scenes: [], problem: "other" as const };
   }
 }
 

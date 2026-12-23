@@ -34,6 +34,12 @@ interface YoutubeSearchResponse {
   }>;
 }
 
+export class SceneSearchError extends Error {
+  constructor(public kind: "quota" | "key" | "other", message: string) {
+    super(message);
+  }
+}
+
 export interface YoutubeScene {
   key: string;
   title: string;
@@ -62,7 +68,15 @@ export async function searchScenes(query: string): Promise<YoutubeScene[] | null
   url.searchParams.set("safeSearch", "moderate");
   url.searchParams.set("regionCode", "US");
   const res = await fetch(url.toString(), { next: { revalidate: 86400 } });
-  if (!res.ok) return [];
+  if (!res.ok) {
+    // Surface why (bad key, API off, out of quota) instead of looking like "no results".
+    const err = (await res.json().catch(() => null)) as { error?: { message?: string; errors?: Array<{ reason?: string }> } } | null;
+    const reason = err?.error?.errors?.[0]?.reason ?? "";
+    throw new SceneSearchError(
+      /quota/i.test(reason) ? "quota" : /keyInvalid|badRequest|forbidden|accessNotConfigured|API_KEY/i.test(reason + (err?.error?.message ?? "")) ? "key" : "other",
+      err?.error?.message ?? `YouTube error ${res.status}`,
+    );
+  }
   const data = (await res.json()) as YoutubeSearchResponse;
   return (data.items ?? [])
     .filter((i) => /^[\w-]{11}$/.test(i.id?.videoId ?? ""))

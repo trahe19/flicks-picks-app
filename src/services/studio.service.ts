@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { searchMovies, tmdbPosterUrl } from "@/lib/tmdb/client";
 import { TRACK_URL, trackSource } from "@/utils/music-source";
 import { movieVideos, type ClipTrack, type ClipVideo } from "@/services/clip.service";
-import { embeddableIds, searchScenes } from "@/lib/youtube/client";
+import { SceneSearchError, embeddableIds, searchScenes } from "@/lib/youtube/client";
 
 export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 export const MAX_EDIT_SECONDS = 60;
@@ -70,12 +70,24 @@ const clean = (s: unknown, n: number) => (typeof s === "string" ? s.trim().slice
  * Scenes from a movie on YouTube ("final scene", "opening", a famous line). Embeddable videos only,
  * official channels first. `configured: false` when there's no YouTube API key.
  */
-export async function searchMovieScenes(title: string, year: string | null, q: string): Promise<{ configured: boolean; scenes: ClipVideo[] }> {
+export async function searchMovieScenes(
+  title: string,
+  year: string | null,
+  q: string,
+): Promise<{ configured: boolean; scenes: ClipVideo[]; problem?: "quota" | "key" | "other" }> {
   const text = q.trim().slice(0, 80);
   if (!text) return { configured: true, scenes: [] };
-  const hits = await searchScenes(`${title}${year ? ` ${year}` : ""} ${text}${/scene|clip|ending|opening/i.test(text) ? "" : " scene"}`);
-  if (hits === null) return { configured: false, scenes: [] };
-  return { configured: true, scenes: hits.slice(0, 12).map((h) => ({ key: h.key, name: h.title, type: h.channel })) };
+  const query = `${title}${year ? ` ${year}` : ""} ${text}${/scene|clip|ending|opening/i.test(text) ? "" : " scene"}`;
+  try {
+    let hits = await searchScenes(query);
+    if (hits === null) return { configured: false, scenes: [] };
+    // Nothing for the exact wording: try the movie on its own (clips, scenes, featurettes).
+    if (!hits.length) hits = (await searchScenes(`${title}${year ? ` ${year}` : ""} movie clip`)) ?? [];
+    return { configured: true, scenes: hits.slice(0, 12).map((h) => ({ key: h.key, name: h.title, type: h.channel })) };
+  } catch (e) {
+    console.error("scene search", e);
+    return { configured: true, scenes: [], problem: e instanceof SceneSearchError ? e.kind : "other" };
+  }
 }
 
 /** Check an edit against real data (videos belong to their movies, length cap) and post it. */
