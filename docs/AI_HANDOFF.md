@@ -599,3 +599,8 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 ## 2026-12-23 — GOAT Draft: accuracy + trickier spins
 - Accuracy %: each pick records bestOption(pool) (the most points any single pick from that spin could add). Accuracy = your total ÷ sum of those. Shown on results (Daily, Versus, vs Bot) and in the copied share text. Saved with the draft.
 - Spins lean niche: pools are weighted (prestige lists ×0.3, big-name star/director pools ×0.35, lesser-known star/director pools ×1.2). About 2 spins in 3 are "deep cuts" with at most one heavyweight (top-20% movie or a top-15% star/director). Choices per spin cut from 8 to 6.
+
+## 2026-12-23 — Studio/Lobby clips: longer, slow-motion lead-in; For you refresh
+- Tyler still saw YouTube's pause icon/title. Two causes: the 3.2s pre-roll was too short, and clips starting near 0:00 got no pre-roll at all (can't back up before 0). Now PREROLL = 5s, and `leadIn()` plays the lead-in at 0.25x when there isn't room, so the overlay always has 5s out of sight to fade. If even that lands past the start, the clip shows up to ~1.25s late, and the engine keeps that per-clip `shift` instead of seeking back (a seek brings the overlay back). startFresh waits for 5s of actual playback plus the target frame.
+- ClipPlayer (Lobby clips) uses the same rollTo(): 5s lead, slow-mo near 0:00, and the loop rolls under the cover instead of a visible seek.
+- For you: loads 48 picks, shows 12 at a time; "New picks" button cycles to the next batch.

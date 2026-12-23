@@ -96,7 +96,20 @@ type EngineState = "idle" | "loading" | "playing" | "paused" | "ended";
  * icon for the first few seconds after a video starts, resumes or loads; by the time a clip has
  * rolled this long, they've faded and the frame on screen is clean.
  */
-const PREROLL = 3.2;
+const PREROLL = 5;
+/** Slowest speed YouTube plays at: used to stretch the lead-in when a clip starts near 0:00. */
+const SLOW = 0.25;
+
+/**
+ * Where to start rolling so a clip reaches `target` after `lead` seconds out of sight. Normally
+ * that's just earlier in the video. When the clip starts too close to 0:00 to back up that far,
+ * the lead-in plays in slow motion instead (and if even that isn't enough room, the clip shows a
+ * hair past its start: under 1.3s, never with YouTube's overlay on it).
+ */
+function leadIn(target: number, lead: number, speed: number): { from: number; rate: number } {
+  if (target >= lead * speed) return { from: target - lead * speed, rate: speed };
+  return { from: Math.max(0, target - lead * SLOW), rate: SLOW };
+}
 const YT_PLAYING = 1;
 const YT_BUFFERING = 3;
 
@@ -161,6 +174,8 @@ export class EditEngine {
   private state: EngineState = "idle";
   private built: Promise<void> | null = null;
   private lastDriftCheck = 0;
+  /** Per clip: how far past its start it was shown (see leadIn). */
+  private shift = new Map<number, number>();
   private run = 0; // bumps on every play/seek/stop so stale async work bows out
 
   constructor(
@@ -356,7 +371,7 @@ export class EditEngine {
     slot.seg = i;
     slot.phase = "loading";
     silence(p);
-    p.loadVideoById?.({ videoId: s.key, startSeconds: Math.max(0, s.start - PREROLL * s.speed) });
+    p.loadVideoById?.({ videoId: s.key, startSeconds: leadIn(s.start, PREROLL, s.speed).from });
     slot.key = s.key;
     await this.waitFor(p, () => p.getPlayerState?.() === YT_PLAYING, 8000, run);
     if (run !== this.run || slot.seg !== i) return;
@@ -371,19 +386,24 @@ export class EditEngine {
     const p = slot.player;
     if (!s || !p) return;
     const target = s.start + offset * s.speed;
-    p.setPlaybackRate?.(s.speed);
+    const plan = leadIn(target, lead, s.speed);
+    p.setPlaybackRate?.(plan.rate);
     silence(p);
-    p.seekTo(Math.max(0, target - lead * s.speed), true);
+    p.seekTo(plan.from, true);
     p.playVideo();
     slot.phase = "rolling";
   }
 
   /** Put a slot on screen and the other one away. */
-  private reveal(k: number, i: number) {
+  private reveal(k: number, i: number, expectedAt?: number) {
     const slot = this.slots[k];
     const other = this.slots[1 - k];
     const s = this.data.segments[i];
     const p = slot.player!;
+    // A slow-motion lead-in can land a moment past the clip's start; keep that offset instead of
+    // seeking back (a seek would bring YouTube's overlay back).
+    const off = expectedAt === undefined ? 0 : p.getCurrentTime() - expectedAt;
+    this.shift.set(i, off > 0 && off < 2 ? off : 0);
     p.setPlaybackRate?.(s.speed);
     p.unMute();
     p.setVolume?.(Math.round(Math.max(0, this.data.clipVolume) * 100));
@@ -448,21 +468,34 @@ export class EditEngine {
     this.on.clip?.(i);
     slot.seg = i;
     silence(p);
-    p.setPlaybackRate?.(s.speed);
-    const from = Math.max(0, target - PREROLL * s.speed);
+    const plan = leadIn(target, PREROLL, s.speed);
     if (slot.key !== s.key) {
-      p.loadVideoById?.({ videoId: s.key, startSeconds: from });
+      p.loadVideoById?.({ videoId: s.key, startSeconds: plan.from });
       slot.key = s.key;
     } else {
-      p.seekTo(from, true);
+      p.seekTo(plan.from, true);
       p.playVideo();
     }
+    p.setPlaybackRate?.(plan.rate);
     slot.phase = "rolling";
-    // Wait until it's playing and has reached the target frame.
-    await this.waitFor(p, () => p.getPlayerState?.() === YT_PLAYING && p.getCurrentTime() >= target - 0.08, 12000, run);
+    // Wait until it has been playing (out of sight) for the full lead-in and reached the target frame.
+    let since = 0;
+    await this.waitFor(
+      p,
+      () => {
+        if (p.getPlayerState?.() !== YT_PLAYING) return false;
+        if (!since) {
+          since = performance.now();
+          p.setPlaybackRate?.(plan.rate);
+        }
+        return performance.now() - since >= PREROLL * 1000 - 150 && p.getCurrentTime() >= target - 0.08;
+      },
+      20000,
+      run,
+    );
     if (run !== this.run) return;
     p.setPlaybackRate?.(s.speed);
-    this.reveal(k, i);
+    this.reveal(k, i, target);
     this.setState("playing");
     this.last = performance.now();
     this.timer ??= setInterval(this.tick, 40);
@@ -516,7 +549,7 @@ export class EditEngine {
     if (!seg || !s) return;
     if (now - this.lastDriftCheck > 700) {
       this.lastDriftCheck = now;
-      const expected = s.start + (this.t - seg.from) * s.speed;
+      const expected = s.start + (this.shift.get(i) ?? 0) + (this.t - seg.from) * s.speed;
       if (p && Math.abs(p.getCurrentTime() - expected) > 0.5) p.seekTo(expected, true);
       if (curV && Math.abs(curV.currentTime - expected) > 0.4) curV.currentTime = expected;
     }
@@ -544,8 +577,9 @@ export class EditEngine {
         if (next && next.seg === i + 1 && next.phase === "rolling") {
           const ns = this.data.segments[i + 1];
           const np = next.player!;
-          if (Math.abs(np.getCurrentTime() - ns.start) > 0.35) np.seekTo(ns.start, true);
-          this.reveal(this.slots.indexOf(next), i + 1);
+          const off = np.getCurrentTime() - ns.start;
+          if (off < -0.35 || off > 2) np.seekTo(ns.start, true);
+          this.reveal(this.slots.indexOf(next), i + 1, ns.start);
         } else {
           // Next clip wasn't ready in time: cover up and start it properly.
           this.pauseAll();

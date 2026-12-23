@@ -10,11 +10,19 @@ import type { ClipData } from "@/services/clip.service";
  * Plays a clip: the movie's YouTube video looping between start and end (muted when there's a
  * song) with the song playing alongside. Nothing starts until it's tapped.
  */
+/** Seconds of video that roll under the cover before it lifts (YouTube's overlay is gone by then). */
+const LEAD = 5;
+/** Start LEAD seconds early, or in slow motion when the clip starts too close to 0:00. */
+function leadIn(at: number): { from: number; rate: number } {
+  return at >= LEAD ? { from: at - LEAD, rate: 1 } : { from: Math.max(0, at - LEAD * 0.25), rate: 0.25 };
+}
+
 export function ClipPlayer({ clip }: { clip: ClipData }) {
   const host = useRef<HTMLDivElement | null>(null);
   const player = useRef<YTPlayer | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   const loop = useRef<ReturnType<typeof setInterval> | null>(null);
+  const rolling = useRef(false);
   const [started, setStarted] = useState(false);
   const [playing, setPlaying] = useState(false);
   // YouTube shows its title and pause icon for the first few seconds of playback: the clip rolls
@@ -47,7 +55,7 @@ export function ClipPlayer({ clip }: { clip: ClipData }) {
       videoId: clip.video.key,
       width: "100%",
       height: "100%",
-      playerVars: { autoplay: 1, controls: 0, start: Math.max(0, Math.floor(clip.start - 3)), playsinline: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, cc_load_policy: 0, disablekb: 1, fs: 0 },
+      playerVars: { autoplay: 1, controls: 0, start: Math.floor(leadIn(clip.start).from), playsinline: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, cc_load_policy: 0, disablekb: 1, fs: 0 },
       events: {
         onReady: (e) => {
           // Volume 0 rather than "muted", so YouTube doesn't switch to its muted-autoplay look.
@@ -61,39 +69,55 @@ export function ClipPlayer({ clip }: { clip: ClipData }) {
           } catch {
             /* not supported */
           }
-          e.target.playVideo();
-          revealAt(clip.start, true);
+          rollTo(clip.start, true);
         },
         onStateChange: (e) => {
-          if (e.data === YT.PlayerState.ENDED) {
-            e.target.seekTo(clip.start, true);
-            e.target.playVideo();
-          }
+          if (e.data === YT.PlayerState.ENDED) rollTo(clip.start, true);
         },
       },
     });
     // Keep it inside the chosen moment.
     loop.current = setInterval(() => {
       const p = player.current;
-      if (p && p.getCurrentTime() >= clip.end) p.seekTo(clip.start, true);
+      if (p && !rolling.current && p.getCurrentTime() >= clip.end) rollTo(clip.start, true);
     }, 250);
   };
 
-  /** Lift the cover once the video has rolled to `at` (then start the song). */
-  const revealAt = (at: number, fromTop: boolean) => {
+  /**
+   * Roll the video toward `at` under the cover for LEAD seconds (YouTube's title, logo and pause
+   * icon fade in that time), then lift the cover. Near 0:00 there isn't room to back up, so the
+   * lead-in plays in slow motion instead.
+   */
+  const rollTo = (at: number, fromTop: boolean) => {
+    const p = player.current;
+    if (!p) return;
+    const plan = leadIn(at);
+    rolling.current = true;
+    setWarming(true);
+    audio.current?.pause();
+    p.setPlaybackRate?.(plan.rate);
+    p.seekTo(plan.from, true);
+    p.playVideo();
+    let since = 0;
     const iv = setInterval(() => {
-      const p = player.current;
-      if (!p) return;
-      if (p.getCurrentTime() >= at - 0.05) {
-        clearInterval(iv);
-        setWarming(false);
-        if (clip.track && audio.current) {
-          if (fromTop) audio.current.currentTime = 0;
-          audio.current.play().catch(() => {});
-        }
+      const q = player.current;
+      if (!q) return clearInterval(iv);
+      if (q.getPlayerState?.() !== 1) return;
+      if (!since) {
+        since = performance.now();
+        q.setPlaybackRate?.(plan.rate);
+      }
+      if (performance.now() - since < LEAD * 1000 || q.getCurrentTime() < at - 0.05) return;
+      clearInterval(iv);
+      q.setPlaybackRate?.(1);
+      rolling.current = false;
+      setWarming(false);
+      if (clip.track && audio.current) {
+        if (fromTop) audio.current.currentTime = 0;
+        audio.current.play().catch(() => {});
       }
     }, 50);
-    setTimeout(() => clearInterval(iv), 10000);
+    setTimeout(() => clearInterval(iv), 20000);
   };
 
   const toggle = () => {
@@ -108,10 +132,7 @@ export function ClipPlayer({ clip }: { clip: ClipData }) {
     claimSound(pause, audio.current);
     const p = player.current;
     const at = Math.max(clip.start, p?.getCurrentTime() ?? clip.start);
-    setWarming(true);
-    p?.seekTo(Math.max(0, at - 3), true);
-    p?.playVideo();
-    revealAt(at, false);
+    rollTo(at, false);
     setPlaying(true);
   };
 

@@ -9,7 +9,7 @@ export async function ForYou() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
-  const { picks, rated } = await getRecommendations(user.id, 12).catch(() => ({ picks: [], rated: 0 }));
+  const { picks, rated } = await getRecommendations(user.id, 48).catch(() => ({ picks: [], rated: 0 }));
 
   if (!picks.length) {
     return (
@@ -32,7 +32,6 @@ export async function ForYou() {
         <h2 className="flex items-center gap-2 text-xl font-bold">
           <Sparkles className="size-5 text-primary" /> For you
         </h2>
-        <p className="text-xs text-muted-foreground">Seen one? Tap Seen it and it moves to your watched list</p>
       </div>
       <ForYouList picks={picks} />
     </section>
