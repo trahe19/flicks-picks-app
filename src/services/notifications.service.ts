@@ -29,11 +29,31 @@ export async function notify(input: NotifyInput | NotifyInput[], admin: Admin = 
     href: n.href ?? null,
     dedupe_key: n.dedupeKey ?? null,
   }));
-  // Rows with a dedupe key skip quietly if the person already has one.
-  const keyed = rows.filter((r) => r.dedupe_key);
+  // Rows with a dedupe key skip quietly if the person already has one. (The unique index is
+  // partial, so ON CONFLICT can't target it: look up existing keys first, then insert the rest.)
+  let keyed = rows.filter((r) => r.dedupe_key);
   const plain = rows.filter((r) => !r.dedupe_key);
-  if (keyed.length) await admin.from("notifications").upsert(keyed, { onConflict: "user_id,dedupe_key", ignoreDuplicates: true });
-  if (plain.length) await admin.from("notifications").insert(plain);
+  if (keyed.length) {
+    const { data: have } = await admin
+      .from("notifications")
+      .select("user_id, dedupe_key")
+      .in("user_id", [...new Set(keyed.map((r) => r.user_id))])
+      .in("dedupe_key", [...new Set(keyed.map((r) => r.dedupe_key!))]);
+    const taken = new Set((have ?? []).map((h) => `${h.user_id}|${h.dedupe_key}`));
+    const fresh = new Map<string, (typeof keyed)[number]>();
+    for (const r of keyed) if (!taken.has(`${r.user_id}|${r.dedupe_key}`)) fresh.set(`${r.user_id}|${r.dedupe_key}`, r);
+    keyed = [...fresh.values()];
+  }
+  const all = [...keyed, ...plain];
+  if (!all.length) return;
+  const { error } = await admin.from("notifications").insert(all);
+  if (!error) return;
+  // A duplicate snuck in between the lookup and the insert: insert one by one, skipping dupes.
+  if (error.code !== "23505") {
+    console.error("notify failed:", error.message);
+    return;
+  }
+  for (const r of all) await admin.from("notifications").insert(r);
 }
 
 export async function getNotifications(userId: string, limit = 30): Promise<{ items: NotificationRow[]; unread: number }> {

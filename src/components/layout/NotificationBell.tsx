@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { DropdownMenu } from "radix-ui";
 import { Bell } from "lucide-react";
-import { notificationsAction, markReadAction } from "@/app/actions/library";
+import { notificationsAction, markReadAction, unreadAction } from "@/app/actions/library";
 import type { NotificationRow } from "@/types/database";
 import { cn } from "@/lib/utils";
 
@@ -15,11 +15,28 @@ function ago(iso: string): string {
   return h < 24 ? `${h}h` : `${Math.round(h / 24)}d`;
 }
 
-/** The bell: release-day nudges, rating reminders, new followers, league news. */
+/** The bell: likes, comments, follows, trades, release-day nudges and guild news. */
 export function NotificationBell({ initialUnread }: { initialUnread: number }) {
   const [unread, setUnread] = useState(initialUnread);
   const [items, setItems] = useState<NotificationRow[] | null>(null);
   const [, start] = useTransition();
+
+  // Keep the badge current: check every 30s while the tab is visible, and right away on return.
+  useEffect(() => {
+    let stop = false;
+    const check = async () => {
+      if (document.visibilityState !== "visible") return;
+      const n = await unreadAction().catch(() => null);
+      if (!stop && n !== null) setUnread(n);
+    };
+    const id = setInterval(check, 30000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      stop = true;
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
 
   const onOpen = (open: boolean) => {
     if (!open) return;

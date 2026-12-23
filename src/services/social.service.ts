@@ -87,8 +87,11 @@ async function target(id: string, admin: Admin): Promise<Target | null> {
     const t = (r as unknown as { movies: { title: string } | null }).movies?.title ?? "a movie";
     return { kind: "rating", id, ownerId: r.user_id, what: `rating of ${t}`, href: `/r/${id}` };
   }
-  const { data: p } = await raw(admin).from("lobby_posts").select("id, user_id, headline").eq("id", id).maybeSingle();
-  if (p) return { kind: "post", id, ownerId: p.user_id, what: "Arcade post", href: `/r/${id}` };
+  const { data: p } = await raw(admin).from("lobby_posts").select("id, user_id, headline, game").eq("id", id).maybeSingle();
+  if (p) {
+    const what = p.game === "clip" ? "clip" : p.game === "edit" ? "edit" : p.game === "recast" ? "recast" : "Arcade post";
+    return { kind: "post", id, ownerId: p.user_id, what, href: `/r/${id}` };
+  }
   return null;
 }
 

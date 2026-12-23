@@ -9,7 +9,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { ensureMovieFromTmdb } from "@/services/movie-import.service";
 import { setWatchlist, setWatched, setTopFour, setProfilePublic } from "@/services/library.service";
-import { getNotifications, markAllRead } from "@/services/notifications.service";
+import { getNotifications, markAllRead, unreadCount } from "@/services/notifications.service";
 import type { NotificationRow } from "@/types/database";
 
 async function me(): Promise<string> {
@@ -78,6 +78,15 @@ export async function notificationsAction(): Promise<{ items: NotificationRow[];
     return await getNotifications(await me());
   } catch {
     return { items: [], unread: 0 };
+  }
+}
+
+/** The bell's badge count, polled while the site is open. */
+export async function unreadAction(): Promise<number> {
+  try {
+    return await unreadCount(await me());
+  } catch {
+    return 0;
   }
 }
 

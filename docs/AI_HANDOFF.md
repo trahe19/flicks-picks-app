@@ -587,3 +587,8 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - "For you": each poster has a "Seen it" chip (ForYouList.tsx) that marks it watched and hides it; recommend.service skips watched movies along with rated ones.
 - Profile: new "Watched" tab = marked-watched + rated movies, newest first.
 - Search: the dialog X now clears the query and keeps the box open (closes only when already empty). DialogContent got a `hideClose` prop.
+
+## 2026-12-23 — Notifications fixed
+- Bug: no notification had ever been saved (0 rows despite follows/likes). notify() upserted with onConflict "user_id,dedupe_key", but that unique index is partial (WHERE dedupe_key IS NOT NULL), so Postgres rejected every keyed insert and the error was swallowed. Now it looks up existing keys, inserts the rest, and logs real errors.
+- Bell polls the unread count every 30s (and when the tab comes back) via unreadAction.
+- Like/comment notifications on Lobby posts now say clip / edit / recast / Arcade post.
