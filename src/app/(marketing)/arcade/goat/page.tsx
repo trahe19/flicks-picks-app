@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GoatDraft } from "@/components/arcade/GoatDraft";
+import { ChallengeButton } from "@/components/duel/ChallengeButton";
 import { ArcadeTabs } from "@/components/arcade/ArcadeTabs";
 import { getAllTimePosters } from "@/services/all-time.service";
 import { GOAT_RULES } from "@/utils/goat";
@@ -23,6 +24,9 @@ export default async function ArcadePage() {
         </p>
       </header>
       <GoatDraft posters={posters} />
+      <div className="flex justify-center">
+        <ChallengeButton game="goat" />
+      </div>
       <details className="mx-auto max-w-xl rounded-xl border p-4 text-sm">
         <summary className="cursor-pointer font-semibold">How movies are scored</summary>
         <ul className="mt-3 space-y-1 text-muted-foreground">

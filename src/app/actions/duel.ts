@@ -1,0 +1,116 @@
+"use server";
+
+import { createClient } from "@/lib/supabase/server";
+import { isPremium } from "@/services/premium.service";
+import {
+  cancelMatch,
+  challengeable,
+  createMatch,
+  getMatch,
+  goatMove,
+  markReady,
+  quizAnswer,
+  quizTimeout,
+  rematch,
+  respond,
+} from "@/services/duel.service";
+import type { DuelGame, DuelMatch, DuelPlayer, GoatDuelState } from "@/utils/duel";
+
+async function me(): Promise<string> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Sign in first.");
+  return user.id;
+}
+const fail = (e: unknown, fallback: string) => ({ error: e instanceof Error ? e.message : fallback });
+
+/** Who you can challenge (Premium players you follow), and whether you have Premium yourself. */
+export async function challengeListAction(): Promise<{ signedIn: boolean; premium: boolean; friends: DuelPlayer[] }> {
+  try {
+    const userId = await me();
+    const premium = await isPremium(userId);
+    return { signedIn: true, premium, friends: premium ? await challengeable(userId) : [] };
+  } catch {
+    return { signedIn: false, premium: false, friends: [] };
+  }
+}
+
+export async function challengeAction(opponentId: string, game: DuelGame): Promise<{ id?: string; error?: string }> {
+  try {
+    return { id: await createMatch(await me(), opponentId, game) };
+  } catch (e) {
+    return fail(e, "Couldn't send the challenge.");
+  }
+}
+
+export async function matchAction(id: string): Promise<{ match?: DuelMatch; error?: string }> {
+  try {
+    return { match: await getMatch(id, await me()) };
+  } catch (e) {
+    return fail(e, "Couldn't load the match.");
+  }
+}
+
+export async function respondAction(id: string, accept: boolean): Promise<{ error?: string }> {
+  try {
+    await respond(id, await me(), accept);
+    return {};
+  } catch (e) {
+    return fail(e, "Couldn't answer the challenge.");
+  }
+}
+
+export async function cancelMatchAction(id: string): Promise<{ error?: string }> {
+  try {
+    await cancelMatch(id, await me());
+    return {};
+  } catch (e) {
+    return fail(e, "Couldn't cancel.");
+  }
+}
+
+export async function readyAction(id: string): Promise<{ error?: string }> {
+  try {
+    await markReady(id, await me());
+    return {};
+  } catch (e) {
+    return fail(e, "Couldn't join the match.");
+  }
+}
+
+export async function quizAnswerAction(id: string, q: number, answer: string | null, ok: boolean, ms: number): Promise<{ error?: string }> {
+  try {
+    await quizAnswer(id, await me(), q, answer, ok, ms);
+    return {};
+  } catch (e) {
+    return fail(e, "Couldn't send your answer.");
+  }
+}
+
+export async function quizTimeoutAction(id: string, q: number): Promise<void> {
+  try {
+    await quizTimeout(id, await me(), q);
+  } catch {
+    /* the other screen got there first */
+  }
+}
+
+export async function goatMoveAction(
+  id: string,
+  version: number,
+  next: Pick<GoatDuelState, "rosters" | "turn" | "pool" | "rerolls" | "lastPick" | "usedPools" | "best">,
+): Promise<{ error?: string; stale?: boolean }> {
+  try {
+    return await goatMove(id, await me(), version, next);
+  } catch (e) {
+    return fail(e, "Couldn't send your pick.");
+  }
+}
+
+export async function rematchAction(id: string): Promise<{ id?: string; error?: string }> {
+  try {
+    return { id: await rematch(id, await me()) };
+  } catch (e) {
+    return fail(e, "Couldn't start a rematch.");
+  }
+}

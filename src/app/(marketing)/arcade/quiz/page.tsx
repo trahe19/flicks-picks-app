@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArcadeTabs } from "@/components/arcade/ArcadeTabs";
 import { MovieQuiz } from "@/components/arcade/MovieQuiz";
+import { ChallengeButton } from "@/components/duel/ChallengeButton";
 import { getAllTimePosters } from "@/services/all-time.service";
 import { QUIZ_LENGTH, QUIZ_SECONDS } from "@/utils/quiz";
 import { cn } from "@/lib/utils";
@@ -36,6 +37,11 @@ export default async function QuizPage({ searchParams }: { searchParams: Promise
         ))}
       </nav>
       <MovieQuiz key={practice ? "practice" : "daily"} posters={posters} practice={practice} />
+      {practice && (
+        <div className="flex justify-center">
+          <ChallengeButton game="quiz" />
+        </div>
+      )}
     </main>
   );
 }

@@ -2,7 +2,7 @@
 
 import { recordGoatAction } from "@/app/actions/challenge";
 import { ShareToLobby } from "@/components/arcade/ShareToLobby";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Dices, Timer, Trophy, Users, Bot, CalendarDays, RotateCcw, Share2, Check, Film, Star, Clapperboard } from "lucide-react";
 import type { AllTimeMovie } from "@/content/all-time-movies";
 import {
@@ -33,8 +33,20 @@ import {
 } from "@/utils/goat";
 import { cn } from "@/lib/utils";
 import { recordDailyPlay, readStreak } from "@/utils/streak";
+import { DUEL_PICK_GRACE_MS, type GoatDuelState } from "@/utils/duel";
 
-type Mode = "daily" | "versus" | "bot";
+type Mode = "daily" | "versus" | "bot" | "online";
+
+/** Live 1v1 (Arcade challenges): the draft lives on the server and both screens mirror it. */
+export interface GoatOnline {
+  state: GoatDuelState;
+  version: number;
+  seat: 0 | 1;
+  names: [string, string];
+  /** Server-synced clock. */
+  now: () => number;
+  onMove: (next: Pick<GoatDuelState, "rosters" | "turn" | "pool" | "rerolls" | "lastPick" | "usedPools" | "best">) => void;
+}
 const PICK_SECONDS = 25;
 const TEAM_COLORS = ["bg-[oklch(0.82_0.16_80)]", "bg-[oklch(0.7_0.17_220)]"];
 
@@ -71,13 +83,13 @@ function todayKey(offsetDays = 0): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function GoatDraft({ posters }: { posters: Record<string, string> }) {
-  const [mode, setMode] = useState<Mode | null>(null);
+export function GoatDraft({ posters, online }: { posters: Record<string, string>; online?: GoatOnline }) {
+  const [mode, setMode] = useState<Mode | null>(online ? "online" : null);
   const [rosters, setRosters] = useState<Roster[]>([emptyRoster(), emptyRoster()]);
   const [turn, setTurn] = useState(0);
   const [pool, setPool] = useState<Pool | null>(null);
   const [timeLeft, setTimeLeft] = useState(PICK_SECONDS);
-  const [rerolls, setRerolls] = useState([1, 1]);
+  const [rerolls, setRerolls] = useState(online?.state.rerolls ?? [1, 1]);
   const [lastPick, setLastPick] = useState<{ team: number; id: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [best, setBest] = useState<number[][]>([[], []]);
@@ -103,9 +115,28 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
   // This game's slots come from the roster itself (today's Daily layout, or a random one).
   const slots = useMemo(() => slotsOf(rosters[0]), [rosters]);
   const [usedPools, setUsedPools] = useState<string[]>([]);
+
+  // Live 1v1: mirror the server's draft whenever it changes.
+  const onlineVersion = online?.version;
+  const onlineState = online?.state;
+  useEffect(() => {
+    if (!onlineState?.started) return;
+    /* eslint-disable react-hooks/set-state-in-effect -- the server's copy is the source of truth */
+    setRosters(onlineState.rosters);
+    setTurn(onlineState.turn);
+    setPool(onlineState.pool);
+    setRerolls(onlineState.rerolls);
+    setLastPick(onlineState.lastPick);
+    setUsedPools(onlineState.usedPools);
+    setBest(onlineState.best);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [onlineVersion, onlineState]);
   const taken = useMemo(() => new Set(rosters.flatMap((r) => Object.values(r).filter(Boolean) as string[])), [rosters]);
   const done = mode !== null && rosters.slice(0, teams).every((r) => Object.values(r).every(Boolean));
   const isBotTurn = mode === "bot" && turn === 1;
+  // In a live match you can only pick on your own turn (and once the clock has started).
+  const [liveNow, setLiveNow] = useState(0);
+  const waitingOnline = mode === "online" && (turn !== online?.seat || liveNow < (online?.state.turnAt ?? 0));
   const options = pool && !done ? playable(pool, rosters[turn], taken).sort((a, b) => b.year - a.year) : [];
 
   const start = (m: Mode, fresh_ = false) => {
@@ -144,7 +175,7 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
 
   // Save the draft on this device after every move, so leaving the page never loses it.
   useEffect(() => {
-    if (!mode) return;
+    if (!mode || mode === "online") return;
     try {
       const d: SavedDraft = { day: todayKey(), rosters, turn, pool, rerolls, lastPick, best };
       localStorage.setItem(saveKey(mode), JSON.stringify(d));
@@ -158,31 +189,35 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
       const slot = as === "movie" ? bestSlot(movie, rosters[turn]) : as;
       if (!slot || rosters[turn][slot]) return;
       const value = pickValue(movie, as);
-      if (pool) {
-        const top = bestOption(pool, rosters[turn], taken);
-        setBest((b) => b.map((list, i) => (i === turn ? [...list, top] : list)));
-      }
+      const nextBest = pool ? best.map((list, i) => (i === turn ? [...list, bestOption(pool, rosters[turn], taken)] : list)) : best;
+      setBest(nextBest);
       const next = rosters.map((r, i) => (i === turn ? { ...r, [slot]: value } : r));
       setRosters(next);
       setLastPick({ team: turn, id: value });
       const nextTurn = teams === 2 ? 1 - turn : 0;
       const nextTaken = new Set([...taken, value]);
       const allDone = next.slice(0, teams).every((r) => Object.values(r).every(Boolean));
+      let nextPool: Pool | null = null;
+      let nextUsed = usedPools;
       if (!allDone) {
         setTurn(nextTurn);
         const step = next.reduce((n, r) => n + Object.values(r).filter(Boolean).length, 0);
-        const nextPool = spinPool(randFor(mode ?? "versus", `p${step}`), next[nextTurn], nextTaken, usedPools);
+        nextPool = spinPool(randFor(mode ?? "versus", `p${step}`), next[nextTurn], nextTaken, usedPools);
+        nextUsed = [...usedPools, nextPool.label];
         setPool(nextPool);
-        setUsedPools((u) => [...u, nextPool.label]);
+        setUsedPools(nextUsed);
         setTimeLeft(PICK_SECONDS);
       }
+      if (mode === "online") {
+        online?.onMove({ rosters: next, turn: (allDone ? turn : nextTurn) as 0 | 1, pool: nextPool, rerolls, lastPick: { team: turn, id: value }, usedPools: nextUsed, best: nextBest });
+      }
     },
-    [rosters, turn, teams, taken, mode, usedPools, pool],
+    [rosters, turn, teams, taken, mode, usedPools, pool, best, rerolls, online],
   );
 
   // Pick clock. Runs out → random movie from the pool (like an auto-pick).
   useEffect(() => {
-    if (!mode || done || isBotTurn || !pool) return;
+    if (!mode || mode === "online" || done || isBotTurn || !pool) return;
     const t = setTimeout(() => {
       if (timeLeft > 1) return setTimeLeft((s) => s - 1);
       const opts = playable(pool, rosters[turn], taken);
@@ -193,6 +228,32 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
     }, 1000);
     return () => clearTimeout(t);
   }, [mode, done, isBotTurn, pool, timeLeft, rosters, turn, taken, pick]);
+
+  // Live 1v1 clock (from the server's turn start). Out of time → auto-pick; if the other player has
+  // gone quiet well past their clock, this screen auto-picks for them so the match keeps moving.
+  const autoFired = useRef(-1);
+  useEffect(() => {
+    if (mode !== "online" || !online || done || !pool) return;
+    const tick = () => {
+      const now = online.now();
+      setLiveNow(now);
+      const left = Math.ceil(PICK_SECONDS - Math.max(0, now - online.state.turnAt) / 1000);
+      setTimeLeft(Math.max(0, Math.min(PICK_SECONDS, left)));
+      const mine = turn === online.seat;
+      const overdue = now > online.state.turnAt + PICK_SECONDS * 1000 + (mine ? 0 : DUEL_PICK_GRACE_MS);
+      if (overdue && autoFired.current !== online.version) {
+        autoFired.current = online.version;
+        const opts = playable(pool, rosters[turn], taken);
+        if (opts.length) {
+          const m = opts[Math.floor(Math.random() * opts.length)];
+          pick(m, usableAs(m, rosters[turn], taken)[0]);
+        }
+      }
+    };
+    tick();
+    const id = setInterval(tick, 500);
+    return () => clearInterval(id);
+  }, [mode, online, done, pool, turn, rosters, taken, pick]);
 
   // Bot thinks for a moment, then picks.
   useEffect(() => {
@@ -228,6 +289,9 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
     setPool(nextPool);
     setUsedPools((u) => [...u, nextPool.label]);
     setTimeLeft(PICK_SECONDS);
+    if (mode === "online") {
+      online?.onMove({ rosters, turn: turn as 0 | 1, pool: nextPool, rerolls: rerolls.map((n, i) => (i === turn ? n - 1 : n)), lastPick, usedPools: [...usedPools, nextPool.label], best });
+    }
   };
 
   const share = async () => {
@@ -272,18 +336,19 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
     return possible > 0 ? Math.min(100, Math.round((totals[i] / possible) * 100)) : null;
   });
   const winner = teams === 2 && done ? (totals[0] === totals[1] ? -1 : totals[0] > totals[1] ? 0 : 1) : null;
-  const teamName = (i: number) => (mode === "bot" ? (i === 0 ? "You" : "Bot") : mode === "daily" ? "Your team" : `Team ${i === 0 ? "A" : "B"}`);
+  const teamName = (i: number) =>
+    mode === "online" && online ? (i === online.seat ? "You" : online.names[i]) : mode === "bot" ? (i === 0 ? "You" : "Bot") : mode === "daily" ? "Your team" : `Team ${i === 0 ? "A" : "B"}`;
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      {mode !== "online" && <div className="flex items-center justify-between">
         <button onClick={() => setMode(null)} className="text-sm text-muted-foreground hover:text-foreground">← Modes</button>
         {mode !== "daily" && (
           <button onClick={() => start(mode, true)} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
             <RotateCcw className="size-3.5" /> New game
           </button>
         )}
-      </div>
+      </div>}
 
       {/* Rosters */}
       <div className={cn("grid gap-6", teams === 2 && "md:grid-cols-2")}>
@@ -347,8 +412,10 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
                   <Timer className="size-4" /> {timeLeft}s
                 </span>
               )}
-              {isBotTurn ? (
-                <span className="text-muted-foreground">Bot is thinking…</span>
+              {isBotTurn || waitingOnline ? (
+                <span className="text-muted-foreground">
+                  {isBotTurn ? "Bot is thinking…" : online && turn !== online.seat ? `${online.names[turn]} is picking…` : "Get ready…"}
+                </span>
               ) : (
                 <button onClick={reroll} disabled={rerolls[turn] < 1} className="flex items-center gap-1 text-primary disabled:text-muted-foreground disabled:line-through">
                   <Dices className="size-4" /> Re-spin ({rerolls[turn]} left)
@@ -372,22 +439,22 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
               const choice = "flex w-full items-center gap-1.5 rounded-lg border px-2 py-1.5 text-left text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-35";
               return (
                 <div key={m.id} className="group flex flex-col text-left">
-                  <button disabled={isBotTurn || !ways.includes("movie")} onClick={() => pick(m, "movie")} className="block w-full disabled:cursor-not-allowed disabled:opacity-60">
+                  <button disabled={isBotTurn || waitingOnline || !ways.includes("movie")} onClick={() => pick(m, "movie")} className="block w-full disabled:cursor-not-allowed disabled:opacity-60">
                     <Poster src={posters[m.id]} title={m.title} className="aspect-[2/3] w-full transition group-hover:-translate-y-1 group-hover:ring-2 group-hover:ring-primary" />
                   </button>
                   <p className="mt-1 line-clamp-2 h-8 text-xs font-semibold leading-tight">{m.title} <span className="font-normal text-muted-foreground">({m.year})</span></p>
                   <div className="mt-1.5 space-y-1">
-                    <button disabled={isBotTurn || !ways.includes("movie")} onClick={() => pick(m, "movie")} className={cn(choice, "border-primary/50 bg-primary/10 text-primary hover:bg-primary/20")}>
+                    <button disabled={isBotTurn || waitingOnline || !ways.includes("movie")} onClick={() => pick(m, "movie")} className={cn(choice, "border-primary/50 bg-primary/10 text-primary hover:bg-primary/20")}>
                       <Film className="size-3.5 shrink-0" />
                       <span className="min-w-0 flex-1 truncate">Movie</span>
                       <span className="shrink-0 text-[9px] uppercase opacity-80">{ways.includes("movie") ? slotLabel : "Full"}</span>
                     </button>
-                    <button disabled={isBotTurn || !ways.includes("star")} onClick={() => pick(m, "star")} className={cn(choice, "border-sky-400/50 bg-sky-400/10 text-sky-200 hover:bg-sky-400/20")}>
+                    <button disabled={isBotTurn || waitingOnline || !ways.includes("star")} onClick={() => pick(m, "star")} className={cn(choice, "border-sky-400/50 bg-sky-400/10 text-sky-200 hover:bg-sky-400/20")}>
                       <Star className="size-3.5 shrink-0" />
                       <span className="min-w-0 flex-1 truncate">{m.lead}</span>
                       <span className="shrink-0 text-[9px] uppercase opacity-80">Star</span>
                     </button>
-                    <button disabled={isBotTurn || !ways.includes("director")} onClick={() => pick(m, "director")} className={cn(choice, "border-fuchsia-400/50 bg-fuchsia-400/10 text-fuchsia-200 hover:bg-fuchsia-400/20")}>
+                    <button disabled={isBotTurn || waitingOnline || !ways.includes("director")} onClick={() => pick(m, "director")} className={cn(choice, "border-fuchsia-400/50 bg-fuchsia-400/10 text-fuchsia-200 hover:bg-fuchsia-400/20")}>
                       <Clapperboard className="size-3.5 shrink-0" />
                       <span className="min-w-0 flex-1 truncate">{m.director}</span>
                       <span className="shrink-0 text-[9px] uppercase opacity-80">Director</span>
@@ -432,9 +499,9 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
           )}
           {mode === "daily" ? (
             <button onClick={() => start("bot", true)} className="text-sm text-primary underline underline-offset-4">Practice vs Bot</button>
-          ) : (
+          ) : mode !== "online" ? (
             <button onClick={() => start(mode, true)} className="text-sm text-primary underline underline-offset-4">Play again</button>
-          )}
+          ) : null}
         </div>
       )}
     </div>

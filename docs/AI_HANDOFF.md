@@ -604,3 +604,12 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Tyler still saw YouTube's pause icon/title. Two causes: the 3.2s pre-roll was too short, and clips starting near 0:00 got no pre-roll at all (can't back up before 0). Now PREROLL = 5s, and `leadIn()` plays the lead-in at 0.25x when there isn't room, so the overlay always has 5s out of sight to fade. If even that lands past the start, the clip shows up to ~1.25s late, and the engine keeps that per-clip `shift` instead of seeking back (a seek brings the overlay back). startFresh waits for 5s of actual playback plus the target frame.
 - ClipPlayer (Lobby clips) uses the same rollTo(): 5s lead, slow-mo near 0:00, and the loop rolls under the cover instead of a visible seek.
 - For you: loads 48 picks, shows 12 at a time; "New picks" button cycles to the next batch.
+
+## 2026-12-23 — Live 1v1 Arcade challenges (Premium)
+- Games: Quiz Duel and GOAT Draft head-to-head. Who: Premium players you follow (rematches skip the follow check). Entry: "Challenge a friend, live 1v1" on /arcade/quiz?mode=practice and /arcade/goat (ChallengeButton loads eligibility lazily so those pages stay static).
+- Table `arcade_matches` (migration 20261223130000): status pending → active → done (or declined/cancelled/expired; pending expires after 1h on read). `state` jsonb + `version`; every write goes through duel.service `mutate()` (read, change, update WHERE version = v, retry). RLS: players can select their own match; table is in the supabase_realtime publication.
+- Flow: createMatch → notification "X challenged you…" → /arcade/duel/[id] (DuelRoom). Guest accepts → host notified. Both open the page → markReady; when both ready the game starts 3.5s later (server clock).
+- Live sync: useDuel subscribes to postgres_changes on the row and polls every 2.5s as a backup; it keeps a server clock offset so timers match.
+- Quiz Duel: buildQuiz(`duel-${seed}`) on both screens. Answer = 100 + up to 50 for speed (server time decides ms). A question closes when both answer, or anyone calls quizTimeout after 15.4s. 3s reveal (both picks) between questions.
+- GOAT: GoatDraft got `online` mode. The player on the clock picks/re-spins locally and sends the whole draft (goatMove, version checked, shape checked). If someone goes quiet past 25s + 8s grace, the other screen auto-picks for them. Server totals the rosters at the end.
+- Results: winner, scores, Rematch (new match, notification).
