@@ -200,20 +200,6 @@ const ALL_SLOTS = new Map<string, Slot>([...SLOTS, ...Object.values(CATEGORY_GRO
 export const slotOf = (key: string): Slot | undefined => ALL_SLOTS.get(key);
 export const slotLabel = (key: string) => slotOf(key)?.label ?? key.toUpperCase();
 
-/** How many genre/era/... slots a layout gets: 7 categories, then FLEX, STAR and DIRECTOR. */
-const SHAPES: Array<Record<string, number>> = [
-  { genre: 2, era: 2, prestige: 1, money: 1, fun: 1 },
-  { genre: 3, era: 1, prestige: 2, studio: 1 },
-  { genre: 2, era: 1, prestige: 1, money: 1, studio: 1, fun: 1 },
-  { genre: 1, era: 2, prestige: 2, money: 1, fun: 1 },
-  { genre: 2, era: 2, prestige: 2, studio: 1 },
-  { genre: 3, era: 2, money: 1, fun: 1 },
-  { genre: 1, combo: 2, prestige: 1, person: 1, money: 1, fun: 1 },
-  { genre: 2, era: 1, person: 2, prestige: 1, fun: 1 },
-  { combo: 3, prestige: 2, studio: 1, money: 1 },
-  { genre: 2, combo: 1, era: 1, person: 1, prestige: 1, studio: 1 },
-];
-
 /** This week's spotlight: a director, star, studio or decade-genre that shows up in every Daily. */
 export function weeklySpotlight(day: string): Slot {
   const d = new Date(`${day}T12:00:00Z`);
@@ -232,29 +218,23 @@ function shuffled<T>(xs: T[], rand: () => number): T[] {
   return a;
 }
 
-/** A random set of 10 slots. Every category has plenty of movies; FLEX catches the rest. */
+/**
+ * A draft team: 6 genre spots (picked from the 6 genres plus LAUGHS and THRILLS), two FLEX spots,
+ * a STAR and a DIRECTOR. The spins (decades, studios, directors, stars, themes) are where the
+ * variety comes from; roster spots stay genres so the team always reads like a movie lineup.
+ */
 export function randomLayout(rand: () => number): Slot[] {
-  const shape = SHAPES[Math.floor(rand() * SHAPES.length)];
-  const picked: Slot[] = [];
-  for (const [group, n] of Object.entries(shape)) picked.push(...shuffled(CATEGORY_GROUPS[group], rand).slice(0, n));
-  return [...picked, FLEX, STAR, DIRECTOR];
+  const genres = shuffled(CATEGORY_GROUPS.genre, rand).slice(0, 6);
+  // Keep the usual genre order so rosters read the same way every game.
+  const order = CATEGORY_GROUPS.genre.map((g) => g.key);
+  genres.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+  const flex = SLOTS.filter((x) => x.key === "flex1" || x.key === "flex2");
+  return [...genres, ...flex, STAR, DIRECTOR];
 }
 
-/** Today's Daily layout (same for everyone), never sharing more than 2 categories with yesterday's. */
+/** Today's Daily team layout (same for everyone). */
 export function dailyLayout(day: string): Slot[] {
-  const prevDay = new Date(`${day}T12:00:00Z`);
-  prevDay.setUTCDate(prevDay.getUTCDate() - 1);
-  const prev = new Set(randomLayout(seededRandom(`flickspicks-goat-layout-${prevDay.toISOString().slice(0, 10)}`)).map((s) => s.key));
-  const rand = seededRandom(`flickspicks-goat-layout-${day}`);
-  const spot = weeklySpotlight(day);
-  const withSpotlight = (l: Slot[]) => (l.some((s) => s.key === spot.key) ? l : [spot, ...l.slice(1)]);
-  let best = withSpotlight(randomLayout(rand));
-  for (let i = 0; i < 20; i++) {
-    const overlap = best.filter((s) => s.test && s.key !== spot.key && prev.has(s.key)).length;
-    if (overlap <= 2) break;
-    best = withSpotlight(randomLayout(rand));
-  }
-  return best;
+  return randomLayout(seededRandom(`flickspicks-goat-layout-${day}`));
 }
 
 export const SLOT_HINT: Record<string, string> = {

@@ -592,3 +592,6 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Bug: no notification had ever been saved (0 rows despite follows/likes). notify() upserted with onConflict "user_id,dedupe_key", but that unique index is partial (WHERE dedupe_key IS NOT NULL), so Postgres rejected every keyed insert and the error was swallowed. Now it looks up existing keys, inserts the rest, and logs real errors.
 - Bell polls the unread count every 30s (and when the tab comes back) via unreadAction.
 - Like/comment notifications on Lobby posts now say clip / edit / recast / Arcade post.
+
+## 2026-12-23 — GOAT Draft rosters back to genres
+- Tyler: roster spots shouldn't be "FOXX" / "REINER" / decades. randomLayout/dailyLayout now give 6 genre spots (from Action, Comedy, Drama, Horror, Sci-Fi, Family, Laughs, Thrills) + FLEX ×2 + STAR + DIRECTOR. Variety comes from the spins (POOLS). CATEGORY_GROUPS stay only so old saved results still label correctly. Menu copy updated; spotlight text removed.
