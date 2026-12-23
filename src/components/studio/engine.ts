@@ -159,6 +159,8 @@ interface Slot {
   /** loading: being loaded; warm: loaded and paused; rolling: playing out of sight toward its start. */
   phase: "none" | "loading" | "warm" | "rolling" | "shown";
   key: string | null;
+  /** When it started playing out of sight (for setting slow motion once it's really playing). */
+  since?: number;
 }
 
 /**
@@ -252,7 +254,7 @@ export class EditEngine {
     slot.phase = "none";
     slot.wrap.style.zIndex = "2";
     slot.wrap.style.opacity = "1";
-    this.slots[1].wrap.style.opacity = "0";
+    this.slots.forEach((x, k) => k !== 0 && (x.wrap.style.opacity = "0"));
     this.vslots.forEach((v) => (v.wrap.style.opacity = "0"));
     this.showing = "yt";
     this.active = 0;
@@ -503,7 +505,9 @@ export class EditEngine {
         return { wrap, el, seg: -1, phase: "none" };
       };
       this.vslots = [makeV(), makeV()];
-      this.slots = [make(), make()];
+      // Three YouTube players: the one on screen, plus the next two clips already playing silently
+      // out of sight, so each cut lands on a clip that's been running (no overlay, no buffering).
+      this.slots = [make(), make(), make()];
       // Effect layers over the video: black for fades, white for flashes.
       const layer = (color: string) => {
         const d = document.createElement("div");
@@ -555,9 +559,82 @@ export class EditEngine {
     if (s.kind === "upload") {
       const k = this.showing === "vid" ? 1 - this.vActive : 0;
       void this.warmV(this.vslots[k], i);
+    } else this.prepare();
+  }
+
+  /**
+   * Keep the next two YouTube cuts playing silently, out of sight, in slow motion, each timed to
+   * reach its start frame exactly at its cut. They never pause, so YouTube's title and pause icon
+   * have long faded by the time they're shown, and they're already buffered.
+   */
+  private prepare() {
+    if (!this.slots.length) return;
+    const upcoming: number[] = [];
+    let j = this.index >= 0 ? this.runEnd(this.index) + 1 : this.segAt(this.t);
+    while (upcoming.length < 2 && j < this.data.segments.length) {
+      if (this.data.segments[j].kind !== "upload") upcoming.push(j);
+      j = this.runEnd(j) + 1;
+    }
+    const taken = new Set<number>([this.showing === "yt" ? this.active : -1]);
+    for (const n of upcoming) {
+      const k = this.slots.findIndex((x, idx) => x.seg === n && !taken.has(idx) && x.phase !== "shown");
+      if (k !== -1) {
+        taken.add(k);
+        if (this.slots[k].phase !== "rolling" && this.slots[k].phase !== "loading") this.startRoll(this.slots[k], n);
+        continue;
+      }
+      const free = this.slots.findIndex((x, idx) => !taken.has(idx) && x.phase !== "shown" && !upcoming.includes(x.seg));
+      if (free === -1) continue;
+      taken.add(free);
+      this.startRoll(this.slots[free], n);
+    }
+  }
+
+  /** Where a waiting clip should be right now: its start, minus the time left until its cut in slow motion. */
+  private rollPos(n: number) {
+    const s = this.data.segments[n];
+    const at = this.times[n]?.from ?? 0;
+    return Math.max(0, s.start - Math.max(0, at - this.t) * SLOW);
+  }
+
+  private startRoll(slot: Slot, n: number) {
+    const s = this.data.segments[n];
+    const p = slot.player;
+    if (!s || !p) return;
+    silence(p);
+    const pos = this.rollPos(n);
+    if (slot.key !== s.key) {
+      p.loadVideoById?.({ videoId: s.key, startSeconds: pos });
+      slot.key = s.key;
     } else {
-      const k = this.showing === "yt" ? 1 - this.active : this.slots.findIndex((x) => x.phase !== "shown");
-      void this.warm(this.slots[k === -1 ? 0 : k], i);
+      p.seekTo(pos, true);
+      p.playVideo();
+    }
+    p.setPlaybackRate?.(SLOW);
+    slot.seg = n;
+    slot.phase = "rolling";
+    slot.since = 0;
+  }
+
+  /** Keep each waiting clip silent, slow, playing and on schedule. */
+  private syncRolling() {
+    for (const slot of this.slots) {
+      if (slot.phase !== "rolling" || slot.seg < 0) continue;
+      const p = slot.player;
+      if (!p) continue;
+      const st = p.getPlayerState?.();
+      if (st === YT_PLAYING) {
+        if (!slot.since) {
+          slot.since = performance.now();
+          p.setPlaybackRate?.(SLOW);
+          noCaptions(p);
+        }
+        const want = this.rollPos(slot.seg);
+        if (Math.abs(p.getCurrentTime() - want) > 0.6) p.seekTo(want, true);
+      } else if (st === 2 || st === 5 || st === 0) {
+        // Paused, cued or ended: keep it going (a pause would bring the overlay back later).
+        p.playVideo();
+      }
     }
   }
 
@@ -619,42 +696,9 @@ export class EditEngine {
     }, 140);
   }
 
-  /** Load segment i into a slot and park it, paused and out of sight, ready to roll. */
-  private async warm(slot: Slot, i: number) {
-    const s = this.data.segments[i];
-    const p = slot.player;
-    if (!s || !p) return;
-    const run = this.run;
-    slot.seg = i;
-    slot.phase = "loading";
-    silence(p);
-    p.loadVideoById?.({ videoId: s.key, startSeconds: leadIn(s.start, PREROLL, s.speed).from });
-    slot.key = s.key;
-    await this.waitFor(p, () => p.getPlayerState?.() === YT_PLAYING, 8000, run);
-    if (run !== this.run || slot.seg !== i) return;
-    p.pauseVideo();
-    noCaptions(p);
-    slot.phase = "warm";
-  }
-
-  /** Start a slot playing out of sight so it reaches the segment's start (plus offset) in `lead` seconds. */
-  private roll(slot: Slot, i: number, offset: number, lead: number) {
-    const s = this.data.segments[i];
-    const p = slot.player;
-    if (!s || !p) return;
-    const target = s.start + offset * s.speed;
-    const plan = leadIn(target, lead, s.speed);
-    p.setPlaybackRate?.(plan.rate);
-    silence(p);
-    p.seekTo(plan.from, true);
-    p.playVideo();
-    slot.phase = "rolling";
-  }
-
-  /** Put a slot on screen and the other one away. */
+  /** Put a slot on screen and the others away. */
   private reveal(k: number, i: number, expectedAt?: number) {
     const slot = this.slots[k];
-    const other = this.slots[1 - k];
     const s = this.data.segments[i];
     const p = slot.player!;
     // A slow-motion lead-in can land a moment past the clip's start; keep that offset instead of
@@ -668,7 +712,8 @@ export class EditEngine {
     slot.wrap.style.zIndex = "2";
     slot.wrap.style.opacity = "1";
     slot.phase = "shown";
-    other.wrap.style.zIndex = "1";
+    slot.seg = i;
+    this.slots.forEach((x) => x !== slot && (x.wrap.style.zIndex = "1"));
     const fromVid = this.showing === "vid";
     this.showing = "yt";
     this.active = k;
@@ -677,11 +722,16 @@ export class EditEngine {
     this.paintFx();
     setTimeout(() => {
       if (this.index !== i) return;
-      if (other.phase !== "rolling" && other.phase !== "warm") {
-        other.wrap.style.opacity = "0";
-        other.player?.pauseVideo();
-        other.phase = "none";
-      } else other.wrap.style.opacity = "0";
+      for (const x of this.slots) {
+        if (x === slot) continue;
+        x.wrap.style.opacity = "0";
+        if (x.phase === "shown") {
+          // The clip that just ended: free its player.
+          x.player?.pauseVideo();
+          x.phase = "none";
+          x.seg = -1;
+        }
+      }
       if (fromVid)
         this.vslots.forEach((v) => {
           v.wrap.style.opacity = "0";
@@ -720,7 +770,10 @@ export class EditEngine {
       await this.startAudio(this.t);
       return;
     }
-    const k = this.showing === "yt" ? 1 - this.active : this.slots.findIndex((x) => x.phase !== "rolling") === -1 ? 0 : this.slots.findIndex((x) => x.phase !== "rolling");
+    // A free player that isn't the one on screen.
+    let k = this.slots.findIndex((x, idx) => !(this.showing === "yt" && idx === this.active) && x.phase !== "rolling");
+    if (k === -1) k = this.slots.findIndex((_, idx) => !(this.showing === "yt" && idx === this.active));
+    if (k === -1) k = 0;
     const slot = this.slots[k];
     const p = slot.player!;
     const target = s.start + offset * s.speed;
@@ -828,15 +881,11 @@ export class EditEngine {
       this.on.clip?.(i + 1);
       return;
     }
-    // A few seconds before the next real cut (after any splits), start that clip rolling out of sight.
-    const last = this.runEnd(i);
-    const cutAt = this.times[last]?.to ?? seg.to;
-    const ns0 = this.data.segments[last + 1];
-    const next = this.slots.find((x) => x.seg === last + 1 && (x.phase === "warm" || x.phase === "rolling")) ?? this.slots[1 - this.active];
-    const remaining = cutAt - this.t;
-    if (ns0 && ns0.kind !== "upload" && next && next.seg === last + 1 && next.phase === "warm" && remaining <= PREROLL) {
-      this.roll(next, last + 1, 0, Math.max(0.05, remaining));
-    }
+    // The next cuts are already playing out of sight: keep them on schedule.
+    this.prepare();
+    this.syncRolling();
+    const ns0 = this.data.segments[i + 1];
+    const next = this.slots.find((x) => x.seg === i + 1 && x.phase === "rolling");
     if (this.t >= seg.to - 0.03) {
       const nextV = this.vslots.findIndex((v) => v.seg === i + 1 && v.phase === "warm");
       if (ns0 && ns0.kind === "upload") {
@@ -851,9 +900,9 @@ export class EditEngine {
           void this.startFresh();
         }
       } else if (i + 1 < this.data.segments.length) {
-        if (next && next.seg === i + 1 && next.phase === "rolling") {
+        if (next && next.player?.getPlayerState?.() === YT_PLAYING) {
           const ns = this.data.segments[i + 1];
-          const np = next.player!;
+          const np = next.player;
           const off = np.getCurrentTime() - ns.start;
           if (off < -0.35 || off > 2) np.seekTo(ns.start, true);
           this.reveal(this.slots.indexOf(next), i + 1, ns.start);

@@ -663,3 +663,7 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 
 ## 2026-12-23 — Scrubbing shows the real frame
 - engine.preview(): when paused and the playhead moves (seek), the clip under it plays silently at 0.25x under our cover until YouTube's overlay has faded (PREROLL), then the cover lifts and it holds on the playhead's frame (seekTo while playing doesn't bring the overlay back). Uploads just seek their <video>. on.preview reports off/loading/on; Studio shows "Loading this frame…" then a small "Paused · 0:12" tag. Preview stops on play (startFresh) or after 20s idle.
+
+## 2026-12-23 — Cuts rebuilt: next clips are always already playing
+- Tyler: first clip clean, later cuts showed YouTube's pause icon/title and a buffer. Cause: the next clip was loaded, then PAUSED ("warm"), then resumed only a few seconds before the cut; resuming from pause brings the overlay back, and short clips gave it no time to fade.
+- Now: 3 YouTube players. prepare() keeps the next two real cuts (after splits) playing silently in slow motion (0.25x) out of sight from the moment the current clip starts, each positioned (rollPos) so it reaches its start frame exactly at its cut; syncRolling() keeps them playing and on schedule (seek while playing, never pause). At the cut, reveal() just switches speed to the clip's own and unmutes: already buffered, overlay long gone. warm()/roll() removed. startFresh (play/seek) still uses the 5s covered lead-in for the very first clip.
