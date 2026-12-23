@@ -343,3 +343,22 @@ export async function getTrailerForTmdb(tmdbId: number): Promise<string | null> 
     return null;
   }
 }
+
+export interface TmdbRecResult {
+  id: number;
+  title: string;
+  release_date?: string;
+  poster_path: string | null;
+  genre_ids: number[];
+  original_language?: string;
+  vote_average?: number;
+  vote_count?: number;
+  popularity?: number;
+  adult?: boolean;
+}
+
+/** TMDB's "people who liked this also liked" list for one movie (first page, ~20). */
+export async function getMovieRecommendations(tmdbId: number): Promise<TmdbRecResult[]> {
+  const data = await tmdbFetch<{ results?: TmdbRecResult[] }>(`/movie/${tmdbId}/recommendations`, { language: "en-US", page: "1" });
+  return data.results ?? [];
+}

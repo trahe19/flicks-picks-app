@@ -4,6 +4,7 @@ import { Caption } from "@/components/lobby/Caption";
 import type { RecastData } from "@/services/recast.service";
 import { ClipPlayer } from "@/components/clips/ClipPlayer";
 import { EditPlayer } from "@/components/studio/EditPlayer";
+import { sourceLabel } from "@/utils/music-source";
 import { quizShort, type CardTile, type QuizStrip } from "@/utils/arcade-visual";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { RatingSocial } from "@/components/ratings/RatingSocial";
@@ -64,7 +65,7 @@ export function ArcadeCard({ post, signedIn, defaultOpen, comments, viewerId }: 
               {post.edit.music && (
                 <>
                   {" · ♪ "}
-                  <a href={post.edit.music.track.share_url} target="_blank" rel="noopener noreferrer" className="hover:underline">{post.edit.music.track.name}</a> by {post.edit.music.track.artist} (Jamendo)
+                  <a href={post.edit.music.track.share_url} target="_blank" rel="noopener noreferrer" className="hover:underline">{post.edit.music.track.name}</a> by {post.edit.music.track.artist} ({sourceLabel(post.edit.music.track)})
                 </>
               )}
             </p>
@@ -75,7 +76,7 @@ export function ArcadeCard({ post, signedIn, defaultOpen, comments, viewerId }: 
           <ClipPlayer clip={post.clip} />
           {post.clip.track && (
             <p className="bg-neutral-950 px-3 py-1.5 text-[11px] text-white/60">
-              ♪ <a href={post.clip.track.share_url} target="_blank" rel="noopener noreferrer" className="hover:underline">{post.clip.track.name}</a> by {post.clip.track.artist} · Jamendo
+              ♪ <a href={post.clip.track.share_url} target="_blank" rel="noopener noreferrer" className="hover:underline">{post.clip.track.name}</a> by {post.clip.track.artist} · {sourceLabel(post.clip.track)}
               {post.clip.track.license_url && (
                 <>
                   {" "}

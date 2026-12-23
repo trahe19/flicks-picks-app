@@ -194,7 +194,7 @@ function Composer({ movieId, movieTitle, videos, signedIn, onClose }: { movieId:
                     ))}
                     {!tracks.length && <li className="p-3 text-center text-xs text-muted-foreground">No songs found. Try another word.</li>}
                   </ul>
-                  <p className="text-[11px] text-muted-foreground">Royalty-free music from Jamendo, credited on your post.</p>
+                  <p className="text-[11px] text-muted-foreground">Free-to-use music from Audius and Jamendo, credited on your post.</p>
                 </>
               ) : (
                 <p className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">Music is almost ready. For now, clips keep their own sound.</p>

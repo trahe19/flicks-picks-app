@@ -555,3 +555,15 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Profile theme: search any movie in Profile → Music; defaults to your Top Four No. 1. Player always shows; autoplay setting only decides whether it starts on its own (starts on first tap if the browser blocks it).
 - Copy cleanup: removed "Danger Zone", "Dominate", "battle", "bragging rights".
 - Migration 20261222140000_accounts_studio.sql (username, 'edit' game, studio-audio bucket).
+
+## 2026-12-22 — "For you" recommendations
+- services/recommend.service.ts: seeds = movies rated 7+ and Top Four (top 8 by weight); TMDB /recommendations per seed, aggregated with rank decay; boosted by genre lean (ratings vs your average, Top Four, profile favorite_genre) and TMDB vote average. English only, 50+ votes, excludes rated movies. Each pick carries "Because you liked X".
+- components/movie/ForYou.tsx on /top (Movies hub), signed-in only; empty state nudges rating.
+- /movies/tmdb/[tmdbId]: imports a TMDB movie into the catalog on first open and redirects to /movies/[id].
+
+## 2026-12-23 — Fresh daily categories, quiz variety, Audius music, Studio button, no scrollbars
+- GOAT Draft: slots now come from a layout. Daily = dailyLayout(day) (7 categories from genre/era/prestige/money/studio/fun groups + FLEX, STAR, DIRECTOR; ≤2 shared with yesterday). Versus/bot = randomLayout. Roster keys carry the layout (slotsOf/slotOf); old saved drafts and results with legacy keys still work. bestSlot fills the rarest matching category first. 88 "drafting from" pools (decade+genre, themes like Best Picture winners, sleepers, snubs). Pools don't repeat within a game.
+- Movie Quiz: 13 question types; from 2026-12-24 each day uses 7 of them (older days unchanged).
+- GOAT rosters: fixed row height, titles truncate with … (min-w-0 on grid columns).
+- Music: Audius (api.audius.co, app_name=FlicksPicks, Open Music License: credit artist + link) first, Jamendo after. utils/music-source.ts has TRACK_URL/sourceLabel. Engine falls back to a plain <audio> (rate with pitch unlocked) if a stream blocks Web Audio.
+- Studio button in the header (and in the account menu). Scrollbars hidden site-wide (globals.css).

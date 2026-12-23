@@ -15,7 +15,7 @@ export default async function StudioPage() {
       </header>
       <Studio signedIn={!!user} />
       <p className="text-[11px] text-muted-foreground">
-        Clips come from official YouTube videos and play in YouTube&apos;s own player. Music is royalty-free from Jamendo and credited on every post.
+        Clips come from official YouTube videos and play in YouTube&apos;s own player. Music streams from Audius (Open Music License) and Jamendo (Creative Commons), and the artist is credited on every post.
       </p>
     </main>
   );

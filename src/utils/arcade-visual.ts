@@ -1,5 +1,5 @@
 /** Shapes for the pictures on Arcade posts in the Lobby (safe to import from client code). */
-import type { QuizKind } from "@/utils/quiz";
+import { QUIZ_KIND_SHORT, type QuizKind } from "@/utils/quiz";
 
 export interface CardTile {
   label: string;
@@ -18,5 +18,4 @@ export interface QuizStrip {
 
 export type ArcadeVisual = { goat?: CardTile[]; quiz?: QuizStrip; lineup?: CardTile[]; score?: number | null };
 
-const QUIZ_KIND_SHORT: Record<QuizKind, string> = { year: "Year", poster: "Poster", director: "Director", star: "Star", boxoffice: "Box office" };
-export const quizShort = (k: QuizKind) => QUIZ_KIND_SHORT[k];
+export const quizShort = (k: QuizKind) => QUIZ_KIND_SHORT[k] ?? k;

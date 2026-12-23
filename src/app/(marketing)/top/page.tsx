@@ -3,9 +3,10 @@ import Link from "next/link";
 import { browseMovies, getTopScorers, scoredYears } from "@/services/browse.service";
 import { Crown, Film } from "lucide-react";
 import { getTalentIndex } from "@/services/talent-pages.service";
+import { Suspense } from "react";
+import { ForYou } from "@/components/movie/ForYou";
 
 export const metadata: Metadata = { title: "Movies" };
-export const revalidate = 300;
 
 export default async function TopPage() {
   const [soonPage, years] = await Promise.all([
@@ -32,6 +33,10 @@ export default async function TopPage() {
         </div>
 
       </header>
+
+      <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-white/5" />}>
+        <ForYou />
+      </Suspense>
 
       {/* Browse everything, then the year's best */}
       <section className="space-y-4">

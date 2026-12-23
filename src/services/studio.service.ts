@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { searchMovies, tmdbPosterUrl } from "@/lib/tmdb/client";
+import { TRACK_URL, trackSource } from "@/utils/music-source";
 import { movieVideos, type ClipTrack } from "@/services/clip.service";
 
 export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2] as const;
@@ -86,7 +87,7 @@ export async function createEdit(userId: string, input: EditData, caption: strin
 
   const m = input.music;
   const music: EditMusic | null =
-    m?.track && typeof m.track.audio === "string" && /^https:\/\/[\w.-]*jamendo\.com\//.test(m.track.audio)
+    m?.track && typeof m.track.audio === "string" && TRACK_URL.test(m.track.audio)
       ? {
           track: {
             id: clean(m.track.id, 20),
@@ -96,6 +97,7 @@ export async function createEdit(userId: string, input: EditData, caption: strin
             image: typeof m.track.image === "string" && m.track.image.startsWith("https://") ? m.track.image : null,
             share_url: clean(m.track.share_url, 300),
             license_url: m.track.license_url ? clean(m.track.license_url, 300) : null,
+            source: trackSource(m.track),
           },
           rate: num(m.rate, 0.5, 1.5, 1),
           reverb: num(m.reverb, 0, 1, 0),

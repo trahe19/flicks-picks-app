@@ -1,12 +1,13 @@
 /**
  * Clips: pick a moment (up to 15 seconds) from one of a movie's official YouTube videos, set a
- * royalty-free song from Jamendo over it, and share it to the Lobby. Nothing is downloaded or
+ * royalty-free song (Audius or Jamendo) over it, and share it to the Lobby. Nothing is downloaded or
  * edited: the feed plays YouTube's own player (muted, start/end) with the song alongside.
  * SERVER-ONLY.
  */
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMovieVideos } from "@/lib/tmdb/client";
+import { TRACK_URL, trackSource } from "@/utils/music-source";
 
 export interface ClipVideo {
   key: string; // YouTube id
@@ -22,7 +23,11 @@ export interface ClipTrack {
   image: string | null;
   share_url: string;
   license_url: string | null;
+  /** Where the song streams from (credited on posts). Older posts have none: Jamendo. */
+  source?: "audius" | "jamendo";
 }
+
+export { TRACK_URL, trackSource, sourceLabel } from "@/utils/music-source";
 
 export interface ClipData {
   movie_id: string;
@@ -67,15 +72,93 @@ async function jamendo(id: string, extra: Record<string, string>): Promise<Jamen
   return ((await res.json()) as { results?: JamendoTrack[] }).results ?? [];
 }
 
+// ── Audius: an open catalog full of phonk, slowed + reverb, funk and edit audios. Apps may stream
+// it under the Open Music License (credit the artist, link the track, name the license). ─────────
+const OML = "https://openaudiofoundation.org/open-music-license.pdf";
+type AudiusTrack = {
+  id: string;
+  title: string;
+  user?: { name?: string; handle?: string };
+  artwork?: Record<string, string> | null;
+  permalink?: string;
+  duration?: number;
+  play_count?: number;
+  is_streamable?: boolean;
+  is_unlisted?: boolean;
+  stream_conditions?: unknown;
+};
+/** What a vibe chip searches for on Audius. */
+const AUDIUS_VIBE: Record<string, string[]> = {
+  phonk: ["phonk", "drift phonk"],
+  lofi: ["lofi"],
+  trap: ["trap beat"],
+  synthwave: ["synthwave"],
+  epic: ["epic cinematic"],
+  sad: ["sad slowed"],
+  chill: ["chill"],
+  drill: ["drill"],
+  dark: ["dark phonk"],
+  "hip hop": ["hip hop beat"],
+  slowed: ["slowed reverb", "slowed"],
+  funk: ["brazilian funk", "funk phonk"],
+  "sped up": ["sped up"],
+  "jersey club": ["jersey club"],
+  edit: ["edit audio", "sigma edit"],
+};
+
+async function audius(path: string, params: Record<string, string>): Promise<AudiusTrack[]> {
+  const url = new URL(`https://api.audius.co/v1${path}`);
+  url.searchParams.set("app_name", "FlicksPicks");
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  const res = await fetch(url.toString(), { next: { revalidate: 1800 } }).catch(() => null);
+  if (!res?.ok) return [];
+  return ((await res.json().catch(() => ({}))) as { data?: AudiusTrack[] }).data ?? [];
+}
+
+function fromAudius(t: AudiusTrack): ClipTrack | null {
+  if (t.is_streamable === false || t.is_unlisted || t.stream_conditions || !/^[A-Za-z0-9]{1,20}$/.test(t.id)) return null;
+  if (!t.duration || t.duration < 40 || t.duration > 600) return null;
+  const art = t.artwork?.["480x480"] ?? t.artwork?.["150x150"] ?? null;
+  return {
+    id: t.id,
+    name: unescapeHtml(t.title),
+    artist: t.user?.name || t.user?.handle || "Unknown artist",
+    audio: `https://api.audius.co/v1/tracks/${t.id}/stream?app_name=FlicksPicks`,
+    image: art && art.startsWith("https://") ? art : null,
+    share_url: t.permalink ? `https://audius.co${t.permalink}` : "https://audius.co",
+    license_url: OML,
+    source: "audius",
+  };
+}
+
+async function audiusTracks(q: string, vibe: string | null): Promise<ClipTrack[]> {
+  const queries = q ? [q] : vibe ? AUDIUS_VIBE[vibe.toLowerCase()] ?? [vibe] : [];
+  const lists = queries.length
+    ? await Promise.all(queries.map((query) => audius("/tracks/search", { query, limit: "40" })))
+    : [await audius("/tracks/trending", { time: "week" })];
+  return lists
+    .flat()
+    .sort((a, b) => (b.play_count ?? 0) - (a.play_count ?? 0))
+    .map(fromAudius)
+    .filter((t): t is ClipTrack => !!t);
+}
+
 /**
  * Royalty-free songs from Jamendo. A vibe (phonk, lo-fi…) searches titles and descriptions first,
  * where producers actually write "phonk" or "slowed", then fills in from Jamendo's own tags.
  */
 export async function searchTracks(q: string, vibe?: string): Promise<{ tracks: ClipTrack[]; configured: boolean }> {
-  const id = process.env.JAMENDO_CLIENT_ID;
-  if (!id) return { tracks: [], configured: false };
   const text = q.trim().slice(0, 80);
   const v = vibe && /^[a-z0-9+ -]{2,40}$/i.test(vibe) ? vibe : null;
+  const id = process.env.JAMENDO_CLIENT_ID;
+  // Audius first (bigger, closer to what people edit to), Jamendo after as a backup.
+  const [fromA, fromJ] = await Promise.all([audiusTracks(text, v).catch(() => []), id ? jamendoTracks(id, text, v) : Promise.resolve([])]);
+  const seen = new Set<string>();
+  const tracks = [...fromA.slice(0, 30), ...fromJ].filter((t) => (seen.has(t.audio) ? false : (seen.add(t.audio), true)));
+  return { configured: true, tracks: tracks.slice(0, 40) };
+}
+
+async function jamendoTracks(id: string, text: string, v: string | null): Promise<ClipTrack[]> {
   const lists = text
     ? [await jamendo(id, { search: text })]
     : v
@@ -86,9 +169,9 @@ export async function searchTracks(q: string, vibe?: string): Promise<{ tracks: 
   for (const t of lists.flat()) {
     if (!t.audio?.startsWith("https://") || seen.has(t.id)) continue;
     seen.add(t.id);
-    tracks.push({ id: t.id, name: unescapeHtml(t.name), artist: unescapeHtml(t.artist_name), audio: t.audio, image: t.image || null, share_url: t.shareurl, license_url: t.license_ccurl ?? null });
+    tracks.push({ id: t.id, name: unescapeHtml(t.name), artist: unescapeHtml(t.artist_name), audio: t.audio, image: t.image || null, share_url: t.shareurl, license_url: t.license_ccurl ?? null, source: "jamendo" });
   }
-  return { configured: true, tracks: tracks.slice(0, 30) };
+  return tracks.slice(0, 20);
 }
 
 const clean = (s: unknown, n: number) => (typeof s === "string" ? s.trim().slice(0, n) : "");
@@ -106,8 +189,8 @@ export async function createClip(
   const end = Math.min(start + MAX_CLIP_SECONDS, Math.max(start + 2, Math.floor(Number(input.end) || 0)));
   const t = input.track;
   const track: ClipTrack | null =
-    t && typeof t.audio === "string" && /^https:\/\/[\w.-]*jamendo\.com\//.test(t.audio)
-      ? { id: clean(t.id, 20), name: clean(t.name, 120), artist: clean(t.artist, 120), audio: t.audio, image: typeof t.image === "string" && t.image.startsWith("https://") ? t.image : null, share_url: clean(t.share_url, 300), license_url: t.license_url ? clean(t.license_url, 300) : null }
+    t && typeof t.audio === "string" && TRACK_URL.test(t.audio)
+      ? { id: clean(t.id, 20), name: clean(t.name, 120), artist: clean(t.artist, 120), audio: t.audio, image: typeof t.image === "string" && t.image.startsWith("https://") ? t.image : null, share_url: clean(t.share_url, 300), license_url: t.license_url ? clean(t.license_url, 300) : null, source: trackSource(t) }
       : null;
   const data: ClipData = { movie_id: movie.id, movie_title: movie.title, video: { key: video.key, name: video.name }, start, end, track };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

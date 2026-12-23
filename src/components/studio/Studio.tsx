@@ -29,6 +29,10 @@ const VIBES = [
   { label: "Dark", tag: "dark" },
   { label: "Hip-hop", tag: "hip hop" },
   { label: "Slowed", tag: "slowed" },
+  { label: "Funk", tag: "funk" },
+  { label: "Sped up", tag: "sped up" },
+  { label: "Jersey club", tag: "jersey club" },
+  { label: "Edit audio", tag: "edit" },
 ];
 const PRESETS: Array<{ label: string; rate: number; reverb: number; bass: number }> = [
   { label: "Original", rate: 1, reverb: 0, bass: 0 },

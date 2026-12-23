@@ -5,7 +5,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ALL_TIME_MOVIES } from "@/content/all-time-movies";
 import { getAllTimePosters, getPeoplePhotos } from "@/services/all-time.service";
-import { SLOTS as GOAT_SLOTS, parsePersonKey } from "@/utils/goat";
+import { parsePersonKey, slotLabel } from "@/utils/goat";
 import { buildQuiz, QUIZ_LENGTH } from "@/utils/quiz";
 import type { ArcadeVisual, CardTile } from "@/utils/arcade-visual";
 export type { ArcadeVisual, CardTile, QuizStrip } from "@/utils/arcade-visual";
@@ -46,8 +46,8 @@ export async function arcadeVisuals(rows: Row[]): Promise<Map<string, ArcadeVisu
     const picks = res?.picks as Record<string, string | null> | null;
     if (!picks) continue;
     const tiles: CardTile[] = [];
-    for (const s of GOAT_SLOTS) {
-      const v = picks[s.key];
+    for (const [key, v] of Object.entries(picks)) {
+      const s = { label: slotLabel(key) };
       if (!v) continue;
       const person = parsePersonKey(v);
       if (person) tiles.push({ label: s.label, title: person.name, image: photos[person.name]?.photo ?? null, person: true });

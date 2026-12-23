@@ -6,8 +6,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dices, Timer, Trophy, Users, Bot, CalendarDays, RotateCcw, Share2, Check, Film, Star, Clapperboard } from "lucide-react";
 import type { AllTimeMovie } from "@/content/all-time-movies";
 import {
-  SLOTS,
-  SLOT_HINT,
+  dailyLayout,
+  randomLayout,
+  slotsOf,
+  slotOf,
+  hintFor,
   MOVIE_BY_ID,
   POOL_KIND_LABEL,
   emptyRoster,
@@ -80,19 +83,23 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
   useEffect(() => {
     if (mode) return;
     const filled = (d: SavedDraft | null, teams: number) => (d ? d.rosters.slice(0, teams).flatMap((r) => Object.values(r)).filter(Boolean).length : 0);
-    const total = (teams: number) => teams * Object.keys(emptyRoster()).length;
+    const total = (d: SavedDraft | null, teams: number) => teams * Object.keys(d?.rosters[0] ?? {}).length;
     const d = loadDraft("daily");
     const v = loadDraft("versus");
     const b = loadDraft("bot");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reads this device's storage once the menu shows
     setSaved({
-      daily: !d || filled(d, 1) === 0 ? "none" : filled(d, 1) >= total(1) ? "done" : "started",
-      versus: filled(v, 2) > 0 && filled(v, 2) < total(2),
-      bot: filled(b, 2) > 0 && filled(b, 2) < total(2),
+      daily: !d || filled(d, 1) === 0 ? "none" : filled(d, 1) >= total(d, 1) ? "done" : "started",
+      versus: filled(v, 2) > 0 && filled(v, 2) < total(v, 2),
+      bot: filled(b, 2) > 0 && filled(b, 2) < total(b, 2),
     });
   }, [mode]);
 
   const teams = mode === "daily" ? 1 : 2;
+  // This game's slots come from the roster itself (today's Daily layout, or a random one).
+  const slots = useMemo(() => slotsOf(rosters[0]), [rosters]);
+  const [usedPools, setUsedPools] = useState<string[]>([]);
+  const todaysSlots = useMemo(() => dailyLayout(todayKey()).filter((s) => s.test || Array.isArray(s.accepts)), []);
   const taken = useMemo(() => new Set(rosters.flatMap((r) => Object.values(r).filter(Boolean) as string[])), [rosters]);
   const done = mode !== null && rosters.slice(0, teams).every((r) => Object.values(r).every(Boolean));
   const isBotTurn = mode === "bot" && turn === 1;
@@ -112,7 +119,8 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
       setTimeLeft(PICK_SECONDS);
       return;
     }
-    const fresh = [emptyRoster(), emptyRoster()];
+    const layout = m === "daily" ? dailyLayout(todayKey()) : randomLayout(Math.random);
+    const fresh = [emptyRoster(layout), emptyRoster(layout)];
     setRosters(fresh);
     setTurn(0);
     setRerolls([1, 1]);
@@ -121,10 +129,11 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
     let first = spinPool(r, fresh[0], new Set());
     if (m === "daily") {
       // Never open on yesterday's first spin (Wordle-style: new for everyone, every day).
-      const yesterday = spinPool(seededRandom(`flickspicks-goat-${todayKey(-1)}-p0`), emptyRoster(), new Set());
+      const yesterday = spinPool(seededRandom(`flickspicks-goat-${todayKey(-1)}-p0`), emptyRoster(dailyLayout(todayKey(-1))), new Set());
       for (let i = 0; i < 5 && first.label === yesterday.label; i++) first = spinPool(r, fresh[0], new Set(), yesterday.label);
     }
     setPool(first);
+    setUsedPools([first.label]);
     setTimeLeft(PICK_SECONDS);
   };
 
@@ -153,11 +162,13 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
       if (!allDone) {
         setTurn(nextTurn);
         const step = next.reduce((n, r) => n + Object.values(r).filter(Boolean).length, 0);
-        setPool(spinPool(randFor(mode ?? "versus", `p${step}`), next[nextTurn], nextTaken));
+        const nextPool = spinPool(randFor(mode ?? "versus", `p${step}`), next[nextTurn], nextTaken, usedPools);
+        setPool(nextPool);
+        setUsedPools((u) => [...u, nextPool.label]);
         setTimeLeft(PICK_SECONDS);
       }
     },
-    [rosters, turn, teams, taken, mode],
+    [rosters, turn, teams, taken, mode, usedPools],
   );
 
   // Pick clock. Runs out → random movie from the pool (like an auto-pick).
@@ -204,13 +215,15 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
     if (!pool || rerolls[turn] < 1) return;
     setRerolls((r) => r.map((n, i) => (i === turn ? n - 1 : n)));
     const step = rosters.reduce((n, r) => n + Object.values(r).filter(Boolean).length, 0);
-    setPool(spinPool(randFor(mode ?? "versus", `p${step}-reroll`), rosters[turn], taken, pool.label));
+    const nextPool = spinPool(randFor(mode ?? "versus", `p${step}-reroll`), rosters[turn], taken, [...usedPools, pool.label]);
+    setPool(nextPool);
+    setUsedPools((u) => [...u, nextPool.label]);
     setTimeLeft(PICK_SECONDS);
   };
 
   const share = async () => {
     const total = rosterTotal(rosters[0]);
-    const lines = SLOTS.map((s) => {
+    const lines = slots.map((s) => {
       const v = rosters[0][s.key]!;
       const p = parsePersonKey(v);
       return `${s.label}: ${p ? p.name : MOVIE_BY_ID.get(v)?.title} (${valueOf(v)})`;
@@ -231,7 +244,7 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
         ? "You've played today. Tap to see your team and share your score."
         : saved.daily === "started"
           ? "Your Daily is waiting where you left it. Tap to keep drafting."
-          : "Same spins for everyone today. Build the best all-time team and share your score.";
+          : `New categories every day. Today: ${todaysSlots.map((x) => x.label.toLowerCase()).join(", ")}.`;
     return (
       <div className="grid gap-4 sm:grid-cols-3">
         <ModeCard icon={<CalendarDays className="size-6" />} title="Daily Draft" body={dailyBody} onClick={() => start("daily")} accent />
@@ -259,20 +272,20 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
       {/* Rosters */}
       <div className={cn("grid gap-6", teams === 2 && "md:grid-cols-2")}>
         {rosters.slice(0, teams).map((roster, i) => (
-          <div key={i} className={cn("space-y-2 transition-opacity", teams === 2 && !done && turn !== i && "opacity-55")}>
+          <div key={i} className={cn("min-w-0 space-y-2 transition-opacity", teams === 2 && !done && turn !== i && "opacity-55")}>
             <p className="text-center text-lg font-black tracking-wide sm:text-xl">
               {teamName(i).toUpperCase()} : <span className="tabular-nums">{totals[i].toFixed(1)}</span> PTS
               {winner === i && <Trophy className="ml-2 inline size-5 text-[oklch(0.82_0.16_80)]" />}
             </p>
-            {SLOTS.map((s) => {
+            {slots.map((s) => {
               const v = roster[s.key];
               const person = v ? parsePersonKey(v) : null;
               const m = v && !person ? MOVIE_BY_ID.get(v) : null;
               const fresh = !!v && lastPick?.team === i && lastPick.id === v;
               return (
-                <div key={s.key} className="flex items-stretch gap-2">
-                  <div className={cn("flex w-20 shrink-0 items-center justify-center rounded-sm text-xs font-black text-black sm:w-24 sm:text-sm", TEAM_COLORS[i])}>{s.label}</div>
-                  <div className={cn("flex min-h-12 flex-1 items-center gap-3 rounded-sm border-2 px-3 py-1.5", v ? "border-border" : "border-dashed border-border/60", fresh && "animate-in fade-in zoom-in-95 border-primary")}>
+                <div key={s.key} className="flex min-w-0 items-stretch gap-2">
+                  <div className={cn("flex w-24 shrink-0 items-center justify-center rounded-sm px-1 text-center text-[10px] font-black leading-tight text-black sm:w-28 sm:text-xs", TEAM_COLORS[i])}>{s.label}</div>
+                  <div className={cn("flex h-14 min-w-0 flex-1 items-center gap-3 overflow-hidden rounded-sm border-2 px-3 py-1.5", v ? "border-border" : "border-dashed border-border/60", fresh && "animate-in fade-in zoom-in-95 border-primary")}>
                     {person ? (
                       <>
                         <span className="flex size-9 items-center justify-center rounded-full bg-muted text-base">{person.kind === "star" ? "★" : "🎬"}</span>
@@ -287,12 +300,12 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
                         <Poster src={posters[m.id]} title={m.title} className="h-10 w-7" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold">{m.title}</p>
-                          <p className="text-[11px] text-muted-foreground">{m.year} · {m.director}</p>
+                          <p className="truncate text-[11px] text-muted-foreground">{m.year} · {m.director}</p>
                         </div>
                         <span className="text-sm font-bold tabular-nums">{goatScore(m).total}</span>
                       </>
                     ) : (
-                      <span className="text-sm text-muted-foreground">+ {SLOT_HINT[s.key]}</span>
+                      <span className="truncate text-sm text-muted-foreground">+ {hintFor(s)}</span>
                     )}
                   </div>
                 </div>
@@ -339,14 +352,14 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
             {options.map((m) => {
               const slot = bestSlot(m, rosters[turn]);
               const ways = usableAs(m, rosters[turn], taken);
-              const slotLabel = SLOTS.find((s) => s.key === slot)?.label;
+              const slotLabel = slot ? slotOf(slot)?.label : undefined;
               const choice = "flex w-full items-center gap-1.5 rounded-lg border px-2 py-1.5 text-left text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-35";
               return (
                 <div key={m.id} className="group flex flex-col text-left">
                   <button disabled={isBotTurn || !ways.includes("movie")} onClick={() => pick(m, "movie")} className="block w-full disabled:cursor-not-allowed disabled:opacity-60">
                     <Poster src={posters[m.id]} title={m.title} className="aspect-[2/3] w-full transition group-hover:-translate-y-1 group-hover:ring-2 group-hover:ring-primary" />
                   </button>
-                  <p className="mt-1 line-clamp-2 text-xs font-semibold leading-tight">{m.title} <span className="font-normal text-muted-foreground">({m.year})</span></p>
+                  <p className="mt-1 line-clamp-2 h-8 text-xs font-semibold leading-tight">{m.title} <span className="font-normal text-muted-foreground">({m.year})</span></p>
                   <div className="mt-1.5 space-y-1">
                     <button disabled={isBotTurn || !ways.includes("movie")} onClick={() => pick(m, "movie")} className={cn(choice, "border-primary/50 bg-primary/10 text-primary hover:bg-primary/20")}>
                       <Film className="size-3.5 shrink-0" />

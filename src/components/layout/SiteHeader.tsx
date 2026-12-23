@@ -3,6 +3,7 @@ import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { SiteNav } from "@/components/layout/SiteNav";
 import { MobileTabBar } from "@/components/layout/MobileTabBar";
+import { Clapperboard } from "lucide-react";
 import { UserMenu } from "@/components/layout/UserMenu";
 import { createClient } from "@/lib/supabase/server";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
@@ -43,6 +44,10 @@ export async function SiteHeader() {
             <GlobalSearch />
             {user ? (
               <>
+                <Link href="/studio" aria-label="Studio" title="Studio" className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/15 px-2.5 text-sm font-medium text-foreground/90 transition hover:border-primary/60 hover:text-primary">
+                  <Clapperboard className="size-4" />
+                  <span className="hidden lg:inline">Studio</span>
+                </Link>
                 <LogMovieButton />
                 <NotificationBell initialUnread={unread} />
                 <UserMenu name={name} avatar={avatar} initials={initials} premium={premium} />

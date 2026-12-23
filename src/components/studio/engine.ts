@@ -27,7 +27,24 @@ export function decodeTrack(ctx: AudioContext, url: string): Promise<AudioBuffer
  * Used by the Studio's previews and by edits in the feed.
  */
 export async function playMusic(ctx: AudioContext, music: EditMusic, offset = 0): Promise<() => void> {
-  const buffer = await decodeTrack(ctx, music.track.audio);
+  const buffer = await decodeTrack(ctx, music.track.audio).catch(() => null);
+  if (!buffer) {
+    // The song's server doesn't allow effects processing: play it plainly. Changing the rate with
+    // pitch unlocked still gives the real slowed / sped-up sound; reverb and bass are skipped.
+    decoded.delete(music.track.audio);
+    const el = new Audio(music.track.audio);
+    el.loop = true;
+    el.playbackRate = music.rate;
+    (el as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = false;
+    el.volume = Math.min(1, Math.max(0, music.volume));
+    el.currentTime = offset;
+    await el.play().catch(() => {});
+    return () => {
+      el.pause();
+      el.removeAttribute("src");
+      el.load();
+    };
+  }
   const src = ctx.createBufferSource();
   src.buffer = buffer;
   src.loop = true;

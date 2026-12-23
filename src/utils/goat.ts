@@ -71,6 +71,10 @@ export interface Slot {
   label: string;
   /** Genres for a movie, "any" for FLEX, or a person: the star or the director of a movie you pick. */
   accepts: GoatGenre[] | "any" | "star" | "director";
+  /** Category slots (decade, Oscar winner, studio…): which movies fit. */
+  test?: (m: AllTimeMovie) => boolean;
+  /** Shown in an empty slot. */
+  hint?: string;
 }
 
 export const SLOTS: Slot[] = [
@@ -86,6 +90,115 @@ export const SLOTS: Slot[] = [
   { key: "director", label: "DIRECTOR", accepts: "director" },
 ];
 
+// ── Daily layouts: a different set of categories every day ──────────────────
+
+const cat = (key: string, label: string, hint: string, test: (m: AllTimeMovie) => boolean): Slot => ({ key, label, hint, accepts: "any", test });
+const genreSlot = (g: GoatGenre, label: string): Slot => ({ key: g, label, accepts: [g], hint: GENRE_LABEL[g] });
+const words = (t: string) => t.replace(/[:–-]/g, " ").split(/\s+/).filter(Boolean);
+
+/** Every category a slot can be. Keys stay short (they're stored with Daily results). */
+export const CATEGORY_GROUPS: Record<string, Slot[]> = {
+  genre: [
+    genreSlot("action", "ACTION"),
+    genreSlot("comedy", "COMEDY"),
+    genreSlot("drama", "DRAMA"),
+    genreSlot("horror", "HORROR"),
+    genreSlot("scifi", "SCI-FI"),
+    genreSlot("family", "FAMILY"),
+    cat("laughs", "LAUGHS", "Comedy or family", (m) => m.genres.includes("comedy") || m.genres.includes("family")),
+    cat("thrill", "THRILLS", "Action or horror", (m) => m.genres.includes("action") || m.genres.includes("horror")),
+  ],
+  era: [
+    cat("d1970", "70s", "Came out in the 1970s", (m) => m.year >= 1970 && m.year < 1980),
+    cat("d1980", "80s", "Came out in the 1980s", (m) => m.year >= 1980 && m.year < 1990),
+    cat("d1990", "90s", "Came out in the 1990s", (m) => m.year >= 1990 && m.year < 2000),
+    cat("d2000", "2000s", "Came out 2000–2009", (m) => m.year >= 2000 && m.year < 2010),
+    cat("d2010", "2010s", "Came out 2010–2019", (m) => m.year >= 2010 && m.year < 2020),
+    cat("d2020", "2020s", "Came out 2020 or later", (m) => m.year >= 2020),
+    cat("old", "CLASSIC", "Before 1970", (m) => m.year < 1970),
+    cat("y2k", "NEW CENT.", "2000 or later", (m) => m.year >= 2000),
+    cat("pre90", "OLD SCHOOL", "Before 1990", (m) => m.year < 1990),
+  ],
+  prestige: [
+    cat("bp", "BEST PIC", "Won Best Picture", (m) => m.bp),
+    cat("oscar", "OSCAR", "Won at least one Oscar", (m) => m.wins >= 1),
+    cat("oscar3", "3+ OSCARS", "Won 3 or more Oscars", (m) => m.wins >= 3),
+    cat("snub", "SNUBBED", "90%+ on RT, no Oscars", (m) => m.wins === 0 && m.rt >= 90),
+    cat("rt95", "95% RT", "95%+ with critics", (m) => m.rt >= 95),
+    cat("imdb85", "IMDB 8.5", "8.5+ on IMDb", (m) => m.imdb >= 8.5),
+    cat("crowd", "FAN FAV", "IMDb 8+ but under 90% RT", (m) => m.imdb >= 8 && m.rt < 90),
+  ],
+  money: [
+    cat("smash", "SMASH HIT", "$600M+ (today's dollars)", (m) => m.adj >= 600),
+    cat("sleeper", "SLEEPER", "Under $100M (today's dollars)", (m) => m.adj < 100),
+    cat("mid", "SOLID HIT", "$150M–$400M (today's dollars)", (m) => m.adj >= 150 && m.adj <= 400),
+  ],
+  studio: [
+    cat("wb", "WARNER", "Warner Bros.", (m) => m.studio === "Warner Bros."),
+    cat("para", "PARAMOUNT", "Paramount", (m) => m.studio === "Paramount"),
+    cat("disney", "DISNEY", "Disney or Pixar", (m) => m.studio === "Disney" || m.studio === "Pixar"),
+    cat("uni", "UNIVERSAL", "Universal", (m) => m.studio === "Universal"),
+    cat("fox", "FOX", "20th Century Fox", (m) => m.studio === "20th Century Fox"),
+  ],
+  fun: [
+    cat("oneword", "ONE WORD", "One-word title", (m) => words(m.title).length === 1),
+    cat("the", "THE ___", "Title starts with \"The\"", (m) => m.title.startsWith("The ")),
+    cat("franch", "FRANCHISE", "A sequel or series entry", (m) => /\d|:|–/.test(m.title)),
+    cat("duo", "TWO-HANDER", "Two big stars share it", (m) => !!m.colead),
+    cat("long", "LONG TITLE", "Title of 4+ words", (m) => words(m.title).length >= 4),
+  ],
+};
+const FLEX: Slot = { key: "flex", label: "FLEX", accepts: "any", hint: "Any movie" };
+const STAR: Slot = { key: "star", label: "STAR", accepts: "star", hint: "A movie's star" };
+const DIRECTOR: Slot = { key: "director", label: "DIRECTOR", accepts: "director", hint: "A movie's director" };
+
+const ALL_SLOTS = new Map<string, Slot>([...SLOTS, ...Object.values(CATEGORY_GROUPS).flat(), FLEX].map((s) => [s.key, s]));
+/** A slot by key (today's layout, or an older one stored with a result). */
+export const slotOf = (key: string): Slot | undefined => ALL_SLOTS.get(key);
+export const slotLabel = (key: string) => slotOf(key)?.label ?? key.toUpperCase();
+
+/** How many genre/era/... slots a layout gets: 7 categories, then FLEX, STAR and DIRECTOR. */
+const SHAPES: Array<Record<string, number>> = [
+  { genre: 2, era: 2, prestige: 1, money: 1, fun: 1 },
+  { genre: 3, era: 1, prestige: 2, studio: 1 },
+  { genre: 2, era: 1, prestige: 1, money: 1, studio: 1, fun: 1 },
+  { genre: 1, era: 2, prestige: 2, money: 1, fun: 1 },
+  { genre: 2, era: 2, prestige: 2, studio: 1 },
+  { genre: 3, era: 2, money: 1, fun: 1 },
+];
+
+function shuffled<T>(xs: T[], rand: () => number): T[] {
+  const a = [...xs];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** A random set of 10 slots. Every category has plenty of movies; FLEX catches the rest. */
+export function randomLayout(rand: () => number): Slot[] {
+  const shape = SHAPES[Math.floor(rand() * SHAPES.length)];
+  const picked: Slot[] = [];
+  for (const [group, n] of Object.entries(shape)) picked.push(...shuffled(CATEGORY_GROUPS[group], rand).slice(0, n));
+  return [...picked, FLEX, STAR, DIRECTOR];
+}
+
+/** Today's Daily layout (same for everyone), never sharing more than 2 categories with yesterday's. */
+export function dailyLayout(day: string): Slot[] {
+  const prevDay = new Date(`${day}T12:00:00Z`);
+  prevDay.setUTCDate(prevDay.getUTCDate() - 1);
+  const prev = new Set(randomLayout(seededRandom(`flickspicks-goat-layout-${prevDay.toISOString().slice(0, 10)}`)).map((s) => s.key));
+  const rand = seededRandom(`flickspicks-goat-layout-${day}`);
+  let best = randomLayout(rand);
+  for (let i = 0; i < 20; i++) {
+    const overlap = best.filter((s) => s.test && prev.has(s.key)).length;
+    if (overlap <= 2) break;
+    best = randomLayout(rand);
+  }
+  return best;
+}
+
 export const SLOT_HINT: Record<string, string> = {
   ...Object.fromEntries(Object.entries(GENRE_LABEL).map(([k, v]) => [k, v])),
   flex1: "Any genre",
@@ -96,12 +209,23 @@ export const SLOT_HINT: Record<string, string> = {
 
 export type Roster = Record<string, string | null>; // slot key → movie id
 
-export const emptyRoster = (): Roster => Object.fromEntries(SLOTS.map((s) => [s.key, null]));
+export const emptyRoster = (slots: Slot[] = SLOTS): Roster => Object.fromEntries(slots.map((s) => [s.key, null]));
+/** The slots a roster was built with (its keys, in order). */
+export const slotsOf = (roster: Roster): Slot[] => Object.keys(roster).map((k) => slotOf(k)).filter((s): s is Slot => !!s);
+export const hintFor = (s: Slot) => s.hint ?? SLOT_HINT[s.key] ?? s.label;
 
 export function fits(m: AllTimeMovie, slot: Slot): boolean {
   if (slot.accepts === "star" || slot.accepts === "director") return false;
+  if (slot.test) return slot.test(m);
   return slot.accepts === "any" || m.genres.some((g) => (slot.accepts as GoatGenre[]).includes(g));
 }
+
+const fitCount = new Map<string, number>();
+/** How many movies fit a slot (rarer slots get filled first). */
+const rarity = (s: Slot) => {
+  if (!fitCount.has(s.key)) fitCount.set(s.key, ALL_TIME_MOVIES.filter((m) => fits(m, s)).length);
+  return fitCount.get(s.key)!;
+};
 
 // ── People slots (STAR, DIRECTOR) ───────────────────────────────────────────
 
@@ -143,10 +267,11 @@ export function valueOf(v: string): number {
   return m ? goatScore(m).total : 0;
 }
 
-/** Best open slot for a movie: its genre slot first, FLEX only if needed. */
+/** Best open slot for a movie: the hardest-to-fill category it fits, FLEX only if needed. */
 export function bestSlot(m: AllTimeMovie, roster: Roster): string | null {
-  const open = SLOTS.filter((s) => !roster[s.key]);
-  return open.find((s) => s.accepts !== "any" && fits(m, s))?.key ?? open.find((s) => fits(m, s))?.key ?? null;
+  const open = slotsOf(roster).filter((s) => !roster[s.key]);
+  const specific = open.filter((s) => (s.test || Array.isArray(s.accepts)) && fits(m, s)).sort((a, b) => rarity(a) - rarity(b));
+  return specific[0]?.key ?? open.find((s) => s.accepts === "any" && !s.test && fits(m, s))?.key ?? null;
 }
 
 export function rosterTotal(roster: Roster): number {
@@ -158,7 +283,7 @@ export const MOVIE_BY_ID = new Map(ALL_TIME_MOVIES.map((m) => [m.id, m]));
 // ── "Drafting from" pools ───────────────────────────────────────────────────
 
 export interface Pool {
-  kind: "decade" | "studio" | "director" | "star" | "wildcard";
+  kind: "decade" | "studio" | "director" | "star" | "wildcard" | "genre" | "theme";
   label: string;
   movieIds: string[];
 }
@@ -172,12 +297,32 @@ function group(kind: Pool["kind"], keyOf: (m: AllTimeMovie) => string, min: numb
   return [...map.entries()].filter(([, ids]) => ids.length >= min).map(([k, ids]) => ({ kind, label: label(k), movieIds: ids }));
 }
 
+const theme = (kind: Pool["kind"], label: string, test: (m: AllTimeMovie) => boolean): Pool => ({ kind, label, movieIds: ALL_TIME_MOVIES.filter(test).map((m) => m.id) });
+const DECADE_NAME = (y: number) => (y >= 2000 ? `${y}s` : `${String(y).slice(2)}s`);
+
 export const POOLS: Pool[] = [
   ...group("decade", (m) => `${Math.floor(m.year / 10) * 10}`, 4, (k) => `The ${k}s`),
   ...group("studio", (m) => m.studio, 4, (k) => k),
   ...group("director", (m) => m.director, 3, (k) => `Directed by ${k}`),
   ...group("star", (m) => m.lead, 3, (k) => `Starring ${k}`),
-];
+  // Genre in a decade: "80s Action", "2000s Sci-Fi"…
+  ...(["action", "comedy", "drama", "horror", "scifi", "family"] as GoatGenre[]).flatMap((g) =>
+    group("genre", (m) => (m.genres.includes(g) ? `${Math.floor(m.year / 10) * 10}` : "-"), 4, (k) => (k === "-" ? "" : `${DECADE_NAME(Number(k))} ${GENRE_LABEL[g].split(" /")[0]}`)).filter((p) => p.label),
+  ),
+  ...(["action", "comedy", "drama", "horror", "scifi", "family"] as GoatGenre[]).map((g) => theme("genre", `All-time ${GENRE_LABEL[g]}`, (m) => m.genres.includes(g))),
+  theme("theme", "Best Picture winners", (m) => m.bp),
+  theme("theme", "Oscar sweepers (3+ wins)", (m) => m.wins >= 3),
+  theme("theme", "Box office giants", (m) => m.adj >= 600),
+  theme("theme", "Sleeper hits", (m) => m.adj < 120),
+  theme("theme", "Critics' darlings (95%+)", (m) => m.rt >= 95),
+  theme("theme", "Fan favorites (IMDb 8.5+)", (m) => m.imdb >= 8.5),
+  theme("theme", "Snubbed by the Oscars", (m) => m.wins === 0 && m.rt >= 90),
+  theme("theme", "Sequels and franchises", (m) => /\d|:|–/.test(m.title)),
+  theme("theme", "One-word titles", (m) => words(m.title).length === 1),
+  theme("theme", "Two-star movies", (m) => !!m.colead),
+  theme("theme", "Before you were born (pre-1980)", (m) => m.year < 1980),
+  theme("theme", "This century", (m) => m.year >= 2000),
+].filter((p) => p.movieIds.length >= 4);
 
 export const POOL_KIND_LABEL: Record<Pool["kind"], string> = {
   decade: "Decade",
@@ -185,6 +330,8 @@ export const POOL_KIND_LABEL: Record<Pool["kind"], string> = {
   director: "Director",
   star: "Star",
   wildcard: "Wildcard",
+  genre: "Genre",
+  theme: "Theme",
 };
 
 /** Movies in a pool that can still be drafted (as the movie, its star or its director) for this roster. */
@@ -195,8 +342,10 @@ export function playable(pool: Pool, roster: Roster, taken: Set<string>): AllTim
 const MAX_CHOICES = 8;
 
 /** Random pool with at least 2 usable movies; falls back to a wildcard of everything usable. */
-export function spinPool(rand: () => number, roster: Roster, taken: Set<string>, avoid?: string): Pool {
-  const usable = POOLS.filter((p) => p.label !== avoid && playable(p, roster, taken).length >= 2);
+export function spinPool(rand: () => number, roster: Roster, taken: Set<string>, avoid?: string | string[]): Pool {
+  const skip = new Set(typeof avoid === "string" ? [avoid] : avoid ?? []);
+  let usable = POOLS.filter((p) => !skip.has(p.label) && playable(p, roster, taken).length >= 2);
+  if (!usable.length) usable = POOLS.filter((p) => playable(p, roster, taken).length >= 2);
   const pool: Pool = usable.length
     ? usable[Math.floor(rand() * usable.length)]
     : { kind: "wildcard", label: "Any movie", movieIds: ALL_TIME_MOVIES.map((m) => m.id) };
