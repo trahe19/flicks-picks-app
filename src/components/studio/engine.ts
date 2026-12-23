@@ -189,6 +189,97 @@ export class EditEngine {
   /** Per clip: how far past its start it was shown (see leadIn). */
   private shift = new Map<number, number>();
   private shade: HTMLDivElement | null = null;
+  // Paused frame preview (scrubbing): the clip plays silently in slow motion under the cover until
+  // YouTube's overlay is gone, then holds on the playhead's frame.
+  private previewTimer: ReturnType<typeof setInterval> | null = null;
+  private previewSince = 0;
+  private previewTarget = 0;
+  private previewTouched = 0;
+
+  /** Show the real frame at the playhead while paused. */
+  async preview() {
+    if (this.state === "playing" || this.state === "loading" || !this.data.segments.length) return;
+    await this.build();
+    // Playback may have started while the players were being built.
+    if ((this.state as EngineState) === "playing" || (this.state as EngineState) === "loading") return;
+    const i = this.segAt(this.t);
+    const s = this.data.segments[i];
+    const span = this.times[i];
+    if (!s || !span) return;
+    const target = s.start + (this.t - span.from) * s.speed;
+    this.previewTouched = performance.now();
+    this.index = i;
+    if (s.kind === "upload") {
+      const v = this.vslots[0];
+      if (s.url && v.el.src !== s.url) v.el.src = s.url;
+      v.el.pause();
+      try {
+        v.el.currentTime = target;
+      } catch {
+        /* not loaded yet */
+      }
+      v.wrap.style.zIndex = "3";
+      v.wrap.style.opacity = "1";
+      this.vslots[1].wrap.style.opacity = "0";
+      this.slots.forEach((x) => (x.wrap.style.opacity = "0"));
+      v.seg = -1;
+      v.phase = "none";
+      this.showing = "vid";
+      this.vActive = 0;
+      this.paintFx();
+      this.on.preview?.("on");
+      return;
+    }
+    const slot = this.slots[0];
+    const p = slot.player;
+    if (!p) return;
+    silence(p);
+    const playingNow = p.getPlayerState?.() === YT_PLAYING;
+    if (slot.key !== s.key) {
+      p.loadVideoById?.({ videoId: s.key, startSeconds: target });
+      slot.key = s.key;
+      this.previewSince = 0;
+    } else if (!playingNow) {
+      p.seekTo(target, true);
+      p.playVideo();
+      this.previewSince = 0;
+    } else if (this.previewSince && performance.now() - this.previewSince > PREROLL * 1000) {
+      p.seekTo(target, true);
+    }
+    p.setPlaybackRate?.(SLOW);
+    this.previewTarget = target;
+    slot.seg = -1;
+    slot.phase = "none";
+    slot.wrap.style.zIndex = "2";
+    slot.wrap.style.opacity = "1";
+    this.slots[1].wrap.style.opacity = "0";
+    this.vslots.forEach((v) => (v.wrap.style.opacity = "0"));
+    this.showing = "yt";
+    this.active = 0;
+    this.paintFx();
+    this.previewTimer ??= setInterval(() => {
+      const pl = this.slots[0]?.player;
+      if (!pl) return;
+      if (pl.getPlayerState?.() === YT_PLAYING && !this.previewSince) {
+        this.previewSince = performance.now();
+        pl.setPlaybackRate?.(SLOW);
+      }
+      const ready = !!this.previewSince && performance.now() - this.previewSince > PREROLL * 1000;
+      this.on.preview?.(ready ? "on" : "loading");
+      // Hold on the frame (seeking while it plays doesn't bring YouTube's overlay back).
+      if (ready && Math.abs(pl.getCurrentTime() - this.previewTarget) > 0.3) pl.seekTo(this.previewTarget, true);
+      if (performance.now() - this.previewTouched > 20000) this.endPreview(true);
+    }, 250);
+  }
+
+  /** Stop the frame preview (pausing the hidden player if it's not about to be used). */
+  private endPreview(pause: boolean) {
+    if (this.previewTimer) clearInterval(this.previewTimer);
+    this.previewTimer = null;
+    this.previewSince = 0;
+    if (pause) this.slots[0]?.player?.pauseVideo();
+    this.on.preview?.("off");
+  }
   private words: HTMLDivElement | null = null;
   /** Extra sound layers that are playing right now, by layer index. */
   private layerEls = new Map<number, HTMLAudioElement>();
@@ -303,6 +394,8 @@ export class EditEngine {
       loop?: boolean;
       state?: (s: EngineState) => void;
       clip?: (index: number) => void;
+      /** Paused frame preview while scrubbing: loading, showing the real frame, or off. */
+      preview?: (s: "off" | "loading" | "on") => void;
     } = {},
   ) {
     this.times = segmentTimes(data);
@@ -605,6 +698,7 @@ export class EditEngine {
    */
   private async startFresh() {
     const run = ++this.run;
+    if (this.previewTimer) this.endPreview(false);
     this.setState("loading");
     await this.build();
     if (run !== this.run) return;
@@ -822,6 +916,7 @@ export class EditEngine {
       return this.startFresh();
     }
     if (this.state === "ended" || this.state === "idle") this.setState("paused");
+    void this.preview();
   }
 
   stop() {
@@ -836,6 +931,7 @@ export class EditEngine {
   }
 
   destroy() {
+    if (this.previewTimer) this.endPreview(true);
     this.stop();
     this.stopLayers();
     this.slots.forEach((s) => s.player?.destroy());

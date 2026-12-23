@@ -177,6 +177,8 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   const stage = useRef<HTMLDivElement | null>(null);
   const engine = useRef<EditEngine | null>(null);
   const [engState, setEngState] = useState<"idle" | "loading" | "playing" | "paused" | "ended">("idle");
+  // Paused frame preview while you move the playhead.
+  const [previewState, setPreviewState] = useState<"off" | "loading" | "on">("off");
   const [time, setTime] = useState(0);
   const [curClip, setCurClip] = useState(0);
   const [trimming, setTrimming] = useState(false);
@@ -186,7 +188,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   useEffect(() => () => engine.current?.destroy(), []);
   const getEngine = () => {
     if (!engine.current && stage.current && segments.length) {
-      engine.current = new EditEngine(stage.current, draft, { progress: (t) => setTime(t), state: setEngState, clip: setCurClip });
+      engine.current = new EditEngine(stage.current, draft, { progress: (t) => setTime(t), state: setEngState, clip: setCurClip, preview: setPreviewState });
     }
     return engine.current;
   };
@@ -405,11 +407,21 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
               </div>
             </div>
           )}
-          {engState === "paused" && segments[curClip] && (
+          {engState === "paused" && segments[curClip] && previewState !== "on" && (
             <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${segThumb(segments[curClip])})` }}>
               <div className="absolute inset-0 flex items-center justify-center bg-black/45">
                 <span className="flex size-14 items-center justify-center rounded-full bg-white/90 text-black shadow-2xl"><Play className="ml-1 size-6 fill-black" /></span>
               </div>
+              {previewState === "loading" && (
+                <span className="absolute bottom-3 left-3 flex items-center gap-2 rounded-full bg-black/70 px-2.5 py-1 text-[11px] text-white">
+                  <span className="size-3 animate-spin rounded-full border-2 border-white/30 border-t-white" /> Loading this frame…
+                </span>
+              )}
+            </div>
+          )}
+          {engState === "paused" && previewState === "on" && (
+            <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] text-white">
+              <Play className="size-3 fill-white" /> Paused · {mmss(time)}
             </div>
           )}
         </div>

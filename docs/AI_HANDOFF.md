@@ -660,3 +660,6 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Clip text (fx.text): words on screen over a clip.
 - Add clips tabs: Movies / Popular / Saved / Your video. Popular = clips used in 2+ FlicksPicks edits (last 60 days) + most-watched Movieclips uploads from the last 45 days (one YouTube search a day, cached). Saved = studio_saved table (migration 20261223140000; kind clip|sound, data jsonb).
 - Popular clips (fix): the Movieclips most-viewed search returned TV (Weeds) and racy clips. Now "trending" = TMDB's trending movies this week (English, non-adult): each movie's official Clip videos (or trailer). No YouTube quota. getTrendingMovies added to lib/tmdb.
+
+## 2026-12-23 — Scrubbing shows the real frame
+- engine.preview(): when paused and the playhead moves (seek), the clip under it plays silently at 0.25x under our cover until YouTube's overlay has faded (PREROLL), then the cover lifts and it holds on the playhead's frame (seekTo while playing doesn't bring the overlay back). Uploads just seek their <video>. on.preview reports off/loading/on; Studio shows "Loading this frame…" then a small "Paused · 0:12" tag. Preview stops on play (startFresh) or after 20s idle.
