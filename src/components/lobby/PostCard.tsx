@@ -59,7 +59,7 @@ export function PostCard({ post, signedIn, defaultOpen, comments, viewerId }: { 
                 <span className="block text-[11px] font-semibold uppercase tracking-wider text-primary">Soundtrack &amp; score</span>
                 <span className="line-clamp-1 font-[family-name:var(--font-display)] text-xl font-semibold text-white drop-shadow">{post.movie.title}</span>
                 {post.soundtrack?.preview_url && (
-                  <SoundtrackPlayer src={post.soundtrack.preview_url} size="sm" label={post.soundtrack.track_name ?? undefined} className="mt-1 max-w-full" />
+                  <SoundtrackPlayer pauseOffscreen src={post.soundtrack.preview_url} size="sm" label={post.soundtrack.track_name ?? undefined} className="mt-1 max-w-full" />
                 )}
               </span>
             </span>

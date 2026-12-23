@@ -7,15 +7,16 @@ import { cn } from "@/lib/utils";
 
 /**
  * Tap-to-play 30-second preview of a movie's soundtrack (Apple Music preview), with a progress ring.
- * Only one preview plays at a time across the page.
+ * Only one preview plays at a time across the page. It keeps playing when scrolled away, except in
+ * a scrolling feed (`pauseOffscreen`), where the next post takes over.
  */
-export function SoundtrackPlayer({ src, label, className, size = "md" }: { src: string; label?: string; className?: string; size?: "sm" | "md" }) {
+export function SoundtrackPlayer({ src, label, className, size = "md", pauseOffscreen = false }: { src: string; label?: string; className?: string; size?: "sm" | "md"; pauseOffscreen?: boolean }) {
   const ref = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const box = useRef<HTMLSpanElement | null>(null);
   const pause = useCallback(() => ref.current?.pause(), []);
-  useOffscreenPause(box, pause);
+  useOffscreenPause(box, pause, pauseOffscreen);
 
   useEffect(() => {
     const stopOthers = (e: Event) => {

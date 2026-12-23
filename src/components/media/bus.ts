@@ -24,15 +24,23 @@ export function claimSound(stop: () => void, except?: HTMLMediaElement | null): 
   };
 }
 
+/** Stop everything that's playing (e.g. a trailer just started, which we can't control directly). */
+export function stopAllSound(): void {
+  current?.stop();
+  current = null;
+  if (typeof document !== "undefined") document.querySelectorAll("audio,video").forEach((el) => (el as HTMLMediaElement).pause());
+}
+
 /** Pause something when it scrolls (mostly) out of view. */
-export function useOffscreenPause(ref: RefObject<HTMLElement | null>, pause: () => void) {
+export function useOffscreenPause(ref: RefObject<HTMLElement | null>, pause: () => void, enabled = true) {
   useEffect(() => {
     const el = ref.current;
+    if (!enabled) return;
     if (!el || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting || e.intersectionRatio < 0.25) pause();
     }, { threshold: [0, 0.25] });
     io.observe(el);
     return () => io.disconnect();
-  }, [ref, pause]);
+  }, [ref, pause, enabled]);
 }
