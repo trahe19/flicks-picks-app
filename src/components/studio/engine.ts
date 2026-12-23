@@ -186,7 +186,7 @@ export class EditEngine {
               videoId: first.key,
               width: "100%",
               height: "100%",
-              playerVars: { controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1, iv_load_policy: 3, modestbranding: 1, start: Math.floor(first.start), mute: 1 },
+              playerVars: { controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1, iv_load_policy: 3, modestbranding: 1, cc_load_policy: 0, start: Math.floor(first.start), mute: 1 },
               events: {
                 onReady: () => {
                   slot.player!.mute();
@@ -217,8 +217,12 @@ export class EditEngine {
     }
   }
 
-  /** Load a segment into a slot and hold it, paused, on the right frame. */
-  private prime(slot: Slot, i: number, offset = 0): Promise<void> {
+  /**
+   * Load a segment into a slot and get it rolling, muted and out of sight. Keeping it playing (not
+   * paused) means YouTube never puts up its paused screen (title, "More videos"), so the cut is clean.
+   * `hold` pauses it on the frame instead (for showing a still while the edit is paused).
+   */
+  private prime(slot: Slot, i: number, offset = 0, hold = false): Promise<void> {
     const s = this.data.segments[i];
     const p = slot.player;
     if (!s || !p) return Promise.resolve();
@@ -237,7 +241,7 @@ export class EditEngine {
         }
         if (st === YT_PLAYING || performance.now() - started > 8000) {
           clearInterval(check);
-          p.pauseVideo();
+          if (hold) p.pauseVideo();
           p.seekTo(at, true);
           slot.primed = true;
           resolve();
@@ -252,19 +256,23 @@ export class EditEngine {
     if (!s) return;
     this.index = i;
     this.on.clip?.(i);
+    const paused = this.state === "paused";
     let k = this.slots.findIndex((x) => x.seg === i && x.primed);
-    if (k === -1 || offset > 0.05) {
-      // Not ready (first clip, or a jump): load it, with the cover up until it plays.
-      k = this.slots.findIndex((x, n) => n !== this.active) ?? 0;
+    if (k === -1 || offset > 0.05 || paused) {
+      // Not ready (first clip, or a jump): load it, with our cover up until it plays.
+      k = this.slots.findIndex((_, n) => n !== this.active);
       if (k === -1) k = 0;
-      this.setState("loading");
-      await this.prime(this.slots[k], i, offset);
+      if (!paused) this.setState("loading");
+      await this.prime(this.slots[k], i, offset, paused);
       if (this.index !== i) return;
+    } else {
+      // Ready and rolling quietly: jump it back to the clip's first frame.
+      this.slots[k].player!.seekTo(s.start, true);
     }
     const slot = this.slots[k];
     const p = slot.player!;
     this.applyAudio(p, s.speed);
-    if (this.state !== "paused") {
+    if (!paused) {
       p.playVideo();
       setTimeout(() => p.setPlaybackRate?.(s.speed), 400);
     }
@@ -281,10 +289,12 @@ export class EditEngine {
         if (i + 1 < this.data.segments.length) void this.prime(other, i + 1);
       }, 140);
     };
-    if (this.state === "paused") show();
+    if (paused) show();
     else {
+      const target = s.start + offset * s.speed;
       const wait = setInterval(() => {
-        if (p.getPlayerState?.() === YT_PLAYING || this.index !== i) {
+        const ok = p.getPlayerState?.() === YT_PLAYING && Math.abs(p.getCurrentTime() - target) < 0.6;
+        if (ok || this.index !== i) {
           clearInterval(wait);
           if (this.index === i) {
             show();
@@ -382,6 +392,9 @@ export class EditEngine {
       p.seekTo(s.start + (this.t - this.times[i].from) * s.speed, true);
       this.applyAudio(p, s.speed);
       p.playVideo();
+      // Keep the waiting clip rolling too, so its cut stays clean.
+      const other = this.slots[1 - this.active];
+      if (other?.primed && other.seg === i + 1) other.player?.playVideo();
       const wait = setInterval(() => {
         if (p.getPlayerState?.() === YT_PLAYING || this.state !== "loading") {
           clearInterval(wait);

@@ -46,7 +46,7 @@ export function EditPlayer({ edit }: { edit: EditData }) {
 
   return (
     <div ref={box} className="relative aspect-video overflow-hidden bg-black [&_iframe]:pointer-events-none [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full">
-      <div ref={host} className="absolute inset-0" />
+      <div ref={host} className="absolute inset-0 isolate" />
       {(!started || loading) && edit.segments[0] && (
         <div className="absolute inset-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -58,7 +58,7 @@ export function EditPlayer({ edit }: { edit: EditData }) {
           )}
         </div>
       )}
-      {started && !playing && !loading && <div className="pointer-events-none absolute inset-0 bg-black/30" />}
+      {started && !playing && !loading && <div className="pointer-events-none absolute inset-0 bg-black/55 backdrop-blur-[2px]" />}
       <button onClick={toggle} aria-label={playing ? "Pause edit" : "Play edit"} className="absolute inset-0 flex items-center justify-center">
         {!playing && (
           <span className="flex size-16 items-center justify-center rounded-full bg-white/90 text-black shadow-2xl">

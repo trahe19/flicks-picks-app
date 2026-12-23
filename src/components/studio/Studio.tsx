@@ -278,7 +278,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
           className="relative aspect-video cursor-pointer overflow-hidden rounded-2xl bg-black ring-1 ring-white/10 [&_iframe]:pointer-events-none [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full"
           onClick={togglePlay}
         >
-          <div ref={stage} className="absolute inset-0" />
+          <div ref={stage} className="absolute inset-0 isolate" />
           {!segments.length && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center text-white/60">
               <Clapperboard className="size-10" />
@@ -301,12 +301,10 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
             </div>
           )}
           {engState === "paused" && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/25">
-              <span className="flex size-14 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur"><Play className="ml-1 size-6 fill-white" /></span>
+            <div className="absolute inset-0 flex items-center justify-center bg-black/55 backdrop-blur-[2px]">
+              <span className="flex size-14 items-center justify-center rounded-full bg-white/90 text-black shadow-2xl"><Play className="ml-1 size-6 fill-black" /></span>
             </div>
           )}
-          {/* Hide YouTube's top title bar and bottom-right watermark area while playing. */}
-          {playing && <div className="pointer-events-none absolute inset-x-0 top-0 h-[14%] bg-gradient-to-b from-black to-transparent" />}
         </div>
         <div className="flex items-center gap-2">
           <Button onClick={togglePlay} disabled={!segments.length} size="icon" aria-label={playing ? "Pause" : "Play"} className="size-10 rounded-full">
