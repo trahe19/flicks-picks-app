@@ -1,8 +1,8 @@
 "use client";
 
+import { segThumb } from "@/components/studio/thumb";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Music2, Minus, Plus } from "lucide-react";
-import { ytThumb } from "@/components/clips/youtube";
 import { cn } from "@/lib/utils";
 import type { EditSegment } from "@/services/studio.service";
 
@@ -158,7 +158,7 @@ export function EditorTimeline({
                     dragOver === i && dragFrom !== i && "ring-2 ring-sky-400",
                     dragFrom === i && "opacity-50",
                   )}
-                  style={{ left, width: Math.max(14, len * pxs - 2), backgroundImage: `url(${ytThumb(s.key)})` }}
+                  style={{ left, width: Math.max(14, len * pxs - 2), backgroundImage: `url(${segThumb(s)})` }}
                   title={`${s.movie_title} · ${len.toFixed(1)}s${s.speed !== 1 ? ` · ${s.speed}x` : ""}`}
                 >
                   <span className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1 text-[10px] font-medium text-white">

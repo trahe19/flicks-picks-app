@@ -16,11 +16,19 @@ export const MAX_EDIT_SECONDS = 180;
 export interface EditSegment {
   tmdb_id: number;
   movie_title: string;
+  /** YouTube video id, or "upload:<id>" for your own clip. */
   key: string;
   start: number;
   end: number;
   speed: number;
+  /** Your own uploaded clip (plays in our player, no YouTube). */
+  kind?: "youtube" | "upload";
+  url?: string;
+  /** Small picture of the clip (uploads). */
+  thumb?: string;
 }
+
+export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 export interface EditMusic {
   track: ClipTrack;
@@ -94,23 +102,32 @@ export async function searchMovieScenes(
 export async function createEdit(userId: string, input: EditData, caption: string | null): Promise<string> {
   const segs = (input.segments ?? []).slice(0, 20);
   if (!segs.length) throw new Error("Add at least one clip.");
+  const uploadPrefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/studio-video/${userId}/`;
+  const yt = segs.filter((s) => s.kind !== "upload");
   const byMovie = new Map<number, Set<string>>();
-  for (const id of new Set(segs.map((s) => Number(s.tmdb_id)))) {
+  for (const id of new Set(yt.map((s) => Number(s.tmdb_id)))) {
     byMovie.set(id, new Set((await movieVideos(id)).map((v) => v.key)));
   }
   // Clips found with scene search aren't in the movie's official list: check YouTube says they're
   // public and allowed to play embedded.
-  const searched = segs.filter((s) => !byMovie.get(Number(s.tmdb_id))?.has(s.key)).map((s) => s.key);
+  const searched = yt.filter((s) => !byMovie.get(Number(s.tmdb_id))?.has(s.key)).map((s) => s.key);
   const okSearched = searched.length ? await embeddableIds(searched) : new Set<string>();
   let total = 0;
   const segments: EditSegment[] = segs.map((s) => {
-    const tmdb = Number(s.tmdb_id);
-    if (!byMovie.get(tmdb)?.has(s.key) && !okSearched.has(s.key)) throw new Error("One of the clips can't be played here anymore. Remove it and try another.");
+    const tmdb = Number(s.tmdb_id) || 0;
+    const upload = s.kind === "upload";
+    if (upload) {
+      // Your own clips must be files you uploaded to the Studio.
+      if (typeof s.url !== "string" || !s.url.startsWith(uploadPrefix) || s.url.includes("..")) throw new Error("One of your uploaded clips couldn't be found. Upload it again.");
+    } else if (!byMovie.get(tmdb)?.has(s.key) && !okSearched.has(s.key)) throw new Error("One of the clips can't be played here anymore. Remove it and try another.");
     const start = Math.max(0, Math.round(num(s.start, 0, 36000, 0) * 10) / 10);
     const end = Math.max(start + 0.5, Math.round(num(s.end, 0, 36000, start + 3) * 10) / 10);
     const speed = SPEEDS.includes(Number(s.speed) as (typeof SPEEDS)[number]) ? Number(s.speed) : 1;
     total += (end - start) / speed;
-    return { tmdb_id: tmdb, movie_title: clean(s.movie_title, 120), key: s.key, start, end, speed };
+    const thumb = typeof s.thumb === "string" && s.thumb.startsWith("data:image/jpeg;base64,") && s.thumb.length < 60_000 ? s.thumb : undefined;
+    return upload
+      ? { tmdb_id: tmdb, movie_title: clean(s.movie_title, 120) || "My clip", key: clean(s.key, 60), start, end, speed, kind: "upload" as const, url: s.url, thumb }
+      : { tmdb_id: tmdb, movie_title: clean(s.movie_title, 120), key: s.key, start, end, speed };
   });
   if (total > MAX_EDIT_SECONDS + 0.5) throw new Error(`Edits can be up to ${MAX_EDIT_SECONDS} seconds.`);
 

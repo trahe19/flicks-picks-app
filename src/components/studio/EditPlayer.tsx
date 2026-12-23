@@ -1,9 +1,9 @@
 "use client";
 
+import { segThumb } from "@/components/studio/thumb";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { claimSound, useOffscreenPause } from "@/components/media/bus";
 import { Music2, Pause, Play } from "lucide-react";
-import { ytThumb } from "@/components/clips/youtube";
 import { EditEngine, editLength } from "@/components/studio/engine";
 import type { EditData } from "@/services/studio.service";
 
@@ -50,7 +50,7 @@ export function EditPlayer({ edit }: { edit: EditData }) {
       {(!started || loading) && edit.segments[0] && (
         <div className="absolute inset-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={ytThumb(edit.segments[0].key)} alt="" className="size-full object-cover" />
+          <img src={segThumb(edit.segments[0])} alt="" className="size-full object-cover" />
           {loading && (
             <span className="absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-sm">
               <span className="size-8 animate-spin rounded-full border-[3px] border-white/30 border-t-white" />
@@ -60,7 +60,7 @@ export function EditPlayer({ edit }: { edit: EditData }) {
       )}
       {started && !playing && !loading && edit.segments[0] && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={ytThumb(edit.segments[0].key)} alt="" className="pointer-events-none absolute inset-0 size-full object-cover brightness-75" />
+        <img src={segThumb(edit.segments[0])} alt="" className="pointer-events-none absolute inset-0 size-full object-cover brightness-75" />
       )}
       <button onClick={toggle} aria-label={playing ? "Pause edit" : "Play edit"} className="absolute inset-0 flex items-center justify-center">
         {!playing && (

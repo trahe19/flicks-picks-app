@@ -1,5 +1,6 @@
 "use client";
 
+import { segThumb } from "@/components/studio/thumb";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import {
@@ -15,6 +16,7 @@ import type { ClipTrack, ClipVideo } from "@/services/clip.service";
 import type { EditData, EditMusic, EditSegment, StudioMovie } from "@/services/studio.service";
 import { cn } from "@/lib/utils";
 import { TrimBar } from "@/components/studio/TrimBar";
+import { UploadPicker } from "@/components/studio/UploadPicker";
 import { EditorTimeline } from "@/components/studio/EditorTimeline";
 import { clearCurrent, currentDraftId, deleteDraft, listDrafts, loadVoice, saveDraft, saveVoice, type StudioDraft } from "@/components/studio/drafts";
 
@@ -287,21 +289,21 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
           )}
           {/* Our own covers: nothing of YouTube's player chrome shows between clips or while paused. */}
           {segments.length > 0 && (engState === "idle" || engState === "ended") && (
-            <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${ytThumb(segments[0].key)})` }}>
+            <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${segThumb(segments[0])})` }}>
               <div className="absolute inset-0 flex items-center justify-center bg-black/45">
                 <span className="flex size-16 items-center justify-center rounded-full bg-white/90 text-black shadow-2xl"><Play className="ml-1 size-7 fill-black" /></span>
               </div>
             </div>
           )}
           {engState === "loading" && segments[curClip] && (
-            <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${ytThumb(segments[curClip].key)})` }}>
+            <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${segThumb(segments[curClip])})` }}>
               <div className="absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-sm">
                 <span className="size-9 animate-spin rounded-full border-[3px] border-white/30 border-t-white" />
               </div>
             </div>
           )}
           {engState === "paused" && segments[curClip] && (
-            <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${ytThumb(segments[curClip].key)})` }}>
+            <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${segThumb(segments[curClip])})` }}>
               <div className="absolute inset-0 flex items-center justify-center bg-black/45">
                 <span className="flex size-14 items-center justify-center rounded-full bg-white/90 text-black shadow-2xl"><Play className="ml-1 size-6 fill-black" /></span>
               </div>
@@ -347,7 +349,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
           {selected !== null && segments[selected] && (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card/60 p-2 text-sm">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={ytThumb(segments[selected].key)} alt="" className="h-9 w-16 shrink-0 rounded object-cover" />
+              <img src={segThumb(segments[selected])} alt="" className="h-9 w-16 shrink-0 rounded object-cover" />
               <span className="min-w-0 flex-1 truncate font-medium">{segments[selected].movie_title}</span>
               <select
                 value={segments[selected].speed}
@@ -384,7 +386,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
 
       {/* Right: tools */}
       <div className="space-y-4">
-        <ClipPicker onAdd={(seg) => setSegments((x) => [...x, seg])} />
+        <ClipPicker signedIn={signedIn} onAdd={(seg) => setSegments((x) => [...x, seg])} />
         <MusicPanel track={track} setTrack={setTrack} fx={fx} setFx={setFx} clipVolume={clipVolume} setClipVolume={setClipVolume} />
         <VoicePanel
           url={voiceUrl}
@@ -455,7 +457,7 @@ function DraftsBar({
             <li key={d.id} className="flex items-center gap-2 rounded-lg border bg-background/60 p-2">
               {d.segments[0] ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={ytThumb(d.segments[0].key)} alt="" className="aspect-video w-20 shrink-0 rounded object-cover" />
+                <img src={segThumb(d.segments[0])} alt="" className="aspect-video w-20 shrink-0 rounded object-cover" />
               ) : (
                 <span className="flex aspect-video w-20 shrink-0 items-center justify-center rounded bg-muted"><Clapperboard className="size-4 text-muted-foreground" /></span>
               )}
@@ -475,7 +477,8 @@ function DraftsBar({
 }
 
 /** Find a movie, pick one of its videos, mark the moment, add it to the timeline. */
-function ClipPicker({ onAdd }: { onAdd: (s: EditSegment) => void }) {
+function ClipPicker({ onAdd, signedIn }: { onAdd: (s: EditSegment) => void; signedIn: boolean }) {
+  const [mode, setMode] = useState<"movies" | "upload">("movies");
   const [q, setQ] = useState("");
   const [movies, setMovies] = useState<StudioMovie[]>([]);
   const [movie, setMovie] = useState<StudioMovie | null>(null);
@@ -565,7 +568,18 @@ function ClipPicker({ onAdd }: { onAdd: (s: EditSegment) => void }) {
 
   return (
     <section className="space-y-3 rounded-2xl border p-4">
-      <h2 className="flex items-center gap-1.5 text-sm font-semibold"><Clapperboard className="size-4 text-primary" /> Add clips</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold"><Clapperboard className="size-4 text-primary" /> Add clips</h2>
+        <div className="flex rounded-full border p-0.5 text-xs">
+          {(["movies", "upload"] as const).map((m) => (
+            <button key={m} onClick={() => setMode(m)} className={cn("rounded-full px-2.5 py-0.5", mode === m ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+              {m === "movies" ? "Movie clips" : "Your video"}
+            </button>
+          ))}
+        </div>
+      </div>
+      {mode === "upload" && <UploadPicker signedIn={signedIn} maxLength={MAX} onAdd={onAdd} />}
+      {mode === "movies" && (<>
       <div className="relative">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={movie ? `Switch from ${movie.title}…` : "Search any movie"} className="w-full rounded-md border bg-background py-2 pl-8 pr-2 text-sm" />
@@ -711,6 +725,7 @@ function ClipPicker({ onAdd }: { onAdd: (s: EditSegment) => void }) {
           <p className="text-[11px] text-muted-foreground">Drag the yellow handles to where the moment starts and ends, or drag the highlighted part to slide it. Tap the bar to jump around.</p>
         </>
       )}
+      </>)}
     </section>
   );
 }

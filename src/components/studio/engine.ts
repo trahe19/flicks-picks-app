@@ -117,6 +117,14 @@ function noCaptions(p: YTPlayer) {
   }
 }
 
+/** A player for your own uploaded clips (a plain video element: no YouTube anything). */
+interface VSlot {
+  wrap: HTMLDivElement;
+  el: HTMLVideoElement;
+  seg: number;
+  phase: "none" | "loading" | "warm" | "shown";
+}
+
 interface Slot {
   wrap: HTMLDivElement;
   player: YTPlayer | null;
@@ -138,6 +146,10 @@ interface Slot {
 export class EditEngine {
   private slots: Slot[] = [];
   private active = 0;
+  private vslots: VSlot[] = [];
+  private vActive = 0;
+  /** Which kind of player is on screen. */
+  private showing: "yt" | "vid" = "yt";
   private ctx: AudioContext | null = null;
   private stopMusic: (() => void) | null = null;
   private voice: HTMLAudioElement | null = null;
@@ -207,7 +219,7 @@ export class EditEngine {
         const el = document.createElement("div");
         wrap.appendChild(el);
         this.host.appendChild(wrap);
-        const first = this.data.segments[0];
+        const first = this.data.segments.find((x) => x.kind !== "upload") ?? { key: "M7lc1UVf-VE", start: 0 };
         const slot: Slot = { wrap, player: null, ready: Promise.resolve(), seg: -1, phase: "none", key: first.key };
         slot.ready = new Promise<void>((done) => {
           slot.player = new YT.Player(el, {
@@ -225,6 +237,19 @@ export class EditEngine {
         });
         return slot;
       };
+      const makeV = (): VSlot => {
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "position:absolute;inset:0;opacity:0;transition:opacity 120ms linear;pointer-events:none;background:#000";
+        const el = document.createElement("video");
+        el.playsInline = true;
+        el.preload = "auto";
+        el.crossOrigin = "anonymous";
+        el.style.cssText = "width:100%;height:100%;object-fit:contain";
+        wrap.appendChild(el);
+        this.host.appendChild(wrap);
+        return { wrap, el, seg: -1, phase: "none" };
+      };
+      this.vslots = [makeV(), makeV()];
       this.slots = [make(), make()];
       await Promise.all(this.slots.map((s) => s.ready));
     });
@@ -250,6 +275,76 @@ export class EditEngine {
         }
       }, 40);
     });
+  }
+
+  /** Get the clip after this one ready in the right kind of player. */
+  private warmNext(i: number) {
+    const s = this.data.segments[i];
+    if (!s) return;
+    if (s.kind === "upload") {
+      const k = this.showing === "vid" ? 1 - this.vActive : 0;
+      void this.warmV(this.vslots[k], i);
+    } else {
+      const k = this.showing === "yt" ? 1 - this.active : this.slots.findIndex((x) => x.phase !== "shown");
+      void this.warm(this.slots[k === -1 ? 0 : k], i);
+    }
+  }
+
+  /** Load an uploaded clip and park it on its first frame. */
+  private warmV(v: VSlot, i: number, offset = 0): Promise<void> {
+    const s = this.data.segments[i];
+    if (!s?.url) return Promise.resolve();
+    v.seg = i;
+    v.phase = "loading";
+    if (v.el.src !== s.url) v.el.src = s.url;
+    v.el.pause();
+    const at = s.start + offset * s.speed;
+    return new Promise((resolve) => {
+      const ready = () => {
+        v.el.removeEventListener("seeked", ready);
+        v.el.removeEventListener("loadeddata", seek);
+        if (v.seg === i) v.phase = "warm";
+        resolve();
+      };
+      const seek = () => {
+        v.el.addEventListener("seeked", ready, { once: true });
+        v.el.currentTime = at;
+      };
+      if (v.el.readyState >= 1) seek();
+      else v.el.addEventListener("loadeddata", seek, { once: true });
+      setTimeout(ready, 8000);
+    });
+  }
+
+  private revealV(k: number, i: number) {
+    const v = this.vslots[k];
+    const s = this.data.segments[i];
+    v.el.playbackRate = s.speed;
+    v.el.volume = Math.min(1, Math.max(0, this.data.clipVolume));
+    v.el.muted = this.data.clipVolume <= 0;
+    v.wrap.style.zIndex = "3";
+    v.wrap.style.opacity = "1";
+    v.phase = "shown";
+    const prevKind = this.showing;
+    const prevYt = this.slots[this.active];
+    const prevV = this.vslots[1 - k];
+    this.showing = "vid";
+    this.vActive = k;
+    this.index = i;
+    this.on.clip?.(i);
+    setTimeout(() => {
+      if (this.index !== i) return;
+      if (prevKind === "yt" && prevYt) {
+        prevYt.wrap.style.opacity = "0";
+        prevYt.player?.pauseVideo();
+        prevYt.phase = "none";
+      }
+      prevV.wrap.style.opacity = "0";
+      prevV.wrap.style.zIndex = "1";
+      prevV.el.pause();
+      if (prevV.phase === "shown") prevV.phase = "none";
+      this.warmNext(i + 1);
+    }, 140);
   }
 
   /** Load segment i into a slot and park it, paused and out of sight, ready to roll. */
@@ -297,15 +392,25 @@ export class EditEngine {
     slot.wrap.style.opacity = "1";
     slot.phase = "shown";
     other.wrap.style.zIndex = "1";
+    const fromVid = this.showing === "vid";
+    this.showing = "yt";
     this.active = k;
     this.index = i;
     this.on.clip?.(i);
     setTimeout(() => {
       if (this.index !== i) return;
-      other.wrap.style.opacity = "0";
-      other.player?.pauseVideo();
-      other.phase = "none";
-      if (i + 1 < this.data.segments.length) void this.warm(other, i + 1);
+      if (other.phase !== "rolling" && other.phase !== "warm") {
+        other.wrap.style.opacity = "0";
+        other.player?.pauseVideo();
+        other.phase = "none";
+      } else other.wrap.style.opacity = "0";
+      if (fromVid)
+        this.vslots.forEach((v) => {
+          v.wrap.style.opacity = "0";
+          v.el.pause();
+          if (v.phase === "shown") v.phase = "none";
+        });
+      this.warmNext(i + 1);
     }, 140);
   }
 
@@ -321,7 +426,22 @@ export class EditEngine {
     const i = this.segAt(this.t);
     const s = this.data.segments[i];
     const offset = this.t - this.times[i].from;
-    const k = 1 - this.active;
+    if (s.kind === "upload") {
+      this.on.clip?.(i);
+      const vk = this.showing === "vid" ? 1 - this.vActive : 0;
+      const v = this.vslots[vk];
+      await this.warmV(v, i, offset);
+      if (run !== this.run) return;
+      v.el.playbackRate = s.speed;
+      await v.el.play().catch(() => {});
+      this.revealV(vk, i);
+      this.setState("playing");
+      this.last = performance.now();
+      this.timer ??= setInterval(this.tick, 40);
+      await this.startAudio(this.t);
+      return;
+    }
+    const k = this.showing === "yt" ? 1 - this.active : this.slots.findIndex((x) => x.phase !== "rolling") === -1 ? 0 : this.slots.findIndex((x) => x.phase !== "rolling");
     const slot = this.slots[k];
     const p = slot.player!;
     const target = s.start + offset * s.speed;
@@ -376,9 +496,10 @@ export class EditEngine {
     const dt = (now - this.last) / 1000;
     this.last = now;
     if (this.state !== "playing") return;
+    const curV = this.showing === "vid" ? this.vslots[this.vActive]?.el : null;
     const slot = this.slots[this.active];
-    const p = slot?.player;
-    if (p?.getPlayerState?.() === YT_BUFFERING) {
+    const p = this.showing === "yt" ? slot?.player : null;
+    if (p?.getPlayerState?.() === YT_BUFFERING || (curV && curV.readyState < 3 && !curV.ended)) {
       if (this.ctx?.state === "running") void this.ctx.suspend();
       this.voice?.pause();
       return;
@@ -393,24 +514,38 @@ export class EditEngine {
     const seg = this.times[i];
     const s = this.data.segments[i];
     if (!seg || !s) return;
-    if (p && now - this.lastDriftCheck > 700) {
+    if (now - this.lastDriftCheck > 700) {
       this.lastDriftCheck = now;
       const expected = s.start + (this.t - seg.from) * s.speed;
-      if (Math.abs(p.getCurrentTime() - expected) > 0.5) p.seekTo(expected, true);
+      if (p && Math.abs(p.getCurrentTime() - expected) > 0.5) p.seekTo(expected, true);
+      if (curV && Math.abs(curV.currentTime - expected) > 0.4) curV.currentTime = expected;
     }
-    // A few seconds before the cut, start the next clip rolling out of sight.
-    const next = this.slots[1 - this.active];
+    // A few seconds before the cut, start the next YouTube clip rolling out of sight.
+    const ns0 = this.data.segments[i + 1];
+    const next = this.slots.find((x) => x.seg === i + 1 && (x.phase === "warm" || x.phase === "rolling")) ?? this.slots[1 - this.active];
     const remaining = seg.to - this.t;
-    if (i + 1 < this.data.segments.length && next && next.seg === i + 1 && next.phase === "warm" && remaining <= PREROLL) {
+    if (ns0 && ns0.kind !== "upload" && next && next.seg === i + 1 && next.phase === "warm" && remaining <= PREROLL) {
       this.roll(next, i + 1, 0, Math.max(0.05, remaining));
     }
     if (this.t >= seg.to - 0.03) {
-      if (i + 1 < this.data.segments.length) {
-        if (next.seg === i + 1 && next.phase === "rolling") {
+      const nextV = this.vslots.findIndex((v) => v.seg === i + 1 && v.phase === "warm");
+      if (ns0 && ns0.kind === "upload") {
+        if (nextV !== -1) {
+          const v = this.vslots[nextV];
+          v.el.playbackRate = ns0.speed;
+          void v.el.play().catch(() => {});
+          this.revealV(nextV, i + 1);
+        } else {
+          this.pauseAll();
+          this.t = seg.to;
+          void this.startFresh();
+        }
+      } else if (i + 1 < this.data.segments.length) {
+        if (next && next.seg === i + 1 && next.phase === "rolling") {
           const ns = this.data.segments[i + 1];
           const np = next.player!;
           if (Math.abs(np.getCurrentTime() - ns.start) > 0.35) np.seekTo(ns.start, true);
-          this.reveal(1 - this.active, i + 1);
+          this.reveal(this.slots.indexOf(next), i + 1);
         } else {
           // Next clip wasn't ready in time: cover up and start it properly.
           this.pauseAll();
@@ -428,6 +563,7 @@ export class EditEngine {
   };
 
   private pauseAll() {
+    this.vslots.forEach((v) => v.el.pause());
     this.slots.forEach((s) => {
       s.player?.pauseVideo();
       if (s.phase === "rolling") s.phase = "warm";
@@ -485,6 +621,12 @@ export class EditEngine {
     this.stop();
     this.slots.forEach((s) => s.player?.destroy());
     this.slots = [];
+    this.vslots.forEach((v) => {
+      v.el.pause();
+      v.el.removeAttribute("src");
+      v.el.load();
+    });
+    this.vslots = [];
     this.built = null;
     this.ctx?.close().catch(() => {});
     this.ctx = null;
