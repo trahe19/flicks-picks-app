@@ -117,7 +117,7 @@ export default async function MoviePage({ params }: Props) {
               <p className="rounded-lg bg-primary/10 px-3 py-2 text-xs text-primary">Loading this movie&apos;s stats for the first time…</p>
             </>
           )}
-          <MovieFantasyStats released={!!movie.release_date && movie.release_date <= today} stats={movie.stats} anticipationRank={anticipationRank} points={movie.fantasy_points ?? null} tmdbId={movie.tmdb_id ?? null} imdbId={movie.imdb_id ?? null} />
+          <MovieFantasyStats released={!!movie.release_date && movie.release_date <= today} stats={movie.stats} anticipationRank={anticipationRank} points={movie.fantasy_points ?? null} tmdbId={movie.tmdb_id ?? null} imdbId={movie.imdb_id ?? null} year={movie.release_date ? Number(movie.release_date.slice(0, 4)) : null} />
 {!user && (
           <div className="rounded-xl border border-primary/30 bg-primary/5 p-5 text-center">
             <p className="mb-3 text-sm">Want {movie.title} on your roster?</p>

@@ -9,6 +9,7 @@
  * - ensureSnapshots: freezes stats at the start of each month so monthly
  *   matchups only score what a movie earned during that month.
  */
+import { inTodaysDollars } from "@/utils/inflation";
 import { moviePoints } from "@/utils/scoring-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -212,14 +213,17 @@ async function storeFantasyPoints(admin: ReturnType<typeof createAdminClient>, m
   let done = 0;
   for (let i = 0; i < movieIds.length; i += 300) {
     const ids = movieIds.slice(i, i + 300);
-    const [{ data: cur }, { data: win }] = await Promise.all([
+    const [{ data: cur }, { data: win }, { data: dates }] = await Promise.all([
       admin.from("movie_stats").select("*").in("movie_id", ids),
       admin.from("movie_window_stats").select("*").in("movie_id", ids),
+      admin.from("movies").select("id, release_date").in("id", ids),
     ]);
     const frozen = new Map(((win ?? []) as MovieWindowStatsRow[]).map((w) => [w.movie_id, w]));
+    const yearOf = new Map((dates ?? []).map((m) => [m.id, m.release_date ? Number(m.release_date.slice(0, 4)) : null]));
     await mapLimit((cur ?? []) as MovieStatsRow[], 10, async (s) => {
       const w = frozen.get(s.movie_id);
-      const total = moviePoints(w ?? s, true).total;
+      // Older movies are scored on their box office in today's dollars.
+      const total = moviePoints(inTodaysDollars(w ?? s, yearOf.get(s.movie_id)), true).total;
       await admin.from("movies").update({ fantasy_points: total }).eq("id", s.movie_id);
       return true;
     });

@@ -1,5 +1,6 @@
 import { ExternalLink } from "lucide-react";
 import type { MovieStats } from "@/types";
+import { adjustsForInflation, toTodaysDollars } from "@/utils/inflation";
 
 function formatMoney(usd: number | null | undefined) {
   if (!usd) return null;
@@ -18,6 +19,7 @@ export function MovieFantasyStats({
   points,
   tmdbId,
   imdbId,
+  year,
 }: {
   stats: MovieStats | null;
   anticipationRank: number | null;
@@ -26,13 +28,21 @@ export function MovieFantasyStats({
   points?: number | null;
   tmdbId?: number | null;
   imdbId?: string | null;
+  /** Release year: older movies show (and score) their money in today's dollars. */
+  year?: number | null;
 }) {
+  const adjusted = adjustsForInflation(year);
+  const today = (usd: number | null | undefined) => (adjusted ? toTodaysDollars(usd, year) : usd);
+  const money = (usd: number | null | undefined) => {
+    const v = formatMoney(today(usd));
+    return v && adjusted ? `${v} today (${formatMoney(usd) ?? "<$1M"} in ${year})` : v;
+  };
   const released = isOut || stats?.box_office_usd != null || stats?.rt_score != null;
   const missing = (later: string) => (released ? "Not on file" : later);
   const rows: Array<{ label: string; value: string | null; pending: string }> = [
     ...(anticipationRank ? [{ label: "Anticipation rank", value: `#${anticipationRank}`, pending: "" }] : []),
-    { label: "Box office", value: formatMoney(stats?.box_office_usd), pending: missing("After release") },
-    { label: "Budget", value: formatMoney(stats?.budget_usd), pending: "Not reported" },
+    { label: "Box office", value: money(stats?.box_office_usd), pending: missing("After release") },
+    { label: "Budget", value: money(stats?.budget_usd), pending: "Not reported" },
     {
       label: "Rotten Tomatoes",
       value: stats?.rt_score != null ? `${stats.rt_score}%` : null,
