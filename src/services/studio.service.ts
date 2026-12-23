@@ -26,6 +26,8 @@ export interface EditSegment {
   url?: string;
   /** Small picture of the clip (uploads). */
   thumb?: string;
+  /** Length of the whole source video (Studio only, for trimming a clip after it's added). */
+  dur?: number;
 }
 
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;

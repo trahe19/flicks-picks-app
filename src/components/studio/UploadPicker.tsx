@@ -99,6 +99,7 @@ export function UploadPicker({ signedIn, maxLength, onAdd }: { signedIn: boolean
         kind: "upload",
         url: up.url,
         thumb,
+        dur: duration || undefined,
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't add that clip.");

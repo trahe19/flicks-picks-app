@@ -84,6 +84,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   const [time, setTime] = useState(0);
   const [curClip, setCurClip] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
+  const [trimming, setTrimming] = useState(false);
   const [voiceLength, setVoiceLength] = useState<number | null>(null);
   const playing = engState === "playing" || engState === "loading";
   useEffect(() => () => engine.current?.destroy(), []);
@@ -361,12 +362,36 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
                   <option key={v} value={v}>{v}x{v < 1 ? " slo-mo" : v > 1 ? " fast" : ""}</option>
                 ))}
               </select>
+              <Button size="sm" variant={trimming ? "default" : "secondary"} onClick={() => setTrimming((v) => !v)} className="gap-1">Trim</Button>
               <Button size="sm" variant="secondary" onClick={splitAtPlayhead} className="gap-1"><Scissors className="size-3.5" /> Split at playhead</Button>
               <Button size="sm" variant="ghost" disabled={selected === 0} onClick={() => { setSegments((x) => { const y = [...x]; [y[selected - 1], y[selected]] = [y[selected], y[selected - 1]]; return y; }); setSelected(selected - 1); }} aria-label="Move left"><ArrowUp className="size-3.5 -rotate-90" /></Button>
               <Button size="sm" variant="ghost" disabled={selected === segments.length - 1} onClick={() => { setSegments((x) => { const y = [...x]; [y[selected + 1], y[selected]] = [y[selected], y[selected + 1]]; return y; }); setSelected(selected + 1); }} aria-label="Move right"><ArrowDown className="size-3.5 -rotate-90" /></Button>
               <Button size="sm" variant="ghost" onClick={() => { setSegments((x) => x.filter((_, j) => j !== selected)); setSelected(null); }} className="text-destructive" aria-label="Delete clip"><Trash2 className="size-4" /></Button>
             </div>
           )}
+          {selected !== null && segments[selected] && trimming && (() => {
+            const s = segments[selected];
+            const span = segmentTimes({ segments })[selected];
+            const videoAt = span ? Math.min(s.end, Math.max(s.start, s.start + (time - span.from) * s.speed)) : s.start;
+            return (
+              <div className="space-y-1 rounded-xl border bg-card/40 p-3">
+                <p className="text-xs text-muted-foreground">Drag the handles to change where this clip starts and ends.</p>
+                <TrimBar
+                  maxLength={MAX}
+                  duration={s.dur ?? Math.max(s.end + 60, 120)}
+                  start={s.start}
+                  end={s.end}
+                  playhead={videoAt}
+                  onChange={(a, b) => setSeg(selected, { start: Math.round(a * 10) / 10, end: Math.round(Math.max(b, a + 0.5) * 10) / 10 })}
+                  onSeek={(t) => {
+                    if (!span) return;
+                    const at = Math.min(s.end, Math.max(s.start, t));
+                    seek(span.from + (at - s.start) / s.speed);
+                  }}
+                />
+              </div>
+            );
+          })()}
         </section>
 
         {/* Publish */}
@@ -717,7 +742,7 @@ function ClipPicker({ onAdd, signedIn }: { onAdd: (s: EditSegment) => void; sign
             <Button
               size="sm"
               className="flex-1 gap-1"
-              onClick={() => onAdd({ tmdb_id: movie.tmdb_id, movie_title: movie.title, key: video.key, start: inT, end: Math.max(outT, inT + 0.5), speed })}
+              onClick={() => onAdd({ tmdb_id: movie.tmdb_id, movie_title: movie.title, key: video.key, start: inT, end: Math.max(outT, inT + 0.5), speed, dur: duration || undefined })}
             >
               <Plus className="size-4" /> Add {r1((Math.max(outT, inT + 0.5) - inT) / speed)}s to timeline
             </Button>

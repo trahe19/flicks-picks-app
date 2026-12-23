@@ -638,3 +638,6 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 ## 2026-12-23 — Music keeps playing on scroll; trailer stops it
 - Song previews (SoundtrackPlayer) no longer pause when scrolled off screen on movie pages, profiles and settings; only Lobby feed posts keep that (`pauseOffscreen`). Starting another song still stops the current one (claimSound / play events).
 - Clicking into a movie trailer (focus moves into its iframe) calls stopAllSound(), which stops the page soundtrack and any preview. MovieTrailer is now a client component.
+
+## 2026-12-23 — Trim clips already in the edit
+- Selected-clip bar has a Trim button that opens a TrimBar for that clip (drag start/end; tapping seeks the preview to that spot in the edit). Segments now remember the source length (`dur`, Studio-only; createEdit drops it) so the bar spans the whole video; older clips without it get end + 60s.
