@@ -86,7 +86,11 @@ type AudiusTrack = {
   is_streamable?: boolean;
   is_unlisted?: boolean;
   stream_conditions?: unknown;
+  genre?: string;
 };
+/** Not music, or not something to put on a public feed. */
+const NOT_MUSIC_GENRES = /^(podcasts?|spoken word|audiobooks?|comedy|kids)$/i;
+const BAD_TITLE = /\b(moan\w*|nsfw|porn\w*|sex\w*|orgasm\w*|asmr|erotic\w*|nude\w*|onlyfans|fart\w*|sound ?effects?|sfx|white noise|ringtone|test upload|untitled)\b/i;
 /** What a vibe chip searches for on Audius. */
 const AUDIUS_VIBE: Record<string, string[]> = {
   phonk: ["phonk", "drift phonk"],
@@ -124,6 +128,7 @@ async function audius(path: string, params: Record<string, string>): Promise<Aud
 function fromAudius(t: AudiusTrack): ClipTrack | null {
   if (t.is_streamable === false || t.is_unlisted || t.stream_conditions || !/^[A-Za-z0-9]{1,20}$/.test(t.id)) return null;
   if (!t.duration || t.duration < 40 || t.duration > 600) return null;
+  if ((t.genre && NOT_MUSIC_GENRES.test(t.genre)) || BAD_TITLE.test(t.title)) return null;
   const art = t.artwork?.["480x480"] ?? t.artwork?.["150x150"] ?? null;
   return {
     id: t.id,
