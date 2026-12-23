@@ -93,6 +93,8 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
   const [lastPick, setLastPick] = useState<{ team: number; id: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [best, setBest] = useState<number[][]>([[], []]);
+  // Pick clocks wait until you press Start (live 1v1 has its own countdown).
+  const [ready, setReady] = useState(!!online);
 
   // What's saved on this device (read after mount, so the server render matches).
   const [saved, setSaved] = useState<{ daily: "none" | "started" | "done"; versus: boolean; bot: boolean }>({ daily: "none", versus: false, bot: false });
@@ -144,6 +146,7 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
     const saved = fresh_ ? null : loadDraft(m);
     setMode(m);
     setCopied(false);
+    setReady(false);
     if (saved) {
       setRosters(saved.rosters);
       setTurn(saved.turn);
@@ -217,7 +220,7 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
 
   // Pick clock. Runs out → random movie from the pool (like an auto-pick).
   useEffect(() => {
-    if (!mode || mode === "online" || done || isBotTurn || !pool) return;
+    if (!mode || mode === "online" || !ready || done || isBotTurn || !pool) return;
     const t = setTimeout(() => {
       if (timeLeft > 1) return setTimeLeft((s) => s - 1);
       const opts = playable(pool, rosters[turn], taken);
@@ -227,7 +230,7 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
       }
     }, 1000);
     return () => clearTimeout(t);
-  }, [mode, done, isBotTurn, pool, timeLeft, rosters, turn, taken, pick]);
+  }, [mode, ready, done, isBotTurn, pool, timeLeft, rosters, turn, taken, pick]);
 
   // Live 1v1 clock (from the server's turn start). Out of time → auto-pick; if the other player has
   // gone quiet well past their clock, this screen auto-picks for them so the match keeps moving.
@@ -257,13 +260,13 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
 
   // Bot thinks for a moment, then picks.
   useEffect(() => {
-    if (!isBotTurn || done || !pool) return;
+    if (!isBotTurn || !ready || done || !pool) return;
     const t = setTimeout(() => {
       const b = botPick(Math.random, pool, rosters[1], taken);
       pick(b.movie, b.as);
     }, 1100);
     return () => clearTimeout(t);
-  }, [isBotTurn, done, pool, rosters, taken, pick]);
+  }, [isBotTurn, ready, done, pool, rosters, taken, pick]);
 
   // Save today's best Daily score on this device.
   useEffect(() => {
@@ -325,6 +328,26 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
         <ModeCard icon={<CalendarDays className="size-6" />} title="Daily Draft" body={dailyBody} onClick={() => start("daily")} accent />
         <ModeCard icon={<Users className="size-6" />} title="Versus" body={saved.versus ? "Your game is saved. Tap to pick up where you left off." : "Pass the phone. Two teams take turns picking, and the higher score wins."} onClick={() => start("versus")} />
         <ModeCard icon={<Bot className="size-6" />} title="vs Bot" body={saved.bot ? "Your game is saved. Tap to pick up where you left off." : "Practice against a bot that knows its movies. Mostly."} onClick={() => start("bot")} />
+      </div>
+    );
+  }
+
+  // Start screen: nothing is timed until you're ready.
+  if (!ready && !done) {
+    const picked = rosters.slice(0, teams).flatMap((r) => Object.values(r)).filter(Boolean).length;
+    return (
+      <div className="space-y-6">
+        <button onClick={() => setMode(null)} className="text-sm text-muted-foreground hover:text-foreground">← Modes</button>
+        <div className="mx-auto max-w-md space-y-4 rounded-2xl border bg-card/40 p-8 text-center">
+          <p className="text-xs font-semibold uppercase tracking-widest text-primary">{mode === "daily" ? "Daily Draft" : mode === "bot" ? "vs Bot" : "Versus"}</p>
+          <p className="text-2xl font-black">{picked ? "Pick up where you left off" : `${slots.length} spots to fill`}</p>
+          <p className="text-sm text-muted-foreground">
+            Each spin gives you {PICK_SECONDS} seconds to pick a movie, its star or its director. The clock starts when you press Start.
+          </p>
+          <button onClick={() => { setTimeLeft(PICK_SECONDS); setReady(true); }} className="rounded-full bg-primary px-8 py-3 text-base font-bold text-primary-foreground shadow-lg transition hover:scale-[1.03]">
+            {picked ? "Continue" : "Start"}
+          </button>
+        </div>
       </div>
     );
   }

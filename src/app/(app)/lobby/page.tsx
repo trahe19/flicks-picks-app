@@ -87,7 +87,7 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
       <aside className="space-y-4 lg:sticky lg:top-20 lg:h-fit">
         <form className="flex gap-2" action="/lobby">
           {mode === "everyone" && <input type="hidden" name="tab" value="everyone" />}
-          <input name="q" defaultValue={q} placeholder="Find people" className="w-full rounded-full border bg-background px-4 py-2 text-sm" />
+          <input name="q" defaultValue={q} placeholder="Find people by name or @username" className="w-full rounded-full border bg-background px-4 py-2 text-sm" />
         </form>
         <div className="rounded-2xl bg-card p-3 ring-1 ring-white/8">
           <p className="px-1 pb-2 text-sm font-semibold">{q ? "Results" : "People to follow"}</p>
@@ -102,8 +102,11 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
                     <AvatarFallback className="text-[10px]">{p.display_name.slice(0, 2).toUpperCase()}</AvatarFallback>
                   </Avatar>
                   <div className="min-w-0 flex-1">
-                    <Link href={`/u/${p.id}`} className="block truncate text-sm font-medium hover:underline">{p.display_name}</Link>
-                    <p className="text-[11px] text-muted-foreground">{p.ratings} rating{p.ratings === 1 ? "" : "s"}</p>
+                    <Link href={`/u/${p.id}`} className="block truncate text-sm font-medium hover:underline">{p.username ? `@${p.username}` : p.display_name}</Link>
+                    <p className="truncate text-[11px] text-muted-foreground">
+                      {p.username && p.display_name !== p.username ? `${p.display_name} · ` : ""}
+                      {p.ratings} rating{p.ratings === 1 ? "" : "s"}
+                    </p>
                   </div>
                   <FollowButton userId={p.id} following={p.viewerFollows} />
                 </li>

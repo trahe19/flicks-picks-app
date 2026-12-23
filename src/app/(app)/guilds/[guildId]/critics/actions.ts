@@ -1,5 +1,7 @@
 "use server";
 
+import { userSearchFilter } from "@/utils/user-search";
+
 import { inviteCriticSchema } from "@/lib/schemas/invitation.schema";
 import { createInvitation } from "@/services/invitation.service";
 import { getGuildById } from "@/services/guild.service";
@@ -75,10 +77,12 @@ export async function searchCriticsAction(
 
   const memberIds = new Set((members ?? []).map((m) => m.critic_id));
 
+  const filter = userSearchFilter(query);
+  if (!filter) return [];
   const { data: profiles } = await supabase
     .from("profiles")
     .select("id, display_name, avatar_url")
-    .ilike("display_name", `%${query.trim()}%`)
+    .or(filter)
     .limit(12);
 
   return (profiles ?? [])

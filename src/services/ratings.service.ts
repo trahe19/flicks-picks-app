@@ -5,6 +5,7 @@
  */
 import { cleanSong } from "@/services/soundtrack.service";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { userSearchFilter } from "@/utils/user-search";
 import { getMovieDetails } from "@/lib/tmdb/client";
 import { saveCredits } from "@/services/talent-catalog.service";
 import { canRate, parseScore } from "@/utils/rating";
@@ -376,6 +377,7 @@ export async function getFeed(viewerId: string, limit = 20): Promise<FeedItem[]>
 export interface PersonCard {
   id: string;
   display_name: string;
+  username?: string | null;
   avatar_url: string | null;
   ratings: number;
   viewerFollows: boolean;
@@ -386,14 +388,18 @@ export async function findPeople(viewerId: string, query?: string): Promise<Pers
   const admin = createAdminClient();
   let ids: string[] = [];
   if (query?.trim()) {
-    const { data } = await admin
-      .from("profiles")
-      .select("id")
-      .ilike("display_name", `%${query.trim()}%`)
-      .eq("is_bot", false)
-      .neq("id", viewerId)
-      .limit(30);
-    ids = (data ?? []).map((p) => p.id);
+    // By name or @username.
+    const filter = userSearchFilter(query);
+    const { data } = filter
+      ? await (admin as unknown as { from: (t: string) => any }) // eslint-disable-line @typescript-eslint/no-explicit-any
+          .from("profiles")
+          .select("id")
+          .or(filter)
+          .eq("is_bot", false)
+          .neq("id", viewerId)
+          .limit(30)
+      : { data: [] };
+    ids = ((data ?? []) as Array<{ id: string }>).map((p) => p.id);
   } else {
     const { data: mine } = await admin.from("guild_critics").select("guild_id, guilds!inner(is_simulation)").eq("critic_id", viewerId).eq("guilds.is_simulation", false);
     const guildIds = (mine ?? []).map((g) => g.guild_id);
@@ -405,7 +411,7 @@ export async function findPeople(viewerId: string, query?: string): Promise<Pers
   }
   if (!ids.length) return [];
   const [{ data: profiles }, { data: counts }, { data: follows }] = await Promise.all([
-    admin.from("profiles").select("id, display_name, avatar_url, is_bot").in("id", ids),
+    (admin as unknown as { from: (t: string) => any }).from("profiles").select("id, display_name, username, avatar_url, is_bot").in("id", ids) as Promise<{ data: Array<{ id: string; display_name: string; username: string | null; avatar_url: string | null; is_bot: boolean }> | null }>, // eslint-disable-line @typescript-eslint/no-explicit-any
     admin.from("ratings").select("user_id").in("user_id", ids).limit(5000),
     admin.from("follows").select("followee_id").eq("follower_id", viewerId).in("followee_id", ids),
   ]);
@@ -414,7 +420,7 @@ export async function findPeople(viewerId: string, query?: string): Promise<Pers
   const followed = new Set((follows ?? []).map((f) => f.followee_id));
   return (profiles ?? [])
     .filter((p) => !p.is_bot)
-    .map((p) => ({ id: p.id, display_name: p.display_name, avatar_url: p.avatar_url, ratings: count.get(p.id) ?? 0, viewerFollows: followed.has(p.id) }))
+    .map((p) => ({ id: p.id, display_name: p.display_name, username: p.username, avatar_url: p.avatar_url, ratings: count.get(p.id) ?? 0, viewerFollows: followed.has(p.id) }))
     .sort((a, b) => b.ratings - a.ratings || a.display_name.localeCompare(b.display_name));
 }
 

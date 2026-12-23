@@ -9,7 +9,7 @@ import type { SearchResults } from "@/services/search.service";
 import type { AssistantAnswer } from "@/services/assistant.service";
 import { Sparkles } from "lucide-react";
 
-const EMPTY: SearchResults = { movies: [], people: [], studios: [], help: [] };
+const EMPTY: SearchResults = { movies: [], users: [], people: [], studios: [], help: [] };
 const TRY = ["best horror movies of 2019", "who directed Oppenheimer", "take me to the Studio", "upcoming comedies", "how does scoring work", "movies with Zendaya"];
 /** Questions and requests (not plain names) also ask the assistant. */
 const isAsk = (q: string) =>
@@ -98,7 +98,7 @@ export function GlobalSearch() {
     router.push(href);
   }
 
-  const nothing = q.trim().length >= 2 && !loading && !thinking && !answer && !res.movies.length && !res.people.length && !res.studios.length && !res.help.length;
+  const nothing = q.trim().length >= 2 && !loading && !thinking && !answer && !res.movies.length && !res.users?.length && !res.people.length && !res.studios.length && !res.help.length;
 
   return (
     <>
@@ -255,6 +255,27 @@ export function GlobalSearch() {
                     </button>
                   ))}
                 </div>
+              </Group>
+            )}
+
+            {res.users?.length > 0 && (
+              <Group icon={<User className="size-3.5" />} label="People on FlicksPicks">
+                {res.users.map((u) => (
+                  <button key={u.id} onClick={() => go(u.href)} className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left hover:bg-accent">
+                    <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-sm font-bold">
+                      {u.avatar_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={u.avatar_url} alt="" className="size-full object-cover" />
+                      ) : (
+                        (u.username ?? u.name).slice(0, 1).toUpperCase()
+                      )}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{u.username ? `@${u.username}` : u.name}</span>
+                      {u.username && u.name && u.name !== u.username && <span className="block truncate text-xs text-muted-foreground">{u.name}</span>}
+                    </span>
+                  </button>
+                ))}
               </Group>
             )}
 

@@ -47,6 +47,8 @@ function QuizRun({ day, seed, posters, practice = false, onAgain }: { day: strin
   const done = i >= QUIZ_LENGTH;
   const q = questions[Math.min(i, questions.length - 1)];
   const [revealed, setRevealed] = useState<string | null | undefined>(undefined); // undefined = not answered yet
+  // Nothing is timed until you press Start.
+  const [started, setStarted] = useState(false);
   const score = answers.filter((a, n) => a === questions[n]?.answer).length;
 
   // Save progress so leaving the page doesn't lose it.
@@ -64,7 +66,7 @@ function QuizRun({ day, seed, posters, practice = false, onAgain }: { day: strin
 
   // Clock: running out counts as a miss.
   useEffect(() => {
-    if (done || revealed !== undefined) return;
+    if (!started || done || revealed !== undefined) return;
     if (left <= 0) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- time's up
       setRevealed(null);
@@ -72,13 +74,26 @@ function QuizRun({ day, seed, posters, practice = false, onAgain }: { day: strin
     }
     const t = setTimeout(() => setLeft((s) => s - 1), 1000);
     return () => clearTimeout(t);
-  }, [left, done, revealed]);
+  }, [left, done, revealed, started]);
 
   const next = () => {
     setAnswers((a) => [...a, revealed ?? null]);
     setRevealed(undefined);
     setLeft(QUIZ_SECONDS);
   };
+
+  if (!done && !started) {
+    return (
+      <div className="space-y-4 rounded-2xl bg-card p-8 text-center ring-1 ring-white/8">
+        <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary">{practice ? "Practice quiz" : "Today's quiz"}</p>
+        <p className="text-2xl font-black">{i > 0 ? `Question ${i + 1} of ${QUIZ_LENGTH} is next` : `${QUIZ_LENGTH} questions, ${QUIZ_SECONDS} seconds each`}</p>
+        <p className="text-sm text-muted-foreground">The clock starts when you press Start.</p>
+        <button onClick={() => setStarted(true)} className="rounded-full bg-primary px-8 py-3 text-base font-bold text-primary-foreground shadow-lg transition hover:scale-[1.03]">
+          {i > 0 ? "Continue" : "Start"}
+        </button>
+      </div>
+    );
+  }
 
   if (done && practice) {
     return (

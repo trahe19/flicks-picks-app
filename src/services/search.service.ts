@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { userSearchFilter } from "@/utils/user-search";
 import { fuzzyRank, fuzzyScore, coreWords } from "@/utils/fuzzy";
 import { USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
 import { searchMovies } from "@/services/movie.service";
@@ -32,8 +33,18 @@ export interface SearchStudioHit {
   upcoming: SearchMovieHit[];
 }
 
+/** A FlicksPicks member (by name or @username). */
+export interface SearchUserHit {
+  id: string;
+  name: string;
+  username: string | null;
+  avatar_url: string | null;
+  href: string;
+}
+
 export interface SearchResults {
   movies: SearchMovieHit[];
+  users: SearchUserHit[];
   people: SearchPersonHit[];
   studios: SearchStudioHit[];
   help: HelpArticle[];
@@ -41,7 +52,23 @@ export interface SearchResults {
   didYouMean?: string;
 }
 
-const EMPTY: SearchResults = { movies: [], people: [], studios: [], help: [] };
+const EMPTY: SearchResults = { movies: [], users: [], people: [], studios: [], help: [] };
+
+/** Members whose name or @username matches. */
+async function findUsers(raw: string): Promise<SearchUserHit[]> {
+  const filter = userSearchFilter(raw);
+  if (!filter || !process.env.SUPABASE_SERVICE_ROLE_KEY) return [];
+  // username isn't in the generated types yet.
+  const db = createAdminClient() as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const { data } = await db.from("profiles").select("id, display_name, username, avatar_url").or(filter).eq("is_bot", false).limit(6);
+  return ((data ?? []) as Array<{ id: string; display_name: string; username: string | null; avatar_url: string | null }>).map((p) => ({
+    id: p.id,
+    name: p.display_name,
+    username: p.username,
+    avatar_url: p.avatar_url,
+    href: `/u/${p.id}`,
+  }));
+}
 
 /**
  * Turns natural phrases into what to look for:
@@ -65,14 +92,15 @@ export async function searchEverything(query: string): Promise<SearchResults> {
   if (raw.length < 2) return EMPTY;
   const { text, intent } = parseQuery(raw);
 
-  const [movies, people, studios] = await Promise.all([
+  const [movies, people, studios, users] = await Promise.all([
     intent ? Promise.resolve({ hits: [] as SearchMovieHit[], fuzzy: false }) : findMovies(text),
     findPeople(text),
     intent === "person" ? Promise.resolve([] as SearchStudioHit[]) : findStudios(text),
+    intent ? Promise.resolve([] as SearchUserHit[]) : findUsers(raw).catch(() => []),
   ]);
   const help = intent ? [] : searchHelp(raw, 3);
   const top = movies.fuzzy ? movies.hits[0]?.title : people.fuzzy ? people.hits[0]?.name : undefined;
-  return { movies: movies.hits, people: people.hits, studios, help, didYouMean: top };
+  return { movies: movies.hits, users, people: people.hits, studios, help, didYouMean: top };
 }
 
 // ── Indexes (cached 10 min) ─────────────────────────────────────────────────

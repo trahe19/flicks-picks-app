@@ -629,3 +629,8 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Movie pages: "All songs" list has a + on each song (signed in) to add/remove it from your profile soundtrack (toggleThemeSongAction).
 - ThemeMusic plays a list in order (repeat), with a next button; single songs still loop.
 - Removed themeAction/themeTrackAction/setThemeMovie/setThemeTrack.
+
+## 2026-12-23 — Member search, Start screens
+- Search members by name or @username: global search has a "People on FlicksPicks" group (search.service findUsers), Lobby "Find people" and guild invite search match usernames too (utils/user-search.ts builds a safe PostgREST .or filter; leading @ is ignored). Lobby list shows @username with the name under it.
+- Timed Arcade games wait for a Start button: Movie Quiz (daily + practice; "Continue" when resuming) and GOAT Draft (every mode; live 1v1 keeps its own countdown).
+- Admin: will_rahe3 set to admin + co-founder + premium (guild_limit 100). Grant already had all three.
