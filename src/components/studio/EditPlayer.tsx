@@ -17,6 +17,7 @@ export function EditPlayer({ edit }: { edit: EditData }) {
   const [loading, setLoading] = useState(false);
   const total = editLength(edit);
   const box = useRef<HTMLDivElement | null>(null);
+  const groupId = `edit-${edit.segments.map((x) => x.key).join("-").slice(0, 60)}-${total}`;
   const pause = useCallback(() => {
     engine.current?.pause();
     setPlaying(false);
@@ -27,7 +28,7 @@ export function EditPlayer({ edit }: { edit: EditData }) {
 
   const toggle = async () => {
     if (!host.current) return;
-    if (!playing) claimSound(pause);
+    if (!playing) claimSound(pause, null, groupId);
     if (!engine.current) {
       engine.current = new EditEngine(host.current, edit, { progress: (s) => setProgress(s / total), loop: true, state: (st) => setLoading(st === "loading") });
       setStarted(true);
@@ -45,7 +46,7 @@ export function EditPlayer({ edit }: { edit: EditData }) {
   };
 
   return (
-    <div ref={box} className="relative aspect-video overflow-hidden bg-black [&_iframe]:pointer-events-none [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full">
+    <div ref={box} data-sound-group={groupId} className="relative aspect-video overflow-hidden bg-black [&_iframe]:pointer-events-none [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full">
       <div ref={host} className="absolute inset-0 isolate" />
       {(!started || loading) && edit.segments[0] && (
         <div className="absolute inset-0">

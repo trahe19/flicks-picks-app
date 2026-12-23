@@ -16,11 +16,13 @@ import type { ClipTrack, ClipVideo } from "@/services/clip.service";
 import type { EditData, EditMusic, EditSegment, StudioMovie } from "@/services/studio.service";
 import { cn } from "@/lib/utils";
 import { TrimBar } from "@/components/studio/TrimBar";
+import { claimSound } from "@/components/media/bus";
 import { UploadPicker } from "@/components/studio/UploadPicker";
 import { EditorTimeline } from "@/components/studio/EditorTimeline";
 import { clearCurrent, currentDraftId, deleteDraft, listDrafts, loadVoice, saveDraft, saveVoice, type StudioDraft } from "@/components/studio/drafts";
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
+type Fx = { rate: number; reverb: number; bass: number; volume: number; start: number };
 const MAX = 180; // seconds per edit (and per voiceover)
 const VIBES = [
   { label: "Romance", tag: "romance" },
@@ -61,8 +63,9 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   // ── Edit state ────────────────────────────────────────────────────────
   const [segments, setSegments] = useState<EditSegment[]>([]);
   const [track, setTrack] = useState<ClipTrack | null>(null);
-  const [fx, setFx] = useState({ rate: 1, reverb: 0, bass: 0, volume: 0.85 });
-  const [clipVolume, setClipVolume] = useState(0);
+  const [fx, setFx] = useState<Fx>({ rate: 1, reverb: 0, bass: 0, volume: 0.85, start: 0 });
+  // The clips' own sound starts at full; turn it down to let your song or voiceover lead.
+  const [clipVolume, setClipVolume] = useState(1);
   const [voiceBlob, setVoiceBlob] = useState<Blob | null>(null);
   const [voiceUrl, setVoiceUrl] = useState<string | null>(null);
   const [voiceVolume, setVoiceVolume] = useState(1);
@@ -107,7 +110,11 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     const e = getEngine();
     if (!e) return;
     if (e.playing) e.pause();
-    else void e.play();
+    else {
+      // Starting the edit stops any other sound on the page (a song preview, the clip picker…).
+      claimSound(() => getEngine()?.pause(), null, "studio-edit");
+      void e.play();
+    }
   };
   const seek = (t: number) => {
     setTime(t);
@@ -156,8 +163,8 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     setDraftId(d?.id ?? crypto.randomUUID());
     setSegments(d?.segments ?? []);
     setTrack(d?.track ?? null);
-    setFx(d?.fx ?? { rate: 1, reverb: 0, bass: 0, volume: 0.85 });
-    setClipVolume(d?.clipVolume ?? 0);
+    setFx({ start: 0, ...(d?.fx ?? { rate: 1, reverb: 0, bass: 0, volume: 0.85 }) });
+    setClipVolume(d?.clipVolume ?? 1);
     setVoiceVolume(d?.voiceVolume ?? 1);
     setTitle(d?.title ?? "");
     setCaption(d?.caption ?? "");
@@ -278,6 +285,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
       {/* Left: stage + timeline */}
       <div className="space-y-4">
         <div
+          data-sound-group="studio-edit"
           className="relative aspect-video cursor-pointer overflow-hidden rounded-2xl bg-black ring-1 ring-white/10 [&_iframe]:pointer-events-none [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full"
           onClick={togglePlay}
         >
@@ -412,7 +420,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
       {/* Right: tools */}
       <div className="space-y-4">
         <ClipPicker signedIn={signedIn} onAdd={(seg) => setSegments((x) => [...x, seg])} />
-        <MusicPanel track={track} setTrack={setTrack} fx={fx} setFx={setFx} clipVolume={clipVolume} setClipVolume={setClipVolume} />
+        <MusicPanel track={track} setTrack={setTrack} fx={fx} setFx={setFx} clipVolume={clipVolume} setClipVolume={setClipVolume} editSeconds={total} />
         <VoicePanel
           url={voiceUrl}
           volume={voiceVolume}
@@ -686,7 +694,7 @@ function ClipPicker({ onAdd, signedIn }: { onAdd: (s: EditSegment) => void; sign
       {video && movie && (
         <>
           <div className="relative aspect-video overflow-hidden rounded-lg bg-black [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full">
-            <div ref={host} className="absolute inset-0" />
+            <div ref={host} data-sound-group="studio-picker" className="absolute inset-0" />
           </div>
           {duration > 0 ? (
             <TrimBar
@@ -716,6 +724,7 @@ function ClipPicker({ onAdd, signedIn }: { onAdd: (s: EditSegment) => void; sign
                 const p = player.current;
                 if (!p) return;
                 p.seekTo(inT, true);
+                claimSound(() => player.current?.pauseVideo(), null, "studio-picker");
                 p.playVideo();
                 const stopAt = outT;
                 const watch = setInterval(() => {
@@ -757,15 +766,32 @@ function ClipPicker({ onAdd, signedIn }: { onAdd: (s: EditSegment) => void; sign
 
 /** Royalty-free songs by vibe, with effects: slowed + reverb, sped up, bass boosted… */
 function MusicPanel({
-  track, setTrack, fx, setFx, clipVolume, setClipVolume,
+  track, setTrack, fx, setFx, clipVolume, setClipVolume, editSeconds,
 }: {
   track: ClipTrack | null;
   setTrack: (t: ClipTrack | null) => void;
-  fx: { rate: number; reverb: number; bass: number; volume: number };
-  setFx: (f: { rate: number; reverb: number; bass: number; volume: number }) => void;
+  fx: Fx;
+  setFx: (f: Fx) => void;
   clipVolume: number;
   setClipVolume: (v: number) => void;
+  /** Length of the edit: how much of the song it uses. */
+  editSeconds: number;
 }) {
+  // The song's length, so you can pick which part plays under the edit.
+  const [songLength, setSongLength] = useState(0);
+  useEffect(() => {
+    if (!track) return;
+    const a = new Audio();
+    a.preload = "metadata";
+    const done = () => setSongLength(Number.isFinite(a.duration) ? a.duration : 0);
+    a.addEventListener("loadedmetadata", done);
+    a.src = track.audio;
+    return () => {
+      a.removeEventListener("loadedmetadata", done);
+      a.removeAttribute("src");
+    };
+  }, [track]);
+  const used = Math.max(1, editSeconds * fx.rate);
   const [q, setQ] = useState("");
   const [vibe, setVibe] = useState("phonk");
   const [tracks, setTracks] = useState<ClipTrack[]>([]);
@@ -790,7 +816,8 @@ function MusicPanel({
     ctx.current ??= new AudioContext();
     await ctx.current.resume();
     setTesting(true);
-    stopTest.current = await playMusic(ctx.current, { track, ...fx }, 20).catch(() => null);
+    claimSound(() => { stopTest.current?.(); setTesting(false); }, null, "studio-test");
+    stopTest.current = await playMusic(ctx.current, { track, ...fx }, fx.start ?? 0).catch(() => null);
     setTimeout(() => { stopTest.current?.(); setTesting(false); }, 12000);
   };
 
@@ -826,7 +853,7 @@ function MusicPanel({
                   <span className="block truncate text-[11px] text-muted-foreground">{t.artist}</span>
                 </span>
                 <SoundtrackPlayer src={t.audio} size="sm" />
-                <button onClick={() => setTrack(track?.id === t.id ? null : t)} className={cn("rounded-full border px-2.5 py-0.5 text-[11px] font-semibold", track?.id === t.id ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary/60")}>
+                <button onClick={() => { setTrack(track?.id === t.id ? null : t); setSongLength(0); setFx({ ...fx, start: 0 }); }} className={cn("rounded-full border px-2.5 py-0.5 text-[11px] font-semibold", track?.id === t.id ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary/60")}>
                   {track?.id === t.id ? <Check className="size-3.5" /> : "Use"}
                 </button>
               </li>
@@ -834,6 +861,31 @@ function MusicPanel({
             {!tracks.length && <li className="p-3 text-center text-xs text-muted-foreground">No songs found.</li>}
           </ul>
         </>
+      )}
+      {track && (
+        <div className="space-y-2 rounded-lg bg-muted/30 p-3">
+          <p className="text-xs font-semibold">Part of the song</p>
+          {songLength > 0 ? (
+            <>
+              <TrimBar
+                duration={songLength}
+                start={Math.min(fx.start ?? 0, Math.max(0, songLength - used))}
+                end={Math.min(songLength, (fx.start ?? 0) + used)}
+                playhead={fx.start ?? 0}
+                maxLength={songLength}
+                onChange={(a, b) => {
+                  // The part is as long as the edit: dragging either end slides it.
+                  const from = Math.abs(a - (fx.start ?? 0)) > 0.05 ? a : b - used;
+                  setFx({ ...fx, start: Math.round(Math.min(Math.max(0, from), Math.max(0, songLength - used)) * 10) / 10 });
+                }}
+                onSeek={(t) => setFx({ ...fx, start: Math.round(Math.min(Math.max(0, t), Math.max(0, songLength - used)) * 10) / 10 })}
+              />
+              <p className="text-[11px] text-muted-foreground">Slide the highlighted part to where the song should start. It&apos;s as long as your edit. &quot;Hear it with effects&quot; plays from there.</p>
+            </>
+          ) : (
+            <div className="h-10 animate-pulse rounded-md bg-white/[0.06]" />
+          )}
+        </div>
       )}
       {track && (
         <div className="space-y-3 rounded-lg bg-muted/30 p-3">

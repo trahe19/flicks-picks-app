@@ -209,6 +209,14 @@ export class EditEngine {
   }
 
   update(data: EditData) {
+    const prev = this.data;
+    // Only a volume (or the title) changed: apply it live instead of restarting playback.
+    const sameMusic = JSON.stringify(prev.music ?? null) === JSON.stringify(data.music ?? null);
+    if (data.segments === prev.segments && sameMusic && data.voice?.url === prev.voice?.url) {
+      this.data = data;
+      this.applyVolumes();
+      return;
+    }
     const was = this.playing;
     this.data = data;
     this.times = segmentTimes(data);
@@ -222,6 +230,22 @@ export class EditEngine {
       this.index = -1;
       this.on.progress?.(this.t, this.total);
     }
+  }
+
+  /** Clip and voiceover volume, on whatever is playing right now. */
+  private applyVolumes() {
+    const v = Math.min(1, Math.max(0, this.data.clipVolume));
+    if (this.showing === "yt") {
+      const p = this.slots[this.active]?.player;
+      if (p && this.slots[this.active].phase === "shown") p.setVolume?.(Math.round(v * 100));
+    } else {
+      const el = this.vslots[this.vActive]?.el;
+      if (el) {
+        el.volume = v;
+        el.muted = v <= 0;
+      }
+    }
+    if (this.voice && this.data.voice) this.voice.volume = this.data.voice.volume;
   }
 
   private build() {
@@ -507,7 +531,7 @@ export class EditEngine {
     this.stopMusic = null;
     if (this.data.music && this.ctx) {
       const m = this.data.music;
-      this.stopMusic = await playMusic(this.ctx, m, at * m.rate).catch(() => null);
+      this.stopMusic = await playMusic(this.ctx, m, (m.start ?? 0) + at * m.rate).catch(() => null);
     }
     if (this.data.voice) {
       if (!this.voice || this.voice.src !== this.data.voice.url) {

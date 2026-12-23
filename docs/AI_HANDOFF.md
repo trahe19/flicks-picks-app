@@ -641,3 +641,8 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 
 ## 2026-12-23 — Trim clips already in the edit
 - Selected-clip bar has a Trim button that opens a TrimBar for that clip (drag start/end; tapping seeks the preview to that spot in the edit). Segments now remember the source length (`dur`, Studio-only; createEdit drops it) so the bar spans the whole video; older clips without it get end + 60s.
+
+## 2026-12-23 — One sound at a time everywhere; clip volume; pick the song part
+- media/bus: every <audio>/<video> that starts playing claims the speaker automatically (document "play" listener), and clicking into a video iframe (trailer, YouTube) claims it too (window blur → paused later via YouTube postMessage pauseVideo; trailer embeds now have enablejsapi=1). Players inside a `data-sound-group` (an edit's own video/YouTube slots, the Studio clip picker) don't stop each other. Studio edit play, clip-picker preview and "Hear it with effects" call claimSound. Song previews no longer pause when scrolled off (except Lobby posts).
+- Clip sound now defaults to 100% (was 0%, so it couldn't go lower). Volume changes apply live (engine.update fast path → applyVolumes) instead of restarting playback.
+- Music: "Part of the song" TrimBar picks where the song starts (window = edit length × song speed). Saved as music.start; engine and feed playback start the song there; preview plays from there.

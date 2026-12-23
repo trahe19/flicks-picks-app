@@ -42,6 +42,8 @@ export interface EditMusic {
   bass: number;
   /** 0–1. */
   volume: number;
+  /** Where in the song the edit's music starts (seconds). */
+  start?: number;
 }
 
 export interface EditData {
@@ -151,6 +153,7 @@ export async function createEdit(userId: string, input: EditData, caption: strin
           reverb: num(m.reverb, 0, 1, 0),
           bass: num(m.bass, 0, 12, 0),
           volume: num(m.volume, 0, 1, 0.8),
+          start: num(m.start, 0, 3600, 0),
         }
       : null;
   const supa = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
