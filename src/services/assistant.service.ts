@@ -13,6 +13,8 @@ import { searchEverything, type SearchMovieHit, type SearchPersonHit } from "@/s
 import { getMovieDetail } from "@/services/movie-detail.service";
 import { searchHelp } from "@/utils/help-search";
 import { toTodaysDollars, adjustsForInflation } from "@/utils/inflation";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getMovieRecommendations, tmdbPosterUrl } from "@/lib/tmdb/client";
 
 export interface AssistantAnswer {
   text: string;
@@ -52,7 +54,7 @@ const PAGES: Array<{ re: RegExp; label: string; href: string }> = [
 ];
 const GO = /^(?:please\s+)?(?:take me to|go to|open|show me|bring me to|navigate to|where(?:'s| is| do i find)?|i want to (?:see|go to)|get me to)\s+(?:the\s+|my\s+)?/i;
 
-const GENRE_ALIASES: Record<string, string> = { "sci-fi": "Science Fiction", scifi: "Science Fiction", "science fiction": "Science Fiction", animated: "Animation", cartoon: "Animation", scary: "Horror", funny: "Comedy", romantic: "Romance", "rom-com": "Romance", kids: "Family" };
+const GENRE_ALIASES: Record<string, string> = { comedies: "Comedy", dramas: "Drama", thrillers: "Thriller", westerns: "Western", musicals: "Music", documentaries: "Documentary", mysteries: "Mystery", romances: "Romance", "sci-fi": "Science Fiction", scifi: "Science Fiction", "science fiction": "Science Fiction", animated: "Animation", cartoon: "Animation", scary: "Horror", funny: "Comedy", romantic: "Romance", "rom-com": "Romance", kids: "Family" };
 function genreIn(q: string): string | null {
   const low = q.toLowerCase();
   for (const [k, v] of Object.entries(GENRE_ALIASES)) if (low.includes(k)) return v;
@@ -71,11 +73,30 @@ async function builtIn(q: string): Promise<AssistantAnswer | null> {
   const base: AssistantAnswer = { text: "", links: [], movies: [], people: [], via: "built-in" };
 
   // "take me to the studio"
-  if (GO.test(query) || query.split(/\s+/).length <= 3) {
-    const rest = query.replace(GO, "");
-    const page = PAGES.find((p) => p.re.test(rest));
-    if (page && (GO.test(query) || rest.split(/\s+/).length <= 3)) {
-      return { ...base, text: `Here's ${page.label}.`, links: [{ label: `Open ${page.label}`, href: page.href }], navigate: GO.test(query) ? page.href : undefined };
+  if (GO.test(query)) {
+    const page = PAGES.find((p) => p.re.test(query.replace(GO, "")));
+    if (page) return { ...base, text: `Here's ${page.label}.`, links: [{ label: `Open ${page.label}`, href: page.href }], navigate: page.href };
+  }
+
+  // "movies like interstellar", "something similar to heat"
+  const like = query.match(/\b(?:like|similar to|in the vein of|if i liked|if i loved)\s+(.+?)\??$/i)?.[1];
+  if (like) {
+    const found = await searchEverything(like);
+    const want = like.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
+    const hit = found.movies.find((m) => m.title.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim() === want) ?? found.movies[0];
+    const tmdbId = hit ? await tmdbIdOf(hit) : null;
+    if (hit && tmdbId) {
+      const recs = (await getMovieRecommendations(tmdbId).catch(() => [])).filter((r) => r.original_language === "en" && r.poster_path && (r.vote_count ?? 0) >= 50).slice(0, 6);
+      if (recs.length) {
+        const { data } = await createAdminClient().from("movies").select("id, tmdb_id").in("tmdb_id", recs.map((r) => r.id));
+        const ours = new Map((data ?? []).map((m) => [m.tmdb_id as number, m.id as string]));
+        return {
+          ...base,
+          text: `If you liked ${hit.title}, try ${recs.slice(0, 3).map((r) => r.title).join(", ")}.`,
+          movies: recs.map((r) => ({ id: ours.get(r.id) ?? `tmdb-${r.id}`, title: r.title, poster_url: tmdbPosterUrl(r.poster_path!, "w342"), release_date: r.release_date ?? null, href: ours.has(r.id) ? `/movies/${ours.get(r.id)}` : `/movies/tmdb/${r.id}` })),
+          links: [{ label: `Open ${hit.title}`, href: hit.href }],
+        };
+      }
     }
   }
 
@@ -110,7 +131,10 @@ async function builtIn(q: string): Promise<AssistantAnswer | null> {
     ?? query.match(/^(.+?)\s+(?:director|cast|box office|budget|rating|rotten tomatoes|imdb|metacritic|flickspoints|points|score)\??$/i)?.[1];
   if (fact) {
     const found = await searchEverything(fact);
-    const hit = found.movies.find((m) => !m.outsidePool) ?? found.movies[0];
+    const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+    const want = norm(fact);
+    const ours = found.movies.filter((m) => !m.outsidePool);
+    const hit = ours.find((m) => norm(m.title) === want) ?? ours.find((m) => norm(m.title).startsWith(want) && !/\d/.test(norm(m.title).slice(want.length))) ?? ours[0] ?? found.movies[0];
     if (hit && !hit.outsidePool) {
       const d = await getMovieDetail(hit.id);
       if (d) {
@@ -146,7 +170,20 @@ async function builtIn(q: string): Promise<AssistantAnswer | null> {
       return { ...base, text: `Here's ${p.name}${p.credits.length ? `, from ${p.credits.slice(0, 3).map((c) => c.title).join(", ")}` : ""}.`, people: found.people.slice(0, 2), movies: found.movies.slice(0, 6), links: [{ label: `Open ${p.name}`, href: p.href }] };
     }
   }
+  // A short plain page name ("studio", "my watchlist", "arcade")
+  if (query.split(/\s+/).length <= 3 && !genreIn(query)) {
+    const page = PAGES.find((p) => p.re.test(query));
+    if (page) return { ...base, text: `Here's ${page.label}.`, links: [{ label: `Open ${page.label}`, href: page.href }] };
+  }
   return null;
+}
+
+/** TMDB id for a search hit (ours from the catalog, or from a /film/<id> link). */
+async function tmdbIdOf(hit: SearchMovieHit): Promise<number | null> {
+  const m = hit.href.match(/\/(?:film|movies\/tmdb)\/(\d+)/);
+  if (m) return Number(m[1]);
+  const { data } = await createAdminClient().from("movies").select("tmdb_id").eq("id", hit.id).maybeSingle();
+  return (data?.tmdb_id as number | null) ?? null;
 }
 
 // ── Free AI layer (Groq), using the same site tools ───────────────────────
