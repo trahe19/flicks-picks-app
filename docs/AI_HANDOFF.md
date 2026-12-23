@@ -567,3 +567,5 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - GOAT rosters: fixed row height, titles truncate with … (min-w-0 on grid columns).
 - Music: Audius (api.audius.co, app_name=FlicksPicks, Open Music License: credit artist + link) first, Jamendo after. utils/music-source.ts has TRACK_URL/sourceLabel. Engine falls back to a plain <audio> (rate with pitch unlocked) if a stream blocks Web Audio.
 - Studio button in the header (and in the account menu). Scrollbars hidden site-wide (globals.css).
+- GOAT pool grew from 234 to 474 movies (hand-entered, approximate numbers). Auto categories: every director/star with 4+ movies (person group) and genre-decade combos with 8+ (combo group) become slots, so adding movies adds categories. Weekly spotlight (weeklySpotlight) is in every Daily that week. 137 pools.
+- Audius: remixes/covers/"(slowed)" re-edits of other songs are filtered out (uploader can't license them).

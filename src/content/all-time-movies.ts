@@ -273,6 +273,246 @@ Captain Marvel|2019|action,scifi|Disney|Anna Boden & Ryan Fleck|Brie Larson|500|
 Sister Act|1992|comedy|Touchstone|Emile Ardolino|Whoopi Goldberg|300|77|6.5|0|0
 Legally Blonde|2001|comedy|MGM|Robert Luketic|Reese Witherspoon|160|71|6.4|0|0
 Mean Girls|2004|comedy|Paramount|Mark Waters|Lindsay Lohan|160|84|7.1|0|0|Rachel McAdams
+The Bourne Ultimatum|2007|action|Universal|Paul Greengrass|Matt Damon|300|92|8.0|3|0
+The Bourne Identity|2002|action|Universal|Doug Liman|Matt Damon|210|84|7.9|0|0
+Edge of Tomorrow|2014|action,scifi|Warner Bros.|Doug Liman|Tom Cruise|130|91|7.9|0|0
+Mission: Impossible|1996|action|Paramount|Brian De Palma|Tom Cruise|350|66|7.2|0|0
+Mission: Impossible – Dead Reckoning Part One|2023|action|Paramount|Christopher McQuarrie|Tom Cruise|180|96|7.6|0|0
+The Rock|1996|action|Disney|Michael Bay|Sean Connery|280|67|7.4|0|0|Nicolas Cage
+Face/Off|1997|action|Paramount|John Woo|John Travolta|230|92|7.3|0|0|Nicolas Cage
+Con Air|1997|action|Disney|Simon West|Nicolas Cage|210|57|6.9|0|0
+Armageddon|1998|action,scifi|Disney|Michael Bay|Bruce Willis|390|43|6.7|0|0
+Transformers|2007|action,scifi|Paramount|Michael Bay|Shia LaBeouf|490|57|7.0|0|0
+Bad Boys|1995|action,comedy|Columbia|Michael Bay|Will Smith|130|43|6.9|0|0|Martin Lawrence
+Predator|1987|action,scifi|20th Century Fox|John McTiernan|Arnold Schwarzenegger|160|80|7.8|0|0
+Total Recall|1990|action,scifi|TriStar|Paul Verhoeven|Arnold Schwarzenegger|260|82|7.5|1|0
+True Lies|1994|action,comedy|20th Century Fox|James Cameron|Arnold Schwarzenegger|290|71|7.3|0|0
+RoboCop|1987|action,scifi|Orion|Paul Verhoeven|Peter Weller|130|93|7.6|0|0
+First Blood|1982|action|Orion|Ted Kotcheff|Sylvester Stallone|130|86|7.7|0|0
+Rambo: First Blood Part II|1985|action|TriStar|George P. Cosmatos|Sylvester Stallone|400|33|6.5|0|0
+Rocky IV|1985|action,drama|MGM|Sylvester Stallone|Sylvester Stallone|370|38|6.9|0|0
+Creed|2015|drama|MGM|Ryan Coogler|Michael B. Jordan|140|95|7.6|0|0
+The Fugitive|1993|action|Warner Bros.|Andrew Davis|Harrison Ford|420|96|7.8|1|0|Tommy Lee Jones
+Air Force One|1997|action|Columbia|Wolfgang Petersen|Harrison Ford|330|79|6.5|0|0
+Indiana Jones and the Last Crusade|1989|action|Paramount|Steven Spielberg|Harrison Ford|440|88|8.2|1|0|Sean Connery
+Indiana Jones and the Temple of Doom|1984|action|Paramount|Steven Spielberg|Harrison Ford|420|77|7.5|1|0
+Crouching Tiger, Hidden Dragon|2000|action,drama|Sony|Ang Lee|Chow Yun-fat|190|98|7.9|4|0
+The Mummy|1999|action,scifi|Universal|Stephen Sommers|Brendan Fraser|290|61|7.1|0|0
+National Treasure|2004|action|Disney|Jon Turteltaub|Nicolas Cage|260|46|6.9|0|0
+Sherlock Holmes|2009|action,comedy|Warner Bros.|Guy Ritchie|Robert Downey Jr.|300|70|7.6|0|0|Jude Law
+Logan|2017|action,drama|20th Century Fox|James Mangold|Hugh Jackman|260|94|8.1|0|0
+X-Men: Days of Future Past|2014|action,scifi|20th Century Fox|Bryan Singer|Hugh Jackman|280|91|7.9|0|0
+Deadpool|2016|action,comedy|20th Century Fox|Tim Miller|Ryan Reynolds|440|85|8.0|0|0
+Captain America: The Winter Soldier|2014|action,scifi|Disney|Russo Brothers|Chris Evans|310|90|7.7|0|0
+Thor: Ragnarok|2017|action,comedy|Disney|Taika Waititi|Chris Hemsworth|370|93|7.9|0|0
+Spider-Man 2|2004|action,scifi|Sony|Sam Raimi|Tobey Maguire|620|93|7.5|1|0
+Superman|1978|action,scifi|Warner Bros.|Richard Donner|Christopher Reeve|560|94|7.4|0|0
+The Batman|2022|action,drama|Warner Bros.|Matt Reeves|Robert Pattinson|390|85|7.8|0|0
+Aquaman|2018|action,scifi|Warner Bros.|James Wan|Jason Momoa|370|65|6.8|0|0
+The Incredible Hulk|2008|action,scifi|Universal|Louis Leterrier|Edward Norton|190|67|6.6|0|0
+Dirty Harry|1971|action|Warner Bros.|Don Siegel|Clint Eastwood|230|91|7.7|0|0
+Unforgiven|1992|drama|Warner Bros.|Clint Eastwood|Clint Eastwood|200|96|8.2|4|1
+Million Dollar Baby|2004|drama|Warner Bros.|Clint Eastwood|Hilary Swank|150|90|8.1|4|1|Clint Eastwood
+Gran Torino|2008|drama|Warner Bros.|Clint Eastwood|Clint Eastwood|210|81|8.1|0|0
+The Good, the Bad and the Ugly|1966|action,drama|United Artists|Sergio Leone|Clint Eastwood|120|97|8.8|0|0
+Heat|1995|action,drama|Warner Bros.|Michael Mann|Al Pacino|150|88|8.3|0|0|Robert De Niro
+Scarface|1983|drama|Universal|Brian De Palma|Al Pacino|130|81|8.3|0|0
+The Untouchables|1987|drama|Paramount|Brian De Palma|Kevin Costner|180|81|7.8|1|0|Sean Connery
+Casino|1995|drama|Universal|Martin Scorsese|Robert De Niro|90|80|8.2|0|0
+The Irishman|2019|drama|Netflix|Martin Scorsese|Robert De Niro|10|95|7.8|0|0
+The Aviator|2004|drama|Miramax|Martin Scorsese|Leonardo DiCaprio|160|86|7.5|5|0
+Shutter Island|2010|horror,drama|Paramount|Martin Scorsese|Leonardo DiCaprio|180|69|8.2|0|0
+The Revenant|2015|drama|20th Century Fox|Alejandro G. Iñárritu|Leonardo DiCaprio|230|78|8.0|3|0
+Birdman|2014|comedy,drama|Fox Searchlight|Alejandro G. Iñárritu|Michael Keaton|55|91|7.7|4|1
+Spotlight|2015|drama|Open Road|Tom McCarthy|Mark Ruffalo|58|97|8.1|2|1
+Argo|2012|drama|Warner Bros.|Ben Affleck|Ben Affleck|190|96|7.7|3|1
+The King's Speech|2010|drama|The Weinstein Company|Tom Hooper|Colin Firth|190|95|8.0|4|1
+Slumdog Millionaire|2008|drama|Fox Searchlight|Danny Boyle|Dev Patel|200|91|8.0|8|1
+12 Years a Slave|2013|drama|Fox Searchlight|Steve McQueen|Chiwetel Ejiofor|80|95|8.1|3|1
+Moonlight|2016|drama|A24|Barry Jenkins|Trevante Rhodes|35|98|7.4|3|1
+Parasite|2019|drama,horror|Neon|Bong Joon Ho|Song Kang-ho|65|99|8.5|4|1
+Green Book|2018|drama,comedy|Universal|Peter Farrelly|Viggo Mortensen|100|77|8.2|3|1|Mahershala Ali
+The Shape of Water|2017|drama,scifi|Fox Searchlight|Guillermo del Toro|Sally Hawkins|80|92|7.3|4|1
+Chicago|2002|comedy,drama|Miramax|Rob Marshall|Renée Zellweger|260|85|7.1|6|1|Catherine Zeta-Jones
+A Beautiful Mind|2001|drama|Universal|Ron Howard|Russell Crowe|260|74|8.2|4|1
+American Beauty|1999|drama|DreamWorks|Sam Mendes|Kevin Spacey|210|87|8.3|5|1
+Shakespeare in Love|1998|comedy,drama|Miramax|John Madden|Gwyneth Paltrow|170|92|7.1|7|1
+The English Patient|1996|drama|Miramax|Anthony Minghella|Ralph Fiennes|130|83|7.4|9|1
+Amadeus|1984|drama|Orion|Miloš Forman|F. Murray Abraham|120|93|8.4|8|1
+Terms of Endearment|1983|drama,comedy|Paramount|James L. Brooks|Shirley MacLaine|320|83|7.3|5|1|Debra Winger
+Annie Hall|1977|comedy|United Artists|Woody Allen|Woody Allen|170|96|8.0|4|1|Diane Keaton
+The Deer Hunter|1978|drama|Universal|Michael Cimino|Robert De Niro|190|92|8.1|5|1
+West Side Story|1961|drama|United Artists|Robert Wise|Natalie Wood|330|92|7.5|10|1
+The Apartment|1960|comedy,drama|United Artists|Billy Wilder|Jack Lemmon|150|93|8.3|5|1|Shirley MacLaine
+On the Waterfront|1954|drama|Columbia|Elia Kazan|Marlon Brando|130|99|8.1|8|1
+All About Eve|1950|drama|20th Century Fox|Joseph L. Mankiewicz|Bette Davis|90|99|8.2|6|1
+It's a Wonderful Life|1946|drama|RKO|Frank Capra|James Stewart|60|94|8.6|0|0
+Citizen Kane|1941|drama|RKO|Orson Welles|Orson Welles|25|99|8.3|1|0
+12 Angry Men|1957|drama|United Artists|Sidney Lumet|Henry Fonda|20|100|9.0|0|0
+Singin' in the Rain|1952|comedy|MGM|Gene Kelly|Gene Kelly|110|100|8.3|0|0
+Dr. Strangelove|1964|comedy|Columbia|Stanley Kubrick|Peter Sellers|80|98|8.4|0|0
+The Graduate|1967|comedy,drama|Embassy|Mike Nichols|Dustin Hoffman|780|86|8.0|1|0
+Bonnie and Clyde|1967|drama|Warner Bros.|Arthur Penn|Warren Beatty|370|86|7.7|2|0|Faye Dunaway
+Chinatown|1974|drama|Paramount|Roman Polanski|Jack Nicholson|150|98|8.1|1|0
+Network|1976|drama|MGM|Sidney Lumet|Faye Dunaway|130|91|8.1|4|0
+The French Connection|1971|action,drama|20th Century Fox|William Friedkin|Gene Hackman|300|97|7.7|5|1
+Midnight Cowboy|1969|drama|United Artists|John Schlesinger|Dustin Hoffman|330|89|7.8|3|1|Jon Voight
+Grease|1978|comedy|Paramount|Randal Kleiser|John Travolta|750|77|7.2|0|0|Olivia Newton-John
+Saturday Night Fever|1977|drama|Paramount|John Badham|John Travolta|440|82|6.8|0|0
+Blazing Saddles|1974|comedy|Warner Bros.|Mel Brooks|Cleavon Little|600|89|7.7|0|0
+Young Frankenstein|1974|comedy|20th Century Fox|Mel Brooks|Gene Wilder|420|94|8.0|0|0
+Caddyshack|1980|comedy|Orion|Harold Ramis|Chevy Chase|180|73|7.2|0|0
+Airplane!|1980|comedy|Paramount|Jim Abrahams|Robert Hays|270|97|7.7|0|0
+The Blues Brothers|1980|comedy|Universal|John Landis|John Belushi|170|72|7.9|0|0|Dan Aykroyd
+Trading Places|1983|comedy|Paramount|John Landis|Eddie Murphy|240|88|7.5|0|0|Dan Aykroyd
+Coming to America|1988|comedy|Paramount|John Landis|Eddie Murphy|310|73|7.1|0|0
+Three Men and a Baby|1987|comedy|Disney|Leonard Nimoy|Tom Selleck|440|56|6.0|0|0
+Splash|1984|comedy|Touchstone|Ron Howard|Tom Hanks|190|92|6.4|0|0
+Planes, Trains and Automobiles|1987|comedy|Paramount|John Hughes|Steve Martin|120|92|7.6|0|0|John Candy
+The Breakfast Club|1985|comedy,drama|Universal|John Hughes|Emilio Estevez|130|89|7.8|0|0
+Sixteen Candles|1984|comedy|Universal|John Hughes|Molly Ringwald|60|86|7.0|0|0
+When Harry Met Sally...|1989|comedy|Columbia|Rob Reiner|Billy Crystal|200|91|7.7|0|0|Meg Ryan
+The Princess Bride|1987|comedy,scifi|20th Century Fox|Rob Reiner|Cary Elwes|70|97|8.0|0|0
+Stand by Me|1986|drama|Columbia|Rob Reiner|Wil Wheaton|130|91|8.1|0|0
+A Few Good Men|1992|drama|Columbia|Rob Reiner|Tom Cruise|300|83|7.7|0|0|Jack Nicholson
+Misery|1990|horror|Columbia|Rob Reiner|Kathy Bates|130|90|7.8|1|0
+Ace Ventura: Pet Detective|1994|comedy|Warner Bros.|Tom Shadyac|Jim Carrey|150|47|6.9|0|0
+The Mask|1994|comedy|New Line|Chuck Russell|Jim Carrey|250|79|6.9|0|0
+The Truman Show|1998|comedy,drama|Paramount|Peter Weir|Jim Carrey|240|94|8.2|0|0
+Bruce Almighty|2003|comedy|Universal|Tom Shadyac|Jim Carrey|390|48|6.8|0|0
+Happy Gilmore|1996|comedy|Universal|Dennis Dugan|Adam Sandler|80|62|7.0|0|0
+The Waterboy|1998|comedy|Touchstone|Frank Coraci|Adam Sandler|300|33|6.1|0|0
+Billy Madison|1995|comedy|Universal|Tamra Davis|Adam Sandler|50|47|6.4|0|0
+Talladega Nights|2006|comedy|Columbia|Adam McKay|Will Ferrell|240|71|6.7|0|0
+Step Brothers|2008|comedy|Columbia|Adam McKay|Will Ferrell|160|55|6.9|0|0|John C. Reilly
+Old School|2003|comedy|DreamWorks|Todd Phillips|Luke Wilson|130|60|7.1|0|0|Will Ferrell
+Zoolander|2001|comedy|Paramount|Ben Stiller|Ben Stiller|80|64|6.5|0|0
+Dodgeball|2004|comedy|20th Century Fox|Rawson Marshall Thurber|Vince Vaughn|190|70|6.7|0|0|Ben Stiller
+The 40-Year-Old Virgin|2005|comedy|Universal|Judd Apatow|Steve Carell|170|85|7.1|0|0
+Knocked Up|2007|comedy|Universal|Judd Apatow|Seth Rogen|230|89|6.9|0|0
+Tropic Thunder|2008|comedy,action|DreamWorks|Ben Stiller|Ben Stiller|170|82|7.1|0|0|Robert Downey Jr.
+21 Jump Street|2012|comedy,action|Columbia|Phil Lord & Christopher Miller|Jonah Hill|170|85|7.2|0|0|Channing Tatum
+Crazy Rich Asians|2018|comedy|Warner Bros.|Jon M. Chu|Constance Wu|210|91|6.9|0|0
+Napoleon Dynamite|2004|comedy|Fox Searchlight|Jared Hess|Jon Heder|70|72|6.9|0|0
+Little Miss Sunshine|2006|comedy,drama|Fox Searchlight|Jonathan Dayton & Valerie Faris|Abigail Breslin|90|91|7.8|2|0
+Juno|2007|comedy,drama|Fox Searchlight|Jason Reitman|Elliot Page|210|94|7.4|1|0
+The Grand Budapest Hotel|2014|comedy|Fox Searchlight|Wes Anderson|Ralph Fiennes|75|92|8.1|4|0
+Jumanji: Welcome to the Jungle|2017|comedy,action|Sony|Jake Kasdan|Dwayne Johnson|490|76|6.9|0|0|Kevin Hart
+Night at the Museum|2006|comedy,family|20th Century Fox|Shawn Levy|Ben Stiller|340|44|6.5|0|0
+Free Guy|2021|comedy,action|20th Century Studios|Shawn Levy|Ryan Reynolds|140|80|7.1|0|0
+The Nice Guys|2016|comedy,action|Warner Bros.|Shane Black|Russell Crowe|42|92|7.4|0|0|Ryan Gosling
+Get Smart|2008|comedy,action|Warner Bros.|Peter Segal|Steve Carell|190|51|6.5|0|0
+Nightmare on Elm Street|1984|horror|New Line|Wes Craven|Heather Langenkamp|70|95|7.4|0|0
+Friday the 13th|1980|horror|Paramount|Sean S. Cunningham|Betsy Palmer|150|64|6.4|0|0
+The Texas Chain Saw Massacre|1974|horror|Bryanston|Tobe Hooper|Marilyn Burns|130|85|7.4|0|0
+Rosemary's Baby|1968|horror|Paramount|Roman Polanski|Mia Farrow|260|96|8.0|1|0
+Carrie|1976|horror|United Artists|Brian De Palma|Sissy Spacek|130|93|7.4|0|0
+The Omen|1976|horror|20th Century Fox|Richard Donner|Gregory Peck|250|86|7.5|1|0
+Night of the Living Dead|1968|horror|Continental|George A. Romero|Duane Jones|50|96|7.8|0|0
+The Thing|1982|horror,scifi|Universal|John Carpenter|Kurt Russell|50|85|8.2|0|0
+Us|2019|horror|Universal|Jordan Peele|Lupita Nyong'o|200|93|6.8|0|0
+Nope|2022|horror,scifi|Universal|Jordan Peele|Daniel Kaluuya|135|83|6.8|0|0
+The Others|2001|horror|Dimension|Alejandro Amenábar|Nicole Kidman|160|84|7.6|0|0
+Signs|2002|horror,scifi|Touchstone|M. Night Shyamalan|Mel Gibson|380|74|6.8|0|0
+Split|2017|horror|Universal|M. Night Shyamalan|James McAvoy|165|78|7.3|0|0
+Saw|2004|horror|Lionsgate|James Wan|Cary Elwes|85|50|7.6|0|0
+Insidious|2011|horror|FilmDistrict|James Wan|Patrick Wilson|80|66|6.8|0|0
+Final Destination|2000|horror|New Line|James Wong|Devon Sawa|85|35|6.7|0|0
+Talk to Me|2023|horror|A24|Danny & Michael Philippou|Sophia Wilde|50|94|7.1|0|0
+Barbarian|2022|horror|20th Century Studios|Zach Cregger|Georgina Campbell|45|92|7.0|0|0
+Smile|2022|horror|Paramount|Parker Finn|Sosie Bacon|110|80|6.5|0|0
+Nosferatu|2024|horror|Focus Features|Robert Eggers|Lily-Rose Depp|95|85|7.2|0|0
+Zodiac|2007|horror,drama|Paramount|David Fincher|Jake Gyllenhaal|50|90|7.7|0|0
+Nightcrawler|2014|horror,drama|Open Road|Dan Gilroy|Jake Gyllenhaal|42|95|7.8|0|0
+Prisoners|2013|horror,drama|Warner Bros.|Denis Villeneuve|Hugh Jackman|80|81|8.1|0|0|Jake Gyllenhaal
+Arrival|2016|scifi,drama|Paramount|Denis Villeneuve|Amy Adams|130|94|7.9|1|0
+Blade Runner 2049|2017|scifi|Warner Bros.|Denis Villeneuve|Ryan Gosling|115|88|8.0|2|0
+Dune|2021|scifi|Warner Bros.|Denis Villeneuve|Timothée Chalamet|120|83|8.0|6|0
+Sicario|2015|action,drama|Lionsgate|Denis Villeneuve|Emily Blunt|60|92|7.6|0|0
+The Fifth Element|1997|scifi,action|Columbia|Luc Besson|Bruce Willis|130|71|7.6|0|0
+Starship Troopers|1997|scifi,action|TriStar|Paul Verhoeven|Casper Van Dien|100|72|7.3|0|0
+District 9|2009|scifi|TriStar|Neill Blomkamp|Sharlto Copley|150|90|7.9|0|0
+Minority Report|2002|scifi,action|20th Century Fox|Steven Spielberg|Tom Cruise|210|90|7.6|0|0
+War of the Worlds|2005|scifi|Paramount|Steven Spielberg|Tom Cruise|380|76|6.5|0|0
+Ready Player One|2018|scifi,action|Warner Bros.|Steven Spielberg|Tye Sheridan|160|72|7.4|0|0
+Back to the Future Part II|1989|scifi,comedy|Universal|Robert Zemeckis|Michael J. Fox|280|63|7.8|0|0
+Contact|1997|scifi,drama|Warner Bros.|Robert Zemeckis|Jodie Foster|190|75|7.5|0|0
+Cast Away|2000|drama|20th Century Fox|Robert Zemeckis|Tom Hanks|380|89|7.8|0|0
+Who Framed Roger Rabbit|1988|comedy,family|Touchstone|Robert Zemeckis|Bob Hoskins|340|97|7.7|3|0
+Apollo 13|1995|drama|Universal|Ron Howard|Tom Hanks|330|96|7.7|2|0
+The Green Mile|1999|drama|Warner Bros.|Frank Darabont|Tom Hanks|230|79|8.6|0|0
+Philadelphia|1993|drama|TriStar|Jonathan Demme|Tom Hanks|160|80|7.7|2|0|Denzel Washington
+Training Day|2001|drama|Warner Bros.|Antoine Fuqua|Denzel Washington|120|73|7.7|1|0
+Glory|1989|drama|TriStar|Edward Zwick|Matthew Broderick|65|94|7.8|3|0|Denzel Washington
+Remember the Titans|2000|drama|Disney|Boaz Yakin|Denzel Washington|200|73|7.8|0|0
+American Gangster|2007|drama|Universal|Ridley Scott|Denzel Washington|180|80|7.8|0|0
+Malcolm X|1992|drama|Warner Bros.|Spike Lee|Denzel Washington|105|88|7.7|0|0
+Do the Right Thing|1989|drama|Universal|Spike Lee|Spike Lee|65|92|7.5|0|0
+Boyz n the Hood|1991|drama|Columbia|John Singleton|Cuba Gooding Jr.|120|96|7.8|0|0
+Friday|1995|comedy|New Line|F. Gary Gray|Ice Cube|60|78|7.2|0|0|Chris Tucker
+Straight Outta Compton|2015|drama|Universal|F. Gary Gray|O'Shea Jackson Jr.|200|88|7.8|0|0
+Ray|2004|drama|Universal|Taylor Hackford|Jamie Foxx|120|80|7.7|2|0
+Walk the Line|2005|drama|20th Century Fox|James Mangold|Joaquin Phoenix|180|82|7.8|1|0|Reese Witherspoon
+Elvis|2022|drama|Warner Bros.|Baz Luhrmann|Austin Butler|170|77|7.3|0|0
+Moulin Rouge!|2001|drama,comedy|20th Century Fox|Baz Luhrmann|Nicole Kidman|85|75|7.6|2|0|Ewan McGregor
+The Great Gatsby|2013|drama|Warner Bros.|Baz Luhrmann|Leonardo DiCaprio|190|48|7.2|2|0
+Whiplash|2014|drama|Sony|Damien Chazelle|Miles Teller|17|94|8.5|3|0|J.K. Simmons
+The Greatest Showman|2017|drama,family|20th Century Fox|Michael Gracey|Hugh Jackman|210|57|7.5|0|0
+Rocketman|2019|drama|Paramount|Dexter Fletcher|Taron Egerton|115|89|7.3|1|0
+Les Misérables|2012|drama|Universal|Tom Hooper|Hugh Jackman|190|69|7.6|3|0|Anne Hathaway
+Dreamgirls|2006|drama|DreamWorks|Bill Condon|Jamie Foxx|140|78|6.5|2|0|Beyoncé
+Hidden Figures|2016|drama|20th Century Fox|Theodore Melfi|Taraji P. Henson|210|93|7.8|0|0
+The Help|2011|drama|Disney|Tate Taylor|Viola Davis|230|76|8.1|1|0|Emma Stone
+Toy Story 2|1999|family,comedy|Pixar|John Lasseter|Tom Hanks|420|100|7.9|0|0
+Toy Story 4|2019|family,comedy|Pixar|Josh Cooley|Tom Hanks|490|97|7.7|1|0
+Monsters, Inc.|2001|family,comedy|Pixar|Pete Docter|Billy Crystal|440|96|8.1|1|0|John Goodman
+WALL-E|2008|family,scifi|Pixar|Andrew Stanton|Ben Burtt|290|95|8.4|1|0
+Ratatouille|2007|family,comedy|Pixar|Brad Bird|Patton Oswalt|280|96|8.1|1|0
+Cars|2006|family|Pixar|John Lasseter|Owen Wilson|340|75|7.2|0|0
+Finding Dory|2016|family|Pixar|Andrew Stanton|Ellen DeGeneres|560|94|7.2|0|0
+Soul|2020|family,drama|Pixar|Pete Docter|Jamie Foxx|2|95|8.0|2|0
+Encanto|2021|family|Disney|Byron Howard|Stephanie Beatriz|105|91|7.2|1|0
+Tangled|2010|family|Disney|Byron Howard|Mandy Moore|270|89|7.7|0|0
+Big Hero 6|2014|family,action|Disney|Don Hall|Ryan Potter|280|90|7.8|1|0
+Wreck-It Ralph|2012|family,comedy|Disney|Rich Moore|John C. Reilly|240|87|7.7|0|0
+The Little Mermaid|1989|family|Disney|Ron Clements|Jodi Benson|200|93|7.6|2|0
+Cinderella|1950|family|Disney|Clyde Geronimi|Ilene Woods|500|95|7.3|0|0
+Pinocchio|1940|family|Disney|Ben Sharpsteen|Dickie Jones|420|100|7.4|2|0
+Lady and the Tramp|1955|family|Disney|Clyde Geronimi|Barbara Luddy|500|93|7.3|0|0
+Mulan|1998|family,action|Disney|Tony Bancroft|Ming-Na Wen|210|86|7.7|0|0
+Tarzan|1999|family|Disney|Kevin Lima|Tony Goldwyn|280|88|7.3|1|0
+Kung Fu Panda|2008|family,action|DreamWorks|Mark Osborne|Jack Black|300|87|7.6|0|0
+How to Train Your Dragon|2010|family,action|DreamWorks|Dean DeBlois|Jay Baruchel|290|99|8.1|0|0
+Madagascar|2005|family,comedy|DreamWorks|Eric Darnell|Ben Stiller|300|55|6.9|0|0
+Minions|2015|family,comedy|Universal|Kyle Balda|Sandra Bullock|400|56|6.4|0|0
+Despicable Me|2010|family,comedy|Universal|Pierre Coffin|Steve Carell|330|81|7.6|0|0
+The Secret Life of Pets|2016|family,comedy|Universal|Chris Renaud|Louis C.K.|440|72|6.5|0|0
+The Lego Movie|2014|family,comedy|Warner Bros.|Phil Lord & Christopher Miller|Chris Pratt|330|96|7.7|0|0
+Spider-Man: Across the Spider-Verse|2023|family,action|Sony|Joaquim Dos Santos|Shameik Moore|400|95|8.5|0|0
+Ice Age|2002|family,comedy|20th Century Fox|Chris Wedge|Ray Romano|290|77|7.5|0|0
+Chicken Run|2000|family,comedy|DreamWorks|Peter Lord|Mel Gibson|180|97|7.0|0|0
+The Wild Robot|2024|family,scifi|DreamWorks|Chris Sanders|Lupita Nyong'o|145|97|8.2|0|0
+Jumanji|1995|family,scifi|TriStar|Joe Johnston|Robin Williams|200|52|7.1|0|0
+Hook|1991|family,scifi|TriStar|Steven Spielberg|Robin Williams|240|29|6.8|0|0|Dustin Hoffman
+The Goonies|1985|family,action|Warner Bros.|Richard Donner|Sean Astin|160|77|7.7|0|0
+Honey, I Shrunk the Kids|1989|family,comedy|Disney|Joe Johnston|Rick Moranis|290|78|6.4|0|0
+Babe|1995|family|Universal|Chris Noonan|James Cromwell|130|97|6.9|1|0
+Paddington 2|2017|family,comedy|Warner Bros.|Paul King|Hugh Bonneville|50|99|7.8|0|0
+Willy Wonka & the Chocolate Factory|1971|family|Paramount|Mel Stuart|Gene Wilder|25|90|7.8|0|0
+The NeverEnding Story|1984|family,scifi|Warner Bros.|Wolfgang Petersen|Barret Oliver|50|81|7.4|0|0
+Charlie and the Chocolate Factory|2005|family,comedy|Warner Bros.|Tim Burton|Johnny Depp|330|83|6.7|0|0
+Edward Scissorhands|1990|drama,scifi|20th Century Fox|Tim Burton|Johnny Depp|110|90|7.9|0|0
+Beetlejuice|1988|comedy,horror|Warner Bros.|Tim Burton|Michael Keaton|170|85|7.5|1|0
+F1|2025|action,drama|Apple|Joseph Kosinski|Brad Pitt|190|83|7.7|0|0
+Gladiator II|2024|action,drama|Paramount|Ridley Scott|Paul Mescal|175|71|6.6|0|0
+Twisters|2024|action|Universal|Lee Isaac Chung|Glen Powell|270|75|6.5|0|0
+Anyone but You|2023|comedy|Columbia|Will Gluck|Sydney Sweeney|90|53|6.1|0|0|Glen Powell
+Wonka|2023|family,comedy|Warner Bros.|Paul King|Timothée Chalamet|225|82|7.0|0|0
+A Complete Unknown|2024|drama|Searchlight|James Mangold|Timothée Chalamet|78|82|7.3|0|0
+Conclave|2024|drama|Focus Features|Edward Berger|Ralph Fiennes|33|93|7.4|1|0
+Anora|2024|comedy,drama|Neon|Sean Baker|Mikey Madison|20|93|7.6|5|1
+Weapons|2025|horror|Warner Bros.|Zach Cregger|Julia Garner|150|94|7.6|0|0
+Guardians of the Galaxy Vol. 3|2023|action,comedy|Disney|James Gunn|Chris Pratt|370|82|7.9|0|0
 `;
 
 /** Second leads for rows entered before the colead column existed. */

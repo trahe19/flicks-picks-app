@@ -148,6 +148,49 @@ export const CATEGORY_GROUPS: Record<string, Slot[]> = {
     cat("long", "LONG TITLE", "Title of 4+ words", (m) => words(m.title).length >= 4),
   ],
 };
+// Categories built from the movie list itself, so every movie added brings new ones with it:
+// a director or star with 4+ movies gets a slot ("SPIELBERG"), and so does a genre in a decade
+// with 8+ ("80s ACTION").
+const shortHash = (str: string) => {
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) h = (Math.imul(h, 33) ^ str.charCodeAt(i)) >>> 0;
+  return h.toString(36).slice(0, 7);
+};
+const lastName = (n: string) => {
+  if (n.includes(" & ") || n.endsWith("Brothers") || n.startsWith("The ")) return n.toUpperCase();
+  const parts = n.split(" ").filter((w) => !/^(Jr\.?|Sr\.?|II|III)$/.test(w));
+  return parts.slice(-1)[0].toUpperCase();
+};
+function peopleCategories(): Slot[] {
+  const counts = new Map<string, { kind: "dir" | "star"; n: number }>();
+  for (const m of ALL_TIME_MOVIES) {
+    counts.set(`dir|${m.director}`, { kind: "dir", n: (counts.get(`dir|${m.director}`)?.n ?? 0) + 1 });
+    counts.set(`star|${m.lead}`, { kind: "star", n: (counts.get(`star|${m.lead}`)?.n ?? 0) + 1 });
+  }
+  return [...counts.entries()]
+    .filter(([, v]) => v.n >= 4)
+    .map(([k, v]) => {
+      const name = k.split("|")[1];
+      return v.kind === "dir"
+        ? cat(`d${shortHash(name)}`, lastName(name), `Directed by ${name}`, (m) => m.director === name)
+        : cat(`s${shortHash(name)}`, lastName(name), `Starring ${name}`, (m) => m.lead === name || m.colead === name);
+    });
+}
+function comboCategories(): Slot[] {
+  const out: Slot[] = [];
+  for (const g of ["action", "comedy", "drama", "horror", "scifi", "family"] as GoatGenre[]) {
+    for (const d of [1970, 1980, 1990, 2000, 2010, 2020]) {
+      const test = (m: AllTimeMovie) => m.genres.includes(g) && m.year >= d && m.year < d + 10;
+      if (ALL_TIME_MOVIES.filter(test).length >= 8) {
+        out.push(cat(`${g.slice(0, 3)}${d}`, `${d >= 2000 ? d : String(d).slice(2)}s ${GENRE_LABEL[g].split(" /")[0].toUpperCase()}`, `${GENRE_LABEL[g]} from the ${d}s`, test));
+      }
+    }
+  }
+  return out;
+}
+CATEGORY_GROUPS.person = peopleCategories();
+CATEGORY_GROUPS.combo = comboCategories();
+
 const FLEX: Slot = { key: "flex", label: "FLEX", accepts: "any", hint: "Any movie" };
 const STAR: Slot = { key: "star", label: "STAR", accepts: "star", hint: "A movie's star" };
 const DIRECTOR: Slot = { key: "director", label: "DIRECTOR", accepts: "director", hint: "A movie's director" };
@@ -165,7 +208,20 @@ const SHAPES: Array<Record<string, number>> = [
   { genre: 1, era: 2, prestige: 2, money: 1, fun: 1 },
   { genre: 2, era: 2, prestige: 2, studio: 1 },
   { genre: 3, era: 2, money: 1, fun: 1 },
+  { genre: 1, combo: 2, prestige: 1, person: 1, money: 1, fun: 1 },
+  { genre: 2, era: 1, person: 2, prestige: 1, fun: 1 },
+  { combo: 3, prestige: 2, studio: 1, money: 1 },
+  { genre: 2, combo: 1, era: 1, person: 1, prestige: 1, studio: 1 },
 ];
+
+/** This week's spotlight: a director, star, studio or decade-genre that shows up in every Daily. */
+export function weeklySpotlight(day: string): Slot {
+  const d = new Date(`${day}T12:00:00Z`);
+  const monday = new Date(d);
+  monday.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  const pool = [...CATEGORY_GROUPS.person, ...CATEGORY_GROUPS.combo, ...CATEGORY_GROUPS.studio];
+  return pool[Math.floor(seededRandom(`flickspicks-spotlight-${monday.toISOString().slice(0, 10)}`)() * pool.length)];
+}
 
 function shuffled<T>(xs: T[], rand: () => number): T[] {
   const a = [...xs];
@@ -190,11 +246,13 @@ export function dailyLayout(day: string): Slot[] {
   prevDay.setUTCDate(prevDay.getUTCDate() - 1);
   const prev = new Set(randomLayout(seededRandom(`flickspicks-goat-layout-${prevDay.toISOString().slice(0, 10)}`)).map((s) => s.key));
   const rand = seededRandom(`flickspicks-goat-layout-${day}`);
-  let best = randomLayout(rand);
+  const spot = weeklySpotlight(day);
+  const withSpotlight = (l: Slot[]) => (l.some((s) => s.key === spot.key) ? l : [spot, ...l.slice(1)]);
+  let best = withSpotlight(randomLayout(rand));
   for (let i = 0; i < 20; i++) {
-    const overlap = best.filter((s) => s.test && prev.has(s.key)).length;
+    const overlap = best.filter((s) => s.test && s.key !== spot.key && prev.has(s.key)).length;
     if (overlap <= 2) break;
-    best = randomLayout(rand);
+    best = withSpotlight(randomLayout(rand));
   }
   return best;
 }

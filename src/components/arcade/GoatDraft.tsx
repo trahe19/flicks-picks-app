@@ -7,6 +7,7 @@ import { Dices, Timer, Trophy, Users, Bot, CalendarDays, RotateCcw, Share2, Chec
 import type { AllTimeMovie } from "@/content/all-time-movies";
 import {
   dailyLayout,
+  weeklySpotlight,
   randomLayout,
   slotsOf,
   slotOf,
@@ -100,6 +101,7 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
   const slots = useMemo(() => slotsOf(rosters[0]), [rosters]);
   const [usedPools, setUsedPools] = useState<string[]>([]);
   const todaysSlots = useMemo(() => dailyLayout(todayKey()).filter((s) => s.test || Array.isArray(s.accepts)), []);
+  const spotlight = useMemo(() => weeklySpotlight(todayKey()), []);
   const taken = useMemo(() => new Set(rosters.flatMap((r) => Object.values(r).filter(Boolean) as string[])), [rosters]);
   const done = mode !== null && rosters.slice(0, teams).every((r) => Object.values(r).every(Boolean));
   const isBotTurn = mode === "bot" && turn === 1;
@@ -244,7 +246,7 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
         ? "You've played today. Tap to see your team and share your score."
         : saved.daily === "started"
           ? "Your Daily is waiting where you left it. Tap to keep drafting."
-          : `New categories every day. Today: ${todaysSlots.map((x) => x.label.toLowerCase()).join(", ")}.`;
+          : `New categories every day. This week's spotlight: ${spotlight.hint}. Today: ${todaysSlots.map((x) => x.label.toLowerCase()).join(", ")}.`;
     return (
       <div className="grid gap-4 sm:grid-cols-3">
         <ModeCard icon={<CalendarDays className="size-6" />} title="Daily Draft" body={dailyBody} onClick={() => start("daily")} accent />

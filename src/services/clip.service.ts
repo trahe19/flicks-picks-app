@@ -118,6 +118,9 @@ async function audius(path: string, params: Record<string, string>): Promise<Aud
 function fromAudius(t: AudiusTrack): ClipTrack | null {
   if (t.is_streamable === false || t.is_unlisted || t.stream_conditions || !/^[A-Za-z0-9]{1,20}$/.test(t.id)) return null;
   if (!t.duration || t.duration < 40 || t.duration > 600) return null;
+  // Skip re-edits of other people's songs (remixes, covers, "(slowed)" versions of a hit): the
+  // uploader can't license those. Original tracks only.
+  if (/\b(remix|cover|mashup|bootleg|flip|rework|edit of|feat\.?|ft\.)\b/i.test(t.title) || /\((?:[^)]*)(slowed|sped up|reverb|nightcore)(?:[^)]*)\)/i.test(t.title)) return null;
   const art = t.artwork?.["480x480"] ?? t.artwork?.["150x150"] ?? null;
   return {
     id: t.id,
