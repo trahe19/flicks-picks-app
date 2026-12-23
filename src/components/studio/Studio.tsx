@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   ArrowDown, ArrowUp, Check, Clapperboard, Mic, Music2, Pause, Play, Plus, Popcorn, Scissors, Search, Square, Trash2, Upload, Wand2,
@@ -15,9 +15,10 @@ import type { ClipTrack, ClipVideo } from "@/services/clip.service";
 import type { EditData, EditMusic, EditSegment, StudioMovie } from "@/services/studio.service";
 import { cn } from "@/lib/utils";
 import { TrimBar } from "@/components/studio/TrimBar";
+import { clearCurrent, currentDraftId, deleteDraft, listDrafts, loadVoice, saveDraft, saveVoice, type StudioDraft } from "@/components/studio/drafts";
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
-const MAX = 60;
+const MAX = 180; // seconds per edit (and per voiceover)
 const VIBES = [
   { label: "Phonk", tag: "phonk" },
   { label: "Lo-fi", tag: "lofi" },
@@ -92,6 +93,77 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     await engine.current.play();
   };
 
+  // ── Drafts: autosave on this device, so leaving the page never loses work ──
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<StudioDraft[]>([]);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const loaded = useRef(false);
+
+  const openDraft = useCallback(async (d: StudioDraft | null) => {
+    engine.current?.stop();
+    setPlaying(false);
+    setDraftId(d?.id ?? crypto.randomUUID());
+    setSegments(d?.segments ?? []);
+    setTrack(d?.track ?? null);
+    setFx(d?.fx ?? { rate: 1, reverb: 0, bass: 0, volume: 0.85 });
+    setClipVolume(d?.clipVolume ?? 0);
+    setVoiceVolume(d?.voiceVolume ?? 1);
+    setTitle(d?.title ?? "");
+    setCaption(d?.caption ?? "");
+    const blob = d?.hasVoice ? await loadVoice(d.id) : null;
+    setVoiceBlob(blob);
+    setVoiceUrl(blob ? URL.createObjectURL(blob) : null);
+    setSavedAt(d?.updatedAt ?? null);
+  }, []);
+
+  // Reopen what you were working on (or start fresh) once, after mount.
+  useEffect(() => {
+    if (loaded.current) return;
+    loaded.current = true;
+    const all = listDrafts();
+    setDrafts(all);
+    const cur = currentDraftId();
+    void openDraft(all.find((d) => d.id === cur) ?? null);
+  }, [openDraft]);
+
+  const hasWork = segments.length > 0 || !!track || !!voiceBlob || !!title.trim() || !!caption.trim();
+  const snapshot = useCallback(
+    (): StudioDraft | null =>
+      draftId && hasWork
+        ? { id: draftId, updatedAt: Date.now(), title, caption, segments, track, fx, clipVolume, voiceVolume, hasVoice: !!voiceBlob }
+        : null,
+    [draftId, hasWork, title, caption, segments, track, fx, clipVolume, voiceVolume, voiceBlob],
+  );
+  // Save half a second after any change…
+  useEffect(() => {
+    const d = snapshot();
+    if (!d) return;
+    const t = setTimeout(() => {
+      saveDraft(d);
+      setSavedAt(d.updatedAt);
+      setDrafts(listDrafts());
+    }, 500);
+    return () => clearTimeout(t);
+  }, [snapshot]);
+  // …and right away if the page is hidden, closed or navigated away from.
+  useEffect(() => {
+    const flush = () => {
+      const d = snapshot();
+      if (d) saveDraft(d);
+    };
+    const onHide = () => document.visibilityState === "hidden" && flush();
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      flush();
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [snapshot]);
+  useEffect(() => {
+    if (draftId) void saveVoice(draftId, voiceBlob);
+  }, [draftId, voiceBlob]);
+
   // ── Publish ───────────────────────────────────────────────────────────
   const [posting, startPost] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -114,7 +186,11 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
         voice = { url: supabase.storage.from("studio-audio").getPublicUrl(path).data.publicUrl, volume: voiceVolume };
       }
       const r = await createEditAction({ ...draft, voice }, caption);
-      if (r.id) setPostedId(r.id);
+      if (r.id) {
+        if (draftId) deleteDraft(draftId);
+        clearCurrent();
+        setPostedId(r.id);
+      }
       else setError(r.error ?? "Couldn't post your edit.");
     });
 
@@ -132,6 +208,22 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     );
 
   return (
+    <div className="space-y-4">
+      <DraftsBar
+        drafts={drafts}
+        currentId={draftId}
+        savedAt={hasWork ? savedAt : null}
+        onOpen={(d) => void openDraft(d)}
+        onNew={() => {
+          clearCurrent();
+          void openDraft(null);
+        }}
+        onDelete={(id) => {
+          deleteDraft(id);
+          setDrafts(listDrafts());
+          if (id === draftId) void openDraft(null);
+        }}
+      />
     <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
       {/* Left: stage + timeline */}
       <div className="space-y-4">
@@ -152,7 +244,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
             <div className="absolute inset-y-0 left-0 bg-primary" style={{ width: `${total ? Math.min(100, (elapsed / total) * 100) : 0}%` }} />
           </div>
           <span className={cn("w-24 text-right text-xs tabular-nums", total > MAX ? "text-destructive" : "text-muted-foreground")}>
-            {mmss(elapsed)} / {mmss(total)} {total > MAX && "(max 1:00)"}
+            {mmss(elapsed)} / {mmss(total)} {total > MAX && "(max 3:00)"}
           </span>
         </div>
 
@@ -222,6 +314,79 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
           }}
         />
       </div>
+    </div>
+    </div>
+  );
+}
+
+/** Your saved edits: autosaved on this device, open one to keep working. */
+function DraftsBar({
+  drafts,
+  currentId,
+  savedAt,
+  onOpen,
+  onNew,
+  onDelete,
+}: {
+  drafts: StudioDraft[];
+  currentId: string | null;
+  savedAt: number | null;
+  onOpen: (d: StudioDraft) => void;
+  onNew: () => void;
+  onDelete: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const first = setTimeout(tick, 0);
+    const t = setInterval(tick, 30_000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(t);
+    };
+  }, [savedAt]);
+  const others = drafts.filter((d) => d.id !== currentId);
+  const ago = (t: number) => {
+    const m = Math.max(0, Math.round((now - t) / 60000));
+    return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : `${Math.round(m / 1440)} d ago`;
+  };
+  return (
+    <div className="rounded-xl border bg-card/40 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-xs text-muted-foreground">{savedAt ? `Draft saved ${ago(savedAt)}` : "Drafts save automatically as you work"}</span>
+        <div className="ml-auto flex items-center gap-2">
+          {others.length > 0 && (
+            <button onClick={() => setOpen((o) => !o)} className="rounded-full border px-3 py-1 text-xs font-medium hover:border-primary/60">
+              Drafts ({others.length}) {open ? "▴" : "▾"}
+            </button>
+          )}
+          <button onClick={onNew} className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground hover:bg-primary/90">
+            + New edit
+          </button>
+        </div>
+      </div>
+      {open && others.length > 0 && (
+        <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {others.map((d) => (
+            <li key={d.id} className="flex items-center gap-2 rounded-lg border bg-background/60 p-2">
+              {d.segments[0] ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={ytThumb(d.segments[0].key)} alt="" className="aspect-video w-20 shrink-0 rounded object-cover" />
+              ) : (
+                <span className="flex aspect-video w-20 shrink-0 items-center justify-center rounded bg-muted"><Clapperboard className="size-4 text-muted-foreground" /></span>
+              )}
+              <button onClick={() => { onOpen(d); setOpen(false); }} className="min-w-0 flex-1 text-left">
+                <p className="truncate text-sm font-medium">{d.title.trim() || (d.segments[0] ? `${d.segments[0].movie_title} edit` : "Untitled edit")}</p>
+                <p className="truncate text-[11px] text-muted-foreground">{d.segments.length} clip{d.segments.length === 1 ? "" : "s"} · {ago(d.updatedAt)}</p>
+              </button>
+              <button onClick={() => onDelete(d.id)} aria-label="Delete draft" className="rounded p-1 text-muted-foreground hover:text-destructive">
+                <Trash2 className="size-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -403,6 +568,7 @@ function ClipPicker({ onAdd }: { onAdd: (s: EditSegment) => void }) {
           </div>
           {duration > 0 ? (
             <TrimBar
+              maxLength={MAX}
               duration={duration}
               start={inT}
               end={outT}

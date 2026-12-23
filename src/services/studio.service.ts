@@ -11,7 +11,7 @@ import { movieVideos, type ClipTrack, type ClipVideo } from "@/services/clip.ser
 import { SceneSearchError, embeddableIds, searchScenes } from "@/lib/youtube/client";
 
 export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2] as const;
-export const MAX_EDIT_SECONDS = 60;
+export const MAX_EDIT_SECONDS = 180;
 
 export interface EditSegment {
   tmdb_id: number;
