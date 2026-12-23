@@ -97,6 +97,18 @@ type EngineState = "idle" | "loading" | "playing" | "paused" | "ended";
  * rolled this long, they've faded and the frame on screen is clean.
  */
 const PREROLL = 5;
+
+/** Clip filters (CapCut-style looks). */
+export const CLIP_FILTERS: Record<string, string> = {
+  none: "",
+  bw: "grayscale(1) contrast(1.1)",
+  vintage: "sepia(0.55) contrast(1.05) saturate(0.85) brightness(0.95)",
+  vivid: "saturate(1.6) contrast(1.1)",
+  dramatic: "contrast(1.35) saturate(0.8) brightness(0.9)",
+  cool: "hue-rotate(-12deg) saturate(1.15) brightness(1.02)",
+  warm: "sepia(0.25) saturate(1.3) hue-rotate(-8deg)",
+  dream: "blur(1px) brightness(1.1) saturate(1.2)",
+};
 /** Slowest speed YouTube plays at: used to stretch the lead-in when a clip starts near 0:00. */
 const SLOW = 0.25;
 
@@ -176,6 +188,56 @@ export class EditEngine {
   private lastDriftCheck = 0;
   /** Per clip: how far past its start it was shown (see leadIn). */
   private shift = new Map<number, number>();
+  private shade: HTMLDivElement | null = null;
+  private flashEl: HTMLDivElement | null = null;
+
+  /**
+   * Does clip i+1 pick up exactly where clip i ends in the same video (a split)? Then it keeps
+   * playing in the same player: no cut, no reload, no YouTube overlay.
+   */
+  private continues(i: number): boolean {
+    const a = this.data.segments[i];
+    const b = this.data.segments[i + 1];
+    return !!a && !!b && a.key === b.key && (a.kind ?? "youtube") === (b.kind ?? "youtube") && Math.abs(b.start - a.end) < 0.35;
+  }
+  /** The last clip in a run of splits that starts at i. */
+  private runEnd(i: number): number {
+    let j = i;
+    while (this.continues(j)) j++;
+    return j;
+  }
+
+  /** Clip effects (fades, flash, filter, zoom) for the moment on screen. */
+  private paintFx() {
+    const i = this.index;
+    const s = this.data.segments[i];
+    const span = this.times[i];
+    const wraps = [...this.slots.map((x) => x.wrap), ...this.vslots.map((x) => x.wrap)];
+    const active = this.showing === "vid" ? this.vslots[this.vActive]?.wrap : this.slots[this.active]?.wrap;
+    for (const w of wraps) {
+      if (w === active) continue;
+      if (w.style.filter) w.style.filter = "";
+      if (w.style.transform) w.style.transform = "";
+    }
+    if (!s || !span) {
+      if (this.shade) this.shade.style.opacity = "0";
+      if (this.flashEl) this.flashEl.style.opacity = "0";
+      return;
+    }
+    const fx = s.fx ?? {};
+    const local = Math.max(0, this.t - span.from);
+    const dur = Math.max(0.01, span.to - span.from);
+    let dark = 0;
+    if (fx.fadeIn) dark = Math.max(dark, 1 - local / fx.fadeIn);
+    if (fx.fadeOut) dark = Math.max(dark, 1 - (dur - local) / fx.fadeOut);
+    if (this.shade) this.shade.style.opacity = String(Math.min(1, Math.max(0, dark)));
+    if (this.flashEl) this.flashEl.style.opacity = String(fx.flash && local < 0.4 ? 1 - local / 0.4 : 0);
+    if (active) {
+      active.style.filter = CLIP_FILTERS[fx.filter ?? "none"] ?? "";
+      const p = local / dur;
+      active.style.transform = fx.zoom === "in" ? `scale(${1 + 0.18 * p})` : fx.zoom === "out" ? `scale(${1.18 - 0.18 * p})` : "";
+    }
+  }
   private run = 0; // bumps on every play/seek/stop so stale async work bows out
 
   constructor(
@@ -212,9 +274,12 @@ export class EditEngine {
     const prev = this.data;
     // Only a volume (or the title) changed: apply it live instead of restarting playback.
     const sameMusic = JSON.stringify(prev.music ?? null) === JSON.stringify(data.music ?? null);
-    if (data.segments === prev.segments && sameMusic && data.voice?.url === prev.voice?.url) {
+    // Effects don't change what plays where, so they apply live too.
+    const cuts = (d: EditData) => JSON.stringify(d.segments.map((x) => [x.key, x.start, x.end, x.speed, x.url ?? ""]));
+    if ((data.segments === prev.segments || cuts(data) === cuts(prev)) && sameMusic && data.voice?.url === prev.voice?.url) {
       this.data = data;
       this.applyVolumes();
+      this.paintFx();
       return;
     }
     const was = this.playing;
@@ -290,6 +355,15 @@ export class EditEngine {
       };
       this.vslots = [makeV(), makeV()];
       this.slots = [make(), make()];
+      // Effect layers over the video: black for fades, white for flashes.
+      const layer = (color: string) => {
+        const d = document.createElement("div");
+        d.style.cssText = `position:absolute;inset:0;background:${color};opacity:0;pointer-events:none;z-index:5`;
+        this.host.appendChild(d);
+        return d;
+      };
+      this.shade = layer("#000");
+      this.flashEl = layer("#fff");
       await Promise.all(this.slots.map((s) => s.ready));
     });
     return this.built;
@@ -318,6 +392,8 @@ export class EditEngine {
 
   /** Get the clip after this one ready in the right kind of player. */
   private warmNext(i: number) {
+    // Splits of the clip on screen keep playing in its player; warm the next real cut instead.
+    if (i > 0 && this.continues(i - 1)) i = this.runEnd(i - 1) + 1;
     const s = this.data.segments[i];
     if (!s) return;
     if (s.kind === "upload") {
@@ -371,6 +447,7 @@ export class EditEngine {
     this.vActive = k;
     this.index = i;
     this.on.clip?.(i);
+    this.paintFx();
     setTimeout(() => {
       if (this.index !== i) return;
       if (prevKind === "yt" && prevYt) {
@@ -441,6 +518,7 @@ export class EditEngine {
     this.active = k;
     this.index = i;
     this.on.clip?.(i);
+    this.paintFx();
     setTimeout(() => {
       if (this.index !== i) return;
       if (other.phase !== "rolling" && other.phase !== "warm") {
@@ -578,11 +656,27 @@ export class EditEngine {
       if (curV && Math.abs(curV.currentTime - expected) > 0.4) curV.currentTime = expected;
     }
     // A few seconds before the cut, start the next YouTube clip rolling out of sight.
-    const ns0 = this.data.segments[i + 1];
-    const next = this.slots.find((x) => x.seg === i + 1 && (x.phase === "warm" || x.phase === "rolling")) ?? this.slots[1 - this.active];
-    const remaining = seg.to - this.t;
-    if (ns0 && ns0.kind !== "upload" && next && next.seg === i + 1 && next.phase === "warm" && remaining <= PREROLL) {
-      this.roll(next, i + 1, 0, Math.max(0.05, remaining));
+    this.paintFx();
+    // A split: the next clip is the same video picking up right here. Keep playing; no cut.
+    if (this.t >= seg.to - 0.03 && this.continues(i)) {
+      const ns = this.data.segments[i + 1];
+      this.shift.set(i + 1, this.shift.get(i) ?? 0);
+      this.index = i + 1;
+      if (ns.speed !== s.speed) {
+        if (p) p.setPlaybackRate?.(ns.speed);
+        if (curV) curV.playbackRate = ns.speed;
+      }
+      this.on.clip?.(i + 1);
+      return;
+    }
+    // A few seconds before the next real cut (after any splits), start that clip rolling out of sight.
+    const last = this.runEnd(i);
+    const cutAt = this.times[last]?.to ?? seg.to;
+    const ns0 = this.data.segments[last + 1];
+    const next = this.slots.find((x) => x.seg === last + 1 && (x.phase === "warm" || x.phase === "rolling")) ?? this.slots[1 - this.active];
+    const remaining = cutAt - this.t;
+    if (ns0 && ns0.kind !== "upload" && next && next.seg === last + 1 && next.phase === "warm" && remaining <= PREROLL) {
+      this.roll(next, last + 1, 0, Math.max(0.05, remaining));
     }
     if (this.t >= seg.to - 0.03) {
       const nextV = this.vslots.findIndex((v) => v.seg === i + 1 && v.phase === "warm");

@@ -13,6 +13,32 @@ import { SceneSearchError, embeddableIds, searchScenes } from "@/lib/youtube/cli
 export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 export const MAX_EDIT_SECONDS = 180;
 
+/** CapCut-style clip effects. */
+export interface ClipFx {
+  /** Seconds to fade in from black / out to black. */
+  fadeIn?: number;
+  fadeOut?: number;
+  /** A quick white flash as the clip starts. */
+  flash?: boolean;
+  /** A look: bw, vintage, vivid, dramatic, cool, warm, dream. */
+  filter?: string;
+  /** Slow push in or pull out over the clip. */
+  zoom?: "in" | "out";
+}
+const FILTER_NAMES = ["none", "bw", "vintage", "vivid", "dramatic", "cool", "warm", "dream"];
+function cleanFx(v: unknown): ClipFx | undefined {
+  const f = v as Partial<ClipFx> | null;
+  if (!f || typeof f !== "object") return undefined;
+  const out: ClipFx = {};
+  const secs = (x: unknown) => (typeof x === "number" && x > 0 ? Math.min(3, Math.round(x * 10) / 10) : undefined);
+  if (secs(f.fadeIn)) out.fadeIn = secs(f.fadeIn);
+  if (secs(f.fadeOut)) out.fadeOut = secs(f.fadeOut);
+  if (f.flash === true) out.flash = true;
+  if (typeof f.filter === "string" && FILTER_NAMES.includes(f.filter) && f.filter !== "none") out.filter = f.filter;
+  if (f.zoom === "in" || f.zoom === "out") out.zoom = f.zoom;
+  return Object.keys(out).length ? out : undefined;
+}
+
 export interface EditSegment {
   tmdb_id: number;
   movie_title: string;
@@ -28,6 +54,8 @@ export interface EditSegment {
   thumb?: string;
   /** Length of the whole source video (Studio only, for trimming a clip after it's added). */
   dur?: number;
+  /** Clip effects. */
+  fx?: ClipFx;
 }
 
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
@@ -129,9 +157,10 @@ export async function createEdit(userId: string, input: EditData, caption: strin
     const speed = SPEEDS.includes(Number(s.speed) as (typeof SPEEDS)[number]) ? Number(s.speed) : 1;
     total += (end - start) / speed;
     const thumb = typeof s.thumb === "string" && s.thumb.startsWith("data:image/jpeg;base64,") && s.thumb.length < 60_000 ? s.thumb : undefined;
+    const fx = cleanFx(s.fx);
     return upload
-      ? { tmdb_id: tmdb, movie_title: clean(s.movie_title, 120) || "My clip", key: clean(s.key, 60), start, end, speed, kind: "upload" as const, url: s.url, thumb }
-      : { tmdb_id: tmdb, movie_title: clean(s.movie_title, 120), key: s.key, start, end, speed };
+      ? { tmdb_id: tmdb, movie_title: clean(s.movie_title, 120) || "My clip", key: clean(s.key, 60), start, end, speed, kind: "upload" as const, url: s.url, thumb, ...(fx ? { fx } : {}) }
+      : { tmdb_id: tmdb, movie_title: clean(s.movie_title, 120), key: s.key, start, end, speed, ...(fx ? { fx } : {}) };
   });
   if (total > MAX_EDIT_SECONDS + 0.5) throw new Error(`Edits can be up to ${MAX_EDIT_SECONDS} seconds.`);
 

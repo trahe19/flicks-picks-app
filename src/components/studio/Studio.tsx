@@ -13,7 +13,7 @@ import { EditEngine, editLength, playMusic, segmentTimes } from "@/components/st
 import { createEditAction, movieVideosAction, myIdAction, sceneSearchAction, searchStudioMoviesAction, vibeTracksAction } from "@/app/actions/recast";
 import { createClient } from "@/lib/supabase/client";
 import type { ClipTrack, ClipVideo } from "@/services/clip.service";
-import type { EditData, EditMusic, EditSegment, StudioMovie } from "@/services/studio.service";
+import type { ClipFx, EditData, EditMusic, EditSegment, StudioMovie } from "@/services/studio.service";
 import { cn } from "@/lib/utils";
 import { TrimBar } from "@/components/studio/TrimBar";
 import { claimSound } from "@/components/media/bus";
@@ -88,6 +88,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   const [curClip, setCurClip] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [trimming, setTrimming] = useState(false);
+  const [effecting, setEffecting] = useState(false);
   const [voiceLength, setVoiceLength] = useState<number | null>(null);
   const playing = engState === "playing" || engState === "loading";
   useEffect(() => () => engine.current?.destroy(), []);
@@ -371,11 +372,15 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
                 ))}
               </select>
               <Button size="sm" variant={trimming ? "default" : "secondary"} onClick={() => setTrimming((v) => !v)} className="gap-1">Trim</Button>
+              <Button size="sm" variant={effecting ? "default" : "secondary"} onClick={() => setEffecting((v) => !v)} className="gap-1"><Wand2 className="size-3.5" /> Effects</Button>
               <Button size="sm" variant="secondary" onClick={splitAtPlayhead} className="gap-1"><Scissors className="size-3.5" /> Split at playhead</Button>
               <Button size="sm" variant="ghost" disabled={selected === 0} onClick={() => { setSegments((x) => { const y = [...x]; [y[selected - 1], y[selected]] = [y[selected], y[selected - 1]]; return y; }); setSelected(selected - 1); }} aria-label="Move left"><ArrowUp className="size-3.5 -rotate-90" /></Button>
               <Button size="sm" variant="ghost" disabled={selected === segments.length - 1} onClick={() => { setSegments((x) => { const y = [...x]; [y[selected + 1], y[selected]] = [y[selected], y[selected + 1]]; return y; }); setSelected(selected + 1); }} aria-label="Move right"><ArrowDown className="size-3.5 -rotate-90" /></Button>
               <Button size="sm" variant="ghost" onClick={() => { setSegments((x) => x.filter((_, j) => j !== selected)); setSelected(null); }} className="text-destructive" aria-label="Delete clip"><Trash2 className="size-4" /></Button>
             </div>
+          )}
+          {selected !== null && segments[selected] && effecting && (
+            <ClipEffects fx={segments[selected].fx ?? {}} onChange={(fx) => setSeg(selected, { fx })} />
           )}
           {selected !== null && segments[selected] && trimming && (() => {
             const s = segments[selected];
@@ -761,6 +766,53 @@ function ClipPicker({ onAdd, signedIn }: { onAdd: (s: EditSegment) => void; sign
       )}
       </>)}
     </section>
+  );
+}
+
+const FADES = [0, 0.5, 1, 2];
+const LOOKS: Array<{ k: string; label: string }> = [
+  { k: "none", label: "None" },
+  { k: "bw", label: "B&W" },
+  { k: "vintage", label: "Vintage" },
+  { k: "vivid", label: "Vivid" },
+  { k: "dramatic", label: "Dramatic" },
+  { k: "cool", label: "Cool" },
+  { k: "warm", label: "Warm" },
+  { k: "dream", label: "Dreamy" },
+];
+
+/** CapCut-style effects for one clip: fades, a flash, a look, a slow zoom. */
+function ClipEffects({ fx, onChange }: { fx: ClipFx; onChange: (fx: ClipFx) => void }) {
+  const chip = (on: boolean) => cn("rounded-full border px-2.5 py-1 text-[11px] font-semibold", on ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary/60");
+  const set = (patch: Partial<ClipFx>) => onChange({ ...fx, ...patch });
+  return (
+    <div className="space-y-2.5 rounded-xl border bg-card/40 p-3 text-xs">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="w-16 text-muted-foreground">Fade in</span>
+        {FADES.map((s) => (
+          <button key={s} onClick={() => set({ fadeIn: s || undefined })} className={chip((fx.fadeIn ?? 0) === s)}>{s ? `${s}s` : "Off"}</button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="w-16 text-muted-foreground">Fade out</span>
+        {FADES.map((s) => (
+          <button key={s} onClick={() => set({ fadeOut: s || undefined })} className={chip((fx.fadeOut ?? 0) === s)}>{s ? `${s}s` : "Off"}</button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="w-16 text-muted-foreground">Look</span>
+        {LOOKS.map((l) => (
+          <button key={l.k} onClick={() => set({ filter: l.k === "none" ? undefined : l.k })} className={chip((fx.filter ?? "none") === l.k)}>{l.label}</button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="w-16 text-muted-foreground">Motion</span>
+        <button onClick={() => set({ zoom: undefined })} className={chip(!fx.zoom)}>None</button>
+        <button onClick={() => set({ zoom: "in" })} className={chip(fx.zoom === "in")}>Zoom in</button>
+        <button onClick={() => set({ zoom: "out" })} className={chip(fx.zoom === "out")}>Zoom out</button>
+        <button onClick={() => set({ flash: fx.flash ? undefined : true })} className={chip(!!fx.flash)}>Flash in</button>
+      </div>
+    </div>
   );
 }
 
