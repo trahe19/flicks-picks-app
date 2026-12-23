@@ -7,7 +7,8 @@ import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { searchMovies, tmdbPosterUrl } from "@/lib/tmdb/client";
 import { TRACK_URL, trackSource } from "@/utils/music-source";
-import { movieVideos, type ClipTrack } from "@/services/clip.service";
+import { movieVideos, type ClipTrack, type ClipVideo } from "@/services/clip.service";
+import { embeddableIds, searchScenes } from "@/lib/youtube/client";
 
 export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 export const MAX_EDIT_SECONDS = 60;
@@ -65,6 +66,18 @@ const num = (v: unknown, lo: number, hi: number, d: number) => {
 };
 const clean = (s: unknown, n: number) => (typeof s === "string" ? s.trim().slice(0, n) : "");
 
+/**
+ * Scenes from a movie on YouTube ("final scene", "opening", a famous line). Embeddable videos only,
+ * official channels first. `configured: false` when there's no YouTube API key.
+ */
+export async function searchMovieScenes(title: string, year: string | null, q: string): Promise<{ configured: boolean; scenes: ClipVideo[] }> {
+  const text = q.trim().slice(0, 80);
+  if (!text) return { configured: true, scenes: [] };
+  const hits = await searchScenes(`${title}${year ? ` ${year}` : ""} ${text}${/scene|clip|ending|opening/i.test(text) ? "" : " scene"}`);
+  if (hits === null) return { configured: false, scenes: [] };
+  return { configured: true, scenes: hits.slice(0, 12).map((h) => ({ key: h.key, name: h.title, type: h.channel })) };
+}
+
 /** Check an edit against real data (videos belong to their movies, length cap) and post it. */
 export async function createEdit(userId: string, input: EditData, caption: string | null): Promise<string> {
   const segs = (input.segments ?? []).slice(0, 20);
@@ -73,10 +86,14 @@ export async function createEdit(userId: string, input: EditData, caption: strin
   for (const id of new Set(segs.map((s) => Number(s.tmdb_id)))) {
     byMovie.set(id, new Set((await movieVideos(id)).map((v) => v.key)));
   }
+  // Clips found with scene search aren't in the movie's official list: check YouTube says they're
+  // public and allowed to play embedded.
+  const searched = segs.filter((s) => !byMovie.get(Number(s.tmdb_id))?.has(s.key)).map((s) => s.key);
+  const okSearched = searched.length ? await embeddableIds(searched) : new Set<string>();
   let total = 0;
   const segments: EditSegment[] = segs.map((s) => {
     const tmdb = Number(s.tmdb_id);
-    if (!byMovie.get(tmdb)?.has(s.key)) throw new Error("One of the clips isn't from that movie's videos.");
+    if (!byMovie.get(tmdb)?.has(s.key) && !okSearched.has(s.key)) throw new Error("One of the clips can't be played here anymore. Remove it and try another.");
     const start = Math.max(0, Math.round(num(s.start, 0, 36000, 0) * 10) / 10);
     const end = Math.max(start + 0.5, Math.round(num(s.end, 0, 36000, start + 3) * 10) / 10);
     const speed = SPEEDS.includes(Number(s.speed) as (typeof SPEEDS)[number]) ? Number(s.speed) : 1;

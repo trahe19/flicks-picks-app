@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { SoundtrackPlayer } from "@/components/ratings/SoundtrackPlayer";
 import { loadYouTube, ytThumb, type YTPlayer } from "@/components/clips/youtube";
 import { EditEngine, editLength, playMusic } from "@/components/studio/engine";
-import { createEditAction, movieVideosAction, myIdAction, searchStudioMoviesAction, vibeTracksAction } from "@/app/actions/recast";
+import { createEditAction, movieVideosAction, myIdAction, sceneSearchAction, searchStudioMoviesAction, vibeTracksAction } from "@/app/actions/recast";
 import { createClient } from "@/lib/supabase/client";
 import type { ClipTrack, ClipVideo } from "@/services/clip.service";
 import type { EditData, EditMusic, EditSegment, StudioMovie } from "@/services/studio.service";
@@ -235,6 +235,10 @@ function ClipPicker({ onAdd }: { onAdd: (s: EditSegment) => void }) {
   const [inT, setIn] = useState(0);
   const [outT, setOut] = useState(4);
   const [speed, setSpeed] = useState(1);
+  const [sceneQ, setSceneQ] = useState("");
+  const [scenes, setScenes] = useState<ClipVideo[] | null>(null);
+  const [sceneMsg, setSceneMsg] = useState<string | null>(null);
+  const [finding, setFinding] = useState(false);
   const host = useRef<HTMLDivElement | null>(null);
   const player = useRef<YTPlayer | null>(null);
 
@@ -268,6 +272,9 @@ function ClipPicker({ onAdd }: { onAdd: (s: EditSegment) => void }) {
     setMovies([]);
     setQ("");
     setVideo(null);
+    setScenes(null);
+    setSceneMsg(null);
+    setSceneQ("");
     const v = await movieVideosAction(m.tmdb_id);
     setVideos(v);
     setVideo(v[0] ?? null);
@@ -275,6 +282,20 @@ function ClipPicker({ onAdd }: { onAdd: (s: EditSegment) => void }) {
     setOut(4);
   };
   const now = () => r1(player.current?.getCurrentTime() ?? 0);
+  const findScene = async (text: string) => {
+    if (!movie || !text.trim()) return;
+    setSceneQ(text);
+    setFinding(true);
+    setSceneMsg(null);
+    const r = await sceneSearchAction(movie.title, movie.year, text);
+    setFinding(false);
+    if (!r.configured) return setSceneMsg("Scene search isn't switched on yet. The official videos below still work.");
+    setScenes(r.scenes);
+    if (!r.scenes.length) return setSceneMsg("No scenes found for that. Try other words, like the line people quote or what happens.");
+    setVideo(r.scenes[0]);
+    setIn(0);
+    setOut(4);
+  };
 
   return (
     <section className="space-y-3 rounded-2xl border p-4">
@@ -300,8 +321,52 @@ function ClipPicker({ onAdd }: { onAdd: (s: EditSegment) => void }) {
           </ul>
         )}
       </div>
-      {movie && !videos.length && <p className="text-xs text-muted-foreground">No official videos for {movie.title} yet. Try another movie.</p>}
-      {videos.length > 1 && (
+      {movie && (
+        <div className="space-y-2 rounded-lg bg-white/[0.03] p-2.5">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              findScene(sceneQ);
+            }}
+            className="flex gap-2"
+          >
+            <input
+              value={sceneQ}
+              onChange={(e) => setSceneQ(e.target.value)}
+              placeholder={`Find a scene in ${movie.title}: final scene, a famous line…`}
+              className="min-w-0 flex-1 rounded-md border bg-background px-2.5 py-1.5 text-sm"
+            />
+            <Button size="sm" type="submit" disabled={finding || !sceneQ.trim()}>{finding ? "Finding…" : "Find"}</Button>
+          </form>
+          <div className="flex flex-wrap gap-1.5">
+            {["Final scene", "Opening scene", "Best scene", "Fight scene", "Funniest scene", "Most iconic scene"].map((c) => (
+              <button key={c} onClick={() => findScene(c)} className="rounded-full border px-2.5 py-0.5 text-[11px] text-muted-foreground hover:border-primary/60 hover:text-foreground">
+                {c}
+              </button>
+            ))}
+          </div>
+          {sceneMsg && <p className="text-[11px] text-muted-foreground">{sceneMsg}</p>}
+        </div>
+      )}
+      {movie && !videos.length && !scenes?.length && <p className="text-xs text-muted-foreground">No official videos for {movie.title}. Search for a scene above.</p>}
+      {(scenes?.length ?? 0) > 0 && (
+        <div className="space-y-1">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Scenes</p>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {scenes!.map((v) => (
+              <button key={v.key} onClick={() => { setVideo(v); setIn(0); setOut(4); }} className={cn("w-36 shrink-0 overflow-hidden rounded-md text-left ring-2", v.key === video?.key ? "ring-primary" : "ring-transparent opacity-70 hover:opacity-100")}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={ytThumb(v.key)} alt="" className="aspect-video w-full object-cover" />
+                <span className="block truncate px-1 pt-0.5 text-[10px] font-medium">{v.name}</span>
+                <span className="block truncate px-1 pb-0.5 text-[9px] text-muted-foreground">{v.type}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {videos.length > 0 && (
+        <div className="space-y-1">
+          {(scenes?.length ?? 0) > 0 && <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Official videos</p>}
         <div className="flex gap-2 overflow-x-auto pb-1">
           {videos.map((v) => (
             <button key={v.key} onClick={() => { setVideo(v); setIn(0); setOut(4); }} className={cn("w-28 shrink-0 overflow-hidden rounded-md text-left ring-2", v.key === video?.key ? "ring-primary" : "ring-transparent opacity-70 hover:opacity-100")}>
@@ -310,6 +375,7 @@ function ClipPicker({ onAdd }: { onAdd: (s: EditSegment) => void }) {
               <span className="block truncate px-1 py-0.5 text-[10px]">{v.type}</span>
             </button>
           ))}
+        </div>
         </div>
       )}
       {video && movie && (

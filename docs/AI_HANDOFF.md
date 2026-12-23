@@ -569,3 +569,4 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Studio button in the header (and in the account menu). Scrollbars hidden site-wide (globals.css).
 - GOAT pool grew from 234 to 474 movies (hand-entered, approximate numbers). Auto categories: every director/star with 4+ movies (person group) and genre-decade combos with 8+ (combo group) become slots, so adding movies adds categories. Weekly spotlight (weeklySpotlight) is in every Daily that week. 137 pools.
 - Audius: remixes and edits of popular songs are kept in (Tyler's call, Dec 23).
+- Studio scene search: after picking a movie, "Find a scene" (plus chips: Final scene, Opening…) searches YouTube (lib/youtube searchScenes, embeddable only, official channels first, cached a day). createEdit accepts searched clips after embeddableIds() confirms they're public + embeddable. Needs YOUTUBE_API_KEY in Vercel; each search costs 100 of the 10,000 daily quota units.
