@@ -28,6 +28,11 @@ async function lookup(title: string, year: string | null): Promise<Soundtrack | 
   const t = norm(title);
   const scored = albums
     .filter((a) => norm(a.collectionName).includes(t) && SOUNDTRACK.test(a.collectionName))
+    // A sequel's album ("Bad Santa 2") isn't the original's: numbers must match the title's.
+    .filter((a) => {
+      const extra = (norm(a.collectionName).replace(t, " ").match(/\b\d+\b/g) ?? []).filter((n) => !/^(19|20)\d\d$/.test(n));
+      return extra.length === 0;
+    })
     .map((a) => ({ a, s: (year && a.releaseDate?.startsWith(year) ? 2 : 0) + (/score/i.test(a.collectionName) ? 0.5 : 0) - Math.abs(norm(a.collectionName).length - t.length) / 100 }))
     .sort((x, y) => y.s - x.s);
   const album = scored[0]?.a;
@@ -87,7 +92,8 @@ export const APPLE_PREVIEW = /^https:\/\/audio-ssl\.itunes\.apple\.com\//;
 /** The album's songs that have previews, in album order (the first is the "main" one). */
 export async function getSoundtrackSongs(movieId: string): Promise<{ album: Soundtrack | null; songs: SoundtrackSong[] }> {
   const album = await getSoundtrack(movieId).catch(() => null);
-  const id = album?.album_url?.match(/\/id(\d+)/)?.[1] ?? album?.album_url?.match(/[?&]i?d=(\d+)/)?.[1];
+  // Album links look like …/album/name/id123 (iTunes) or …/album/name/123?uo=4 (Apple Music).
+  const id = album?.album_url?.match(/\/id(\d+)/)?.[1] ?? album?.album_url?.match(/\/(\d{5,})(?:[?#/]|$)/)?.[1] ?? album?.album_url?.match(/[?&]i?d=(\d+)/)?.[1];
   if (!album || !id) return { album, songs: [] };
   const res = await fetch(`https://itunes.apple.com/lookup?id=${id}&entity=song&limit=60&country=US`, { next: { revalidate: 86400 } }).catch(() => null);
   if (!res?.ok) return { album, songs: [] };

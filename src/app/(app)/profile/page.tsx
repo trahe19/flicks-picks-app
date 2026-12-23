@@ -16,7 +16,6 @@ import { getTopFour } from "@/services/library.service";
 import { DeleteAccount, UsernameField } from "@/components/profile/AccountControls";
 import { MusicSettings, PrivacyToggle, TopFourPicker } from "@/components/profile/ProfileExtras";
 import { getMusicPrefs } from "@/services/music.service";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = { title: "My Profile" };
 
@@ -33,20 +32,21 @@ export default async function ProfilePage() {
 
   const profile = await getProfileById(userId);
   const [rated, topFour, music] = USE_MOCK
-    ? [[], [null, null, null, null], { autoplay: true, themeMovieId: null }]
+    ? [[], [null, null, null, null], { autoplay: true, themeMovieId: null, themeSongs: [] }]
     : await Promise.all([getUserRatings(userId), getTopFour(userId), getMusicPrefs(userId)]);
-  const themeTitle = music.themeMovieId
-    ? ((await createAdminClient().from("movies").select("title").eq("id", music.themeMovieId).maybeSingle()).data?.title ?? null)
-    : null;
   const ratedMovies = [...new Map(rated.filter((r) => r.role === "movie").map((r) => [r.movie.id, { id: r.movie.id, title: r.movie.title }])).values()].sort((a, b) => a.title.localeCompare(b.title));
 
   if (!profile) redirect("/login");
 
   const initials = profile.display_name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
 
+  const username = (profile as { username?: string | null }).username ?? null;
+
   async function handleUpdate(values: { display_name?: string; bio?: string; favorite_genre?: string }) {
     "use server";
-    await updateProfile(userId, values);
+    // A name is optional: left blank, your username stands in for it (and the name line is hidden).
+    const name = values.display_name?.trim() ?? "";
+    await updateProfile(userId, { ...values, display_name: name || username || profile!.display_name });
     redirect("/profile");
   }
 
@@ -88,25 +88,24 @@ export default async function ProfilePage() {
         <Link href="/lobby" className="rounded-md border px-3 py-1.5 text-sm font-medium hover:border-primary/60">Find friends</Link>
       </div>
 
-      <UsernameField initial={(profile as { username?: string | null }).username ?? null} />
-      <PrivacyToggle initial={profile.is_public !== false} />
-      <TopFourPicker options={ratedMovies} initial={topFour.map((m) => m?.id ?? null)} />
-      <MusicSettings
-        initialAutoplay={music.autoplay}
-        initialTheme={music.themeMovieId ? { id: music.themeMovieId, title: themeTitle ?? "Your pick" } : null}
-        numberOne={topFour[0] ? { id: topFour[0].id, title: topFour[0].title } : null}
-        initialSong={music.themeTrack?.preview ?? null}
-      />
-
-      {/* Edit form */}
+      {/* Who you are: your @username leads your profile; a name is optional. */}
+      <UsernameField initial={username} />
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">Edit Profile</CardTitle>
         </CardHeader>
         <CardContent>
-          <ProfileForm profile={profile} onSubmit={handleUpdate} />
+          <ProfileForm profile={profile} username={username} onSubmit={handleUpdate} />
         </CardContent>
       </Card>
+
+      <MusicSettings
+        initialAutoplay={music.autoplay}
+        initialSongs={music.themeSongs}
+        numberOne={topFour[0] ? { id: topFour[0].id, title: topFour[0].title } : null}
+      />
+      <TopFourPicker options={ratedMovies} initial={topFour.map((m) => m?.id ?? null)} />
+      <PrivacyToggle initial={profile.is_public !== false} />
 
       <div className="flex items-center justify-between rounded-xl border p-4">
         <div>

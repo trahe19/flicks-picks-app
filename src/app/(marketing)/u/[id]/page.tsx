@@ -96,7 +96,11 @@ export default async function UserPage({ params, searchParams }: Props) {
           <AvatarFallback className="text-2xl">{initials}</AvatarFallback>
         </Avatar>
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold leading-tight [overflow-wrap:anywhere] sm:text-3xl">{profile.display_name}</h1>
+          {/* Your username is the headline; your name sits under it. */}
+          <h1 className="text-2xl font-bold leading-tight [overflow-wrap:anywhere] sm:text-3xl">{profile.username ? `@${profile.username}` : profile.display_name}</h1>
+          {profile.username && profile.display_name && profile.display_name !== profile.username && (
+            <p className="text-sm font-medium text-muted-foreground [overflow-wrap:anywhere]">{profile.display_name}</p>
+          )}
           {(profile.isCofounder || profile.isPremium) && (
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               {profile.isCofounder && <CofounderBadge />}
@@ -177,37 +181,36 @@ export default async function UserPage({ params, searchParams }: Props) {
   else if (active === "ranked") list = movies;
   else if (active === "actor" || active === "director") list = all.filter((r) => r.role === active);
   const social = await getRatingSocial(list.slice(0, 150).map((r) => r.id), user?.id ?? null);
-  // Profile theme: the soundtrack they picked, or their No. 1 movie's if they haven't picked one.
-  const soundtrackOf = (mid: string) =>
-    Promise.race([getSoundtrack(mid).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 3500))]);
-  let themeMovieId: string | null = null;
-  // The song they picked from that soundtrack, if any (else its main song).
-  let theme: Awaited<ReturnType<typeof getSoundtrack>> = null;
-  for (const mid of [...new Set([ownerMusic.themeMovieId, topFour[0]?.id].filter((x): x is string => !!x))]) {
-    const s = await soundtrackOf(mid);
-    if (s?.preview_url) {
-      themeMovieId = mid;
-      theme = s;
-      break;
+  // Profile soundtrack: the songs they picked, in order. With none picked, the main song from their
+  // older theme movie or their No. 1.
+  let themeTracks: Array<{ src: string; title: string; artwork: string | null }> = ownerMusic.themeSongs.map((x) => ({
+    src: x.preview,
+    title: `${x.name} · ${x.movie_title}`,
+    artwork: x.artwork,
+  }));
+  let themeLink: { href: string; label: string } | null = ownerMusic.themeSongs.length
+    ? { href: `/movies/${ownerMusic.themeSongs[0].movie_id}`, label: ownerMusic.themeSongs.length > 1 ? `${ownerMusic.themeSongs.length}-song soundtrack` : ownerMusic.themeSongs[0].movie_title }
+    : null;
+  if (!themeTracks.length) {
+    const soundtrackOf = (mid: string) => Promise.race([getSoundtrack(mid).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 3500))]);
+    for (const mid of [...new Set([ownerMusic.themeMovieId, topFour[0]?.id].filter((x): x is string => !!x))]) {
+      const s = await soundtrackOf(mid);
+      if (s?.preview_url) {
+        themeTracks = [{ src: s.preview_url, title: s.track_name ?? s.album_name ?? "Soundtrack", artwork: s.artwork_url }];
+        themeLink = { href: `/movies/${mid}`, label: s.album_name ?? "soundtrack" };
+        break;
+      }
     }
   }
-  const themeSong = ownerMusic.themeTrack && ownerMusic.themeTrack.movie_id === themeMovieId ? ownerMusic.themeTrack : null;
 
 
   return (
     <main className="mx-auto max-w-4xl space-y-8 px-4 pb-16 pt-8">
-      {theme?.preview_url && (
-        <ThemeMusic
-          autoplay={viewerMusic.autoplay}
-          src={themeSong?.preview ?? theme.preview_url}
-          title={`${profile.display_name}'s theme · ${themeSong?.name ?? theme.track_name ?? "Soundtrack"}`}
-          artwork={theme.artwork_url}
-        />
-      )}
+      {themeTracks.length > 0 && <ThemeMusic autoplay={viewerMusic.autoplay} tracks={themeTracks} />}
       {header}
-      {theme && themeMovieId && (
-        <Link href={`/movies/${themeMovieId}`} className="-mt-5 inline-flex max-w-full items-center gap-1.5 text-xs text-primary hover:underline">
-          <Music2 className="size-3.5 shrink-0" /> <span className="truncate">Theme: {theme.album_name ?? "soundtrack"}</span>
+      {themeLink && (
+        <Link href={themeLink.href} className="-mt-5 inline-flex max-w-full items-center gap-1.5 text-xs text-primary hover:underline">
+          <Music2 className="size-3.5 shrink-0" /> <span className="truncate">Soundtrack: {themeLink.label}</span>
         </Link>
       )}
       {isMe && !profile.isPublic && (

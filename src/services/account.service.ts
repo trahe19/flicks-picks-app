@@ -28,8 +28,12 @@ export async function usernameTaken(username: string): Promise<boolean> {
 export async function setUsername(userId: string, username: string): Promise<void> {
   const name = username.trim().toLowerCase();
   if (!USERNAME_RE.test(name)) throw new Error("Usernames are 3–20 letters, numbers or underscores.");
+  const { data: before } = await db().from("profiles").select("username, display_name").eq("id", userId).maybeSingle();
   const { error } = await db().from("profiles").update({ username: name }).eq("id", userId);
   if (error) throw new Error(error.code === "23505" ? "That username is taken." : error.message);
+  // No name set (it was standing in as the old username): keep it in step with the new one.
+  const b = before as { username?: string | null; display_name?: string } | null;
+  if (b?.display_name && b.username && b.display_name === b.username) await db().from("profiles").update({ display_name: name }).eq("id", userId);
 }
 
 /**

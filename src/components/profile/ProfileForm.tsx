@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import type { Profile } from "@/types";
 
 const schema = z.object({
-  display_name: z.string().min(2, "Name must be at least 2 characters").max(50),
+  display_name: z.string().max(50).optional(),
   bio: z.string().max(200).optional(),
   favorite_genre: z.string().max(50).optional(),
 });
@@ -18,14 +18,17 @@ type FormValues = z.infer<typeof schema>;
 
 interface ProfileFormProps {
   profile: Profile;
+  /** Your username: a blank name falls back to it. */
+  username?: string | null;
   onSubmit: (values: FormValues) => Promise<void>;
 }
 
-export function ProfileForm({ profile, onSubmit }: ProfileFormProps) {
+export function ProfileForm({ profile, username, onSubmit }: ProfileFormProps) {
   const { register, handleSubmit, formState: { errors, isSubmitting, isDirty } } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      display_name: profile.display_name,
+      // A name that's just your username means you left it blank.
+      display_name: username && profile.display_name === username ? "" : profile.display_name,
       bio: profile.bio ?? "",
       favorite_genre: profile.favorite_genre ?? "",
     },
@@ -34,8 +37,8 @@ export function ProfileForm({ profile, onSubmit }: ProfileFormProps) {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
       <div className="space-y-1.5">
-        <Label htmlFor="display_name">Display Name *</Label>
-        <Input id="display_name" {...register("display_name")} />
+        <Label htmlFor="display_name">Name <span className="font-normal text-muted-foreground">(optional)</span></Label>
+        <Input id="display_name" placeholder={username ? `Leave blank to go by @${username}` : "Your name"} {...register("display_name")} />
         {errors.display_name && <p className="text-xs text-destructive">{errors.display_name.message}</p>}
       </div>
 

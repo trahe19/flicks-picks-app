@@ -12,8 +12,9 @@ export function UsernameField({ initial }: { initial: string | null }) {
   return (
     <div className="space-y-2 rounded-xl border p-4">
       <p className="text-sm font-medium">Username</p>
-      <p className="text-xs text-muted-foreground">Sign in with your username (or email) and a password. Letters, numbers and underscores.</p>
+      <p className="text-xs text-muted-foreground">It&apos;s what people see at the top of your profile (@{name || "username"}), and you can sign in with it. Letters, numbers and underscores.</p>
       <div className="flex gap-2">
+        <span className="flex items-center text-sm text-muted-foreground">@</span>
         <input value={name} onChange={(e) => setName(e.target.value.toLowerCase())} maxLength={20} className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm" placeholder="moviebuff_99" />
         <Button size="sm" disabled={pending || !name || name === initial} onClick={() => start(async () => setMsg((await usernameAction(name)).error ?? "Saved."))}>
           Save

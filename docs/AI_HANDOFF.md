@@ -618,3 +618,14 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Cause 1: search, actor/director pages and All-Time Greats link movies that aren't in the catalog to /film/[tmdbId], a lighter TMDB-only page with no stats, FlicksPoints or soundtrack. Now /film adds English-language movies to the catalog on first open and redirects to /movies/[id] (full page, which lazily loads stats + soundtrack). Non-English titles keep the light page.
 - Cause 2: only ~1,100 of ~27,300 released catalog movies had stats; the nightly backfill went year by year (newest first), grinding through obscure 2026 titles before popular older ones. loadPastStats now spends ~70% of its run on the most popular released movies of any year (loadPopularStats), then continues the year loop. Daily cap 400 → 600 (OMDb free tier is 1,000/day; page visits use the rest).
 - OMDb "Request limit reached" / bad key now throws instead of saving an empty stats row (which hid the movie from retries for 24h).
+
+## 2026-12-23 — Profile header shows @username
+- Profile pages lead with @username (when set) and show the display name underneath. getPublicProfile returns `username`. arcade_matches table created in Supabase (Tyler approved).
+
+## 2026-12-23 — Name optional; profile soundtrack playlists; song lists fixed
+- Name is optional. Left blank, display_name is set to the username (so feeds etc. still show something), and the profile hides the name line when it equals the username. setUsername keeps such a display_name in step when the username changes. /profile reordered: header, @username, Edit Profile, Music, Top Four, Privacy, account.
+- Root bug behind "Apple Music doesn't have the individual songs": album links are music.apple.com/…/album/name/123?uo=4, but getSoundtrackSongs only matched "/id123". Fixed, so every movie with a soundtrack now lists its songs. Album search also skips sequel albums (Bad Santa → "Bad Santa 2").
+- Profile soundtrack = a playlist (profiles.theme_track now holds an array; old single-song value still reads). Up to 12 songs from any movies, saved via themeSongsAction (server re-checks Apple previews and labels with movie title/art). Settings: list with play/reorder/remove, "Add songs" → search a movie → +/✓ per song. Empty → No. 1's main song (or the old theme movie).
+- Movie pages: "All songs" list has a + on each song (signed in) to add/remove it from your profile soundtrack (toggleThemeSongAction).
+- ThemeMusic plays a list in order (repeat), with a next button; single songs still loop.
+- Removed themeAction/themeTrackAction/setThemeMovie/setThemeTrack.

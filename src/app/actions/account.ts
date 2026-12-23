@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { deleteAccount, setUsername } from "@/services/account.service";
@@ -25,6 +27,8 @@ export async function usernameAction(username: string): Promise<{ error?: string
   if (!user) return { error: "Sign in first." };
   try {
     await setUsername(user.id, username);
+    revalidatePath(`/u/${user.id}`);
+    revalidatePath("/profile");
     return {};
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Couldn't save that username." };

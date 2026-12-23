@@ -1,9 +1,6 @@
 "use server";
-import { cleanSong } from "@/services/soundtrack.service";
-import { setThemeTrack } from "@/services/music.service";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { setAutoplay, setThemeMovie } from "@/services/music.service";
-import { getSoundtrack } from "@/services/soundtrack.service";
+import { getMusicPrefs, setAutoplay, setThemeSongs, MAX_THEME_SONGS, type ThemeSong } from "@/services/music.service";
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -109,21 +106,6 @@ export async function autoplayAction(on: boolean): Promise<{ error?: string }> {
 }
 
 /** Pick the movie whose soundtrack plays on your profile (null to clear). Looks the album up now. */
-export async function themeAction(movieId: string | null): Promise<{ error?: string; found?: boolean }> {
-  try {
-    const userId = await me();
-    // Only save a theme that can actually play.
-    const found = movieId ? !!(await getSoundtrack(movieId))?.preview_url : true;
-    if (!found) return { found: false };
-    await setThemeMovie(userId, movieId);
-    revalidatePath(`/u/${userId}`);
-    revalidatePath("/profile");
-    return { found };
-  } catch (e) {
-    return fail(e, "Couldn't set your theme.");
-  }
-}
-
 /** Movies in our catalog by title, most popular first (for picking a profile theme). */
 export async function searchCatalogMoviesAction(q: string): Promise<Array<{ id: string; title: string; year: string | null; poster: string | null }>> {
   const text = q.trim();
@@ -137,15 +119,42 @@ export async function searchCatalogMoviesAction(q: string): Promise<Array<{ id: 
   return (data ?? []).map((m) => ({ id: m.id, title: m.title, year: m.release_date?.slice(0, 4) ?? null, poster: m.poster_url }));
 }
 
-/** Pick which song from your theme movie's soundtrack plays on your profile. */
-export async function themeTrackAction(movieId: string, track: unknown): Promise<{ error?: string }> {
+/** Your profile soundtrack (for the settings and the movie-page "add" buttons). */
+export async function myThemeSongsAction(): Promise<{ signedIn: boolean; songs: ThemeSong[] }> {
+  try {
+    return { signedIn: true, songs: (await getMusicPrefs(await me())).themeSongs };
+  } catch {
+    return { signedIn: false, songs: [] };
+  }
+}
+
+/** Replace your profile soundtrack (adding, removing or reordering songs). */
+export async function themeSongsAction(songs: unknown[]): Promise<{ error?: string; songs?: ThemeSong[] }> {
   try {
     const userId = await me();
-    const song = cleanSong(track, movieId);
-    await setThemeTrack(userId, song ? { name: song.name, preview: song.preview, movie_id: movieId } : null);
+    const saved = await setThemeSongs(userId, songs);
     revalidatePath(`/u/${userId}`);
-    return {};
+    return { songs: saved };
   } catch (e) {
-    return fail(e, "Couldn't set your theme song.");
+    return fail(e, "Couldn't save your profile soundtrack.");
+  }
+}
+
+/** Add or remove one song from your profile soundtrack (from a movie page). */
+export async function toggleThemeSongAction(movieId: string, song: unknown, on: boolean): Promise<{ error?: string; songs?: ThemeSong[] }> {
+  try {
+    const userId = await me();
+    const current = (await getMusicPrefs(userId)).themeSongs;
+    const preview = (song as { preview?: string } | null)?.preview;
+    let next: unknown[] = current.filter((x) => x.preview !== preview);
+    if (on) {
+      if (current.length >= MAX_THEME_SONGS && next.length === current.length) throw new Error(`Your profile soundtrack holds ${MAX_THEME_SONGS} songs. Remove one first.`);
+      next = [...next, { ...(song as object), movie_id: movieId }];
+    }
+    const saved = await setThemeSongs(userId, next);
+    revalidatePath(`/u/${userId}`);
+    return { songs: saved };
+  } catch (e) {
+    return fail(e, "Couldn't update your profile soundtrack.");
   }
 }

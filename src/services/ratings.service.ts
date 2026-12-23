@@ -279,6 +279,8 @@ export async function getUserRatings(userId: string, opts: { from?: string; to?:
 export interface PublicProfile {
   id: string;
   display_name: string;
+  /** Their saved username (shown as @handle), if they've set one. */
+  username: string | null;
   avatar_url: string | null;
   bio: string | null;
   followers: number;
@@ -293,6 +295,12 @@ export async function getPublicProfile(userId: string, viewerId: string | null):
   const admin = createAdminClient();
   const { data: p } = await admin.from("profiles").select("id, display_name, avatar_url, bio, is_bot, is_public, is_premium, is_cofounder").eq("id", userId).maybeSingle();
   if (!p || p.is_bot) return null;
+  // username isn't in the generated types yet.
+  const { data: u } = await (admin as unknown as { from: (t: string) => { select: (c: string) => { eq: (k: string, v: string) => { maybeSingle: () => Promise<{ data: { username: string | null } | null }> } } } })
+    .from("profiles")
+    .select("username")
+    .eq("id", userId)
+    .maybeSingle();
   const [{ count: followers }, { count: following }, { data: mine }] = await Promise.all([
     admin.from("follows").select("follower_id", { count: "exact", head: true }).eq("followee_id", userId),
     admin.from("follows").select("followee_id", { count: "exact", head: true }).eq("follower_id", userId),
@@ -303,6 +311,7 @@ export async function getPublicProfile(userId: string, viewerId: string | null):
   return {
     id: p.id,
     display_name: p.display_name,
+    username: u?.username ?? null,
     avatar_url: p.avatar_url,
     bio: p.bio,
     followers: followers ?? 0,

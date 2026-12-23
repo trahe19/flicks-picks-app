@@ -109,7 +109,7 @@ export function MovieRatingPanel({
                 <span className="group-open:hidden">All songs ▾</span>
                 <span className="hidden group-open:inline">Hide songs ▴</span>
               </summary>
-              <SongList movieId={movieId} className="mt-2" />
+              <SongList movieId={movieId} className="mt-2" profileAdd={signedIn} />
             </details>
           )}
           {soundtrack?.album_url && (
