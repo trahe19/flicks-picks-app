@@ -91,6 +91,23 @@ export function segmentTimes(d: Pick<EditData, "segments">): Array<{ from: numbe
 
 type EngineState = "idle" | "loading" | "playing" | "paused" | "ended";
 
+/** Silent but not "muted" (see applyAudio). */
+function silence(p: YTPlayer) {
+  p.unMute();
+  p.setVolume?.(0);
+}
+/** Turn YouTube's captions off (they come on by themselves for some videos). */
+function noCaptions(p: YTPlayer) {
+  const x = p as unknown as { unloadModule?: (m: string) => void; setOption?: (m: string, k: string, v: unknown) => void };
+  try {
+    x.setOption?.("captions", "track", {});
+    x.unloadModule?.("captions");
+    x.unloadModule?.("cc");
+  } catch {
+    /* not supported */
+  }
+}
+
 const YT_PLAYING = 1;
 const YT_BUFFERING = 3;
 
@@ -186,10 +203,10 @@ export class EditEngine {
               videoId: first.key,
               width: "100%",
               height: "100%",
-              playerVars: { controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1, iv_load_policy: 3, modestbranding: 1, cc_load_policy: 0, start: Math.floor(first.start), mute: 1 },
+              playerVars: { controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1, iv_load_policy: 3, modestbranding: 1, cc_load_policy: 0, start: Math.floor(first.start) },
               events: {
                 onReady: () => {
-                  slot.player!.mute();
+                  silence(slot.player!);
                   done();
                 },
               },
@@ -210,11 +227,11 @@ export class EditEngine {
 
   private applyAudio(p: YTPlayer, speed: number) {
     p.setPlaybackRate?.(speed);
-    if (this.data.clipVolume <= 0) p.mute();
-    else {
-      p.unMute();
-      p.setVolume?.(Math.round(this.data.clipVolume * 100));
-    }
+    // Volume 0 instead of "muted": YouTube treats muted playback as muted autoplay and then keeps
+    // its controls and captions on screen.
+    p.unMute();
+    p.setVolume?.(Math.round(Math.max(0, this.data.clipVolume) * 100));
+    noCaptions(p);
   }
 
   /**
@@ -229,7 +246,7 @@ export class EditEngine {
     slot.seg = i;
     slot.primed = false;
     const at = s.start + offset * s.speed;
-    p.mute();
+    silence(p);
     p.loadVideoById?.({ videoId: s.key, startSeconds: at });
     return new Promise((resolve) => {
       const started = performance.now();
@@ -241,6 +258,7 @@ export class EditEngine {
         }
         if (st === YT_PLAYING || performance.now() - started > 8000) {
           clearInterval(check);
+          noCaptions(p);
           if (hold) p.pauseVideo();
           p.seekTo(at, true);
           slot.primed = true;

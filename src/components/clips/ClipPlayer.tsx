@@ -47,10 +47,20 @@ export function ClipPlayer({ clip }: { clip: ClipData }) {
       videoId: clip.video.key,
       width: "100%",
       height: "100%",
-      playerVars: { autoplay: 1, controls: 0, start: clip.start, end: clip.end, playsinline: 1, modestbranding: 1, rel: 0, mute: clip.track ? 1 : 0 },
+      playerVars: { autoplay: 1, controls: 0, start: clip.start, end: clip.end, playsinline: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, cc_load_policy: 0, disablekb: 1, fs: 0 },
       events: {
         onReady: (e) => {
-          if (clip.track) e.target.mute();
+          // Volume 0 rather than "muted", so YouTube doesn't switch to its muted-autoplay look.
+          if (clip.track) {
+            e.target.unMute();
+            e.target.setVolume?.(0);
+          }
+          const x = e.target as unknown as { unloadModule?: (m: string) => void };
+          try {
+            x.unloadModule?.("captions");
+          } catch {
+            /* not supported */
+          }
           e.target.playVideo();
         },
         onStateChange: (e) => {
