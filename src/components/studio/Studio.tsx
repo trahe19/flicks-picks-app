@@ -14,6 +14,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { ClipTrack, ClipVideo } from "@/services/clip.service";
 import type { EditData, EditMusic, EditSegment, StudioMovie } from "@/services/studio.service";
 import { cn } from "@/lib/utils";
+import { TrimBar } from "@/components/studio/TrimBar";
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
 const MAX = 60;
@@ -241,6 +242,21 @@ function ClipPicker({ onAdd }: { onAdd: (s: EditSegment) => void }) {
   const [finding, setFinding] = useState(false);
   const host = useRef<HTMLDivElement | null>(null);
   const player = useRef<YTPlayer | null>(null);
+  const [duration, setDuration] = useState(0);
+  const [playhead, setPlayhead] = useState(0);
+
+  // Follow the video: its length (once known) and where it's playing, for the trim bar.
+  useEffect(() => {
+    if (!video) return;
+    const t = setInterval(() => {
+      const p = player.current;
+      if (!p?.getDuration) return;
+      const dur = p.getDuration();
+      if (dur > 0) setDuration((x) => (x === dur ? x : dur));
+      setPlayhead(p.getCurrentTime());
+    }, 200);
+    return () => clearInterval(t);
+  }, [video]);
 
   useEffect(() => {
     if (q.trim().length < 2) return;
@@ -383,9 +399,49 @@ function ClipPicker({ onAdd }: { onAdd: (s: EditSegment) => void }) {
           <div className="relative aspect-video overflow-hidden rounded-lg bg-black [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full">
             <div ref={host} className="absolute inset-0" />
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Button size="sm" variant="secondary" onClick={() => { const t = now(); setIn(t); if (outT <= t) setOut(r1(t + 3)); }}>Mark in · {mmss(inT)}</Button>
-            <Button size="sm" variant="secondary" onClick={() => { const t = now(); if (t > inT) setOut(t); }}>Mark out · {mmss(outT)}</Button>
+          {duration > 0 ? (
+            <TrimBar
+              duration={duration}
+              start={inT}
+              end={outT}
+              playhead={playhead}
+              onChange={(a, b) => {
+                setIn(a);
+                setOut(b);
+              }}
+              onSeek={(t) => {
+                player.current?.seekTo(t, true);
+                setPlayhead(t);
+              }}
+            />
+          ) : (
+            <div className="h-10 animate-pulse rounded-md bg-white/[0.06]" />
+          )}
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              className="flex-1"
+              onClick={() => {
+                const p = player.current;
+                if (!p) return;
+                p.seekTo(inT, true);
+                p.playVideo();
+                const stopAt = outT;
+                const watch = setInterval(() => {
+                  if ((player.current?.getCurrentTime() ?? 0) >= stopAt) {
+                    player.current?.pauseVideo();
+                    clearInterval(watch);
+                  }
+                }, 100);
+                setTimeout(() => clearInterval(watch), (stopAt - inT + 3) * 1000);
+              }}
+            >
+              Preview clip
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => { const t = now(); setIn(t); setOut(r1(Math.min(t + Math.max(1, outT - inT), duration || t + 4))); }}>
+              Start here
+            </Button>
           </div>
           <div className="flex items-center gap-2">
             <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} className="rounded-md border bg-background px-2 py-1.5 text-xs" aria-label="Speed">
@@ -401,7 +457,7 @@ function ClipPicker({ onAdd }: { onAdd: (s: EditSegment) => void }) {
               <Plus className="size-4" /> Add {r1((Math.max(outT, inT + 0.5) - inT) / speed)}s to timeline
             </Button>
           </div>
-          <p className="text-[11px] text-muted-foreground">Play the video, tap Mark in at the start of the moment and Mark out at the end.</p>
+          <p className="text-[11px] text-muted-foreground">Drag the yellow handles to where the moment starts and ends, or drag the highlighted part to slide it. Tap the bar to jump around.</p>
         </>
       )}
     </section>
