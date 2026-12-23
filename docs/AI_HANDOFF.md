@@ -595,3 +595,7 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 
 ## 2026-12-23 — GOAT Draft rosters back to genres
 - Tyler: roster spots shouldn't be "FOXX" / "REINER" / decades. randomLayout/dailyLayout now give 6 genre spots (from Action, Comedy, Drama, Horror, Sci-Fi, Family, Laughs, Thrills) + FLEX ×2 + STAR + DIRECTOR. Variety comes from the spins (POOLS). CATEGORY_GROUPS stay only so old saved results still label correctly. Menu copy updated; spotlight text removed.
+
+## 2026-12-23 — GOAT Draft: accuracy + trickier spins
+- Accuracy %: each pick records bestOption(pool) (the most points any single pick from that spin could add). Accuracy = your total ÷ sum of those. Shown on results (Daily, Versus, vs Bot) and in the copied share text. Saved with the draft.
+- Spins lean niche: pools are weighted (prestige lists ×0.3, big-name star/director pools ×0.35, lesser-known star/director pools ×1.2). About 2 spins in 3 are "deep cuts" with at most one heavyweight (top-20% movie or a top-15% star/director). Choices per spin cut from 8 to 6.

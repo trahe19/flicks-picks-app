@@ -377,21 +377,75 @@ export function playable(pool: Pool, roster: Roster, taken: Set<string>): AllTim
   return pool.movieIds.map((id) => MOVIE_BY_ID.get(id)!).filter((m) => usableAs(m, roster, taken).length > 0);
 }
 
-const MAX_CHOICES = 8;
+const MAX_CHOICES = 6;
+
+// ── Keeping spins tricky ────────────────────────────────────────────────────
+// Most spins lean niche: the all-time heavyweights (and their big-name stars and directors) show
+// up rarely, so a great team takes real movie knowledge, not just grabbing the obvious pick.
+const quantile = (xs: number[], q: number) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length * q)] ?? Infinity;
+let eliteCache: { movie: number; person: number } | null = null;
+function eliteBar() {
+  if (!eliteCache) {
+    const people = [...new Set(ALL_TIME_MOVIES.flatMap((m) => [personKey("star", m.lead), personKey("director", m.director)]))].map(valueOf);
+    eliteCache = { movie: quantile(ALL_TIME_MOVIES.map((m) => goatScore(m).total), 0.8), person: quantile(people, 0.85) };
+  }
+  return eliteCache;
+}
+/** A heavyweight: a top-20% movie, or a movie whose star or director is a top-15% name. */
+function isElite(m: AllTimeMovie): boolean {
+  const bar = eliteBar();
+  return goatScore(m).total >= bar.movie || personScore("star", m.lead) >= bar.person || personScore("director", m.director) >= bar.person;
+}
+const PRESTIGE = /Best Picture|Oscar sweepers|Box office giants|Critics' darlings|Fan favorites|All-time/;
+/** How often a pool comes up: prestige lists and big-name directors/stars come up less. */
+function poolWeight(p: Pool): number {
+  if (PRESTIGE.test(p.label)) return 0.3;
+  if (p.kind === "star" || p.kind === "director") {
+    const name = p.label.replace(/^(Starring|Directed by) /, "");
+    return personScore(p.kind === "star" ? "star" : "director", name) >= eliteBar().person ? 0.35 : 1.2;
+  }
+  return 1;
+}
+
+/** The most points any single pick from this spin could add (used for accuracy). */
+export function bestOption(pool: Pool, roster: Roster, taken: Set<string>): number {
+  let best = 0;
+  for (const m of playable(pool, roster, taken)) {
+    for (const as of usableAs(m, roster, taken)) best = Math.max(best, as === "movie" ? goatScore(m).total : personScore(as, personOf(m, as)));
+  }
+  return r1(best);
+}
 
 /** Random pool with at least 2 usable movies; falls back to a wildcard of everything usable. */
 export function spinPool(rand: () => number, roster: Roster, taken: Set<string>, avoid?: string | string[]): Pool {
   const skip = new Set(typeof avoid === "string" ? [avoid] : avoid ?? []);
   let usable = POOLS.filter((p) => !skip.has(p.label) && playable(p, roster, taken).length >= 2);
   if (!usable.length) usable = POOLS.filter((p) => playable(p, roster, taken).length >= 2);
-  const pool: Pool = usable.length
-    ? usable[Math.floor(rand() * usable.length)]
-    : { kind: "wildcard", label: "Any movie", movieIds: ALL_TIME_MOVIES.map((m) => m.id) };
+  let pool: Pool = { kind: "wildcard", label: "Any movie", movieIds: ALL_TIME_MOVIES.map((m) => m.id) };
+  if (usable.length) {
+    const total = usable.reduce((n, p) => n + poolWeight(p), 0);
+    let r = rand() * total;
+    pool = usable.find((p) => (r -= poolWeight(p)) <= 0) ?? usable[usable.length - 1];
+  }
   // Big pools (a whole decade) are trimmed to a random handful so every spin feels different.
   const ids = playable(pool, roster, taken).map((m) => m.id);
   for (let i = ids.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
     [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  // About 2 spins in 3 are "deep cuts": at most one heavyweight (often none) among the choices.
+  if (rand() < 0.65) {
+    const elite = ids.filter((id) => isElite(MOVIE_BY_ID.get(id)!));
+    const rest = ids.filter((id) => !isElite(MOVIE_BY_ID.get(id)!));
+    if (rest.length >= 3) {
+      const keep = rand() < 0.5 ? elite.slice(0, 1) : [];
+      const mixed = [...rest.slice(0, MAX_CHOICES - keep.length), ...keep];
+      for (let i = mixed.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [mixed[i], mixed[j]] = [mixed[j], mixed[i]];
+      }
+      return { ...pool, movieIds: mixed };
+    }
   }
   return { ...pool, movieIds: ids.slice(0, MAX_CHOICES) };
 }

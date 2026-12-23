@@ -19,6 +19,7 @@ import {
   rosterTotal,
   playable,
   spinPool,
+  bestOption,
   botPick,
   seededRandom,
   usableAs,
@@ -49,6 +50,8 @@ interface SavedDraft {
   pool: Pool | null;
   rerolls: number[];
   lastPick: { team: number; id: string } | null;
+  /** Per team: the best points each spin offered (for accuracy). */
+  best?: number[][];
 }
 
 const saveKey = (m: Mode) => (m === "daily" ? `goat-state-daily-${todayKey()}` : `goat-state-${m}`);
@@ -77,6 +80,7 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
   const [rerolls, setRerolls] = useState([1, 1]);
   const [lastPick, setLastPick] = useState<{ team: number; id: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [best, setBest] = useState<number[][]>([[], []]);
 
   // What's saved on this device (read after mount, so the server render matches).
   const [saved, setSaved] = useState<{ daily: "none" | "started" | "done"; versus: boolean; bot: boolean }>({ daily: "none", versus: false, bot: false });
@@ -115,6 +119,7 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
       setPool(saved.pool);
       setRerolls(saved.rerolls);
       setLastPick(saved.lastPick);
+      setBest(saved.best ?? [[], []]);
       setTimeLeft(PICK_SECONDS);
       return;
     }
@@ -124,6 +129,7 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
     setTurn(0);
     setRerolls([1, 1]);
     setLastPick(null);
+    setBest([[], []]);
     const r = randFor(m, "p0");
     let first = spinPool(r, fresh[0], new Set());
     if (m === "daily") {
@@ -140,18 +146,22 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
   useEffect(() => {
     if (!mode) return;
     try {
-      const d: SavedDraft = { day: todayKey(), rosters, turn, pool, rerolls, lastPick };
+      const d: SavedDraft = { day: todayKey(), rosters, turn, pool, rerolls, lastPick, best };
       localStorage.setItem(saveKey(mode), JSON.stringify(d));
     } catch {
       /* storage blocked — fine */
     }
-  }, [mode, rosters, turn, pool, rerolls, lastPick]);
+  }, [mode, rosters, turn, pool, rerolls, lastPick, best]);
 
   const pick = useCallback(
     (movie: AllTimeMovie, as: PickAs = "movie") => {
       const slot = as === "movie" ? bestSlot(movie, rosters[turn]) : as;
       if (!slot || rosters[turn][slot]) return;
       const value = pickValue(movie, as);
+      if (pool) {
+        const top = bestOption(pool, rosters[turn], taken);
+        setBest((b) => b.map((list, i) => (i === turn ? [...list, top] : list)));
+      }
       const next = rosters.map((r, i) => (i === turn ? { ...r, [slot]: value } : r));
       setRosters(next);
       setLastPick({ team: turn, id: value });
@@ -167,7 +177,7 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
         setTimeLeft(PICK_SECONDS);
       }
     },
-    [rosters, turn, teams, taken, mode, usedPools],
+    [rosters, turn, teams, taken, mode, usedPools, pool],
   );
 
   // Pick clock. Runs out → random movie from the pool (like an auto-pick).
@@ -227,7 +237,9 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
       const p = parsePersonKey(v);
       return `${s.label}: ${p ? p.name : MOVIE_BY_ID.get(v)?.title} (${valueOf(v)})`;
     });
-    const text = `FlicksPicks GOAT Draft — ${todayKey()}\n${total} pts\n${lines.join("\n")}\nflicks-picks-app.vercel.app/arcade/goat`;
+    const possible = best[0].reduce((n, x) => n + x, 0);
+    const acc = possible > 0 ? ` · ${Math.min(100, Math.round((total / possible) * 100))}% accuracy` : "";
+    const text = `FlicksPicks GOAT Draft — ${todayKey()}\n${total} pts${acc}\n${lines.join("\n")}\nflicks-picks-app.vercel.app/arcade/goat`;
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -254,6 +266,11 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
   }
 
   const totals = rosters.map(rosterTotal);
+  // Accuracy: your points vs the best single pick each of your spins offered.
+  const accuracy = best.map((list, i) => {
+    const possible = list.reduce((n, x) => n + x, 0);
+    return possible > 0 ? Math.min(100, Math.round((totals[i] / possible) * 100)) : null;
+  });
   const winner = teams === 2 && done ? (totals[0] === totals[1] ? -1 : totals[0] > totals[1] ? 0 : 1) : null;
   const teamName = (i: number) => (mode === "bot" ? (i === 0 ? "You" : "Bot") : mode === "daily" ? "Your team" : `Team ${i === 0 ? "A" : "B"}`);
 
@@ -389,6 +406,12 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
           {mode === "daily" ? (
             <>
               <p className="text-3xl font-black">{totals[0].toFixed(1)} pts</p>
+              {accuracy[0] !== null && (
+                <p className="text-sm">
+                  <span className="font-bold text-primary">{accuracy[0]}% accuracy</span>{" "}
+                  <span className="text-muted-foreground">vs the best pick on every spin you got</span>
+                </p>
+              )}
               <p className="text-sm text-muted-foreground">Today&apos;s Daily is in the books. New spins tomorrow.</p>
               <p className="text-sm font-semibold">{Math.max(readStreak().count, 1)}-day streak · new spins tomorrow</p>
               <button onClick={share} className="mx-auto flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
@@ -397,7 +420,15 @@ export function GoatDraft({ posters }: { posters: Record<string, string> }) {
               <ShareToLobby game="goat_daily" roundKey={todayKey()} />
             </>
           ) : (
-            <p className="text-2xl font-black">{winner === -1 ? "It's a tie!" : `${teamName(winner!)} win${mode === "bot" && winner === 0 ? "" : "s"}!`}</p>
+            <>
+              <p className="text-2xl font-black">{winner === -1 ? "It's a tie!" : `${teamName(winner!)} win${mode === "bot" && winner === 0 ? "" : "s"}!`}</p>
+              {accuracy.some((a) => a !== null) && (
+                <p className="text-sm text-muted-foreground">
+                  Accuracy: {[0, 1].map((i) => `${teamName(i)} ${accuracy[i] ?? "–"}%`).join(" · ")}
+                  <span className="block text-xs">How close each team came to the best pick on every spin</span>
+                </p>
+              )}
+            </>
           )}
           {mode === "daily" ? (
             <button onClick={() => start("bot", true)} className="text-sm text-primary underline underline-offset-4">Practice vs Bot</button>
