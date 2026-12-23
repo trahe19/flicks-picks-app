@@ -300,9 +300,11 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
               </div>
             </div>
           )}
-          {engState === "paused" && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/55 backdrop-blur-[2px]">
-              <span className="flex size-14 items-center justify-center rounded-full bg-white/90 text-black shadow-2xl"><Play className="ml-1 size-6 fill-black" /></span>
+          {engState === "paused" && segments[curClip] && (
+            <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${ytThumb(segments[curClip].key)})` }}>
+              <div className="absolute inset-0 flex items-center justify-center bg-black/45">
+                <span className="flex size-14 items-center justify-center rounded-full bg-white/90 text-black shadow-2xl"><Play className="ml-1 size-6 fill-black" /></span>
+              </div>
             </div>
           )}
         </div>

@@ -17,6 +17,9 @@ export function ClipPlayer({ clip }: { clip: ClipData }) {
   const loop = useRef<ReturnType<typeof setInterval> | null>(null);
   const [started, setStarted] = useState(false);
   const [playing, setPlaying] = useState(false);
+  // YouTube shows its title and pause icon for the first few seconds of playback: the clip rolls
+  // under our cover for that long, starting a little before the moment, then the cover lifts.
+  const [warming, setWarming] = useState(false);
   const box = useRef<HTMLDivElement | null>(null);
   const pause = useCallback(() => {
     player.current?.pauseVideo();
@@ -37,17 +40,14 @@ export function ClipPlayer({ clip }: { clip: ClipData }) {
     claimSound(pause, audio.current);
     setStarted(true);
     setPlaying(true);
-    if (clip.track && audio.current) {
-      audio.current.currentTime = 0;
-      audio.current.play().catch(() => {});
-    }
+    setWarming(true);
     const YT = await loadYouTube();
     if (!host.current) return;
     player.current = new YT.Player(host.current, {
       videoId: clip.video.key,
       width: "100%",
       height: "100%",
-      playerVars: { autoplay: 1, controls: 0, start: clip.start, end: clip.end, playsinline: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, cc_load_policy: 0, disablekb: 1, fs: 0 },
+      playerVars: { autoplay: 1, controls: 0, start: Math.max(0, Math.floor(clip.start - 3)), playsinline: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, cc_load_policy: 0, disablekb: 1, fs: 0 },
       events: {
         onReady: (e) => {
           // Volume 0 rather than "muted", so YouTube doesn't switch to its muted-autoplay look.
@@ -62,6 +62,7 @@ export function ClipPlayer({ clip }: { clip: ClipData }) {
             /* not supported */
           }
           e.target.playVideo();
+          revealAt(clip.start, true);
         },
         onStateChange: (e) => {
           if (e.data === YT.PlayerState.ENDED) {
@@ -78,30 +79,60 @@ export function ClipPlayer({ clip }: { clip: ClipData }) {
     }, 250);
   };
 
+  /** Lift the cover once the video has rolled to `at` (then start the song). */
+  const revealAt = (at: number, fromTop: boolean) => {
+    const iv = setInterval(() => {
+      const p = player.current;
+      if (!p) return;
+      if (p.getCurrentTime() >= at - 0.05) {
+        clearInterval(iv);
+        setWarming(false);
+        if (clip.track && audio.current) {
+          if (fromTop) audio.current.currentTime = 0;
+          audio.current.play().catch(() => {});
+        }
+      }
+    }, 50);
+    setTimeout(() => clearInterval(iv), 10000);
+  };
+
   const toggle = () => {
     if (!started) return void start();
     if (playing) {
       player.current?.pauseVideo();
       audio.current?.pause();
-    } else {
-      claimSound(pause, audio.current);
-      player.current?.playVideo();
-      audio.current?.play().catch(() => {});
+      setPlaying(false);
+      return;
     }
-    setPlaying(!playing);
+    // Resume: roll back a few seconds under the cover so YouTube's overlay is gone when it shows.
+    claimSound(pause, audio.current);
+    const p = player.current;
+    const at = Math.max(clip.start, p?.getCurrentTime() ?? clip.start);
+    setWarming(true);
+    p?.seekTo(Math.max(0, at - 3), true);
+    p?.playVideo();
+    revealAt(at, false);
+    setPlaying(true);
   };
 
   return (
     <div ref={box} className="relative aspect-video overflow-hidden bg-black">
-      {!started && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={ytThumb(clip.video.key)} alt="" className="absolute inset-0 size-full object-cover" />
-      )}
-      <div className="absolute inset-0 [&>iframe]:size-full">
+      <div className="absolute inset-0 isolate [&>iframe]:pointer-events-none [&>iframe]:size-full">
         <div ref={host} />
       </div>
+      {(!started || warming || !playing) && (
+        <div className="absolute inset-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={ytThumb(clip.video.key)} alt="" className="size-full object-cover" />
+          {warming && playing && (
+            <span className="absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+              <span className="size-8 animate-spin rounded-full border-[3px] border-white/30 border-t-white" />
+            </span>
+          )}
+        </div>
+      )}
       <button onClick={toggle} aria-label={playing ? "Pause clip" : "Play clip"} className="absolute inset-0 flex items-center justify-center bg-black/0 transition hover:bg-black/10">
-        {(!started || !playing) && (
+        {(!started || !playing) && !warming && (
           <span className="flex size-16 items-center justify-center rounded-full bg-white/90 text-black shadow-2xl">
             {playing ? <Pause className="size-7 fill-black" /> : <Play className="ml-1 size-7 fill-black" />}
           </span>

@@ -58,7 +58,10 @@ export function EditPlayer({ edit }: { edit: EditData }) {
           )}
         </div>
       )}
-      {started && !playing && !loading && <div className="pointer-events-none absolute inset-0 bg-black/55 backdrop-blur-[2px]" />}
+      {started && !playing && !loading && edit.segments[0] && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={ytThumb(edit.segments[0].key)} alt="" className="pointer-events-none absolute inset-0 size-full object-cover brightness-75" />
+      )}
       <button onClick={toggle} aria-label={playing ? "Pause edit" : "Play edit"} className="absolute inset-0 flex items-center justify-center">
         {!playing && (
           <span className="flex size-16 items-center justify-center rounded-full bg-white/90 text-black shadow-2xl">
