@@ -41,9 +41,19 @@ type Row = {
 
 async function toPosts(rows: Row[], viewerId: string | null): Promise<Post[]> {
   const ok = rows.filter((r) => r.movies && !r.profiles?.is_bot);
-  const [social, tracks] = await Promise.all([
+  const stIds = ok.filter((r) => r.role === "soundtrack").map((r) => r.id);
+  const [social, tracks, picked] = await Promise.all([
     getRatingSocial(ok.map((r) => r.id), viewerId),
     cachedSoundtracks([...new Set(ok.filter((r) => r.role === "soundtrack").map((r) => r.movies!.id))]).catch(() => new Map<string, Soundtrack>()),
+    // Which song each soundtrack post plays (read separately so a missing column can't break the feed).
+    stIds.length
+      ? createAdminClient()
+          .from("ratings")
+          .select("id, track" as never)
+          .in("id", stIds)
+          .then(({ data }) => new Map(((data ?? []) as unknown as Array<{ id: string; track: { name?: string; preview?: string } | null }>).map((x) => [x.id, x.track])))
+          .then((m) => m, () => new Map<string, { name?: string; preview?: string } | null>())
+      : Promise.resolve(new Map<string, { name?: string; preview?: string } | null>()),
   ]);
   return ok.map((r) => ({
     kind: "rating" as const,
@@ -63,7 +73,14 @@ async function toPosts(rows: Row[], viewerId: string | null): Promise<Post[]> {
       year: r.movies!.release_date?.slice(0, 4) ?? null,
     },
     social: social.get(r.id)!,
-    soundtrack: r.role === "soundtrack" ? tracks.get(r.movies!.id) ?? null : undefined,
+    soundtrack:
+      r.role === "soundtrack"
+        ? (() => {
+            const base = tracks.get(r.movies!.id) ?? null;
+            const song = picked.get(r.id);
+            return base && song?.preview ? { ...base, preview_url: song.preview, track_name: song.name ?? base.track_name } : base;
+          })()
+        : undefined,
   }));
 }
 

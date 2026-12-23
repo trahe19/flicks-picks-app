@@ -1,5 +1,6 @@
 "use server";
 
+import { getSoundtrackSongs } from "@/services/soundtrack.service";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { saveRating, removeRating, setFollow, setRatingPosted } from "@/services/ratings.service";
@@ -76,7 +77,7 @@ export async function rateTmdbAction(input: { tmdbId: number; score: number; rev
   }
 }
 
-export async function postRatingAction(input: { movieId: string; role: RatingRole; personId?: string | null; posted: boolean; caption?: string | null }): Promise<{ error?: string }> {
+export async function postRatingAction(input: { movieId: string; role: RatingRole; personId?: string | null; posted: boolean; caption?: string | null; track?: unknown }): Promise<{ error?: string }> {
   try {
     const userId = await me();
     await setRatingPosted(userId, input);
@@ -85,5 +86,15 @@ export async function postRatingAction(input: { movieId: string; role: RatingRol
     return {};
   } catch (e) {
     return fail(e, "Couldn't post that.");
+  }
+}
+
+/** A movie's soundtrack songs (for picking which one plays). */
+export async function soundtrackSongsAction(movieId: string) {
+  try {
+    const { album, songs } = await getSoundtrackSongs(movieId);
+    return { album: album ? { name: album.album_name, artwork: album.artwork_url } : null, songs };
+  } catch {
+    return { album: null, songs: [] };
   }
 }

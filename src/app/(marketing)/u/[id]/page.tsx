@@ -179,6 +179,7 @@ export default async function UserPage({ params, searchParams }: Props) {
   const soundtrackOf = (mid: string) =>
     Promise.race([getSoundtrack(mid).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 3500))]);
   let themeMovieId: string | null = null;
+  // The song they picked from that soundtrack, if any (else its main song).
   let theme: Awaited<ReturnType<typeof getSoundtrack>> = null;
   for (const mid of [...new Set([ownerMusic.themeMovieId, topFour[0]?.id].filter((x): x is string => !!x))]) {
     const s = await soundtrackOf(mid);
@@ -188,12 +189,18 @@ export default async function UserPage({ params, searchParams }: Props) {
       break;
     }
   }
+  const themeSong = ownerMusic.themeTrack && ownerMusic.themeTrack.movie_id === themeMovieId ? ownerMusic.themeTrack : null;
 
 
   return (
     <main className="mx-auto max-w-4xl space-y-8 px-4 pb-16 pt-8">
       {theme?.preview_url && (
-        <ThemeMusic autoplay={viewerMusic.autoplay} src={theme.preview_url} title={`${profile.display_name}'s theme · ${theme.track_name ?? "Soundtrack"}`} artwork={theme.artwork_url} />
+        <ThemeMusic
+          autoplay={viewerMusic.autoplay}
+          src={themeSong?.preview ?? theme.preview_url}
+          title={`${profile.display_name}'s theme · ${themeSong?.name ?? theme.track_name ?? "Soundtrack"}`}
+          artwork={theme.artwork_url}
+        />
       )}
       {header}
       {theme && themeMovieId && (

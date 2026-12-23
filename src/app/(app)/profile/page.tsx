@@ -95,6 +95,7 @@ export default async function ProfilePage() {
         initialAutoplay={music.autoplay}
         initialTheme={music.themeMovieId ? { id: music.themeMovieId, title: themeTitle ?? "Your pick" } : null}
         numberOne={topFour[0] ? { id: topFour[0].id, title: topFour[0].title } : null}
+        initialSong={music.themeTrack?.preview ?? null}
       />
 
       {/* Edit form */}

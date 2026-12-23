@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import type { MovieRatingPanel as Panel } from "@/services/ratings.service";
 import type { Soundtrack } from "@/services/soundtrack.service";
 import { SoundtrackPlayer } from "@/components/ratings/SoundtrackPlayer";
+import { SongList } from "@/components/ratings/SongList";
 import { Music } from "lucide-react";
 
 function Face({ src, name }: { src: string | null; name: string }) {
@@ -103,8 +104,17 @@ export function MovieRatingPanel({
             <RatingSlider movieId={movieId} role="soundtrack" initial={panel.soundtrackMine} signedIn={signedIn} canRate compact />
           </div>
           {soundtrack?.album_url && (
+            <details className="group">
+              <summary className="cursor-pointer list-none text-xs font-medium text-primary hover:underline">
+                <span className="group-open:hidden">All songs ▾</span>
+                <span className="hidden group-open:inline">Hide songs ▴</span>
+              </summary>
+              <SongList movieId={movieId} className="mt-2" />
+            </details>
+          )}
+          {soundtrack?.album_url && (
             <a href={soundtrack.album_url} target="_blank" rel="noopener noreferrer" className="text-[11px] text-muted-foreground hover:text-foreground">
-              Preview from Apple Music ↗
+              Previews from Apple Music ↗
             </a>
           )}
         </div>

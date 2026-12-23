@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { autoplayAction, privacyAction, searchCatalogMoviesAction, themeAction, topFourAction } from "@/app/actions/library";
+import { autoplayAction, privacyAction, searchCatalogMoviesAction, themeAction, themeTrackAction, topFourAction } from "@/app/actions/library";
+import { SongList } from "@/components/ratings/SongList";
 
 export function PrivacyToggle({ initial }: { initial: boolean }) {
   const [isPublic, setPublic] = useState(initial);
@@ -90,10 +91,12 @@ export function MusicSettings({
   initialAutoplay,
   initialTheme,
   numberOne,
+  initialSong = null,
 }: {
   initialAutoplay: boolean;
   initialTheme: { id: string; title: string } | null;
   numberOne: { id: string; title: string } | null;
+  initialSong?: string | null;
 }) {
   const [autoplay, setAuto] = useState(initialAutoplay);
   const [theme, setTheme] = useState(initialTheme);
@@ -101,6 +104,8 @@ export function MusicSettings({
   const [hits, setHits] = useState<Array<{ id: string; title: string; year: string | null; poster: string | null }>>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [song, setSong] = useState<string | null>(initialSong);
+  const themeMovie = theme ?? numberOne;
 
   useEffect(() => {
     if (q.trim().length < 2) return;
@@ -116,6 +121,7 @@ export function MusicSettings({
       if (r.error) return setMsg(r.error);
       if (r.found === false) return setMsg(`Apple Music doesn't have a soundtrack for ${pick?.title ?? "that movie"}. Try another one.`);
       setTheme(pick);
+      setSong(null);
       setQ("");
       setHits([]);
       setMsg(pick ? "Saved. Visit your profile to hear it." : "Done. Your No. 1 plays now.");
@@ -179,7 +185,25 @@ export function MusicSettings({
             </ul>
           )}
         </div>
-        {pending && <p className="text-xs text-muted-foreground">Finding the soundtrack…</p>}
+        {themeMovie && (
+          <div className="space-y-1 pt-1">
+            <p className="text-xs font-medium">Pick the song from {themeMovie.title}</p>
+            <SongList
+              key={themeMovie.id}
+              movieId={themeMovie.id}
+              selected={song}
+              onPick={(s) =>
+                start(async () => {
+                  const r = await themeTrackAction(themeMovie.id, s);
+                  if (r.error) return setMsg(r.error);
+                  setSong(s.preview);
+                  setMsg(`Your profile now plays "${s.name}".`);
+                })
+              }
+            />
+          </div>
+        )}
+        {pending && <p className="text-xs text-muted-foreground">Saving…</p>}
         {msg && !pending && <p className="text-xs text-muted-foreground">{msg}</p>}
       </div>
     </div>

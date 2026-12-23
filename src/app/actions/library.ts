@@ -1,4 +1,6 @@
 "use server";
+import { cleanSong } from "@/services/soundtrack.service";
+import { setThemeTrack } from "@/services/music.service";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { setAutoplay, setThemeMovie } from "@/services/music.service";
 import { getSoundtrack } from "@/services/soundtrack.service";
@@ -109,4 +111,17 @@ export async function searchCatalogMoviesAction(q: string): Promise<Array<{ id: 
     .order("popularity", { ascending: false })
     .limit(8);
   return (data ?? []).map((m) => ({ id: m.id, title: m.title, year: m.release_date?.slice(0, 4) ?? null, poster: m.poster_url }));
+}
+
+/** Pick which song from your theme movie's soundtrack plays on your profile. */
+export async function themeTrackAction(movieId: string, track: unknown): Promise<{ error?: string }> {
+  try {
+    const userId = await me();
+    const song = cleanSong(track, movieId);
+    await setThemeTrack(userId, song ? { name: song.name, preview: song.preview, movie_id: movieId } : null);
+    revalidatePath(`/u/${userId}`);
+    return {};
+  } catch (e) {
+    return fail(e, "Couldn't set your theme song.");
+  }
 }

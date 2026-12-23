@@ -4,6 +4,8 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Check, Popcorn } from "lucide-react";
 import { postRatingAction } from "@/app/actions/ratings";
+import { SongList } from "@/components/ratings/SongList";
+import type { SoundtrackSong } from "@/services/soundtrack.service";
 import type { RatingRole } from "@/types/database";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +29,7 @@ export function PostPrompt({
   compact?: boolean;
 }) {
   const [caption, setCaption] = useState(initialCaption ?? "");
+  const [song, setSong] = useState<SoundtrackSong | null>(null);
   const [posted, setPosted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -51,13 +54,19 @@ export function PostPrompt({
         rows={compact ? 2 : 3}
         className="w-full rounded-md border bg-background px-3 py-2 text-sm"
       />
+      {role === "soundtrack" && (
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-muted-foreground">Song that plays with your post</p>
+          <SongList movieId={movieId} selected={song?.preview ?? null} onPick={setSong} max={30} />
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           disabled={pending}
           onClick={() =>
             start(async () => {
-              const r = await postRatingAction({ movieId, role, personId, posted: true, caption });
+              const r = await postRatingAction({ movieId, role, personId, posted: true, caption, ...(role === "soundtrack" ? { track: song } : {}) });
               if (r.error) setError(r.error);
               else setPosted(true);
             })

@@ -3,6 +3,7 @@
  * site-wide FlicksPicks score. SERVER-ONLY: writes use the service role after
  * the caller's identity is checked by the action.
  */
+import { cleanSong } from "@/services/soundtrack.service";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMovieDetails } from "@/lib/tmdb/client";
 import { saveCredits } from "@/services/talent-catalog.service";
@@ -107,7 +108,7 @@ export async function saveRating(userId: string, input: RatingInput): Promise<{ 
 /** Post one of your ratings to the Lobby (with an optional caption), or take it back down. */
 export async function setRatingPosted(
   userId: string,
-  input: { movieId: string; role: RatingRole; personId?: string | null; posted: boolean; caption?: string | null }
+  input: { movieId: string; role: RatingRole; personId?: string | null; posted: boolean; caption?: string | null; track?: unknown }
 ): Promise<void> {
   const admin = createAdminClient();
   const personId = input.role === "movie" || input.role === "soundtrack" ? null : input.personId ?? null;
@@ -119,6 +120,12 @@ export async function setRatingPosted(
   q = personId ? q.eq("person_id", personId) : q.is("person_id", null);
   const { error } = await q;
   if (error) throw new Error(error.message);
+  // The soundtrack song that plays with the post.
+  if (input.role === "soundtrack" && input.track !== undefined) {
+    const track = cleanSong(input.track, input.movieId);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (admin as unknown as { from: (t: string) => any }).from("ratings").update({ track }).eq("user_id", userId).eq("movie_id", input.movieId).eq("role", "soundtrack").is("person_id", null);
+  }
 }
 
 export async function removeRating(userId: string, movieId: string, role: RatingRole, personId?: string | null): Promise<void> {

@@ -72,3 +72,36 @@ export async function soundtrackAverage(movieId: string): Promise<{ avg: number;
   const xs = (data ?? []).map((r) => Number(r.score));
   return xs.length ? { avg: Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10, count: xs.length } : null;
 }
+
+/** One song from a soundtrack album, with its 30-second Apple Music preview. */
+export interface SoundtrackSong {
+  id: number;
+  name: string;
+  artist: string;
+  preview: string;
+  movie_id?: string;
+}
+
+export const APPLE_PREVIEW = /^https:\/\/audio-ssl\.itunes\.apple\.com\//;
+
+/** The album's songs that have previews, in album order (the first is the "main" one). */
+export async function getSoundtrackSongs(movieId: string): Promise<{ album: Soundtrack | null; songs: SoundtrackSong[] }> {
+  const album = await getSoundtrack(movieId).catch(() => null);
+  const id = album?.album_url?.match(/\/id(\d+)/)?.[1] ?? album?.album_url?.match(/[?&]i?d=(\d+)/)?.[1];
+  if (!album || !id) return { album, songs: [] };
+  const res = await fetch(`https://itunes.apple.com/lookup?id=${id}&entity=song&limit=60&country=US`, { next: { revalidate: 86400 } }).catch(() => null);
+  if (!res?.ok) return { album, songs: [] };
+  const rows = ((await res.json()) as { results?: Array<{ wrapperType: string; trackId?: number; trackName?: string; artistName?: string; previewUrl?: string; trackNumber?: number; discNumber?: number }> }).results ?? [];
+  const songs = rows
+    .filter((r) => r.wrapperType === "track" && r.previewUrl && r.trackId && r.trackName)
+    .sort((a, b) => (a.discNumber ?? 1) - (b.discNumber ?? 1) || (a.trackNumber ?? 0) - (b.trackNumber ?? 0))
+    .map((r) => ({ id: r.trackId!, name: r.trackName!, artist: r.artistName ?? "", preview: r.previewUrl!, movie_id: movieId }));
+  return { album, songs };
+}
+
+/** A song someone picked, checked (Apple preview only, short strings). */
+export function cleanSong(v: unknown, movieId: string): SoundtrackSong | null {
+  const s = v as Partial<SoundtrackSong> | null;
+  if (!s || typeof s.preview !== "string" || !APPLE_PREVIEW.test(s.preview)) return null;
+  return { id: Number(s.id) || 0, name: String(s.name ?? "").slice(0, 160), artist: String(s.artist ?? "").slice(0, 160), preview: s.preview.slice(0, 500), movie_id: movieId };
+}
