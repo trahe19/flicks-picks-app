@@ -577,6 +577,8 @@ export class EditEngine {
     }
     const taken = new Set<number>([this.showing === "yt" ? this.active : -1]);
     for (const n of upcoming) {
+      // Not yet: it starts rolling a set time before its cut, so it never has to be corrected.
+      if ((this.times[n]?.from ?? 0) - this.t > this.rollLead(n)) continue;
       const k = this.slots.findIndex((x, idx) => x.seg === n && !taken.has(idx) && x.phase !== "shown");
       if (k !== -1) {
         taken.add(k);
@@ -588,6 +590,16 @@ export class EditEngine {
       taken.add(free);
       this.startRoll(this.slots[free], n);
     }
+  }
+
+  /**
+   * How long before its cut a clip starts rolling: long enough for YouTube's overlay to fade
+   * (PREROLL + 1s), and as long as its start allows in slow motion (up to 12s), so it can play
+   * straight through to its start with no seeking (a seek brings the overlay back).
+   */
+  private rollLead(n: number) {
+    const s = this.data.segments[n];
+    return Math.min(12, Math.max(PREROLL + 1, s.start / SLOW));
   }
 
   /** Where a waiting clip should be right now: its start, minus the time left until its cut in slow motion. */
@@ -629,8 +641,13 @@ export class EditEngine {
           p.setPlaybackRate?.(SLOW);
           noCaptions(p);
         }
+        // Only fix big drift, and only while there's still time for the overlay to fade before the cut.
+        const left = (this.times[slot.seg]?.from ?? 0) - this.t;
         const want = this.rollPos(slot.seg);
-        if (Math.abs(p.getCurrentTime() - want) > 0.6) p.seekTo(want, true);
+        if (left > PREROLL + 1 && Math.abs(p.getCurrentTime() - want) > 1.5) {
+          p.seekTo(want, true);
+          slot.since = performance.now();
+        }
       } else if (st === 2 || st === 5 || st === 0) {
         // Paused, cued or ended: keep it going (a pause would bring the overlay back later).
         p.playVideo();
@@ -704,7 +721,7 @@ export class EditEngine {
     // A slow-motion lead-in can land a moment past the clip's start; keep that offset instead of
     // seeking back (a seek would bring YouTube's overlay back).
     const off = expectedAt === undefined ? 0 : p.getCurrentTime() - expectedAt;
-    this.shift.set(i, off > 0 && off < 2 ? off : 0);
+    this.shift.set(i, off > -1.2 && off < 3 ? off : 0);
     p.setPlaybackRate?.(s.speed);
     p.unMute();
     p.setVolume?.(Math.round(Math.max(0, this.data.clipVolume) * 100));
@@ -903,8 +920,10 @@ export class EditEngine {
         if (next && next.player?.getPlayerState?.() === YT_PLAYING) {
           const ns = this.data.segments[i + 1];
           const np = next.player;
+          // Land on it as it is (a clip that starts right at 0:00 may show a moment late; seeking
+          // here would bring YouTube's overlay back).
           const off = np.getCurrentTime() - ns.start;
-          if (off < -0.35 || off > 2) np.seekTo(ns.start, true);
+          if (off < -1.2 || off > 3) np.seekTo(ns.start, true);
           this.reveal(this.slots.indexOf(next), i + 1, ns.start);
         } else {
           // Next clip wasn't ready in time: cover up and start it properly.
