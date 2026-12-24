@@ -184,7 +184,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   const engine = useRef<EditEngine | null>(null);
   const [engState, setEngState] = useState<"idle" | "loading" | "playing" | "paused" | "ended">("idle");
   // Paused frame preview while you move the playhead.
-  const [previewState, setPreviewState] = useState<"off" | "loading" | "on">("off");
+  const [previewState, setPreviewState] = useState<"off" | "loading" | "hold" | "on">("off");
   const [time, setTime] = useState(0);
   const [curClip, setCurClip] = useState(0);
   const [trimming, setTrimming] = useState(false);
@@ -215,6 +215,16 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     else void getEngine()?.preview(); // warm up the first clip so play starts right away
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, segments.length]);
+  // Browsers only let video play after you've interacted with the page, so the warm-up starts
+  // (or restarts) on your first tap or click anywhere.
+  useEffect(() => {
+    const warm = () => {
+      const e = engine.current;
+      if (e && !e.playing) void e.preview();
+    };
+    document.addEventListener("pointerdown", warm, { once: true, capture: true });
+    return () => document.removeEventListener("pointerdown", warm, { capture: true });
+  }, []);
   const togglePlay = () => {
     const e = getEngine();
     if (!e) return;

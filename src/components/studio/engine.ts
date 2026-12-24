@@ -97,6 +97,8 @@ type EngineState = "idle" | "loading" | "playing" | "paused" | "ended";
  * rolled this long, they've faded and the frame on screen is clean.
  */
 const PREROLL = 5;
+/** The paused preview rolls from this many seconds before the playhead's frame to this many after. */
+const HOLD = 2;
 
 /** Clip filters (CapCut-style looks). */
 export const CLIP_FILTERS: Record<string, string> = {
@@ -196,6 +198,8 @@ export class EditEngine {
   private previewTimer: ReturnType<typeof setInterval> | null = null;
   private previewSince = 0;
   private previewTarget = 0;
+  /** The preview has shown this frame once (later jump-backs just show the still, no "loading"). */
+  private previewShown = false;
   private previewTouched = 0;
 
   /** Show the real frame at the playhead while paused. */
@@ -237,16 +241,22 @@ export class EditEngine {
     if (!p) return;
     silence(p);
     const playingNow = p.getPlayerState?.() === YT_PLAYING;
+    // Roll in slow motion from a little before the frame to a little after it, over and over.
+    // Only the jump back restarts YouTube's overlay, and the cover is up until it has faded.
+    const from = Math.max(0, target - HOLD);
+    const moved = Math.abs(target - this.previewTarget) > 0.05;
+    if (moved || slot.key !== s.key) this.previewShown = false;
     if (slot.key !== s.key) {
-      p.loadVideoById?.({ videoId: s.key, startSeconds: target });
+      p.loadVideoById?.({ videoId: s.key, startSeconds: from });
       slot.key = s.key;
       this.previewSince = 0;
     } else if (!playingNow) {
-      p.seekTo(target, true);
+      p.seekTo(from, true);
       p.playVideo();
       this.previewSince = 0;
-    } else if (this.previewSince && performance.now() - this.previewSince > PREROLL * 1000) {
-      p.seekTo(target, true);
+    } else if (moved) {
+      p.seekTo(from, true);
+      this.previewSince = performance.now();
     }
     p.setPlaybackRate?.(SLOW);
     this.previewTarget = target;
@@ -266,10 +276,15 @@ export class EditEngine {
         this.previewSince = performance.now();
         pl.setPlaybackRate?.(SLOW);
       }
+      if (pl.getPlayerState?.() === 2 || pl.getPlayerState?.() === 0) pl.playVideo();
+      // Past the frame: jump back and roll toward it again (cover up while the overlay fades).
+      if (this.previewSince && pl.getCurrentTime() > this.previewTarget + HOLD) {
+        pl.seekTo(Math.max(0, this.previewTarget - HOLD), true);
+        this.previewSince = performance.now();
+      }
       const ready = !!this.previewSince && performance.now() - this.previewSince > PREROLL * 1000;
-      this.on.preview?.(ready ? "on" : "loading");
-      // Hold on the frame (seeking while it plays doesn't bring YouTube's overlay back).
-      if (ready && Math.abs(pl.getCurrentTime() - this.previewTarget) > 0.3) pl.seekTo(this.previewTarget, true);
+      if (ready) this.previewShown = true;
+      this.on.preview?.(ready ? "on" : this.previewShown ? "hold" : "loading");
       // Stays warm a while so pressing play starts right away.
       if (performance.now() - this.previewTouched > 180000) this.endPreview(true);
     }, 250);
@@ -398,7 +413,7 @@ export class EditEngine {
       state?: (s: EngineState) => void;
       clip?: (index: number) => void;
       /** Paused frame preview while scrubbing: loading, showing the real frame, or off. */
-      preview?: (s: "off" | "loading" | "on") => void;
+      preview?: (s: "off" | "loading" | "hold" | "on") => void;
     } = {},
   ) {
     this.times = segmentTimes(data);
@@ -866,7 +881,9 @@ export class EditEngine {
     const left = this.times[w.i].to - this.t;
     const needNext = !this.continues(w.i) && w.i + 1 < this.data.segments.length && this.data.segments[w.i + 1].kind !== "upload";
     const extra = needNext ? Math.max(0, PREROLL + 1 - left) * 1000 : 0;
-    const ready = () => performance.now() - w.since >= PREROLL * 1000 && performance.now() - startedAt >= extra;
+    // Overlay gone, reached the frame (it may be up to HOLD seconds past it), and the next clip has time.
+    const ready = () =>
+      performance.now() - w.since >= PREROLL * 1000 && p.getCurrentTime() >= w.target - 0.08 && performance.now() - startedAt >= extra;
     const startedAt = performance.now();
     if (!ready()) {
       this.setState("loading");
@@ -883,8 +900,7 @@ export class EditEngine {
       );
       if (run !== this.run) return;
     }
-    // Seeking while it plays doesn't bring YouTube's overlay back.
-    p.seekTo(w.target, true);
+    // No seek (that would bring YouTube's overlay back): show it as it is, a moment past the frame at most.
     p.setPlaybackRate?.(s.speed);
     this.reveal(0, w.i, w.target);
     this.prepare(0);
@@ -1034,6 +1050,8 @@ export class EditEngine {
     this.run++;
     this.setState("paused");
     this.pauseAll();
+    // Keep the clip at the playhead warm so resuming is instant.
+    void this.preview();
   }
 
   /** Jump to `t` seconds into the edit. Keeps playing if it was playing. */
