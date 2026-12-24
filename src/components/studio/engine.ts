@@ -567,7 +567,7 @@ export class EditEngine {
    * reach its start frame exactly at its cut. They never pause, so YouTube's title and pause icon
    * have long faded by the time they're shown, and they're already buffered.
    */
-  private prepare() {
+  private prepare(exclude = -1) {
     if (!this.slots.length) return;
     const upcoming: number[] = [];
     let j = this.index >= 0 ? this.runEnd(this.index) + 1 : this.segAt(this.t);
@@ -575,7 +575,7 @@ export class EditEngine {
       if (this.data.segments[j].kind !== "upload") upcoming.push(j);
       j = this.runEnd(j) + 1;
     }
-    const taken = new Set<number>([this.showing === "yt" ? this.active : -1]);
+    const taken = new Set<number>([this.showing === "yt" ? this.active : -1, exclude]);
     for (const n of upcoming) {
       // Not yet: it starts rolling a set time before its cut, so it never has to be corrected.
       if ((this.times[n]?.from ?? 0) - this.t > this.rollLead(n)) continue;
@@ -806,12 +806,17 @@ export class EditEngine {
       p.playVideo();
     }
     p.setPlaybackRate?.(plan.rate);
-    slot.phase = "rolling";
+    slot.phase = "loading";
+    // While this one rolls in under the cover, the next clips start rolling too, so even the first
+    // cut has had time for YouTube's overlay to fade.
+    this.index = i;
     // Wait until it has been playing (out of sight) for the full lead-in and reached the target frame.
     let since = 0;
     await this.waitFor(
       p,
       () => {
+        this.prepare(k);
+        this.syncRolling();
         if (p.getPlayerState?.() !== YT_PLAYING) return false;
         if (!since) {
           since = performance.now();
@@ -917,7 +922,8 @@ export class EditEngine {
           void this.startFresh();
         }
       } else if (i + 1 < this.data.segments.length) {
-        if (next && next.player?.getPlayerState?.() === YT_PLAYING) {
+        // Playing (or just buffering a moment): switch to it. The clock waits out any buffering.
+        if (next && (next.player?.getPlayerState?.() === YT_PLAYING || next.player?.getPlayerState?.() === YT_BUFFERING)) {
           const ns = this.data.segments[i + 1];
           const np = next.player;
           // Land on it as it is (a clip that starts right at 0:00 may show a moment late; seeking
