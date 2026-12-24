@@ -298,6 +298,12 @@ async function loadPopularStats(batch: number): Promise<{ loaded: number; remain
   const todo = ((data ?? []) as unknown as R[]).filter((r) => !r.movie_stats || (Array.isArray(r.movie_stats) && !r.movie_stats.length)).map((r) => r.id);
   const chunk = todo.slice(0, batch);
   const res = await refreshMovieStats(chunk);
+  // Cast and director too, so actor/director stat rankings include these movies.
+  const { data: tm } = chunk.length ? await admin.from("movies").select("id, tmdb_id").in("id", chunk) : { data: [] };
+  await mapLimit(tm ?? [], 6, async (m) => {
+    await saveCredits(admin, m.id, await getMovieDetails(m.tmdb_id as number, true));
+    return true;
+  });
   return { loaded: res.refreshed, remaining: Math.max(0, todo.length - chunk.length), errors: res.errors.slice(0, 3) };
 }
 

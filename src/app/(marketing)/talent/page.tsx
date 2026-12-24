@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTalentIndex, type TalentCard } from "@/services/talent-pages.service";
+import { getTalentStats, MIN_MOVIES, TALENT_SORTS, type TalentSort, type TalentStatRow } from "@/services/talent-stats.service";
 import { Clapperboard, Drama } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -28,10 +29,32 @@ const SPROCKETS = { backgroundImage: "radial-gradient(circle, rgba(255,255,255,0
 const stat = (p: TalentCard) => (p.points ? `${p.points.toFixed(1)} pts` : `${p.seasonMovies} movie${p.seasonMovies === 1 ? "" : "s"} coming`);
 
 /** Everyone you can draft, ranked by fantasy points this season: a podium, then the field. */
-export default async function TalentIndexPage({ searchParams }: { searchParams: Promise<{ role?: string }> }) {
-  const { role = "actor" } = await searchParams;
+const money = (n: number) => (n >= 1e9 ? `$${(n / 1e9).toFixed(2)}B` : `$${Math.round(n / 1e6)}M`);
+const STAT_VALUE: Record<TalentSort, (r: TalentStatRow) => string> = {
+  imdb: (r) => (r.imdb !== null ? r.imdb.toFixed(1) : "–"),
+  rt: (r) => (r.rt !== null ? `${r.rt}%` : "–"),
+  meta: (r) => (r.meta !== null ? String(r.meta) : "–"),
+  boxoffice: (r) => money(r.boxoffice),
+  avgbox: (r) => (r.avgbox !== null ? money(r.avgbox) : "–"),
+  points: (r) => (r.points !== null ? r.points.toFixed(1) : "–"),
+  movies: (r) => String(r.movies),
+};
+
+export default async function TalentIndexPage({ searchParams }: { searchParams: Promise<{ role?: string; view?: string; sort?: string }> }) {
+  const { role = "actor", view, sort: rawSort } = await searchParams;
   const isDir = role === "director";
-  const { actors, directors } = await getTalentIndex();
+  const stats = view === "stats";
+  const sort: TalentSort = TALENT_SORTS.some((s) => s.key === rawSort) ? (rawSort as TalentSort) : "imdb";
+  const qs = (patch: Record<string, string | null>) => {
+    const p = new URLSearchParams({ role, ...(stats ? { view: "stats", sort } : {}) });
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === null) p.delete(k);
+      else p.set(k, v);
+    }
+    return `/talent?${p.toString()}`;
+  };
+  const statRows = stats ? await getTalentStats(isDir ? "director" : "actor", sort) : [];
+  const { actors, directors } = stats ? { actors: [], directors: [] } : await getTalentIndex();
   const list = isDir ? directors : actors;
   const podium = list.slice(0, 3);
   const rest = list.slice(3);
@@ -42,7 +65,15 @@ export default async function TalentIndexPage({ searchParams }: { searchParams: 
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-4xl font-semibold">Actors & Directors</h1>
-          <p className="text-muted-foreground">Everyone who can score this season, ranked by FlicksPoints. Not out yet? Ranked by buzz.</p>
+          <p className="text-muted-foreground">
+            {stats
+              ? `Whole careers, across every movie we have stats for. Score averages need ${MIN_MOVIES}+ movies; box office is US, in today's dollars.`
+              : "Everyone who can score this season, ranked by FlicksPoints. Not out yet? Ranked by buzz."}
+          </p>
+        </div>
+        <div className="flex rounded-full border p-1 text-sm font-medium">
+          <Link href={qs({ view: null, sort: null })} className={cn("rounded-full px-4 py-1.5", !stats ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>This season</Link>
+          <Link href={qs({ view: "stats", sort })} className={cn("rounded-full px-4 py-1.5", stats ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>Career stats</Link>
         </div>
       </header>
 
@@ -56,7 +87,7 @@ export default async function TalentIndexPage({ searchParams }: { searchParams: 
           return (
             <Link
               key={key}
-              href={`/talent?role=${key}`}
+              href={qs({ role: key })}
               aria-current={on ? "page" : undefined}
               className={cn(
                 "group relative flex items-center justify-center gap-3 rounded-2xl border-2 border-dotted px-4 py-5 font-[family-name:var(--font-display)] text-2xl font-semibold transition sm:text-3xl",
@@ -72,7 +103,57 @@ export default async function TalentIndexPage({ searchParams }: { searchParams: 
         })}
       </nav>
 
-      {list.length === 0 ? (
+      {stats ? (
+        <section className="space-y-4">
+          <div className="flex flex-wrap gap-1.5">
+            {TALENT_SORTS.map((s) => (
+              <Link key={s.key} href={qs({ sort: s.key })} className={cn("rounded-full border px-3 py-1 text-xs font-semibold", sort === s.key ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary/60")}>
+                {s.label}
+              </Link>
+            ))}
+          </div>
+          {statRows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Not enough movie stats loaded yet. More fill in every night.</p>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border">
+              <table className="w-full min-w-[640px] text-sm">
+                <thead className="bg-muted/40 text-xs text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2 text-left">#</th>
+                    <th className="px-3 py-2 text-left">{isDir ? "Director" : "Actor"}</th>
+                    {TALENT_SORTS.map((s) => (
+                      <th key={s.key} className={cn("px-3 py-2 text-right font-medium", sort === s.key && "text-primary")}>
+                        <Link href={qs({ sort: s.key })} className="hover:underline">{s.label.replace("Avg ", "").replace("Rotten Tomatoes", "RT").replace("Box office per movie", "Per movie").replace("Total box office", "Box office").replace("Most movies", "Movies")}</Link>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {statRows.map((r, i) => (
+                    <tr key={r.id} className="border-t border-white/5 hover:bg-white/[0.03]">
+                      <td className="px-3 py-2 tabular-nums text-muted-foreground">{i + 1}</td>
+                      <td className="px-3 py-2">
+                        <Link href={`/talent/${r.id}`} className="flex items-center gap-2 hover:underline">
+                          <span className="size-8 shrink-0 overflow-hidden rounded-full bg-white/5">
+                            {r.profile_url && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={r.profile_url} alt="" loading="lazy" className="size-full object-cover" />
+                            )}
+                          </span>
+                          <span className="truncate font-medium">{r.name}</span>
+                        </Link>
+                      </td>
+                      {TALENT_SORTS.map((s) => (
+                        <td key={s.key} className={cn("px-3 py-2 text-right tabular-nums", sort === s.key ? "font-bold text-primary" : "text-muted-foreground")}>{STAT_VALUE[s.key](r)}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : list.length === 0 ? (
         <p className="text-sm text-muted-foreground">Cast and crew load as the season&apos;s catalog syncs. Check back soon.</p>
       ) : (
         <>
