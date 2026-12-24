@@ -684,3 +684,9 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Daily cron: importAllCareers (TMDB, ~150s cap), then career stats (70% of OMDB_DAILY_BUDGET, default 600), then popular/past stats. Admin → Movies has "Load actor & director careers".
 - `/talent` is now a hub like Movies (big "Browse all actors & directors" button + season and career rows). `/talent/browse` = grid with Actors/Directors switch, name search, "Ranked by" select (season FlicksPoints or a career stat), paging.
 - Studio: the paused preview rolls the clip in slow motion from 2s before the playhead frame to 2s after, looping (cover up for 5s after each jump back; "hold" state shows the still). Pausing and the first tap on the page start it (browsers block video before a tap). Warm for 3 min and the edit warms up on load, so Play starts from it (startWarm) instead of a fresh 5s lead-in. Timeline: tap a clip/song/sound layer to pick it (others dim), tap again or an empty spot to let go.
+
+## 2026-12-24 (later) — Studio instant start, music ready, Movies sorts
+- Tested live: seeking a YouTube player while it's PLAYING doesn't bring the overlay back (starting/resuming does). Paused preview now holds on the playhead frame by seeking; warm start seeks the warm player to the frame and reveals at once (startWarm keeps its own "since" clock). Before any tap the warm player runs muted (browsers allow muted autoplay); reveal unmutes.
+- Songs are decoded (or buffered as a plain <audio> when CORS blocks decoding) as soon as the edit loads (warmTrack), so music starts with the video on the first play.
+- Movie browser: sort by IMDb, Rotten Tomatoes, Metacritic, US box office (browseByStat queries movie_stats with movies!inner); cards show the value.
+- scoredYears orders newest first (row cap was dropping 2026). Movies page has a "Browse all actors & directors" button.

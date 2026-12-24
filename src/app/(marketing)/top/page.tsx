@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { browseMovies, getTopScorers, scoredYears } from "@/services/browse.service";
-import { Crown, Film } from "lucide-react";
+import { Crown, Film, Users } from "lucide-react";
 import { getTalentIndex } from "@/services/talent-pages.service";
 import { Suspense } from "react";
 import { ForYou } from "@/components/movie/ForYou";
@@ -46,7 +46,7 @@ export default async function TopPage() {
         >
           <span>
             <span className="block font-[family-name:var(--font-display)] text-2xl font-semibold">Browse all movies</span>
-            <span className="block text-sm opacity-80">Every movie ever made, by year, genre and more</span>
+            <span className="block text-sm opacity-80">Every movie ever made, by year and genre, ranked by IMDb, Rotten Tomatoes, box office and more</span>
           </span>
           <Film className="size-8 shrink-0 transition group-hover:scale-110" />
         </Link>
@@ -76,8 +76,19 @@ export default async function TopPage() {
         )}
       </section>
 
+      <section className="space-y-4">
+        <Link
+          href="/talent/browse"
+          className="group flex items-center justify-between gap-4 rounded-2xl bg-primary px-6 py-5 text-primary-foreground shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"
+        >
+          <span>
+            <span className="block font-[family-name:var(--font-display)] text-2xl font-semibold">Browse all actors &amp; directors</span>
+            <span className="block text-sm opacity-80">Rank them by this season, IMDb, Rotten Tomatoes, box office and more</span>
+          </span>
+          <Users className="size-8 shrink-0 transition group-hover:scale-110" />
+        </Link>
       {people.length > 0 && (
-        <section className="space-y-2">
+        <div className="space-y-2">
           <div className="flex items-baseline justify-between">
             <h2 className="text-xl font-bold">Top actors &amp; directors of {topYear}</h2>
             <Link href="/talent" className="text-sm font-medium text-primary hover:underline">See all</Link>
@@ -100,8 +111,9 @@ export default async function TopPage() {
               </li>
             ))}
           </ol>
-        </section>
+        </div>
       )}
+      </section>
 
       <section className="space-y-2">
         <div className="flex items-baseline justify-between">

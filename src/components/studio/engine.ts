@@ -22,6 +22,24 @@ export function decodeTrack(ctx: AudioContext, url: string): Promise<AudioBuffer
   return decoded.get(url)!;
 }
 
+const plain = new Map<string, HTMLAudioElement>();
+/**
+ * Get a song ready ahead of time (decoded for effects, or buffered as a plain audio element when its
+ * server doesn't allow effects), so it starts the instant the edit plays.
+ */
+export function warmTrack(ctx: AudioContext, url: string): void {
+  decodeTrack(ctx, url).catch(() => {
+    decoded.delete(url);
+    if (!plain.has(url)) {
+      const el = new Audio();
+      el.preload = "auto";
+      el.src = url;
+      el.load();
+      plain.set(url, el);
+    }
+  });
+}
+
 /**
  * Plays a song through the effects (speed/pitch, bass, reverb, volume). Returns a stop function.
  * Used by the Studio's previews and by edits in the feed.
@@ -32,7 +50,8 @@ export async function playMusic(ctx: AudioContext, music: EditMusic, offset = 0)
     // The song's server doesn't allow effects processing: play it plainly. Changing the rate with
     // pitch unlocked still gives the real slowed / sped-up sound; reverb and bass are skipped.
     decoded.delete(music.track.audio);
-    const el = new Audio(music.track.audio);
+    const el = plain.get(music.track.audio) ?? new Audio(music.track.audio);
+    plain.delete(music.track.audio);
     el.loop = true;
     el.playbackRate = music.rate;
     (el as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = false;
@@ -41,8 +60,8 @@ export async function playMusic(ctx: AudioContext, music: EditMusic, offset = 0)
     await el.play().catch(() => {});
     return () => {
       el.pause();
-      el.removeAttribute("src");
-      el.load();
+      // Keep it buffered for next time.
+      plain.set(music.track.audio, el);
     };
   }
   const src = ctx.createBufferSource();
@@ -97,8 +116,6 @@ type EngineState = "idle" | "loading" | "playing" | "paused" | "ended";
  * rolled this long, they've faded and the frame on screen is clean.
  */
 const PREROLL = 5;
-/** The paused preview rolls from this many seconds before the playhead's frame to this many after. */
-const HOLD = 2;
 
 /** Clip filters (CapCut-style looks). */
 export const CLIP_FILTERS: Record<string, string> = {
@@ -203,7 +220,20 @@ export class EditEngine {
   private previewTouched = 0;
 
   /** Show the real frame at the playhead while paused. */
+  /** Decode (or buffer) the song now so it comes in the moment playback starts. */
+  private warmAudio() {
+    const m = this.data.music;
+    if (!m) return;
+    try {
+      this.ctx ??= new AudioContext();
+      warmTrack(this.ctx, m.track.audio);
+    } catch {
+      /* no audio support */
+    }
+  }
+
   async preview() {
+    this.warmAudio();
     if (this.state === "playing" || this.state === "loading" || !this.data.segments.length) return;
     await this.build();
     // Playback may have started while the players were being built.
@@ -241,9 +271,12 @@ export class EditEngine {
     if (!p) return;
     silence(p);
     const playingNow = p.getPlayerState?.() === YT_PLAYING;
-    // Roll in slow motion from a little before the frame to a little after it, over and over.
-    // Only the jump back restarts YouTube's overlay, and the cover is up until it has faded.
-    const from = Math.max(0, target - HOLD);
+    // Play it silently in slow motion and hold it on the frame. Seeking while it plays doesn't bring
+    // YouTube's overlay back (starting or resuming does), so once it has played a few seconds the
+    // frame on screen is clean and Play can start from it right away.
+    const from = target;
+    // Before you've tapped the page, browsers only let video play muted.
+    if (!navigator.userActivation?.hasBeenActive) p.mute();
     const moved = Math.abs(target - this.previewTarget) > 0.05;
     if (moved || slot.key !== s.key) this.previewShown = false;
     if (slot.key !== s.key) {
@@ -256,7 +289,6 @@ export class EditEngine {
       this.previewSince = 0;
     } else if (moved) {
       p.seekTo(from, true);
-      this.previewSince = performance.now();
     }
     p.setPlaybackRate?.(SLOW);
     this.previewTarget = target;
@@ -276,12 +308,14 @@ export class EditEngine {
         this.previewSince = performance.now();
         pl.setPlaybackRate?.(SLOW);
       }
-      if (pl.getPlayerState?.() === 2 || pl.getPlayerState?.() === 0) pl.playVideo();
-      // Past the frame: jump back and roll toward it again (cover up while the overlay fades).
-      if (this.previewSince && pl.getCurrentTime() > this.previewTarget + HOLD) {
-        pl.seekTo(Math.max(0, this.previewTarget - HOLD), true);
-        this.previewSince = performance.now();
+      const st = pl.getPlayerState?.();
+      if (st === 2 || st === 0) {
+        // Paused or ended: start again (the overlay comes back, so the clock restarts).
+        pl.playVideo();
+        this.previewSince = 0;
       }
+      // Hold on the frame.
+      if (this.previewSince && Math.abs(pl.getCurrentTime() - this.previewTarget) > 0.3) pl.seekTo(this.previewTarget, true);
       const ready = !!this.previewSince && performance.now() - this.previewSince > PREROLL * 1000;
       if (ready) this.previewShown = true;
       this.on.preview?.(ready ? "on" : this.previewShown ? "hold" : "loading");
@@ -437,6 +471,10 @@ export class EditEngine {
 
   update(data: EditData) {
     const prev = this.data;
+    if (data.music?.track.audio !== prev.music?.track.audio) {
+      this.data = { ...this.data, music: data.music };
+      this.warmAudio();
+    }
     // Only a volume (or the title) changed: apply it live instead of restarting playback.
     const sameMusic = JSON.stringify(prev.music ?? null) === JSON.stringify(data.music ?? null);
     // Effects don't change what plays where, so they apply live too.
@@ -864,8 +902,7 @@ export class EditEngine {
     const s = this.data.segments[i];
     const slot = this.slots[0];
     const p = slot?.player;
-    if (!s || s.kind === "upload" || !p || slot.key !== s.key || !this.previewSince) return null;
-    if (p.getPlayerState?.() !== YT_PLAYING) return null;
+    if (!s || s.kind === "upload" || !p || slot.key !== s.key) return null;
     return { i, target: s.start + (this.t - this.times[i].from) * s.speed, since: this.previewSince };
   }
 
@@ -881,9 +918,9 @@ export class EditEngine {
     const left = this.times[w.i].to - this.t;
     const needNext = !this.continues(w.i) && w.i + 1 < this.data.segments.length && this.data.segments[w.i + 1].kind !== "upload";
     const extra = needNext ? Math.max(0, PREROLL + 1 - left) * 1000 : 0;
-    // Overlay gone, reached the frame (it may be up to HOLD seconds past it), and the next clip has time.
-    const ready = () =>
-      performance.now() - w.since >= PREROLL * 1000 && p.getCurrentTime() >= w.target - 0.08 && performance.now() - startedAt >= extra;
+    // Overlay gone (it has played long enough since it last started), and the next clip has time.
+    let since = w.since;
+    const ready = () => !!since && performance.now() - since >= PREROLL * 1000 && performance.now() - startedAt >= extra;
     const startedAt = performance.now();
     if (!ready()) {
       this.setState("loading");
@@ -892,15 +929,22 @@ export class EditEngine {
         () => {
           this.prepare(0);
           this.syncRolling();
-          if (p.getPlayerState?.() !== YT_PLAYING) p.playVideo();
+          const st = p.getPlayerState?.();
+          if (st === YT_PLAYING && !since) since = performance.now();
+          else if (st === 2 || st === 5 || st === 0 || st === -1) {
+            p.playVideo();
+            since = 0;
+          }
           return ready();
         },
-        15000,
+        20000,
         run,
       );
       if (run !== this.run) return;
     }
-    // No seek (that would bring YouTube's overlay back): show it as it is, a moment past the frame at most.
+    silence(p);
+    // Seeking while it plays keeps the frame clean.
+    p.seekTo(w.target, true);
     p.setPlaybackRate?.(s.speed);
     this.reveal(0, w.i, w.target);
     this.prepare(0);

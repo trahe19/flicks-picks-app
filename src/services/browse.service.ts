@@ -17,7 +17,15 @@ export const SORTS = {
   newest: { label: "Newest", column: "release_date", ascending: false },
   oldest: { label: "Oldest", column: "release_date", ascending: true },
   az: { label: "A–Z", column: "title", ascending: true },
+  imdb: { label: "IMDb rating", column: "imdb_rating", ascending: false },
+  rt: { label: "Rotten Tomatoes", column: "rt_score", ascending: false },
+  meta: { label: "Metacritic", column: "meta_score", ascending: false },
+  boxoffice: { label: "US box office", column: "box_office_usd", ascending: false },
 } as const;
+/** Sorts that come from a movie's review/box office stats. */
+const STAT_SORTS = new Set(["imdb", "rt", "meta", "boxoffice"]);
+const statLabel = (sort: string, v: number) =>
+  sort === "imdb" ? `${v.toFixed(1)} IMDb` : sort === "rt" ? `${v}% RT` : sort === "meta" ? `${v} Metacritic` : v >= 1e9 ? `$${(v / 1e9).toFixed(2)}B` : `$${Math.round(v / 1e6)}M`;
 export type BrowseSort = keyof typeof SORTS;
 
 export interface BrowseFilters {
@@ -37,9 +45,36 @@ export interface BrowseMovie {
   poster_url: string | null;
   release_date: string | null;
   genres: string[];
+  /** The value it's sorted by, for stat sorts (e.g. "8.1 IMDb"). */
+  stat?: string;
+}
+
+/** Movies ranked by a review score or box office (movies without that stat are left out). */
+async function browseByStat(f: BrowseFilters): Promise<{ movies: BrowseMovie[]; total: number }> {
+  const sort = SORTS[f.sort];
+  const today = new Date().toISOString().slice(0, 10);
+  let q = createAdminClient()
+    .from("movie_stats")
+    .select(`${sort.column}, movies!inner(id, title, poster_url, release_date, genres, original_language)`, { count: "exact" })
+    .not(sort.column, "is", null)
+    .eq("movies.original_language", "en")
+    .not("movies.poster_url", "is", null)
+    .lte("movies.release_date", today);
+  if (sort.column === "box_office_usd") q = q.gt("box_office_usd", 0);
+  if (f.year) q = q.gte("movies.release_date", `${f.year}-01-01`).lte("movies.release_date", `${f.year}-12-31`);
+  if (f.genre && GENRES.includes(f.genre)) q = q.contains("movies.genres", [f.genre]);
+  if (f.q?.trim()) q = q.ilike("movies.title", `%${f.q.trim().slice(0, 80)}%`);
+  const from = (f.page - 1) * BROWSE_PAGE_SIZE;
+  const { data, count } = await q.order(sort.column, { ascending: false }).order("movie_id").range(from, from + BROWSE_PAGE_SIZE - 1);
+  type R = Record<string, unknown> & { movies: BrowseMovie };
+  return {
+    movies: ((data ?? []) as unknown as R[]).map((r) => ({ ...r.movies, stat: statLabel(f.sort, Number(r[sort.column])) })),
+    total: count ?? 0,
+  };
 }
 
 export async function browseMovies(f: BrowseFilters): Promise<{ movies: BrowseMovie[]; total: number }> {
+  if (STAT_SORTS.has(f.sort) && !f.soon) return browseByStat(f);
   const admin = createAdminClient();
   const sort = SORTS[f.sort] ?? SORTS.points;
   let q = admin
@@ -93,10 +128,11 @@ export async function getTopScorers(year: number, limit = 25): Promise<ScorerRow
 export const scoredYears = unstable_cache(
   async (): Promise<number[]> => {
     const today = new Date().toISOString().slice(0, 10);
-    const { data } = await createAdminClient().from("movies").select("release_year").not("fantasy_points", "is", null).lte("release_date", today).limit(20000);
+    // Newest first, so the latest season is always in the (row-capped) result.
+    const { data } = await createAdminClient().from("movies").select("release_year").not("fantasy_points", "is", null).lte("release_date", today).order("release_year", { ascending: false }).limit(20000);
     return [...new Set((data ?? []).map((r) => r.release_year).filter((y): y is number => !!y))].sort((a, b) => b - a);
   },
-  ["scored-years-v2"],
+  ["scored-years-v3"],
   { revalidate: 3600 }
 );
 

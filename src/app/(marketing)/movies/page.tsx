@@ -53,6 +53,7 @@ export default async function BrowseMoviesPage({ searchParams }: Props) {
                   )}
                 </div>
                 <p className="mt-1 line-clamp-2 text-xs font-semibold leading-tight group-hover:text-primary">{m.title}</p>
+                {m.stat && <p className="text-[11px] font-semibold tabular-nums text-primary">{m.stat}</p>}
                 <p className="text-[11px] text-muted-foreground">
                   {m.release_date?.slice(0, 4)}
                   {sp.genre && m.genres?.includes(sp.genre) ? ` · ${sp.genre}` : m.genres?.[0] ? ` · ${m.genres[0]}` : ""}
