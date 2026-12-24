@@ -16,6 +16,7 @@ import { getTopFour } from "@/services/library.service";
 import { DeleteAccount, UsernameField } from "@/components/profile/AccountControls";
 import { MusicSettings, PrivacyToggle, TopFourPicker } from "@/components/profile/ProfileExtras";
 import { getMusicPrefs } from "@/services/music.service";
+import { PushSettings } from "@/components/push/PushSettings";
 
 export const metadata: Metadata = { title: "My Profile" };
 
@@ -99,6 +100,7 @@ export default async function ProfilePage() {
         </CardContent>
       </Card>
 
+      <PushSettings />
       <MusicSettings
         initialAutoplay={music.autoplay}
         initialSongs={music.themeSongs}

@@ -83,6 +83,12 @@ export function NotificationBell({ initialUnread }: { initialUnread: number }) {
               ))}
             </div>
           )}
+          <DropdownMenu.Separator className="my-1 h-px bg-white/10" />
+          <DropdownMenu.Item asChild>
+            <Link href="/profile#notifications" className="block rounded-lg px-2.5 py-2 text-xs font-medium text-primary outline-none data-[highlighted]:bg-white/8">
+              Get these on your phone →
+            </Link>
+          </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

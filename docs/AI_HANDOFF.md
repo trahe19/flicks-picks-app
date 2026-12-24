@@ -673,3 +673,8 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 ## 2026-12-23 — Actors & Directors: career stat rankings
 - /talent has "This season | Career stats". Career stats (talent-stats.service, cached 1h): across every English movie with stats, per person (actors billed top 3, directors): avg IMDb, avg RT, avg Metacritic, total and per-movie US box office in today's dollars, avg FlicksPoints, movie count. Averages need 3+ movies with that score. Sort chips or click a column header (?view=stats&sort=imdb|rt|meta|boxoffice|avgbox|points|movies). Top 100.
 - The nightly popular-movie stats backfill now also saves cast/director credits so those movies count toward the rankings.
+
+## 2026-12-23 — Phone notifications (Web Push)
+- Installable app: src/app/manifest.ts (standalone, black, /icons from the logo), appleWebApp + apple-touch-icon in layout. public/sw.js shows pushes, sets the Home Screen badge, and opens the notification's link on tap.
+- push_subscriptions table (one row per device) + profiles.push_prefs (migration 20261223150000). push.service: save/remove subscription, prefs, sendPush() via web-push with VAPID (env NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, optional VAPID_SUBJECT); dead devices (404/410) are removed. notify() now also calls sendPush for every new notification (skips kinds the person switched off: social / challenges / guild / movies via utils/push.pushCategory).
+- Settings: PushSettings card on /profile (#notifications): Turn on/off for this device (sends a test notification), per-kind switches; iPhone outside the Home Screen app sees Add to Home Screen steps. Bell dropdown links to it. sw.js and the manifest skip the auth proxy.

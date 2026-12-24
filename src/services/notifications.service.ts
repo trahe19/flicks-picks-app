@@ -3,6 +3,7 @@
  * release-day nudges and "rate it" reminders. SERVER-ONLY.
  */
 import { createAdminClient } from "@/lib/supabase/admin";
+import { sendPush } from "@/services/push.service";
 import { addDays, isoDay } from "@/utils/clock";
 import type { NotificationRow } from "@/types/database";
 
@@ -47,13 +48,20 @@ export async function notify(input: NotifyInput | NotifyInput[], admin: Admin = 
   const all = [...keyed, ...plain];
   if (!all.length) return;
   const { error } = await admin.from("notifications").insert(all);
-  if (!error) return;
+  // Also to people's phones / desktops (if they turned that on). Never blocks the bell.
+  const toPhones = () =>
+    sendPush(all.map((r) => ({ userId: r.user_id, kind: r.kind, title: r.title, body: r.body, href: r.href }))).catch((e) => console.error("push failed:", e));
+  if (!error) {
+    await toPhones();
+    return;
+  }
   // A duplicate snuck in between the lookup and the insert: insert one by one, skipping dupes.
   if (error.code !== "23505") {
     console.error("notify failed:", error.message);
     return;
   }
   for (const r of all) await admin.from("notifications").insert(r);
+  await toPhones();
 }
 
 export async function getNotifications(userId: string, limit = 30): Promise<{ items: NotificationRow[]; unread: number }> {
