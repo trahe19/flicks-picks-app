@@ -142,3 +142,8 @@ export async function searchTalent(q: string, limit = 48): Promise<Array<{ id: s
   const { data } = await createAdminClient().from("people").select("id, name, profile_url").ilike("name", `%${term}%`).order("popularity", { ascending: false }).limit(limit);
   return (data ?? []) as Array<{ id: string; name: string; profile_url: string | null }>;
 }
+
+/** How many people have enough of their career loaded to be ranked. */
+export async function careerRankedCount(role: "actor" | "director"): Promise<number> {
+  return (await careerStats(role).catch(() => [] as TalentStatRow[])).length;
+}

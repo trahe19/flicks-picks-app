@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { TalentFilters } from "@/components/talent/TalentFilters";
 import { getTalentIndex } from "@/services/talent-pages.service";
-import { getTalentStats, searchTalent, TALENT_SORTS, type TalentSort, type TalentStatRow } from "@/services/talent-stats.service";
+import { careerRankedCount, getTalentStats, searchTalent, TALENT_SORTS, type TalentSort, type TalentStatRow } from "@/services/talent-stats.service";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Browse actors & directors" };
@@ -46,6 +46,7 @@ export default async function BrowseTalentPage({ searchParams }: Props) {
   const page = Math.max(1, Number(sp.page) || 1);
 
   let cards: Card[];
+  let filling = 0;
   if (sort === "season") {
     const idx = await getTalentIndex();
     cards = (role === "director" ? idx.directors : idx.actors).map((p) => ({
@@ -57,7 +58,8 @@ export default async function BrowseTalentPage({ searchParams }: Props) {
       negative: p.points < 0,
     }));
   } else {
-    const rows = await getTalentStats(role, sort, 1000);
+    const [rows, ranked] = await Promise.all([getTalentStats(role, sort, 1000), careerRankedCount(role)]);
+    if (ranked < 300) filling = ranked;
     cards = rows.map((r) => ({ id: r.id, name: r.name, profile_url: r.profile_url, value: VALUE[sort](r), sub: sort === "movies" ? null : `${r.movies} movies` }));
   }
   // Keep each person's rank in the full list, even when filtered by name.
@@ -85,7 +87,8 @@ export default async function BrowseTalentPage({ searchParams }: Props) {
         <h1 className="text-3xl font-black tracking-tight">{title}</h1>
         {sort !== "season" && !q && (
           <p className="mt-1 text-sm text-muted-foreground">
-            Whole careers: every notable movie they {role === "director" ? "directed" : "led"}. Box office is US, in today&apos;s dollars. New careers are added every night.
+            Whole careers: every notable movie they {role === "director" ? "directed" : "led"}. Box office is US, in today&apos;s dollars.
+            {filling > 0 && ` Still filling in: ${filling} ${who.toLowerCase()} ranked so far, the biggest names first, with more every night.`}
           </p>
         )}
       </header>

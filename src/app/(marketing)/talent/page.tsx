@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Users } from "lucide-react";
 import { getTalentIndex } from "@/services/talent-pages.service";
-import { getTalentStats } from "@/services/talent-stats.service";
+import { careerRankedCount, getTalentStats } from "@/services/talent-stats.service";
 import { scoredYears } from "@/services/browse.service";
 
 export const metadata: Metadata = { title: "Actors & Directors" };
@@ -10,6 +10,7 @@ export const revalidate = 3600;
 
 type Person = { id: string; name: string; profile_url: string | null; stat: string };
 
+const READY = 75;
 const money = (n: number) => (n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B` : `$${Math.round(n / 1e6)}M`);
 
 function Row({ title, href, people }: { title: string; href: string; people: Person[] }) {
@@ -49,13 +50,18 @@ function Row({ title, href, people }: { title: string; href: string; people: Per
 export default async function TalentHubPage() {
   const years = await scoredYears().catch(() => [] as number[]);
   const year = years[0] ?? new Date().getUTCFullYear();
-  const [season, topDirectors, boxStars, criticsActors, boxDirectors] = await Promise.all([
+  const [season, topDirectors, boxStars, criticsActors, boxDirectors, actorCount, directorCount] = await Promise.all([
     getTalentIndex(year),
     getTalentStats("director", "imdb", 6),
     getTalentStats("actor", "boxoffice", 6),
     getTalentStats("actor", "rt", 6),
     getTalentStats("director", "boxoffice", 6),
+    careerRankedCount("actor"),
+    careerRankedCount("director"),
   ]);
+  // Career leaderboards show once enough careers are in to be meaningful (they load biggest names first).
+  const actorsReady = actorCount >= READY;
+  const directorsReady = directorCount >= READY;
   const pts = (p: { id: string; name: string; profile_url: string | null; points: number }): Person => ({ ...p, stat: `${p.points.toFixed(1)} pts` });
 
   return (
@@ -78,10 +84,10 @@ export default async function TalentHubPage() {
 
       <Row title={`Top actors of ${year}`} href="/talent/browse" people={season.actors.filter((p) => p.points).slice(0, 6).map(pts)} />
       <Row title={`Top directors of ${year}`} href="/talent/browse?role=director" people={season.directors.filter((p) => p.points).slice(0, 6).map(pts)} />
-      <Row title="Best-rated directors" href="/talent/browse?role=director&sort=imdb" people={topDirectors.map((r) => ({ ...r, stat: `${r.imdb?.toFixed(1)} IMDb avg` }))} />
-      <Row title="Critics' favorite actors" href="/talent/browse?sort=rt" people={criticsActors.map((r) => ({ ...r, stat: `${r.rt}% RT avg` }))} />
-      <Row title="Box office stars" href="/talent/browse?sort=boxoffice" people={boxStars.map((r) => ({ ...r, stat: money(r.boxoffice) }))} />
-      <Row title="Biggest box office directors" href="/talent/browse?role=director&sort=boxoffice" people={boxDirectors.map((r) => ({ ...r, stat: money(r.boxoffice) }))} />
+      {directorsReady && <Row title="Best-rated directors" href="/talent/browse?role=director&sort=imdb" people={topDirectors.map((r) => ({ ...r, stat: `${r.imdb?.toFixed(1)} IMDb avg` }))} />}
+      {actorsReady && <Row title="Critics' favorite actors" href="/talent/browse?sort=rt" people={criticsActors.map((r) => ({ ...r, stat: `${r.rt}% RT avg` }))} />}
+      {actorsReady && <Row title="Box office stars" href="/talent/browse?sort=boxoffice" people={boxStars.map((r) => ({ ...r, stat: money(r.boxoffice) }))} />}
+      {directorsReady && <Row title="Biggest box office directors" href="/talent/browse?role=director&sort=boxoffice" people={boxDirectors.map((r) => ({ ...r, stat: money(r.boxoffice) }))} />}
     </main>
   );
 }
