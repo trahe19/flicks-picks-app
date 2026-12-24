@@ -111,7 +111,13 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     });
   };
 
-  const [selected, setSelected] = useState<number | null>(null);
+  const [selected, setSelectedRaw] = useState<number | null>(null);
+  // The song or a sound layer picked on the timeline (its controls stay highlighted until let go).
+  const [soundSel, setSoundSel] = useState<"music" | number | null>(null);
+  const setSelected = useCallback((v: number | null | ((prev: number | null) => number | null)) => {
+    setSelectedRaw(v);
+    setSoundSel(null);
+  }, []);
 
   // ── Undo / redo (clips, song, effects, sound layers) ──
   type Snap = { segments: EditSegment[]; track: ClipTrack | null; fx: Fx; layers: EditLayer[] };
@@ -185,6 +191,12 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   const [effecting, setEffecting] = useState(false);
   const [voiceLength, setVoiceLength] = useState<number | null>(null);
   const playing = engState === "playing" || engState === "loading";
+  // Keep the picked song/sound's controls outlined until it's let go.
+  useEffect(() => {
+    const ids = ["studio-music", ...Array.from({ length: 8 }, (_, k) => `studio-layer-${k}`)];
+    for (const id of ids) document.getElementById(id)?.classList.remove("ring-2", "ring-primary");
+    if (soundSel !== null) document.getElementById(soundSel === "music" ? "studio-music" : `studio-layer-${soundSel}`)?.classList.add("ring-2", "ring-primary");
+  }, [soundSel]);
   useEffect(() => () => engine.current?.destroy(), []);
   const getEngine = () => {
     if (!engine.current && stage.current && segments.length) {
@@ -199,7 +211,9 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
       engine.current = null;
       return;
     }
-    engine.current?.update(draft);
+    if (engine.current) engine.current.update(draft);
+    else void getEngine()?.preview(); // warm up the first clip so play starts right away
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, segments.length]);
   const togglePlay = () => {
     const e = getEngine();
@@ -453,15 +467,15 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
               total={total}
               time={time}
               selected={selected}
+              selectedSound={soundSel}
               musicLabel={track ? `${track.name} · ${track.artist}${fx.rate < 0.95 ? " (slowed)" : fx.rate > 1.05 ? " (sped up)" : ""}` : null}
               voiceLength={voiceUrl ? voiceLength : null}
               layers={layers.map((l) => ({ label: l.track.name, at: l.at, length: l.length }))}
               onEditSound={(which) => {
-                const el = document.getElementById(which === "music" ? "studio-music" : `studio-layer-${which}`);
-                if (!el) return;
-                el.scrollIntoView({ behavior: "smooth", block: "center" });
-                el.classList.add("ring-2", "ring-primary");
-                setTimeout(() => el.classList.remove("ring-2", "ring-primary"), 1400);
+                if (soundSel === which) return setSoundSel(null);
+                setSelectedRaw(null);
+                setSoundSel(which);
+                document.getElementById(which === "music" ? "studio-music" : `studio-layer-${which}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
               }}
               onSeek={seek}
               onSelect={setSelected}

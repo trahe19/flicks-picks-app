@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { runDailyJob } from "@/services/jobs.service";
 import { loadPastStats } from "@/services/catalog.service";
+import { importAllCareers, loadAllCareerStats } from "@/services/talent-career.service";
 
 /**
  * Daily job (see vercel.json). Vercel Cron sends `Authorization: Bearer <CRON_SECRET>`.
@@ -18,10 +19,14 @@ export async function GET(request: Request) {
   const started = Date.now();
   try {
     const result = await runDailyJob({ forceCatalog });
-    // Then fill in past years' scores with what's left of today's free movie-data budget
-    // (about 400 lookups, leaving room for the game's own refresh), until ~4.5 minutes in.
-    const past = await loadPastStats(600, started + 270_000).catch(() => null);
-    return NextResponse.json({ ...result, past });
+    // Daily movie-data lookups to spend (raise OMDB_DAILY_BUDGET on a paid OMDb plan).
+    const budget = Number(process.env.OMDB_DAILY_BUDGET) || 600;
+    // Actors' and directors' whole filmographies (TMDB only), then their movies' stats first, so
+    // career rankings fill in person by person; what's left goes to popular and past movies.
+    const careers = await importAllCareers(started + 150_000).catch(() => null);
+    const careerStats = await loadAllCareerStats(Math.round(budget * 0.7), started + 230_000).catch(() => null);
+    const past = await loadPastStats(budget - (careerStats?.loaded ?? 0), started + 270_000).catch(() => null);
+    return NextResponse.json({ ...result, careers, careerStats, past });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Job failed" }, { status: 500 });
   }

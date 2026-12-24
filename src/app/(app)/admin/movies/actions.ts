@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getProfileById } from "@/services/auth.service";
 import { runDailyJob, type DailyJobResult } from "@/services/jobs.service";
+import { importCareers, loadCareerStats } from "@/services/talent-career.service";
 import { backfillYear, confirmUsReleases, recomputeFantasyPoints, loadYearStats } from "@/services/catalog.service";
 
 async function assertAppAdmin(): Promise<string | null> {
@@ -72,6 +73,30 @@ export async function loadYearStatsAction(year: number): Promise<{ error?: strin
   if (denied) return { error: denied };
   try {
     const r = await loadYearStats(year);
+    return { loaded: r.loaded, remaining: r.remaining, ...(r.errors[0] && !r.loaded ? { error: r.errors[0] } : {}) };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Failed" };
+  }
+}
+
+/** Load a batch of actors' and directors' whole filmographies (TMDB only; the page loops). */
+export async function importCareersAction(): Promise<{ error?: string; checked?: number; remaining?: number }> {
+  const denied = await assertAppAdmin();
+  if (denied) return { error: denied };
+  try {
+    const r = await importCareers(60);
+    return { checked: r.checked, remaining: r.remaining, ...(r.errors[0] && !r.checked ? { error: r.errors[0] } : {}) };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Failed" };
+  }
+}
+
+/** Load box office/reviews for a batch of career movies (uses the daily movie-data limit). */
+export async function loadCareerStatsAction(): Promise<{ error?: string; loaded?: number; remaining?: number }> {
+  const denied = await assertAppAdmin();
+  if (denied) return { error: denied };
+  try {
+    const r = await loadCareerStats(25);
     return { loaded: r.loaded, remaining: r.remaining, ...(r.errors[0] && !r.loaded ? { error: r.errors[0] } : {}) };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Failed" };

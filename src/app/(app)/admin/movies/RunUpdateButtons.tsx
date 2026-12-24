@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { runUpdateNowAction, confirmUsReleasesAction, recomputePointsAction, loadYearStatsAction } from "./actions";
+import { runUpdateNowAction, confirmUsReleasesAction, recomputePointsAction, loadYearStatsAction, importCareersAction, loadCareerStatsAction } from "./actions";
 import type { DailyJobResult } from "@/services/jobs.service";
 
 export function RunUpdateButtons() {
@@ -27,6 +27,30 @@ export function RunUpdateButtons() {
         }
       }
       setUsMsg(`Scoring stats loaded for ${total} movies, back to 1980.`);
+    });
+  }
+
+  /** Every actor's and director's filmography, then their movies' stats, until done or the daily limit. */
+  function loadCareers() {
+    setError(null);
+    start(async () => {
+      let people = 0;
+      for (let i = 0; i < 300; i++) {
+        const r = await importCareersAction();
+        if (r.error) return setError(`Careers: ${r.error}`);
+        people += r.checked ?? 0;
+        setUsMsg(`Filmographies loaded for ${people} people (${r.remaining ?? 0} to go)…`);
+        if (!r.remaining || !r.checked) break;
+      }
+      let movies = 0;
+      for (let i = 0; i < 400; i++) {
+        const r = await loadCareerStatsAction();
+        if (r.error) return setError(`Career stats: ${r.error} (${movies} loaded; the daily job continues tomorrow)`);
+        movies += r.loaded ?? 0;
+        setUsMsg(`Filmographies done. Career movie stats: ${movies} loaded (${r.remaining ?? 0} left in this batch of careers)…`);
+        if (!r.remaining || !r.loaded) break;
+      }
+      setUsMsg(`Careers loaded: ${people} filmographies, ${movies} movies' stats.`);
     });
   }
 
@@ -80,6 +104,9 @@ export function RunUpdateButtons() {
         </Button>
         <Button variant="outline" onClick={loadPastStats} disabled={pending}>
           Load scoring stats for past years
+        </Button>
+        <Button variant="outline" onClick={loadCareers} disabled={pending}>
+          Load actor & director careers
         </Button>
       </div>
       {usMsg && <p className="text-sm text-muted-foreground">{usMsg}</p>}

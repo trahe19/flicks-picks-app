@@ -77,7 +77,7 @@ export default async function TalentPage({ params }: { params: Promise<{ id: str
             )}
           </div>
           <div className="min-w-0 flex-1 text-center sm:text-left">
-            <Link href={`/talent?role=${p.primaryRole}`} className="text-sm text-primary hover:underline">
+            <Link href={`/talent/browse${p.primaryRole === "director" ? "?role=director" : ""}`} className="text-sm text-primary hover:underline">
               {roleWord}{p.rank ? ` · #${p.rank} most popular` : ""}
             </Link>
             {hof && <HallOfFameBadge entry={hof} className="mt-2" />}

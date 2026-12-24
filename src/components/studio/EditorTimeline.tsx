@@ -18,6 +18,7 @@ export function EditorTimeline({
   total,
   time,
   selected,
+  selectedSound = null,
   musicLabel,
   voiceLength,
   layers = [],
@@ -30,6 +31,8 @@ export function EditorTimeline({
   total: number;
   time: number;
   selected: number | null;
+  /** The song or sound layer picked for editing (tap again to let go). */
+  selectedSound?: "music" | number | null;
   musicLabel: string | null;
   voiceLength: number | null;
   /** Extra sound layers, drawn on their own lane. */
@@ -90,6 +93,8 @@ export function EditorTimeline({
   const step = pxs > 60 ? 1 : pxs > 20 ? 5 : pxs > 8 ? 10 : 30;
   const ticks = Array.from({ length: Math.floor(span / step) + 1 }, (_, i) => i * step);
 
+  // Something picked: everything else steps back so it stands out.
+  const picking = selected !== null || selectedSound !== null;
   const starts = segments.reduce<number[]>((acc, s, i) => [...acc, i === 0 ? 0 : acc[i - 1] + (segments[i - 1].end - segments[i - 1].start) / segments[i - 1].speed], []);
   return (
     <div className="space-y-1.5">
@@ -155,12 +160,15 @@ export function EditorTimeline({
                     setDragOver(null);
                   }}
                   onClick={(e) => {
+                    // Tap a clip to pick it, tap it again to let go.
+                    if (selected === i) return onSelect(null);
                     onSelect(i);
                     onSeek(Math.min(total, tAt(e.clientX)));
                   }}
                   className={cn(
-                    "absolute top-1.5 h-[52px] overflow-hidden rounded-md border-2 bg-cover bg-center text-left transition-[box-shadow]",
-                    selected === i ? "border-primary shadow-[0_0_0_2px_rgba(0,0,0,0.6)]" : "border-white/20 hover:border-white/50",
+                    "absolute top-1.5 h-[52px] overflow-hidden rounded-md border-2 bg-cover bg-center text-left transition-[box-shadow,opacity]",
+                    selected === i ? "z-[1] border-primary shadow-[0_0_0_2px_rgba(0,0,0,0.6)]" : "border-white/20 hover:border-white/50",
+                    picking && selected !== i && "opacity-40 hover:opacity-80",
                     dragOver === i && dragFrom !== i && "ring-2 ring-sky-400",
                     dragFrom === i && "opacity-50",
                   )}
@@ -185,8 +193,13 @@ export function EditorTimeline({
                   e.stopPropagation();
                   onEditSound?.("music");
                 }}
-                title="Edit the song"
-                className="absolute inset-y-1 flex items-center gap-1 overflow-hidden rounded bg-emerald-500/25 px-1.5 text-left text-[10px] text-emerald-200 ring-1 ring-emerald-400/30 transition hover:bg-emerald-500/40 hover:ring-emerald-300"
+                title={selectedSound === "music" ? "Done editing the song" : "Edit the song"}
+                aria-pressed={selectedSound === "music"}
+                className={cn(
+                  "absolute inset-y-1 flex items-center gap-1 overflow-hidden rounded bg-emerald-500/25 px-1.5 text-left text-[10px] text-emerald-200 ring-1 ring-emerald-400/30 transition hover:bg-emerald-500/40 hover:ring-emerald-300",
+                  selectedSound === "music" && "bg-emerald-500/50 ring-2 ring-emerald-300",
+                  picking && selectedSound !== "music" && "opacity-40",
+                )}
                 style={{ left: 12, width: Math.max(20, total * pxs) }}
               >
                 <Music2 className="size-3 shrink-0" /> <span className="truncate">{musicLabel}</span>
@@ -207,8 +220,13 @@ export function EditorTimeline({
                     e.stopPropagation();
                     onEditSound?.(k);
                   }}
-                  title="Edit this sound"
-                  className="absolute inset-y-1 flex items-center overflow-hidden rounded bg-sky-500/25 px-1.5 text-left text-[10px] text-sky-200 ring-1 ring-sky-400/30 transition hover:bg-sky-500/40"
+                  title={selectedSound === k ? "Done editing this sound" : "Edit this sound"}
+                  aria-pressed={selectedSound === k}
+                  className={cn(
+                    "absolute inset-y-1 flex items-center overflow-hidden rounded bg-sky-500/25 px-1.5 text-left text-[10px] text-sky-200 ring-1 ring-sky-400/30 transition hover:bg-sky-500/40",
+                    selectedSound === k && "bg-sky-500/50 ring-2 ring-sky-300",
+                    picking && selectedSound !== k && "opacity-40",
+                  )}
                   style={{ left: 12 + l.at * pxs, width: Math.max(16, Math.min(l.length, Math.max(0, total - l.at)) * pxs) }}
                 >
                   <span className="truncate">{l.label}</span>
@@ -232,7 +250,7 @@ export function EditorTimeline({
           </div>
         </div>
       </div>
-      <p className="text-[11px] text-muted-foreground">Tap or drag on the timeline to move the playhead. Drag a clip onto another to reorder. Space plays and pauses.</p>
+      <p className="text-[11px] text-muted-foreground">Tap a clip or sound to pick it, tap it again (or an empty spot) to let go. Drag on the timeline to move the playhead, drag a clip onto another to reorder. Space plays and pauses.</p>
     </div>
   );
 }

@@ -426,6 +426,8 @@ export type PersonRow = {
   profile_url: string | null;
   popularity: number;
   updated_at: string;
+  career_checked_at?: string | null; // when their whole TMDB filmography was loaded
+  career_movies?: number | null; // notable movies they led or directed
 };
 
 export type MovieCreditRow = {

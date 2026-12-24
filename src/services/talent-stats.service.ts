@@ -1,7 +1,8 @@
 /**
- * Career stat rankings for actors and directors, across every movie we have stats for: average
- * IMDb, Rotten Tomatoes and Metacritic scores, US box office (total and per movie, in today's
- * dollars) and average FlicksPoints. Actors count when billed in the top three; directors always.
+ * Career stat rankings for actors and directors across their whole filmography (every notable
+ * English-language movie they led or directed, loaded by talent-career.service): average IMDb,
+ * Rotten Tomatoes and Metacritic scores, US box office (total and per movie, in today's dollars)
+ * and average FlicksPoints. People are ranked once at least 80% of their movies have stats.
  * Cached for an hour. SERVER-ONLY.
  */
 import { unstable_cache } from "next/cache";
@@ -35,6 +36,8 @@ export interface TalentStatRow {
 
 /** A score average needs at least this many movies with that score. */
 export const MIN_MOVIES = 3;
+/** Share of a career's movies that need stats before the person is ranked. */
+const COVERAGE = 0.8;
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const r1 = (n: number | null) => (n === null ? null : Math.round(n * 10) / 10);
@@ -42,68 +45,83 @@ const r1 = (n: number | null) => (n === null ? null : Math.round(n * 10) / 10);
 const careerStats = unstable_cache(
   async (role: "actor" | "director"): Promise<TalentStatRow[]> => {
     const admin = createAdminClient();
-    // Every movie with stats (paged).
-    type S = { movie_id: string; imdb_rating: number | null; rt_score: number | null; meta_score: number | null; box_office_usd: number | null; movies: { release_date: string | null; fantasy_points: number | null; original_language: string | null } | null };
-    const stats: S[] = [];
-    for (let page = 0; page < 40; page++) {
+    const today = new Date().toISOString().slice(0, 10);
+    // Only people whose whole filmography is loaded (see talent-career.service).
+    const people = new Map<string, { name: string; profile_url: string | null }>();
+    for (let page = 0; page < 20; page++) {
       const { data } = await admin
-        .from("movie_stats")
-        .select("movie_id, imdb_rating, rt_score, meta_score, box_office_usd, movies!inner(release_date, fantasy_points, original_language)")
+        .from("people")
+        .select("id, name, profile_url")
+        .not("career_checked_at", "is", null)
+        .gte("career_movies", MIN_MOVIES)
         .range(page * 1000, page * 1000 + 999);
-      const rows = (data ?? []) as unknown as S[];
-      stats.push(...rows);
-      if (rows.length < 1000) break;
+      for (const p of data ?? []) people.set(p.id, { name: p.name, profile_url: p.profile_url });
+      if ((data ?? []).length < 1000) break;
     }
-    const byMovie = new Map(stats.filter((s) => s.movies?.original_language === "en").map((s) => [s.movie_id, s]));
-    const ids = [...byMovie.keys()];
-    if (!ids.length) return [];
+    const personIds = [...people.keys()];
+    if (!personIds.length) return [];
 
-    // Their credits.
-    const credits: Array<{ person_id: string; movie_id: string; billing: number }> = [];
-    for (let i = 0; i < ids.length; i += 300) {
-      const { data } = await admin.from("movie_credits").select("person_id, movie_id, billing").eq("role", role).in("movie_id", ids.slice(i, i + 300));
+    const credits: Array<{ person_id: string; movie_id: string }> = [];
+    for (let i = 0; i < personIds.length; i += 200) {
+      const { data } = await admin.from("movie_credits").select("person_id, movie_id, billing").eq("role", role).in("person_id", personIds.slice(i, i + 200));
       credits.push(...((data ?? []) as Array<{ person_id: string; movie_id: string; billing: number }>).filter((c) => role === "director" || c.billing <= 2));
+    }
+    // Their movies (released, English) and stats.
+    type M = { id: string; release_date: string | null; fantasy_points: number | null; original_language: string | null; movie_stats: S | S[] | null };
+    type S = { imdb_rating: number | null; rt_score: number | null; meta_score: number | null; box_office_usd: number | null };
+    const movieIds = [...new Set(credits.map((c) => c.movie_id))];
+    const movies = new Map<string, { year: number | null; points: number | null; stats: S | null }>();
+    for (let i = 0; i < movieIds.length; i += 300) {
+      const { data } = await admin
+        .from("movies")
+        .select("id, release_date, fantasy_points, original_language, movie_stats(imdb_rating, rt_score, meta_score, box_office_usd)")
+        .in("id", movieIds.slice(i, i + 300))
+        .lte("release_date", today);
+      for (const m of (data ?? []) as unknown as M[]) {
+        if (m.original_language && m.original_language !== "en") continue;
+        const st = Array.isArray(m.movie_stats) ? (m.movie_stats[0] ?? null) : m.movie_stats;
+        movies.set(m.id, { year: m.release_date ? Number(m.release_date.slice(0, 4)) : null, points: m.fantasy_points, stats: st });
+      }
     }
     const per = new Map<string, Set<string>>();
     for (const c of credits) {
+      if (!movies.has(c.movie_id)) continue;
       const set = per.get(c.person_id) ?? new Set<string>();
       set.add(c.movie_id);
       per.set(c.person_id, set);
     }
-    const personIds = [...per.keys()].filter((p) => (per.get(p)?.size ?? 0) >= 2);
-    const people = new Map<string, { name: string; profile_url: string | null }>();
-    for (let i = 0; i < personIds.length; i += 500) {
-      const { data } = await admin.from("people").select("id, name, profile_url").in("id", personIds.slice(i, i + 500));
-      for (const p of data ?? []) people.set(p.id, { name: p.name, profile_url: p.profile_url });
-    }
 
-    return personIds
-      .filter((id) => people.has(id))
-      .map((id) => {
-        const ms = [...per.get(id)!].map((m) => byMovie.get(m)!).filter(Boolean);
-        const imdbs = ms.map((s) => s.imdb_rating).filter((x): x is number => x !== null).map(Number);
-        const rts = ms.map((s) => s.rt_score).filter((x): x is number => x !== null).map(Number);
-        const metas = ms.map((s) => s.meta_score).filter((x): x is number => x !== null).map(Number);
-        const boxes = ms
-          .map((s) => toTodaysDollars(s.box_office_usd === null ? null : Number(s.box_office_usd), s.movies?.release_date ? Number(s.movies.release_date.slice(0, 4)) : null))
-          .filter((x): x is number => x !== null && x > 0);
-        const pts = ms.map((s) => s.movies?.fantasy_points).filter((x): x is number => x !== null && x !== undefined).map(Number);
-        const total = boxes.reduce((a, b) => a + b, 0);
-        return {
-          id,
-          name: people.get(id)!.name,
-          profile_url: people.get(id)!.profile_url,
-          movies: ms.length,
-          imdb: imdbs.length >= MIN_MOVIES ? r1(avg(imdbs)) : null,
-          rt: rts.length >= MIN_MOVIES ? Math.round(avg(rts)!) : null,
-          meta: metas.length >= MIN_MOVIES ? Math.round(avg(metas)!) : null,
-          boxoffice: Math.round(total),
-          avgbox: boxes.length >= MIN_MOVIES ? Math.round(total / boxes.length) : null,
-          points: pts.length >= MIN_MOVIES ? r1(avg(pts)) : null,
-        };
+    const rows: TalentStatRow[] = [];
+    for (const [id, set] of per) {
+      const all = [...set].map((m) => movies.get(m)!);
+      const ms = all.filter((m) => m.stats);
+      // Rank someone only once (nearly) their whole career has stats.
+      if (all.length < MIN_MOVIES || ms.length / all.length < COVERAGE) continue;
+      const nums = (f: (s: S) => number | null) => ms.map((m) => f(m.stats!)).filter((x): x is number => x !== null && x !== undefined).map(Number);
+      const imdbs = nums((s) => s.imdb_rating);
+      const rts = nums((s) => s.rt_score);
+      const metas = nums((s) => s.meta_score);
+      const boxes = ms
+        .map((m) => toTodaysDollars(m.stats!.box_office_usd === null ? null : Number(m.stats!.box_office_usd), m.year))
+        .filter((x): x is number => x !== null && x > 0);
+      const pts = ms.map((m) => m.points).filter((x): x is number => x !== null && x !== undefined).map(Number);
+      const total = boxes.reduce((a, b) => a + b, 0);
+      rows.push({
+        id,
+        name: people.get(id)!.name,
+        profile_url: people.get(id)!.profile_url,
+        movies: all.length,
+        imdb: imdbs.length >= MIN_MOVIES ? r1(avg(imdbs)) : null,
+        rt: rts.length >= MIN_MOVIES ? Math.round(avg(rts)!) : null,
+        meta: metas.length >= MIN_MOVIES ? Math.round(avg(metas)!) : null,
+        boxoffice: Math.round(total),
+        avgbox: boxes.length >= MIN_MOVIES ? Math.round(total / boxes.length) : null,
+        points: pts.length >= MIN_MOVIES ? r1(avg(pts)) : null,
       });
+    }
+    return rows;
   },
-  ["talent-career-stats-v1"],
+  ["talent-career-stats-v2"],
   { revalidate: 3600 },
 );
 
@@ -115,4 +133,12 @@ export async function getTalentStats(role: "actor" | "director", sort: TalentSor
     .filter((r) => val(r) !== null && (sort !== "movies" || r.movies >= MIN_MOVIES))
     .sort((a, b) => (val(b) ?? 0) - (val(a) ?? 0) || b.movies - a.movies)
     .slice(0, limit);
+}
+
+/** Anyone in the catalog whose name matches (for a search that isn't in the current ranking). */
+export async function searchTalent(q: string, limit = 48): Promise<Array<{ id: string; name: string; profile_url: string | null }>> {
+  const term = q.trim().replace(/[%_,()]/g, " ").trim();
+  if (term.length < 2) return [];
+  const { data } = await createAdminClient().from("people").select("id, name, profile_url").ilike("name", `%${term}%`).order("popularity", { ascending: false }).limit(limit);
+  return (data ?? []) as Array<{ id: string; name: string; profile_url: string | null }>;
 }

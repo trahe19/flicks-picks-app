@@ -270,7 +270,8 @@ export class EditEngine {
       this.on.preview?.(ready ? "on" : "loading");
       // Hold on the frame (seeking while it plays doesn't bring YouTube's overlay back).
       if (ready && Math.abs(pl.getCurrentTime() - this.previewTarget) > 0.3) pl.seekTo(this.previewTarget, true);
-      if (performance.now() - this.previewTouched > 20000) this.endPreview(true);
+      // Stays warm a while so pressing play starts right away.
+      if (performance.now() - this.previewTouched > 180000) this.endPreview(true);
     }, 250);
   }
 
@@ -445,6 +446,8 @@ export class EditEngine {
     else {
       this.index = -1;
       this.on.progress?.(this.t, this.total);
+      // Warm up the clip at the playhead so play starts right away.
+      void this.preview();
     }
   }
 
@@ -765,7 +768,11 @@ export class EditEngine {
    */
   private async startFresh() {
     const run = ++this.run;
+    // The paused preview already has this clip rolling out of sight: start from it instead of
+    // loading it again (no wait once YouTube's overlay has faded).
+    const warm = this.previewTimer ? this.warmStart() : null;
     if (this.previewTimer) this.endPreview(false);
+    if (warm) return this.startWarm(run, warm);
     this.setState("loading");
     await this.build();
     if (run !== this.run) return;
@@ -830,6 +837,57 @@ export class EditEngine {
     if (run !== this.run) return;
     p.setPlaybackRate?.(s.speed);
     this.reveal(k, i, target);
+    this.setState("playing");
+    this.last = performance.now();
+    this.timer ??= setInterval(this.tick, 40);
+    await this.startAudio(this.t);
+  }
+
+  /** The preview player, if it's on the clip at the playhead and already playing. */
+  private warmStart(): { i: number; target: number; since: number } | null {
+    const i = this.segAt(this.t);
+    const s = this.data.segments[i];
+    const slot = this.slots[0];
+    const p = slot?.player;
+    if (!s || s.kind === "upload" || !p || slot.key !== s.key || !this.previewSince) return null;
+    if (p.getPlayerState?.() !== YT_PLAYING) return null;
+    return { i, target: s.start + (this.t - this.times[i].from) * s.speed, since: this.previewSince };
+  }
+
+  private async startWarm(run: number, w: { i: number; target: number; since: number }) {
+    const s = this.data.segments[w.i];
+    const slot = this.slots[0];
+    const p = slot.player!;
+    this.index = w.i;
+    slot.seg = w.i;
+    slot.phase = "loading";
+    this.on.clip?.(w.i);
+    // If the cut is close, give the next clip time to roll in out of sight too.
+    const left = this.times[w.i].to - this.t;
+    const needNext = !this.continues(w.i) && w.i + 1 < this.data.segments.length && this.data.segments[w.i + 1].kind !== "upload";
+    const extra = needNext ? Math.max(0, PREROLL + 1 - left) * 1000 : 0;
+    const ready = () => performance.now() - w.since >= PREROLL * 1000 && performance.now() - startedAt >= extra;
+    const startedAt = performance.now();
+    if (!ready()) {
+      this.setState("loading");
+      await this.waitFor(
+        p,
+        () => {
+          this.prepare(0);
+          this.syncRolling();
+          if (p.getPlayerState?.() !== YT_PLAYING) p.playVideo();
+          return ready();
+        },
+        15000,
+        run,
+      );
+      if (run !== this.run) return;
+    }
+    // Seeking while it plays doesn't bring YouTube's overlay back.
+    p.seekTo(w.target, true);
+    p.setPlaybackRate?.(s.speed);
+    this.reveal(0, w.i, w.target);
+    this.prepare(0);
     this.setState("playing");
     this.last = performance.now();
     this.timer ??= setInterval(this.tick, 40);
