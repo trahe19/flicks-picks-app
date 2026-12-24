@@ -18,6 +18,7 @@ import { StreakText } from "@/components/arcade/StreakText";
 import { PremiumBadge } from "@/components/premium/PremiumBadge";
 import { CofounderBadge } from "@/components/premium/CofounderBadge";
 import { getLists } from "@/services/lists.service";
+import { getProfileLobbyPosts, type ArcadePost } from "@/services/lobby.service";
 import { FollowButton } from "@/components/ratings/FollowButton";
 import { RatingSocial } from "@/components/ratings/RatingSocial";
 import { canSeeRatings, getRatingSocial } from "@/services/social.service";
@@ -181,6 +182,12 @@ export default async function UserPage({ params, searchParams }: Props) {
   else if (active === "ranked") list = movies;
   else if (active === "actor" || active === "director") list = all.filter((r) => r.role === active);
   const social = await getRatingSocial(list.slice(0, 150).map((r) => r.id), user?.id ?? null);
+  // Posts also include what they shared to the Lobby: clips, Studio edits, recasts, Arcade results.
+  const lobby: ArcadePost[] = active === "posts" ? await getProfileLobbyPosts(id, user?.id ?? null).catch(() => []) : [];
+  const grid: Array<{ at: string; rating?: UserRating; post?: ArcadePost }> = [
+    ...list.map((r) => ({ at: r.created_at, rating: r })),
+    ...lobby.map((p) => ({ at: p.at, post: p })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
   // Profile soundtrack: the songs they picked, in order. With none picked, the main song from their
   // older theme movie or their No. 1.
   let themeTracks: Array<{ src: string; title: string; artwork: string | null }> = ownerMusic.themeSongs.map((x) => ({
@@ -424,9 +431,11 @@ export default async function UserPage({ params, searchParams }: Props) {
           ) : (
             <p className="text-sm text-muted-foreground">{isMe ? "Nothing saved. Tap Log, find a movie and hit Watchlist." : "Nothing on the watchlist."}</p>
           )
-        ) : active === "posts" && list.length > 0 ? (
+        ) : active === "posts" && grid.length > 0 ? (
           <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
-            {list.map((r) => {
+            {grid.map(({ rating, post }) => {
+              if (post) return <LobbyTile key={post.id} p={post} />;
+              const r = rating!;
               const s = social.get(r.id);
               // A performance rating shows the person; a movie rating shows the poster.
               const perf = r.role !== "movie" && r.person;
@@ -462,7 +471,7 @@ export default async function UserPage({ params, searchParams }: Props) {
               );
             })}
           </div>
-        ) : list.length === 0 ? (
+        ) : list.length === 0 && !(active === "posts" && grid.length) ? (
           <p className="text-sm text-muted-foreground">{isMe ? "Nothing here yet. Tap Log in the header to rate a movie you've seen." : "Nothing here yet."}</p>
         ) : (
           <ol className="space-y-2">
@@ -509,5 +518,45 @@ export default async function UserPage({ params, searchParams }: Props) {
         )}
       </section>
     </main>
+  );
+}
+
+const GAME_LABEL: Record<ArcadePost["game"], string> = {
+  clip: "Clip",
+  edit: "Edit",
+  recast: "Recast",
+  quiz_daily: "Daily Quiz",
+  goat_daily: "GOAT Draft",
+  monthly_practice: "Arcade",
+};
+
+/** A Lobby post in the profile's Posts grid: the clip or edit's frame (or its headline), with its label. */
+function LobbyTile({ p }: { p: ArcadePost }) {
+  const yt = (key: string | undefined) => (key && !key.startsWith("upload:") ? `https://i.ytimg.com/vi/${key}/hqdefault.jpg` : null);
+  const first = p.edit?.segments[0];
+  const img = p.clip ? yt(p.clip.video.key) : first ? (first.thumb ?? yt(first.key)) : null;
+  const title = p.clip?.movie_title ?? p.edit?.title ?? p.recast?.movie_title ?? p.headline;
+  const video = !!(p.clip || p.edit);
+  return (
+    <Link href={`/r/${p.id}`} className="group relative block overflow-hidden rounded-lg bg-muted ring-1 ring-white/8" title={p.caption ?? title}>
+      {img ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={img} alt={title} loading="lazy" className="aspect-[2/3] w-full object-cover transition group-hover:scale-105" />
+      ) : (
+        <div className="flex aspect-[2/3] items-center justify-center bg-linear-to-br from-primary/25 to-black p-3 text-center text-xs font-semibold text-white">{p.headline}</div>
+      )}
+      {video && (
+        <span className="absolute left-1/2 top-1/2 flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white ring-1 ring-white/30">
+          ▶
+        </span>
+      )}
+      <span className="absolute inset-x-0 top-0 bg-linear-to-b from-black/85 to-transparent px-2 pb-5 pt-1.5">
+        <span className="block text-[10px] font-semibold uppercase tracking-wider text-primary">{GAME_LABEL[p.game] ?? "Post"}</span>
+        <span className="block truncate text-[11px] font-medium text-white">{title}</span>
+      </span>
+      <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/85 to-transparent px-2 pb-1.5 pt-6 text-[11px] text-white/85">
+        {p.social.likes || p.social.comments ? `♥ ${p.social.likes}${p.social.comments ? ` · 💬 ${p.social.comments}` : ""}` : (p.caption ?? "")}
+      </span>
+    </Link>
   );
 }

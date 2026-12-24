@@ -690,3 +690,4 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Songs are decoded (or buffered as a plain <audio> when CORS blocks decoding) as soon as the edit loads (warmTrack), so music starts with the video on the first play.
 - Movie browser: sort by IMDb, Rotten Tomatoes, Metacritic, US box office (browseByStat queries movie_stats with movies!inner); cards show the value.
 - scoredYears orders newest first (row cap was dropping 2026). Movies page has a "Browse all actors & directors" button.
+- Profile Posts grid (/u/[id]) now mixes in the person's Lobby posts (clips, Studio edits, recasts, Arcade results) via getProfileLobbyPosts, newest first; tiles link to /r/[id].

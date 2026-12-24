@@ -208,3 +208,9 @@ export async function getProfilePosts(userId: string, viewerId: string | null, l
     .limit(limit);
   return toPosts((data ?? []) as unknown as Row[], viewerId);
 }
+
+/** A profile's Lobby posts (clips, Studio edits, recasts, Arcade results) for the Posts grid, newest first. */
+export async function getProfileLobbyPosts(userId: string, viewerId: string | null, limit = 90): Promise<ArcadePost[]> {
+  const { data } = await untyped(createAdminClient()).from("lobby_posts").select(ASELECT).eq("user_id", userId).order("created_at", { ascending: false }).limit(limit);
+  return toArcade((data ?? []) as ARow[], viewerId);
+}
