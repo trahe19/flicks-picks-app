@@ -7,6 +7,7 @@ import { isPremium } from "@/services/premium.service";
 import { getChallenge } from "@/services/challenge.service";
 import { randomPracticeMonth, readyMonth } from "@/services/arcade-stats.service";
 import { ArcadeTabs } from "@/components/arcade/ArcadeTabs";
+import { ScoringGuide } from "@/components/arcade/ScoringGuide";
 import { ChallengeBuilder } from "@/components/arcade/ChallengeBuilder";
 import { challengeStatus, monthLabel } from "@/utils/challenge";
 
@@ -61,6 +62,7 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
           <Shuffle className="size-4" /> Different month
         </Link>
       </header>
+      <ScoringGuide game="monthly" />
       <ChallengeBuilder key={m} month={m} pool={pool} initial={null} lockLabel="" practice />
     </main>
   );

@@ -6,6 +6,7 @@ import { RotateCcw, ChevronLeft, ChevronRight, Trophy } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getChallenge, getEntryPicks, type BoardRow, type PoolItem } from "@/services/challenge.service";
 import { ArcadeTabs } from "@/components/arcade/ArcadeTabs";
+import { ScoringGuide } from "@/components/arcade/ScoringGuide";
 import { ChallengeBuilder } from "@/components/arcade/ChallengeBuilder";
 import { WrappedShare } from "@/components/ratings/WrappedShare";
 import { SALARY_CAP, SLOTS, addMonths, finalDate, lockTime, monthLabel, openMonth, type PickInput } from "@/utils/challenge";
@@ -129,6 +130,7 @@ export default async function MonthlyChallengePage({ params, searchParams }: Pro
           <span className="text-muted-foreground"> · {c.entrants} {c.entrants === 1 ? "player" : "players"}</span>
         </p>
       </header>
+      <ScoringGuide game="monthly" />
 
       {/* Practice room: unlimited replays of finished months (Premium) */}
       <Link

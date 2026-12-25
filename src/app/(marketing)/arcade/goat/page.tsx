@@ -3,6 +3,7 @@ import Link from "next/link";
 import { GoatDraft } from "@/components/arcade/GoatDraft";
 import { ChallengeButton } from "@/components/duel/ChallengeButton";
 import { ArcadeTabs } from "@/components/arcade/ArcadeTabs";
+import { ScoringGuide } from "@/components/arcade/ScoringGuide";
 import { getAllTimePosters } from "@/services/all-time.service";
 import { GOAT_RULES } from "@/utils/goat";
 
@@ -23,6 +24,7 @@ export default async function ArcadePage() {
           get {25} seconds to choose. Fill every genre. Highest score wins.
         </p>
       </header>
+      <ScoringGuide game="goat" />
       <GoatDraft posters={posters} />
       <div className="flex justify-center">
         <ChallengeButton game="goat" />

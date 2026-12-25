@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArcadeTabs } from "@/components/arcade/ArcadeTabs";
+import { ScoringGuide } from "@/components/arcade/ScoringGuide";
 import { MovieQuiz } from "@/components/arcade/MovieQuiz";
 import { ChallengeButton } from "@/components/duel/ChallengeButton";
 import { getAllTimePosters } from "@/services/all-time.service";
@@ -26,6 +27,7 @@ export default async function QuizPage({ searchParams }: { searchParams: Promise
             : `${QUIZ_LENGTH} questions, ${QUIZ_SECONDS} seconds each. One shot a day, same quiz for everyone, so compare with friends.`}
         </p>
       </header>
+      <ScoringGuide game="quiz" />
       <nav className="mx-auto flex w-fit gap-1 rounded-full border p-1 text-sm font-medium">
         {[
           { href: "/arcade/quiz", label: "Daily", on: !practice },

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ArcadeTabs } from "@/components/arcade/ArcadeTabs";
+import { ScoringGuide } from "@/components/arcade/ScoringGuide";
 import { OscarBallot } from "@/components/arcade/OscarBallot";
 import { ballotLeaderboard, ballotLock, ballotSeason, getBallot } from "@/services/ballots.service";
 import { cn } from "@/lib/utils";
@@ -28,6 +29,7 @@ export default async function OscarBallotPage() {
           {lock && ` Ballots lock ${lock.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York", timeZoneName: "short" })}.`}
         </p>
       </header>
+      <ScoringGuide game="oscars" />
       {!season || categories.length === 0 ? (
         <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">The ballot opens when Oscar nominations are announced.</p>
       ) : (

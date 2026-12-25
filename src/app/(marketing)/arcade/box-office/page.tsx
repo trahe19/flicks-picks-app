@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Trophy, Target } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { ArcadeTabs } from "@/components/arcade/ArcadeTabs";
+import { ScoringGuide } from "@/components/arcade/ScoringGuide";
 import { BoxOfficeCall } from "@/components/arcade/BoxOfficeCall";
 import { MiniPoster, formatRelease } from "@/components/gameplay/MiniPoster";
 import { getLeaderboard, getPredictor, getUpcomingOpenings } from "@/services/predictions.service";
@@ -35,6 +36,7 @@ export default async function BoxOfficeCallPage() {
           movie opens.
         </p>
       </header>
+      <ScoringGuide game="boxoffice" />
 
       {me && (
         <section className="grid gap-3 rounded-2xl border p-4 sm:grid-cols-4">
