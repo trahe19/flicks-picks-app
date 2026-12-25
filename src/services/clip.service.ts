@@ -4,6 +4,7 @@
  * edited: the feed plays YouTube's own player (muted, start/end) with the song alongside.
  * SERVER-ONLY.
  */
+import { unstable_cache } from "next/cache";
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMovieVideos } from "@/lib/tmdb/client";
@@ -25,6 +26,8 @@ export interface ClipTrack {
   license_url: string | null;
   /** Where the song streams from (credited on posts). Older posts have none: Jamendo. */
   source?: "audius" | "jamendo";
+  /** For remixes of hits: the original song ("Espresso · Sabrina Carpenter"). */
+  of?: string;
 }
 
 export { TRACK_URL, trackSource, sourceLabel } from "@/utils/music-source";
@@ -218,6 +221,86 @@ async function audiusTracks(q: string, vibe: string | null): Promise<ClipTrack[]
     .filter((t): t is ClipTrack => !!t);
 }
 
+// ── Hits & remixes: today's most-played songs (Apple's public chart) and edit classics, each
+// matched to remixes, edits and covers of it that producers put on Audius. ────────────────────────
+/** Songs that keep coming back in movie edits. */
+const EDIT_CLASSICS: Array<[string, string]> = [
+  ["Running Up That Hill", "Kate Bush"], ["Blinding Lights", "The Weeknd"], ["Murder on the Dancefloor", "Sophie Ellis-Bextor"],
+  ["Another Love", "Tom Odell"], ["Mr. Brightside", "The Killers"], ["Sweater Weather", "The Neighbourhood"],
+  ["Little Dark Age", "MGMT"], ["After Dark", "Mr.Kitty"], ["Metamorphosis", "Interworld"], ["Doja", "Central Cee"],
+  ["Starboy", "The Weeknd"], ["The Night We Met", "Lord Huron"], ["Unholy", "Sam Smith"], ["Shape of You", "Ed Sheeran"],
+  ["Heat Waves", "Glass Animals"], ["Do I Wanna Know", "Arctic Monkeys"], ["Somebody That I Used to Know", "Gotye"],
+  ["Lovely", "Billie Eilish"], ["Bad Guy", "Billie Eilish"], ["Without Me", "Eminem"], ["Lose Yourself", "Eminem"],
+  ["In the End", "Linkin Park"], ["Numb", "Linkin Park"], ["Smells Like Teen Spirit", "Nirvana"], ["Billie Jean", "Michael Jackson"],
+  ["Take On Me", "a-ha"], ["Everybody Wants to Rule the World", "Tears for Fears"], ["Sunflower", "Post Malone"],
+  ["Daylight", "David Kushner"], ["Cruel Summer", "Taylor Swift"], ["Levitating", "Dua Lipa"], ["As It Was", "Harry Styles"],
+  ["Stay", "The Kid LAROI"], ["Industry Baby", "Lil Nas X"], ["Gangsta's Paradise", "Coolio"], ["Seven Nation Army", "The White Stripes"],
+  ["Believer", "Imagine Dragons"], ["Enemy", "Imagine Dragons"], ["Can't Hold Us", "Macklemore"], ["Pumped Up Kicks", "Foster the People"],
+];
+/** A title that says it's a reworked version of a song. */
+const REWORK = /\b(remix|edit|rework|bootleg|flip|cover|slowed|sped ?up|reverb|phonk|vip|mashup|blend|refix|version|mix)\b/i;
+const norm = (x: string) => x.toLowerCase().replace(/\(.*?\)|\[.*?\]|feat\..*$|ft\..*$/g, " ").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+
+/** Remixes/edits of one song on Audius, most played first. */
+async function remixesOf(title: string, artist: string, limit = 3): Promise<ClipTrack[]> {
+  const t = norm(title);
+  if (t.length < 2) return [];
+  const a = norm(artist).split(" ")[0] ?? "";
+  const found = await audius("/tracks/search", { query: `${title} ${artist}`.slice(0, 80), limit: "25", sort_method: "popular" }).catch(() => []);
+  const more = found.length < 5 ? await audius("/tracks/search", { query: title.slice(0, 60), limit: "25", sort_method: "popular" }).catch(() => []) : [];
+  const seen = new Set<string>();
+  return [...found, ...more]
+    .filter((x) => !seen.has(x.id) && (seen.add(x.id), true))
+    .filter((x) => {
+      const name = norm(`${x.title}`);
+      // It has to be this song (title words in its name), and say it's a remix/edit or name the artist.
+      return ` ${name} `.includes(` ${t} `) && (REWORK.test(x.title) || (!!a && name.includes(a)));
+    })
+    .sort((x, y) => (y.play_count ?? 0) - (x.play_count ?? 0))
+    .map(fromAudius)
+    .filter((x): x is ClipTrack => !!x)
+    .slice(0, limit)
+    .map((x) => ({ ...x, of: `${title} · ${artist}` }));
+}
+
+type ChartSong = { name: string; artistName: string };
+/** Apple Music's public US most-played chart (songs), refreshed a few times a day. */
+async function chartSongs(n = 60): Promise<Array<[string, string]>> {
+  const res = await fetch(`https://rss.marketingtools.apple.com/api/v2/us/music/most-played/${n}/songs.json`, { next: { revalidate: 21600 } }).catch(() => null);
+  if (!res?.ok) return [];
+  const data = (await res.json().catch(() => null)) as { feed?: { results?: ChartSong[] } } | null;
+  return (data?.feed?.results ?? []).map((r) => [r.name, r.artistName] as [string, string]);
+}
+
+async function mapLimitSimple<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let i = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(n, items.length) }, async () => {
+      while (i < items.length) {
+        const k = i++;
+        out[k] = await fn(items[k]).catch(() => [] as unknown as R);
+      }
+    }),
+  );
+  return out;
+}
+
+/** Remixes of what's hot right now, then of edit classics. Cached for hours (many lookups). */
+export const hitRemixes = unstable_cache(
+  async (which: "charts" | "classics"): Promise<ClipTrack[]> => {
+    const songs = which === "charts" ? await chartSongs(50) : EDIT_CLASSICS;
+    const lists = await mapLimitSimple(songs, 6, ([t, a]) => remixesOf(t, a, which === "charts" ? 2 : 3));
+    const seen = new Set<string>();
+    // One per song first (so the list covers many hits), then seconds.
+    const firsts = lists.map((l) => l[0]).filter((x): x is ClipTrack => !!x);
+    const rest = lists.flatMap((l) => l.slice(1));
+    return [...firsts, ...rest].filter((x) => !seen.has(x.audio) && (seen.add(x.audio), true)).slice(0, 80);
+  },
+  ["studio-hit-remixes-v1"],
+  { revalidate: 21600 },
+);
+
 /**
  * Royalty-free songs from Jamendo. A vibe (phonk, lo-fi…) searches titles and descriptions first,
  * where producers actually write "phonk" or "slowed", then fills in from Jamendo's own tags.
@@ -225,6 +308,13 @@ async function audiusTracks(q: string, vibe: string | null): Promise<ClipTrack[]
 export async function searchTracks(q: string, vibe?: string): Promise<{ tracks: ClipTrack[]; configured: boolean }> {
   const text = q.trim().slice(0, 80);
   const v = vibe && /^[a-z0-9+ &-]{2,40}$/i.test(vibe) ? vibe : null;
+  if (!text && (v === "hits" || v === "classics")) return { configured: true, tracks: await hitRemixes(v === "hits" ? "charts" : "classics").catch(() => []) };
+  // Nothing picked: remixes of today's hits first, then what's trending on Audius.
+  if (!text && !v) {
+    const [hits, trending] = await Promise.all([hitRemixes("charts").catch(() => []), audiusTracks("", null).catch(() => [])]);
+    const seen = new Set<string>();
+    return { configured: true, tracks: [...hits.slice(0, 30), ...trending].filter((t) => !seen.has(t.audio) && (seen.add(t.audio), true)).slice(0, 70) };
+  }
   const id = process.env.JAMENDO_CLIENT_ID;
   // Audius first (bigger, closer to what people edit to), Jamendo after as a backup.
   const [fromA, fromJ] = await Promise.all([audiusTracks(text, v).catch(() => []), id ? jamendoTracks(id, text, v) : Promise.resolve([])]);

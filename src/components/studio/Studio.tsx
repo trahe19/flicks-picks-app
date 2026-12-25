@@ -2,6 +2,7 @@
 
 import { segThumb } from "@/components/studio/thumb";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { preconnect, preload } from "react-dom";
 import Link from "next/link";
 import {
   ArrowDown, ArrowUp, Bookmark, Check, Clapperboard, Copy, Layers, Merge, Mic, Music2, Pause, Play, Plus, Popcorn, Redo2, Scissors, Search, Square, Trash2, Undo2, Upload, Wand2,
@@ -27,6 +28,8 @@ const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
 type Fx = { rate: number; reverb: number; bass: number; volume: number; start: number };
 const MAX = 180; // seconds per edit (and per voiceover)
 const VIBES = [
+  { label: "Remixes of hits", tag: "hits" },
+  { label: "Edit classics", tag: "classics" },
   { label: "Romance", tag: "romance" },
   { label: "Hype", tag: "hype" },
   { label: "Emotional", tag: "emotional" },
@@ -62,6 +65,11 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** FlicksPicks Studio: splice movie moments, change their speed, add music with effects and your voice. */
 export function Studio({ signedIn }: { signedIn: boolean }) {
+  // Start talking to YouTube and the music hosts right away, so the first clip and song load fast.
+  preconnect("https://www.youtube.com");
+  preconnect("https://i.ytimg.com");
+  preconnect("https://api.audius.co");
+  preload("https://www.youtube.com/iframe_api", { as: "script" });
   // ── Edit state ────────────────────────────────────────────────────────
   const [segments, setSegments] = useState<EditSegment[]>([]);
   const [track, setTrack] = useState<ClipTrack | null>(null);
@@ -239,17 +247,6 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     setTime(t);
     void getEngine()?.seek(t);
   };
-  // Space bar plays/pauses (unless you're typing).
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (e.code !== "Space" || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      e.preventDefault();
-      togglePlay();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
   useEffect(() => {
     if (!voiceUrl) return;
     const a = new Audio(voiceUrl);
@@ -258,15 +255,46 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     return () => a.removeEventListener("loadedmetadata", done);
   }, [voiceUrl]);
   const setSeg = (i: number, patch: Partial<EditSegment>) => setSegments((x) => x.map((y, j) => (j === i ? { ...y, ...patch } : y)));
+  /** Split the picked clip (or, with none picked, the clip under the playhead) at the playhead. */
   const splitAtPlayhead = () => {
-    if (selected === null) return;
     const times = segmentTimes({ segments });
-    const span = times[selected];
-    const s = segments[selected];
-    if (!span || time <= span.from + 0.3 || time >= span.to - 0.3) return;
+    const at = selected ?? times.findIndex((sp) => time >= sp.from && time < sp.to);
+    const span = times[at];
+    const s = segments[at];
+    if (!span || !s || time <= span.from + 0.3 || time >= span.to - 0.3) return flash("Move the playhead inside a clip to split it.");
     const cut = Math.round((s.start + (time - span.from) * s.speed) * 10) / 10;
-    setSegments((x) => [...x.slice(0, selected), { ...s, end: cut }, { ...s, start: cut }, ...x.slice(selected + 1)]);
+    setSegments((x) => [...x.slice(0, at), { ...s, end: cut }, { ...s, start: cut }, ...x.slice(at + 1)]);
+    setSelected(at + 1);
   };
+
+  // Keyboard: Space play/pause, S split, D duplicate, Delete removes the picked clip, arrows nudge
+  // the playhead (Shift for a second), Esc lets go (unless you're typing).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (e.code === "Space") {
+        e.preventDefault();
+        togglePlay();
+      } else if (k === "s") splitAtPlayhead();
+      else if (k === "d" && selected !== null && segments[selected]) {
+        setSegments((x) => [...x.slice(0, selected + 1), { ...x[selected] }, ...x.slice(selected + 1)]);
+        setSelected(selected + 1);
+      } else if ((k === "delete" || k === "backspace") && selected !== null) {
+        e.preventDefault();
+        setSegments((x) => x.filter((_, j) => j !== selected));
+        setSelected(null);
+      } else if (k === "arrowleft" || k === "arrowright") {
+        e.preventDefault();
+        const step = (e.shiftKey ? 1 : 0.1) * (k === "arrowleft" ? -1 : 1);
+        seek(Math.min(editLength({ segments }), Math.max(0, r1(time + step))));
+      } else if (k === "home") seek(0);
+      else if (k === "escape") setSelected(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   // ── Drafts: autosave on this device, so leaving the page never loses work ──
   const [draftId, setDraftId] = useState<string | null>(null);
@@ -517,7 +545,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
               </select>
               <Button size="sm" variant={trimming ? "default" : "secondary"} onClick={() => setTrimming((v) => !v)} className="gap-1">Trim</Button>
               <Button size="sm" variant={effecting ? "default" : "secondary"} onClick={() => setEffecting((v) => !v)} className="gap-1"><Wand2 className="size-3.5" /> Effects</Button>
-              <Button size="sm" variant="secondary" onClick={splitAtPlayhead} className="gap-1"><Scissors className="size-3.5" /> Split at playhead</Button>
+              <Button size="sm" variant="secondary" onClick={splitAtPlayhead} className="gap-1"><Scissors className="size-3.5" /> Split <kbd className="ml-0.5 rounded bg-black/20 px-1 text-[10px]">S</kbd></Button>
               {(() => {
                 // Unsplit: join this clip with the piece right after (or before) it from the same split.
                 const joins = (a: EditSegment | undefined, b: EditSegment | undefined) => !!a && !!b && a.key === b.key && Math.abs(b.start - a.end) < 0.35;
@@ -1153,7 +1181,7 @@ function TrackBrowser({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-1.5">
-        {[{ label: "🔥 Trending", tag: "" }, ...(onToggleSave ? [{ label: "Saved", tag: "saved" }] : []), ...VIBES].map((v) => (
+        {[{ label: "🔥 Hot right now", tag: "" }, ...(onToggleSave ? [{ label: "Saved", tag: "saved" }] : []), ...VIBES].map((v) => (
           <button key={v.tag || "trending"} onClick={() => { setVibe(v.tag); setQ(""); }} className={cn("rounded-full border px-2.5 py-1 text-xs font-semibold", !q && vibe === v.tag ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary/60")}>
             {v.label}
           </button>
@@ -1174,7 +1202,7 @@ function TrackBrowser({
             )}
             <span className="min-w-0 flex-1">
               <span className="block truncate text-xs font-medium">{t.name}</span>
-              <span className="block truncate text-[11px] text-muted-foreground">{t.artist}</span>
+              <span className="block truncate text-[11px] text-muted-foreground">{t.of ? <>Remix of {t.of} · by {t.artist}</> : t.artist}</span>
             </span>
             <SoundtrackPlayer src={t.audio} size="sm" />
             {onToggleSave && (

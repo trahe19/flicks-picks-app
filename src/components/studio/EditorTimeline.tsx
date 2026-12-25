@@ -250,7 +250,7 @@ export function EditorTimeline({
           </div>
         </div>
       </div>
-      <p className="text-[11px] text-muted-foreground">Tap a clip or sound to pick it, tap it again (or an empty spot) to let go. Drag on the timeline to move the playhead, drag a clip onto another to reorder. Space plays and pauses.</p>
+      <p className="text-[11px] text-muted-foreground">Tap a clip or sound to pick it, tap it again (or an empty spot) to let go. Drag on the timeline to move the playhead, drag a clip onto another to reorder. Keys: Space play, S split, D duplicate, Delete remove, ← → nudge.</p>
     </div>
   );
 }

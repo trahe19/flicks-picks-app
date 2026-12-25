@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { runDailyJob } from "@/services/jobs.service";
 import { loadPastStats } from "@/services/catalog.service";
 import { importAllCareers, loadAllCareerStats } from "@/services/talent-career.service";
+import { hitRemixes } from "@/services/clip.service";
 
 /**
  * Daily job (see vercel.json). Vercel Cron sends `Authorization: Bearer <CRON_SECRET>`.
@@ -23,6 +24,8 @@ export async function GET(request: Request) {
     const budget = Number(process.env.OMDB_DAILY_BUDGET) || 600;
     // Actors' and directors' whole filmographies (TMDB only), then their movies' stats first, so
     // career rankings fill in person by person; what's left goes to popular and past movies.
+    // Studio music: refresh remixes of today's hits and edit classics (many lookups, cached).
+    await Promise.all([hitRemixes("charts"), hitRemixes("classics")]).catch(() => null);
     const careers = await importAllCareers(started + 150_000).catch(() => null);
     const careerStats = await loadAllCareerStats(Math.round(budget * 0.7), started + 230_000).catch(() => null);
     const past = await loadPastStats(budget - (careerStats?.loaded ?? 0), started + 270_000).catch(() => null);

@@ -244,8 +244,10 @@ export class EditEngine {
 
   async preview() {
     this.warmAudio();
-    if (this.state === "playing" || this.state === "loading" || !this.data.segments.length) return;
+    if (this.state === "playing" || this.state === "loading") return;
+    // Build the players even before there are clips, so the first one plays without that wait.
     await this.build();
+    if (!this.data.segments.length) return;
     // Playback may have started while the players were being built.
     if ((this.state as EngineState) === "playing" || (this.state as EngineState) === "loading") return;
     const i = this.segAt(this.t);
