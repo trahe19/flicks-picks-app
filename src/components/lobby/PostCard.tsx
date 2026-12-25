@@ -3,6 +3,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { RatingSocial } from "@/components/ratings/RatingSocial";
 import { SoundtrackPlayer } from "@/components/ratings/SoundtrackPlayer";
 import { Caption } from "@/components/lobby/Caption";
+import { DeletePost } from "@/components/lobby/DeletePost";
 import { formatScore, scoreTone, scoreWord } from "@/utils/rating";
 import { cn } from "@/lib/utils";
 import type { Post } from "@/services/lobby.service";
@@ -23,7 +24,7 @@ export function PostCard({ post, signedIn, defaultOpen, comments, viewerId }: { 
   const art = post.movie.backdrop_url ?? post.movie.poster_url;
   const initials = post.user.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
   return (
-    <article className="overflow-hidden rounded-2xl bg-card ring-1 ring-white/8">
+    <article data-post className="overflow-hidden rounded-2xl bg-card ring-1 ring-white/8">
       <header className="flex items-center gap-3 px-4 py-3">
         <Link href={`/u/${post.user.id}`}>
           <Avatar className="size-9">
@@ -40,6 +41,7 @@ export function PostCard({ post, signedIn, defaultOpen, comments, viewerId }: { 
           </p>
         </div>
         <Link href={`/r/${post.id}`} className="text-xs text-muted-foreground hover:text-foreground">{ago(post.at)}</Link>
+        {!!viewerId && viewerId === post.user.id && <DeletePost kind="rating" id={post.id} afterHref={defaultOpen ? "/lobby" : undefined} />}
       </header>
 
       <Link href={`/movies/${post.movie.id}`} className="relative block aspect-[16/9] bg-muted">

@@ -19,6 +19,7 @@ import { PremiumBadge } from "@/components/premium/PremiumBadge";
 import { CofounderBadge } from "@/components/premium/CofounderBadge";
 import { getLists } from "@/services/lists.service";
 import { getProfileLobbyPosts, type ArcadePost } from "@/services/lobby.service";
+import { DeletePost } from "@/components/lobby/DeletePost";
 import { FollowButton } from "@/components/ratings/FollowButton";
 import { RatingSocial } from "@/components/ratings/RatingSocial";
 import { canSeeRatings, getRatingSocial } from "@/services/social.service";
@@ -434,7 +435,7 @@ export default async function UserPage({ params, searchParams }: Props) {
         ) : active === "posts" && grid.length > 0 ? (
           <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
             {grid.map(({ rating, post }) => {
-              if (post) return <LobbyTile key={post.id} p={post} />;
+              if (post) return <LobbyTile key={post.id} p={post} mine={isMe} />;
               const r = rating!;
               const s = social.get(r.id);
               // A performance rating shows the person; a movie rating shows the poster.
@@ -442,7 +443,8 @@ export default async function UserPage({ params, searchParams }: Props) {
               const img = perf ? (r.person!.profile_url ?? r.movie.poster_url) : r.movie.poster_url;
               const label = perf ? `${r.person!.name} in ${r.movie.title}` : r.role === "soundtrack" ? `Soundtrack of ${r.movie.title}` : r.movie.title;
               return (
-                <Link key={r.id} href={`/r/${r.id}`} className="group relative block overflow-hidden rounded-lg bg-muted ring-1 ring-white/8" title={label}>
+                <div key={r.id} data-post className="relative">
+                <Link href={`/r/${r.id}`} className="group relative block overflow-hidden rounded-lg bg-muted ring-1 ring-white/8" title={label}>
                   {img ? (
                     <Image src={img} alt={label} width={240} height={360} className="aspect-[2/3] w-full object-cover transition group-hover:scale-105" unoptimized />
                   ) : (
@@ -468,6 +470,8 @@ export default async function UserPage({ params, searchParams }: Props) {
                     <span className={cn("text-base font-black tabular-nums drop-shadow", scoreTone(r.score))}>{formatScore(r.score)}</span>
                   </span>
                 </Link>
+                {isMe && <DeletePost kind="rating" id={r.id} compact className="absolute right-1 top-1 z-10" />}
+                </div>
               );
             })}
           </div>
@@ -531,13 +535,14 @@ const GAME_LABEL: Record<ArcadePost["game"], string> = {
 };
 
 /** A Lobby post in the profile's Posts grid: the clip or edit's frame (or its headline), with its label. */
-function LobbyTile({ p }: { p: ArcadePost }) {
+function LobbyTile({ p, mine }: { p: ArcadePost; mine: boolean }) {
   const yt = (key: string | undefined) => (key && !key.startsWith("upload:") ? `https://i.ytimg.com/vi/${key}/hqdefault.jpg` : null);
   const first = p.edit?.segments[0];
   const img = p.clip ? yt(p.clip.video.key) : first ? (first.thumb ?? yt(first.key)) : null;
   const title = p.clip?.movie_title ?? p.edit?.title ?? p.recast?.movie_title ?? p.headline;
   const video = !!(p.clip || p.edit);
   return (
+    <div data-post className="relative">
     <Link href={`/r/${p.id}`} className="group relative block overflow-hidden rounded-lg bg-muted ring-1 ring-white/8" title={p.caption ?? title}>
       {img ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -558,5 +563,7 @@ function LobbyTile({ p }: { p: ArcadePost }) {
         {p.social.likes || p.social.comments ? `♥ ${p.social.likes}${p.social.comments ? ` · 💬 ${p.social.comments}` : ""}` : (p.caption ?? "")}
       </span>
     </Link>
+    {mine && <DeletePost kind="post" id={p.id} compact className="absolute right-1 top-1 z-10" />}
+    </div>
   );
 }

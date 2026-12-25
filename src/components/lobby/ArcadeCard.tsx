@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowDown, Clapperboard, CalendarRange, Check, Dices, DollarSign, HelpCircle, Shuffle, X } from "lucide-react";
 import { Caption } from "@/components/lobby/Caption";
+import { DeletePost } from "@/components/lobby/DeletePost";
 import type { RecastData } from "@/services/recast.service";
 import { ClipPlayer } from "@/components/clips/ClipPlayer";
 import { EditPlayer } from "@/components/studio/EditPlayer";
@@ -27,7 +28,7 @@ export function ArcadeCard({ post, signedIn, defaultOpen, comments, viewerId }: 
   const Icon = g.icon;
   const initials = post.user.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
   return (
-    <article className="overflow-hidden rounded-2xl bg-card ring-1 ring-white/8">
+    <article data-post className="overflow-hidden rounded-2xl bg-card ring-1 ring-white/8">
       <header className="flex items-center gap-3 px-4 py-3">
         <Link href={`/u/${post.user.id}`}>
           <Avatar className="size-9">
@@ -54,6 +55,7 @@ export function ArcadeCard({ post, signedIn, defaultOpen, comments, viewerId }: 
           )}
         </div>
         <Link href={`/r/${post.id}`} className="text-xs text-muted-foreground hover:text-foreground">{ago(post.at)}</Link>
+        {!!viewerId && viewerId === post.user.id && <DeletePost kind="post" id={post.id} afterHref={defaultOpen ? "/lobby" : undefined} />}
       </header>
       {post.edit ? (
         <div className="mx-4 overflow-hidden rounded-xl ring-1 ring-white/10">

@@ -691,3 +691,4 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Movie browser: sort by IMDb, Rotten Tomatoes, Metacritic, US box office (browseByStat queries movie_stats with movies!inner); cards show the value.
 - scoredYears orders newest first (row cap was dropping 2026). Movies page has a "Browse all actors & directors" button.
 - Profile Posts grid (/u/[id]) now mixes in the person's Lobby posts (clips, Studio edits, recasts, Arcade results) via getProfileLobbyPosts, newest first; tiles link to /r/[id].
+- Delete your own posts: `actions/posts.ts` deletePostAction (rating → in_feed=false, rating kept; lobby post → row deleted). `components/lobby/DeletePost.tsx` (trash → confirm) on PostCard/ArcadeCard headers (post page sends you to /lobby after) and on your profile's Posts tiles.
