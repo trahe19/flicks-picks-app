@@ -22,6 +22,7 @@ export function EditorTimeline({
   musicLabel,
   voiceLength,
   layers = [],
+  beats = [],
   onSeek,
   onSelect,
   onMove,
@@ -37,6 +38,8 @@ export function EditorTimeline({
   voiceLength: number | null;
   /** Extra sound layers, drawn on their own lane. */
   layers?: Array<{ label: string; at: number; length: number }>;
+  /** The song's beats on the edit's timeline (seconds), drawn as ticks. */
+  beats?: number[];
   onSeek: (t: number) => void;
   /** Tap the song or a sound layer to edit it. */
   onEditSound?: (which: "music" | number) => void;
@@ -204,9 +207,15 @@ export function EditorTimeline({
               >
                 <Music2 className="size-3 shrink-0" /> <span className="truncate">{musicLabel}</span>
               </button>
-            ) : (
-              <span className="absolute left-3 top-1.5 text-[10px] text-white/30">♪ Add a song on the right</span>
+            ) : null}
+            {musicLabel && beats.length > 0 && (
+              <span aria-hidden className="pointer-events-none absolute inset-y-0" style={{ left: 12, width: total * pxs }}>
+                {beats.map((b, k) => (
+                  <span key={k} className={cn("absolute bottom-0 w-px", k % 4 === 0 ? "h-full bg-emerald-200/70" : "h-2.5 bg-emerald-200/40")} style={{ left: b * pxs }} />
+                ))}
+              </span>
             )}
+            {!musicLabel && <span className="absolute left-3 top-1.5 text-[10px] text-white/30">♪ Add a song on the right</span>}
           </div>
           {/* Sound layers lane */}
           {layers.length > 0 && (

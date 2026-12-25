@@ -10,7 +10,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { SoundtrackPlayer } from "@/components/ratings/SoundtrackPlayer";
 import { loadYouTube, ytThumb, type YTPlayer } from "@/components/clips/youtube";
-import { EditEngine, editLength, playMusic, segmentTimes } from "@/components/studio/engine";
+import { EditEngine, decodeTrack, editLength, playMusic, segmentTimes } from "@/components/studio/engine";
+import { detectBeats, editBeats, type BeatGrid } from "@/components/studio/beats";
 import { createEditAction, movieVideosAction, myIdAction, sceneSearchAction, searchStudioMoviesAction, vibeTracksAction } from "@/app/actions/recast";
 import { createClient } from "@/lib/supabase/client";
 import type { ClipTrack, ClipVideo } from "@/services/clip.service";
@@ -186,6 +187,51 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     [title, segments, track, fx, layers, voiceUrl, voiceVolume, clipVolume]
   );
   const total = editLength(draft);
+
+  // ── The song's beat, for beat markers and "Cut to the beat" ──
+  const [grid, setGrid] = useState<{ audio: string; grid: BeatGrid | null } | null>(null);
+  useEffect(() => {
+    const url = track?.audio;
+    if (!url || grid?.audio === url) return;
+    let off = false;
+    const t = setTimeout(() => {
+      try {
+        const ctx = new OfflineAudioContext(1, 1, 44100);
+        decodeTrack(ctx, url)
+          .then((buf) => !off && setGrid({ audio: url, grid: detectBeats(buf) }))
+          .catch(() => !off && setGrid({ audio: url, grid: null }));
+      } catch {
+        /* no audio decoding here */
+      }
+    }, 400);
+    return () => {
+      off = true;
+      clearTimeout(t);
+    };
+  }, [track?.audio, grid?.audio]);
+  const beatGrid = grid && grid.audio === track?.audio ? grid.grid : null;
+  const beats = useMemo(() => (beatGrid ? editBeats(beatGrid, fx.start ?? 0, fx.rate, total) : []), [beatGrid, fx.start, fx.rate, total]);
+  /** Snap every clip's length to the song's beat, so each cut lands on one. */
+  const cutToBeat = () => {
+    if (beats.length < 2) return flash("Add a song first. Cuts snap to its beat.");
+    let t = 0;
+    const next = segments.map((s) => {
+      const dur = (s.end - s.start) / s.speed;
+      const want = t + dur;
+      const maxEnd = s.dur ?? Infinity;
+      const ok = beats.filter((b) => b > t + 0.35 && s.start + (b - t) * s.speed <= maxEnd);
+      if (!ok.length) {
+        t = want;
+        return s;
+      }
+      const b = ok.reduce((x, y) => (Math.abs(y - want) < Math.abs(x - want) ? y : x));
+      const end = Math.round((s.start + (b - t) * s.speed) * 100) / 100;
+      t = b;
+      return { ...s, end };
+    });
+    setSegments(next);
+    flash(`Every cut now lands on the beat (${beatGrid?.bpm} BPM). Undo to go back.`);
+  };
 
   // ── Preview stage ─────────────────────────────────────────────────────
   const stage = useRef<HTMLDivElement | null>(null);
@@ -492,6 +538,11 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
           <div className="flex items-center gap-2">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Scissors className="size-4" /> Timeline</h2>
             <div className="ml-auto flex items-center gap-1">
+              {segments.length > 0 && track && (
+                <Button size="sm" variant="secondary" onClick={cutToBeat} disabled={!beatGrid} className="h-7 gap-1 px-2 text-xs" title={beatGrid ? `Snap every cut to the beat (${beatGrid.bpm} BPM)` : "Finding the beat…"}>
+                  <Music2 className="size-3.5" /> {beatGrid ? "Cut to the beat" : "Finding the beat…"}
+                </Button>
+              )}
               <Button size="sm" variant="outline" disabled={!canUndo} onClick={() => restore(history.current.at - 1)} className="h-7 gap-1 px-2 text-xs" title="Undo (⌘Z)"><Undo2 className="size-3.5" /> Undo</Button>
               <Button size="sm" variant="ghost" disabled={!canRedo} onClick={() => restore(history.current.at + 1)} className="h-7 px-2 text-xs" title="Redo (⇧⌘Z)" aria-label="Redo"><Redo2 className="size-3.5" /></Button>
             </div>
@@ -509,6 +560,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
               musicLabel={track ? `${track.name} · ${track.artist}${fx.rate < 0.95 ? " (slowed)" : fx.rate > 1.05 ? " (sped up)" : ""}` : null}
               voiceLength={voiceUrl ? voiceLength : null}
               layers={layers.map((l) => ({ label: l.track.name, at: l.at, length: l.length }))}
+              beats={beats}
               onEditSound={(which) => {
                 if (soundSel === which) return setSoundSel(null);
                 setSelectedRaw(null);
@@ -717,7 +769,10 @@ function ClipPicker({
   const [mode, setMode] = useState<"movies" | "popular" | "saved" | "upload">("movies");
   const [popular, setPopular] = useState<PopularClip[] | null>(null);
   useEffect(() => {
-    if (mode === "popular" && popular === null) popularClipsAction().then(setPopular);
+    if (popular !== null) return;
+    // Load Popular quietly a moment after the page opens, so the tab is instant.
+    const t = setTimeout(() => popularClipsAction().then(setPopular), mode === "popular" ? 0 : 1500);
+    return () => clearTimeout(t);
   }, [mode, popular]);
   // Open a popular clip in the trimmer.
   const openPopular = (c: PopularClip) => {
@@ -765,24 +820,51 @@ function ClipPicker({
     return () => clearTimeout(t);
   }, [q]);
 
+  // One picker player for the whole session: switching videos just swaps what it shows (much faster
+  // than building a new YouTube player each time).
+  const ready = useRef(false);
+  const wantKey = useRef<string | null>(null);
   useEffect(() => {
     if (!video) return;
-    let p: YTPlayer | null = null;
+    wantKey.current = video.key;
+    const p = player.current;
+    if (p && ready.current) {
+      p.cueVideoById?.({ videoId: video.key, startSeconds: 0 });
+      return;
+    }
+    if (p) return; // still starting up; onReady picks up the current video
     let gone = false;
     loadYouTube().then((YT) => {
-      if (gone || !host.current) return;
+      if (gone || !host.current || player.current) return;
       const el = document.createElement("div");
       host.current.innerHTML = "";
       host.current.appendChild(el);
-      p = new YT.Player(el, { videoId: video.key, width: "100%", height: "100%", playerVars: { controls: 1, modestbranding: 1, rel: 0, playsinline: 1 } });
-      player.current = p;
+      player.current = new YT.Player(el, {
+        videoId: video.key,
+        width: "100%",
+        height: "100%",
+        playerVars: { controls: 1, modestbranding: 1, rel: 0, playsinline: 1 },
+        events: {
+          onReady: (e) => {
+            ready.current = true;
+            const want = wantKey.current;
+            if (want && want !== video.key) e.target.cueVideoById?.({ videoId: want, startSeconds: 0 });
+          },
+        },
+      });
     });
     return () => {
       gone = true;
-      p?.destroy();
-      player.current = null;
     };
   }, [video]);
+  useEffect(
+    () => () => {
+      player.current?.destroy();
+      player.current = null;
+      ready.current = false;
+    },
+    [],
+  );
 
   const pickMovie = async (m: StudioMovie) => {
     setMovie(m);
@@ -892,7 +974,7 @@ function ClipPicker({
           <ul className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-md border bg-popover p-1 shadow-xl">
             {movies.map((m) => (
               <li key={m.tmdb_id}>
-                <button onClick={() => pickMovie(m)} className="flex w-full items-center gap-2 rounded p-1.5 text-left text-sm hover:bg-accent">
+                <button onClick={() => pickMovie(m)} onPointerEnter={() => void movieVideosAction(m.tmdb_id)} className="flex w-full items-center gap-2 rounded p-1.5 text-left text-sm hover:bg-accent">
                   {m.poster ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={m.poster} alt="" className="h-12 w-8 shrink-0 rounded object-cover" />
@@ -1164,6 +1246,8 @@ function TrackBrowser({
   const [vibe, setVibe] = useState("");
   const [tracks, setTracks] = useState<ClipTrack[]>([]);
   const [configured, setConfigured] = useState(true);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const loadingSongs = loadedFor !== `${q}|${vibe}`;
   useEffect(() => {
     if (!q && vibe === "saved") return;
     const t = setTimeout(async () => {
@@ -1172,7 +1256,8 @@ function TrackBrowser({
       const seen = new Set(ours.map((x) => x.audio));
       setTracks([...ours, ...r.tracks.filter((x) => !seen.has(x.audio))]);
       setConfigured(r.configured);
-    }, 300);
+      setLoadedFor(`${q}|${vibe}`);
+    }, q ? 300 : 0);
     return () => clearTimeout(t);
   }, [q, vibe]);
   if (!configured) return <p className="text-xs text-muted-foreground">Music is almost ready.</p>;
@@ -1219,7 +1304,11 @@ function TrackBrowser({
             )}
           </li>
         ))}
-        {!list.length && <li className="p-3 text-center text-xs text-muted-foreground">{!q && vibe === "saved" ? "Tap the bookmark on any song to save it here." : "No songs found."}</li>}
+        {!list.length && (
+          <li className="p-3 text-center text-xs text-muted-foreground">
+            {!q && vibe === "saved" ? "Tap the bookmark on any song to save it here." : loadingSongs ? "Finding songs…" : "No songs found."}
+          </li>
+        )}
       </ul>
     </div>
   );

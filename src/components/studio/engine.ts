@@ -17,7 +17,7 @@ function impulse(ctx: AudioContext, seconds = 2.8, decay = 2.5): AudioBuffer {
 
 const decoded = new Map<string, Promise<AudioBuffer>>();
 /** Fetch and decode a song once per page. */
-export function decodeTrack(ctx: AudioContext, url: string): Promise<AudioBuffer> {
+export function decodeTrack(ctx: BaseAudioContext, url: string): Promise<AudioBuffer> {
   if (!decoded.has(url)) decoded.set(url, fetch(url, { mode: "cors" }).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)));
   return decoded.get(url)!;
 }
@@ -27,7 +27,7 @@ const plain = new Map<string, HTMLAudioElement>();
  * Get a song ready ahead of time (decoded for effects, or buffered as a plain audio element when its
  * server doesn't allow effects), so it starts the instant the edit plays.
  */
-export function warmTrack(ctx: AudioContext, url: string): void {
+export function warmTrack(ctx: BaseAudioContext, url: string): void {
   decodeTrack(ctx, url).catch(() => {
     decoded.delete(url);
     if (!plain.has(url)) {
