@@ -19,6 +19,7 @@ import {
   rosterTotal,
   playable,
   spinPool,
+  setSpinMemory,
   bestOption,
   botPick,
   seededRandom,
@@ -51,6 +52,31 @@ const PICK_SECONDS = 25;
 const TEAM_COLORS = ["bg-[oklch(0.82_0.16_80)]", "bg-[oklch(0.7_0.17_220)]"];
 
 /** Daily spins come from today's seed plus the step, so a resumed draft gets the same spins as everyone else. */
+// What you've been shown lately (practice games), so new games steer away from it.
+const SEEN_KEY = "fp-goat-seen-v1";
+type Seen = { pools: string[]; movies: string[] };
+function readSeen(): Seen {
+  try {
+    const v = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "null") as Seen | null;
+    return v && Array.isArray(v.pools) && Array.isArray(v.movies) ? v : { pools: [], movies: [] };
+  } catch {
+    return { pools: [], movies: [] };
+  }
+}
+function rememberSpin(p: Pool) {
+  const seen = readSeen();
+  const next: Seen = {
+    pools: [...seen.pools.filter((x) => x !== p.label), p.label].slice(-150),
+    movies: [...seen.movies.filter((x) => !p.movieIds.includes(x)), ...p.movieIds].slice(-600),
+  };
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify(next));
+  } catch {
+    /* storage full or blocked */
+  }
+  setSpinMemory(next);
+}
+
 function randFor(mode: Mode, tag: string): () => number {
   return mode === "daily" ? seededRandom(`flickspicks-goat-${todayKey()}-${tag}`) : Math.random;
 }
@@ -85,9 +111,16 @@ function todayKey(offsetDays = 0): string {
 
 export function GoatDraft({ posters, online }: { posters: Record<string, string>; online?: GoatOnline }) {
   const [mode, setMode] = useState<Mode | null>(online ? "online" : null);
+  useEffect(() => {
+    if (online) setSpinMemory(null); // both players must get the same spins
+  }, [online]);
   const [rosters, setRosters] = useState<Roster[]>([emptyRoster(), emptyRoster()]);
   const [turn, setTurn] = useState(0);
   const [pool, setPool] = useState<Pool | null>(null);
+  useEffect(() => {
+    if (pool && mode && mode !== "daily" && mode !== "online") rememberSpin(pool);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pool?.label, pool?.movieIds.join()]);
   const [timeLeft, setTimeLeft] = useState(PICK_SECONDS);
   const [rerolls, setRerolls] = useState(online?.state.rerolls ?? [1, 1]);
   const [lastPick, setLastPick] = useState<{ team: number; id: string } | null>(null);
@@ -142,6 +175,8 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
   const options = pool && !done ? playable(pool, rosters[turn], taken).sort((a, b) => b.year - a.year) : [];
 
   const start = (m: Mode, fresh_ = false) => {
+    // The Daily is the same for everyone; other games avoid what you've seen lately.
+    setSpinMemory(m === "daily" || m === "online" ? null : readSeen());
     // Pick up a draft you left (today's Daily, or your last Versus / vs Bot game).
     const saved = fresh_ ? null : loadDraft(m);
     setMode(m);

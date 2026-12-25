@@ -360,6 +360,38 @@ export const POOLS: Pool[] = [
   theme("theme", "Two-star movies", (m) => !!m.colead),
   theme("theme", "Before you were born (pre-1980)", (m) => m.year < 1980),
   theme("theme", "This century", (m) => m.year >= 2000),
+  // Single years, studio eras, genre mash-ups, title letters and more, so spins rarely repeat.
+  ...group("theme", (m) => String(m.year), 4, (k) => `Released in ${k}`),
+  ...group("studio", (m) => `${m.studio}|${Math.floor(m.year / 10) * 10}`, 4, (k) => `${k.split("|")[0]} in the ${DECADE_NAME(Number(k.split("|")[1]))}`),
+  ...group("theme", (m) => (/^[a-z]/i.test(m.title.replace(/^(the|a|an) /i, "")) ? m.title.replace(/^(the|a|an) /i, "")[0].toUpperCase() : "#"), 5, (k) => (k === "#" ? "Titles starting with a number" : `Titles starting with "${k}"`)),
+  ...(
+    [
+      ["action", "comedy", "Action comedies"], ["action", "scifi", "Sci-fi action"], ["drama", "horror", "Psychological thrillers"],
+      ["comedy", "drama", "Dramedies"], ["scifi", "horror", "Sci-fi horror"], ["family", "comedy", "Family comedies"],
+      ["action", "drama", "Action dramas"], ["scifi", "drama", "Sci-fi dramas"], ["family", "scifi", "Animated adventures"],
+    ] as Array<[GoatGenre, GoatGenre, string]>
+  ).map(([a, b, label]) => theme("genre", label, (m) => m.genres.includes(a) && m.genres.includes(b))),
+  ...(["action", "comedy", "drama", "horror", "scifi", "family"] as GoatGenre[]).flatMap((g) => [
+    theme("genre", `${GENRE_LABEL[g].split(" /")[0]} before 1990`, (m) => m.genres.includes(g) && m.year < 1990),
+    theme("genre", `${GENRE_LABEL[g].split(" /")[0]} since 2010`, (m) => m.genres.includes(g) && m.year >= 2010),
+    theme("genre", `Hidden-gem ${GENRE_LABEL[g].split(" /")[0].toLowerCase()}`, (m) => m.genres.includes(g) && m.adj < 150),
+    theme("genre", `Crowd-pleasing ${GENRE_LABEL[g].split(" /")[0].toLowerCase()}`, (m) => m.genres.includes(g) && m.imdb >= 7.8),
+  ]),
+  theme("theme", "Rotten with critics, loved by fans", (m) => m.rt < 70 && m.imdb >= 7.3),
+  theme("theme", "Critics loved it more than fans", (m) => m.rt >= 90 && m.imdb < 7.4),
+  theme("theme", "Oscar winners that didn't win Best Picture", (m) => m.wins >= 1 && !m.bp),
+  theme("theme", "Exactly one Oscar", (m) => m.wins === 1),
+  theme("theme", "Mid-budget hits ($150M–$400M today)", (m) => m.adj >= 150 && m.adj <= 400),
+  theme("theme", "Billion-dollar-today blockbusters", (m) => m.adj >= 1000),
+  theme("theme", "IMDb 7s (solid, not legendary)", (m) => m.imdb >= 7 && m.imdb < 8),
+  theme("theme", "Movies with a number in the title", (m) => /\d/.test(m.title)),
+  theme("theme", "Long titles (4+ words)", (m) => words(m.title).length >= 4),
+  theme("theme", "Titles with a colon", (m) => m.title.includes(":")),
+  theme("theme", "The 70s and 80s", (m) => m.year >= 1970 && m.year < 1990),
+  theme("theme", "The 90s and 2000s", (m) => m.year >= 1990 && m.year < 2010),
+  theme("theme", "Starring a woman", (m) => WOMEN.has(m.lead)),
+  theme("theme", "Directed by a first-time pick", (m) => ALL_TIME_MOVIES.filter((x) => x.director === m.director).length === 1),
+  theme("theme", "Stars with only one movie here", (m) => ALL_TIME_MOVIES.filter((x) => x.lead === m.lead).length === 1),
 ].filter((p) => p.movieIds.length >= 4);
 
 export const POOL_KIND_LABEL: Record<Pool["kind"], string> = {
@@ -416,10 +448,24 @@ export function bestOption(pool: Pool, roster: Roster, taken: Set<string>): numb
   return r1(best);
 }
 
+// ── Not seeing the same thing twice ─────────────────────────────────────────
+// Practice games (not the Daily, which is the same for everyone) remember the spins and movies you've
+// been shown lately, across games, and steer away from them.
+let memory: { pools: Set<string>; movies: Set<string> } | null = null;
+/** Turn on "recently seen" steering for this game (null for the Daily and live duels). */
+export function setSpinMemory(m: { pools: string[]; movies: string[] } | null) {
+  memory = m ? { pools: new Set(m.pools), movies: new Set(m.movies) } : null;
+}
+
 /** Random pool with at least 2 usable movies; falls back to a wildcard of everything usable. */
 export function spinPool(rand: () => number, roster: Roster, taken: Set<string>, avoid?: string | string[]): Pool {
   const skip = new Set(typeof avoid === "string" ? [avoid] : avoid ?? []);
   let usable = POOLS.filter((p) => !skip.has(p.label) && playable(p, roster, taken).length >= 2);
+  // Skip spins you've seen lately, as long as plenty of others are left.
+  if (memory) {
+    const fresh = usable.filter((p) => !memory!.pools.has(p.label));
+    if (fresh.length >= 8) usable = fresh;
+  }
   if (!usable.length) usable = POOLS.filter((p) => playable(p, roster, taken).length >= 2);
   let pool: Pool = { kind: "wildcard", label: "Any movie", movieIds: ALL_TIME_MOVIES.map((m) => m.id) };
   if (usable.length) {
@@ -428,11 +474,13 @@ export function spinPool(rand: () => number, roster: Roster, taken: Set<string>,
     pool = usable.find((p) => (r -= poolWeight(p)) <= 0) ?? usable[usable.length - 1];
   }
   // Big pools (a whole decade) are trimmed to a random handful so every spin feels different.
-  const ids = playable(pool, roster, taken).map((m) => m.id);
+  let ids = playable(pool, roster, taken).map((m) => m.id);
   for (let i = ids.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
     [ids[i], ids[j]] = [ids[j], ids[i]];
   }
+  // Movies you haven't been offered lately go first.
+  if (memory) ids = [...ids.filter((id) => !memory!.movies.has(id)), ...ids.filter((id) => memory!.movies.has(id))];
   // About 2 spins in 3 are "deep cuts": at most one heavyweight (often none) among the choices.
   if (rand() < 0.65) {
     const elite = ids.filter((id) => isElite(MOVIE_BY_ID.get(id)!));

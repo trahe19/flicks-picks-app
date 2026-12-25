@@ -115,3 +115,42 @@ export function editBeats(grid: BeatGrid, start: number, rate: number, total: nu
   }
   return out;
 }
+
+/**
+ * Where the song hits hardest: the start of its loudest stretch (the drop or the chorus), snapped
+ * to the beat. Skips the first few seconds so intros don't win.
+ */
+export function findDrop(buf: AudioBuffer, grid: BeatGrid | null, window = 8): number | null {
+  const rate = buf.sampleRate;
+  const step = Math.floor(rate / 4); // quarter-second blocks
+  const blocks = Math.floor(buf.length / step);
+  if (blocks < window * 4 + 8) return null;
+  const ch = buf.getChannelData(0);
+  const e = new Float32Array(blocks);
+  for (let b = 0; b < blocks; b++) {
+    let s = 0;
+    for (let i = b * step; i < (b + 1) * step; i += 4) s += ch[i] * ch[i];
+    e[b] = s;
+  }
+  const w = window * 4;
+  let best = -1;
+  let at = 0;
+  let run = 0;
+  for (let b = 0; b < blocks; b++) {
+    run += e[b] - (b >= w ? e[b - w] : 0);
+    const startBlock = b - w + 1;
+    // Reward a stretch that's loud AND louder than what came just before it (a drop).
+    if (startBlock >= 16) {
+      let before = 0;
+      for (let k = Math.max(0, startBlock - 8); k < startBlock; k++) before += e[k];
+      const score = run / w + Math.max(0, run / w - before / 8) * 0.8;
+      if (score > best) {
+        best = score;
+        at = startBlock / 4;
+      }
+    }
+  }
+  if (!grid) return Math.round(at * 10) / 10;
+  const k = Math.round((at - grid.offset) / grid.period);
+  return Math.max(0, Math.round((grid.offset + k * grid.period) * 100) / 100);
+}

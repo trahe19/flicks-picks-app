@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { SoundtrackPlayer } from "@/components/ratings/SoundtrackPlayer";
 import { loadYouTube, ytThumb, type YTPlayer } from "@/components/clips/youtube";
 import { EditEngine, decodeTrack, editLength, playMusic, segmentTimes } from "@/components/studio/engine";
-import { detectBeats, editBeats, type BeatGrid } from "@/components/studio/beats";
+import { detectBeats, editBeats, findDrop, type BeatGrid } from "@/components/studio/beats";
 import { createEditAction, movieVideosAction, myIdAction, sceneSearchAction, searchStudioMoviesAction, vibeTracksAction } from "@/app/actions/recast";
 import { createClient } from "@/lib/supabase/client";
 import type { ClipTrack, ClipVideo } from "@/services/clip.service";
@@ -189,7 +189,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   const total = editLength(draft);
 
   // ── The song's beat, for beat markers and "Cut to the beat" ──
-  const [grid, setGrid] = useState<{ audio: string; grid: BeatGrid | null } | null>(null);
+  const [grid, setGrid] = useState<{ audio: string; grid: BeatGrid | null; drop: number | null } | null>(null);
   useEffect(() => {
     const url = track?.audio;
     if (!url || grid?.audio === url) return;
@@ -198,8 +198,12 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
       try {
         const ctx = new OfflineAudioContext(1, 1, 44100);
         decodeTrack(ctx, url)
-          .then((buf) => !off && setGrid({ audio: url, grid: detectBeats(buf) }))
-          .catch(() => !off && setGrid({ audio: url, grid: null }));
+          .then((buf) => {
+            if (off) return;
+            const g = detectBeats(buf);
+            setGrid({ audio: url, grid: g, drop: findDrop(buf, g) });
+          })
+          .catch(() => !off && setGrid({ audio: url, grid: null, drop: null }));
       } catch {
         /* no audio decoding here */
       }
@@ -210,7 +214,36 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     };
   }, [track?.audio, grid?.audio]);
   const beatGrid = grid && grid.audio === track?.audio ? grid.grid : null;
+  const drop = grid && grid.audio === track?.audio ? grid.drop : null;
   const beats = useMemo(() => (beatGrid ? editBeats(beatGrid, fx.start ?? 0, fx.rate, total) : []), [beatGrid, fx.start, fx.rate, total]);
+  /**
+   * Auto edit: chop the videos already in your edit into quick cuts, one every couple of beats, spread
+   * across each video, starting the song at its drop. Undo brings your edit back.
+   */
+  const autoEdit = () => {
+    if (!beatGrid) return flash("Add a song first. The auto edit cuts to its beat.");
+    const sources = [...new Map(segments.filter((x) => x.kind !== "upload").map((x) => [x.key, x])).values()];
+    if (!sources.length) return flash("Add a clip from a movie first. The auto edit cuts up its video.");
+    const beat = beatGrid.period / fx.rate;
+    const cut = beat * (beat < 0.45 ? 4 : 2);
+    const length = Math.min(MAX, Math.max(12, total));
+    const count = Math.min(28, Math.max(6, Math.round(length / cut)));
+    const next: EditSegment[] = [];
+    for (let i = 0; i < count; i++) {
+      const src = sources[i % sources.length];
+      const dur = src.dur ?? Math.max(src.end + 25, 60);
+      const lo = Math.min(8, dur * 0.08);
+      const hi = Math.max(lo + 2, dur - 12);
+      // Golden-ratio steps spread the cuts across the whole video without repeating.
+      const start = r1(lo + (hi - lo) * (((i + 1) * 0.618034) % 1));
+      next.push({ ...src, fx: undefined, speed: 1, start, end: Math.round((start + cut) * 100) / 100 });
+    }
+    setSegments(next);
+    if (drop !== null) setFx({ ...fx, start: drop });
+    setSelected(null);
+    flash(`Auto edit: ${count} cuts on the beat (${beatGrid.bpm} BPM)${drop !== null ? ", song starts at the drop" : ""}. Undo to go back.`);
+  };
+
   /** Snap every clip's length to the song's beat, so each cut lands on one. */
   const cutToBeat = () => {
     if (beats.length < 2) return flash("Add a song first. Cuts snap to its beat.");
@@ -538,6 +571,11 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
           <div className="flex items-center gap-2">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Scissors className="size-4" /> Timeline</h2>
             <div className="ml-auto flex items-center gap-1">
+              {segments.length > 0 && track && beatGrid && (
+                <Button size="sm" variant="secondary" onClick={autoEdit} className="h-7 gap-1 px-2 text-xs" title="Chop your clips' videos into quick cuts on the beat">
+                  <Wand2 className="size-3.5" /> Auto edit
+                </Button>
+              )}
               {segments.length > 0 && track && (
                 <Button size="sm" variant="secondary" onClick={cutToBeat} disabled={!beatGrid} className="h-7 gap-1 px-2 text-xs" title={beatGrid ? `Snap every cut to the beat (${beatGrid.bpm} BPM)` : "Finding the beat…"}>
                   <Music2 className="size-3.5" /> {beatGrid ? "Cut to the beat" : "Finding the beat…"}
@@ -662,7 +700,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
       {/* Right: tools */}
       <div className="space-y-4">
         <ClipPicker signedIn={signedIn} onAdd={(seg) => setSegments((x) => [...x, seg])} saved={saved} onSave={saveForLater} onDeleteSaved={removeSaved} />
-        <MusicPanel track={track} setTrack={setTrack} fx={fx} setFx={setFx} clipVolume={clipVolume} setClipVolume={setClipVolume} editSeconds={total} savedSounds={savedSounds} onToggleSave={toggleSaveSound} />
+        <MusicPanel drop={drop} bpm={beatGrid?.bpm ?? null} track={track} setTrack={setTrack} fx={fx} setFx={setFx} clipVolume={clipVolume} setClipVolume={setClipVolume} editSeconds={total} savedSounds={savedSounds} onToggleSave={toggleSaveSound} />
         <SoundLayers layers={layers} setLayers={setLayers} time={time} total={total} savedSounds={savedSounds} onToggleSave={toggleSaveSound} />
         <VoicePanel
           url={voiceUrl}
@@ -1399,8 +1437,11 @@ function SoundLayers({
 
 /** Royalty-free songs by vibe, with effects: slowed + reverb, sped up, bass boosted… */
 function MusicPanel({
-  track, setTrack, fx, setFx, clipVolume, setClipVolume, editSeconds, savedSounds, onToggleSave,
+  drop, bpm, track, setTrack, fx, setFx, clipVolume, setClipVolume, editSeconds, savedSounds, onToggleSave,
 }: {
+  /** Where the song hits hardest (seconds), once found. */
+  drop: number | null;
+  bpm: number | null;
   track: ClipTrack | null;
   setTrack: (t: ClipTrack | null) => void;
   fx: Fx;
@@ -1485,7 +1526,19 @@ function MusicPanel({
       )}
       {track && (
         <div className="space-y-2 rounded-lg bg-muted/30 p-3">
-          <p className="text-xs font-semibold">Part of the song</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold">Part of the song{bpm ? <span className="ml-1.5 font-normal text-muted-foreground">{bpm} BPM</span> : null}</p>
+            {drop !== null && (
+              <button
+                type="button"
+                onClick={() => setFx({ ...fx, start: Math.round(Math.min(drop, Math.max(0, songLength - used)) * 10) / 10 })}
+                className={cn("rounded-full border px-2.5 py-0.5 text-[11px] font-semibold", Math.abs((fx.start ?? 0) - drop) < 0.3 ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary/60")}
+                title="Start the song where it hits hardest"
+              >
+                ⚡ Start at the drop
+              </button>
+            )}
+          </div>
           {songLength > 0 ? (
             <>
               <TrimBar
