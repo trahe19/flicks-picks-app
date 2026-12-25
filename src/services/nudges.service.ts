@@ -3,6 +3,7 @@
  * top movies, a guild…), most useful first. Each links straight to where you do it. SERVER-ONLY.
  */
 import { createAdminClient } from "@/lib/supabase/admin";
+import { listOfTheWeek, weeklyHref } from "@/utils/templates";
 
 export interface Nudge {
   key: string;
@@ -41,6 +42,17 @@ export async function getNudges(userId: string, today: string): Promise<Nudge[]>
   if (!follows) out.push({ key: "follow", title: "Follow some friends", body: "See their ratings, clips and edits in your Lobby.", href: "/people", cta: "Find people" });
   if (!songs) out.push({ key: "music", title: "Give your profile a soundtrack", body: "Pick songs from any movie to play when people visit your profile.", href: "/profile#music", cta: "Pick songs" });
   if (!edits) out.push({ key: "studio", title: "Make your first edit", body: "Cut movie moments to a song in the Studio, then share it to the Lobby.", href: "/studio", cta: "Open the Studio" });
+  const week = listOfTheWeek();
+  const answered = await a
+    .from("lobby_posts")
+    .select("*", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("game", "list")
+    .ilike("headline", week.title)
+    .gte("created_at", week.since)
+    .then((r: { count: number | null }) => (r.count ?? 0) > 0)
+    .catch(() => true);
+  if (!answered) out.push({ key: `week-${week.since.slice(0, 10)}`, title: `List of the week: ${week.title}`, body: "Everyone's posting their take this week. What's yours?", href: weeklyHref(week), cta: "Make yours" });
   if (!quiz) out.push({ key: `quiz-${today}`, title: "Today's Movie Quiz is up", body: "10 questions, 15 seconds each. Keep your streak going.", href: "/arcade/quiz", cta: "Play" });
   if (!goat) out.push({ key: `goat-${today}`, title: "Today's GOAT Draft is waiting", body: "Build the greatest movie team of all time from today's spins.", href: "/arcade/goat", cta: "Draft" });
   return out;

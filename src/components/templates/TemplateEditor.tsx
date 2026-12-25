@@ -15,11 +15,11 @@ const DRAFT_KEY = "fp-template-draft-v1";
 type Hit = { id: string; title: string; year: string | null; poster: string | null };
 
 /** Pick a template, search movies into its rows, post it to the Lobby. */
-export function TemplateEditor({ signedIn, initial }: { signedIn: boolean; initial?: TemplateKind }) {
+export function TemplateEditor({ signedIn, initial, initialTitle }: { signedIn: boolean; initial?: TemplateKind; initialTitle?: string }) {
   const router = useRouter();
   const [kind, setKind] = useState<TemplateKind>(initial ?? "tier");
   const def = templateDef(kind)!;
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(initialTitle ?? "");
   const [rows, setRows] = useState<ListMovie[][]>(() => def.rows.map(() => []));
   const [active, setActive] = useState(0);
   const [picked, setPicked] = useState<{ row: number; idx: number } | null>(null);
@@ -34,7 +34,8 @@ export function TemplateEditor({ signedIn, initial }: { signedIn: boolean; initi
     const t = setTimeout(() => {
       try {
         const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null") as { kind: TemplateKind; title: string; rows: ListMovie[][] } | null;
-        if (d && (!initial || d.kind === initial) && templateDef(d.kind)) {
+        // A draft comes back unless you came here for a specific prompt (like the list of the week).
+        if (d && !initialTitle && (!initial || d.kind === initial) && templateDef(d.kind)) {
           setKind(d.kind);
           setTitle(d.title);
           setRows(d.rows);
@@ -44,7 +45,7 @@ export function TemplateEditor({ signedIn, initial }: { signedIn: boolean; initi
       }
     }, 0);
     return () => clearTimeout(t);
-  }, [initial]);
+  }, [initial, initialTitle]);
   useEffect(() => {
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify({ kind, title, rows }));

@@ -1,4 +1,5 @@
 import { Clapperboard, ListOrdered } from "lucide-react";
+import { WeeklyPrompt } from "@/components/templates/WeeklyPrompt";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
@@ -43,6 +44,7 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
             </Link>
           </div>
         </header>
+        <WeeklyPrompt compact />
         <nav className="flex border-b">
           {[
             { key: "following", label: "Following" },
