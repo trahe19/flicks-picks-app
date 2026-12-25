@@ -274,3 +274,9 @@
   .animate-logo-zoom { animation: logo-zoom 0.9s ease-out both; }
   @media (prefers-reduced-motion: reduce) { .animate-logo-zoom { animation: none; } }
 }
+
+/* Our own swipe-down refresh replaces the browser's (so it works the same in the installed app). */
+html,
+body {
+  overscroll-behavior-y: none;
+}

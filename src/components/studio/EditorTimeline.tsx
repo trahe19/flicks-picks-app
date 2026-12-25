@@ -115,7 +115,7 @@ export function EditorTimeline({
           </button>
         </span>
       </div>
-      <div ref={scroller} className="relative overflow-x-auto rounded-xl bg-neutral-950 ring-1 ring-white/10">
+      <div ref={scroller} data-no-pull className="relative overflow-x-auto rounded-xl bg-neutral-950 ring-1 ring-white/10">
         <div
           className="relative select-none"
           style={{ width: inner }}

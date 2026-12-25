@@ -5,6 +5,7 @@ import { ThemeProvider } from "@/providers/ThemeProvider";
 import { QueryProvider } from "@/providers/QueryProvider";
 import { AuthProvider } from "@/providers/AuthProvider";
 import { HelpWidget } from "@/components/help/HelpWidget";
+import { PullToRefresh } from "@/components/layout/PullToRefresh";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -51,6 +52,7 @@ export default function RootLayout({
         <ThemeProvider>
           <QueryProvider>
             <AuthProvider>
+              <PullToRefresh />
               {children}
               <HelpWidget />
             </AuthProvider>
