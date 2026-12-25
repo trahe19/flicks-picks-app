@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { ArrowDown, Clapperboard, CalendarRange, Check, Dices, DollarSign, HelpCircle, Shuffle, X } from "lucide-react";
+import { ArrowDown, Clapperboard, ListOrdered, CalendarRange, Check, Dices, DollarSign, HelpCircle, Shuffle, X } from "lucide-react";
 import { Caption } from "@/components/lobby/Caption";
 import { DeletePost } from "@/components/lobby/DeletePost";
 import type { RecastData } from "@/services/recast.service";
 import { ClipPlayer } from "@/components/clips/ClipPlayer";
 import { EditPlayer } from "@/components/studio/EditPlayer";
+import { ListView } from "@/components/templates/ListView";
+import { templateDef } from "@/utils/templates";
 import { sourceLabel } from "@/utils/music-source";
 import { quizShort, type CardTile, type QuizStrip } from "@/utils/arcade-visual";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -20,6 +22,7 @@ const GAME = {
   recast: { label: "a recast", href: "/movies", icon: Shuffle, color: "#7aa2ff" },
   clip: { label: "a clip", href: "/movies", icon: Clapperboard, color: "#ff5c5c" },
   edit: { label: "the Studio", href: "/studio", icon: Clapperboard, color: "#ff5c5c" },
+  list: { label: "a list", href: "/make", icon: ListOrdered, color: "#f5b942" },
 } as const;
 
 /** A shared Arcade result in the Lobby: neon cabinet-style card, reactions underneath. */
@@ -38,7 +41,11 @@ export function ArcadeCard({ post, signedIn, defaultOpen, comments, viewerId }: 
         </Link>
         <div className="min-w-0 flex-1 text-sm leading-tight">
           <Link href={`/u/${post.user.id}`} className="font-semibold hover:underline">{post.user.name}</Link>
-          {post.edit ? (
+          {post.list ? (
+            <p className="truncate text-xs text-muted-foreground">
+              made a <Link href={`/make?t=${post.list.template}`} className="text-foreground hover:underline">{(templateDef(post.list.template)?.name ?? "list").toLowerCase()}</Link>
+            </p>
+          ) : post.edit ? (
             <p className="truncate text-xs text-muted-foreground">
               made an edit in <Link href="/studio" className="text-foreground hover:underline">the Studio</Link>
             </p>
@@ -57,7 +64,14 @@ export function ArcadeCard({ post, signedIn, defaultOpen, comments, viewerId }: 
         <Link href={`/r/${post.id}`} className="text-xs text-muted-foreground hover:text-foreground">{ago(post.at)}</Link>
         {!!viewerId && viewerId === post.user.id && <DeletePost kind="post" id={post.id} afterHref={defaultOpen ? "/lobby" : undefined} />}
       </header>
-      {post.edit ? (
+      {post.list ? (
+        <div className="mx-4">
+          <ListView data={post.list} />
+          <Link href={`/make?t=${post.list.template}`} className="mt-2 inline-flex text-xs font-semibold text-primary hover:underline">
+            Make your own {(templateDef(post.list.template)?.name ?? "list").toLowerCase()} →
+          </Link>
+        </div>
+      ) : post.edit ? (
         <div className="mx-4 overflow-hidden rounded-xl ring-1 ring-white/10">
           <EditPlayer edit={post.edit} />
           <div className="bg-neutral-950 px-3 py-2">

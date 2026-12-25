@@ -532,14 +532,16 @@ const GAME_LABEL: Record<ArcadePost["game"], string> = {
   quiz_daily: "Daily Quiz",
   goat_daily: "GOAT Draft",
   monthly_practice: "Arcade",
+  list: "List",
 };
 
 /** A Lobby post in the profile's Posts grid: the clip or edit's frame (or its headline), with its label. */
 function LobbyTile({ p, mine }: { p: ArcadePost; mine: boolean }) {
   const yt = (key: string | undefined) => (key && !key.startsWith("upload:") ? `https://i.ytimg.com/vi/${key}/hqdefault.jpg` : null);
   const first = p.edit?.segments[0];
-  const img = p.clip ? yt(p.clip.video.key) : first ? (first.thumb ?? yt(first.key)) : null;
-  const title = p.clip?.movie_title ?? p.edit?.title ?? p.recast?.movie_title ?? p.headline;
+  const listPoster = p.list?.rows.flatMap((r) => r.movies).find((m) => m.poster)?.poster ?? null;
+  const img = p.clip ? yt(p.clip.video.key) : first ? (first.thumb ?? yt(first.key)) : listPoster;
+  const title = p.clip?.movie_title ?? p.edit?.title ?? p.recast?.movie_title ?? p.list?.title ?? p.headline;
   const video = !!(p.clip || p.edit);
   return (
     <div data-post className="relative">

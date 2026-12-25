@@ -2,7 +2,7 @@
  * Career stat rankings for actors and directors across their whole filmography (every notable
  * English-language movie they led or directed, loaded by talent-career.service): average IMDb,
  * Rotten Tomatoes and Metacritic scores, US box office (total and per movie, in today's dollars)
- * and average FlicksPoints. People are ranked once at least 80% of their movies have stats.
+ * and average FlicksPoints. People are ranked once at least half their movies (and 4 or more) have stats.
  * Cached for an hour. SERVER-ONLY.
  */
 import { unstable_cache } from "next/cache";
@@ -25,6 +25,8 @@ export interface TalentStatRow {
   name: string;
   profile_url: string | null;
   movies: number;
+  /** How many of those have stats so far (the averages are over these). */
+  rated: number;
   imdb: number | null;
   rt: number | null;
   meta: number | null;
@@ -37,7 +39,9 @@ export interface TalentStatRow {
 /** A score average needs at least this many movies with that score. */
 export const MIN_MOVIES = 3;
 /** Share of a career's movies that need stats before the person is ranked. */
-const COVERAGE = 0.8;
+const COVERAGE = 0.5;
+/** And at least this many of their movies need stats. */
+const MIN_RATED = 4;
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const r1 = (n: number | null) => (n === null ? null : Math.round(n * 10) / 10);
@@ -96,7 +100,7 @@ const careerStats = unstable_cache(
       const all = [...set].map((m) => movies.get(m)!);
       const ms = all.filter((m) => m.stats);
       // Rank someone only once (nearly) their whole career has stats.
-      if (all.length < MIN_MOVIES || ms.length / all.length < COVERAGE) continue;
+      if (all.length < MIN_MOVIES || ms.length < MIN_RATED || ms.length / all.length < COVERAGE) continue;
       const nums = (f: (s: S) => number | null) => ms.map((m) => f(m.stats!)).filter((x): x is number => x !== null && x !== undefined).map(Number);
       const imdbs = nums((s) => s.imdb_rating);
       const rts = nums((s) => s.rt_score);
@@ -111,6 +115,7 @@ const careerStats = unstable_cache(
         name: people.get(id)!.name,
         profile_url: people.get(id)!.profile_url,
         movies: all.length,
+        rated: ms.length,
         imdb: imdbs.length >= MIN_MOVIES ? r1(avg(imdbs)) : null,
         rt: rts.length >= MIN_MOVIES ? Math.round(avg(rts)!) : null,
         meta: metas.length >= MIN_MOVIES ? Math.round(avg(metas)!) : null,
@@ -121,7 +126,7 @@ const careerStats = unstable_cache(
     }
     return rows;
   },
-  ["talent-career-stats-v2"],
+  ["talent-career-stats-v3"],
   { revalidate: 3600 },
 );
 

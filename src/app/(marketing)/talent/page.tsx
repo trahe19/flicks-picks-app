@@ -10,7 +10,7 @@ export const revalidate = 3600;
 
 type Person = { id: string; name: string; profile_url: string | null; stat: string };
 
-const READY = 75;
+const READY = 30;
 const money = (n: number) => (n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B` : `$${Math.round(n / 1e6)}M`);
 
 function Row({ title, href, people }: { title: string; href: string; people: Person[] }) {

@@ -27,7 +27,7 @@ export async function GET(request: Request) {
     // Studio music: refresh remixes of today's hits and edit classics (many lookups, cached).
     await Promise.all([hitRemixes("charts"), hitRemixes("classics")]).catch(() => null);
     const careers = await importAllCareers(started + 150_000).catch(() => null);
-    const careerStats = await loadAllCareerStats(Math.round(budget * 0.7), started + 230_000).catch(() => null);
+    const careerStats = await loadAllCareerStats(Math.round(budget * 0.85), started + 230_000).catch(() => null);
     const past = await loadPastStats(budget - (careerStats?.loaded ?? 0), started + 270_000).catch(() => null);
     return NextResponse.json({ ...result, careers, careerStats, past });
   } catch (e) {

@@ -6,6 +6,7 @@ import { QueryProvider } from "@/providers/QueryProvider";
 import { AuthProvider } from "@/providers/AuthProvider";
 import { HelpWidget } from "@/components/help/HelpWidget";
 import { PullToRefresh } from "@/components/layout/PullToRefresh";
+import { Nudges } from "@/components/layout/Nudges";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -55,6 +56,7 @@ export default function RootLayout({
               <PullToRefresh />
               {children}
               <HelpWidget />
+              <Nudges />
             </AuthProvider>
           </QueryProvider>
         </ThemeProvider>

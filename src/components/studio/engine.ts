@@ -308,6 +308,7 @@ export class EditEngine {
       this.warm[k].since = 0;
       this.warm[k].pending = true;
     };
+    if (moved) this.prebuffer(i);
     if (moved) {
       this.warmShown = -1;
       for (const w of this.warm) if (w.timer) clearTimeout(w.timer);
@@ -363,6 +364,37 @@ export class EditEngine {
       // Stays warm a while so pressing play starts right away.
       if (now - this.previewTouched > 180000) this.endPreview(true);
     }, 200);
+  }
+
+  /**
+   * While paused, load the next few clips into the spare players (paused at where they'll start
+   * rolling), so their video is already downloaded when playback reaches them: no buffering at cuts.
+   */
+  private prebuffer(from: number) {
+    const spare = this.slots.slice(2);
+    const next: number[] = [];
+    for (let j = this.runEnd(from) + 1; j < this.data.segments.length && next.length < spare.length; j = this.runEnd(j) + 1) {
+      if (this.data.segments[j].kind !== "upload") next.push(j);
+    }
+    next.forEach((n, k) => {
+      const sl = spare[k];
+      const s = this.data.segments[n];
+      const pl = sl?.player;
+      if (!pl || !s) return;
+      const pos = Math.max(0, s.start - this.rollLead(n) * SLOW);
+      silence(pl);
+      if (sl.key !== s.key) {
+        pl.loadVideoById?.({ videoId: s.key, startSeconds: pos });
+        sl.key = s.key;
+      } else pl.seekTo(pos, true);
+      sl.seg = -1;
+      sl.phase = "none";
+      sl.wrap.style.opacity = "0";
+      // Let it fetch a couple of seconds, then hold.
+      setTimeout(() => {
+        if (sl.phase === "none" && this.state !== "playing" && this.state !== "loading") pl.pauseVideo();
+      }, 2500);
+    });
   }
 
   /** How far past the frame a warm player may roll before jumping back. */
@@ -624,7 +656,15 @@ export class EditEngine {
       this.vslots = [makeV(), makeV()];
       // Three YouTube players: the one on screen, plus the next two clips already playing silently
       // out of sight, so each cut lands on a clip that's been running (no overlay, no buffering).
+      // Enough hidden players that every cut coming up in the next ~12 seconds gets its own, already
+      // rolling out of sight when its turn comes (fewer on phones, which run out of memory sooner).
+      const n = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches ? 4 : 6;
+      // The first three come up right away; the rest once those are ready, so the page stays quick.
       this.slots = [make(), make(), make()];
+      void Promise.all(this.slots.map((x) => x.ready)).then(() => {
+        if (!this.host.isConnected || !this.slots.length) return; // closed meanwhile
+        for (let k = this.slots.length; k < n; k++) this.slots.push(make());
+      });
       // Effect layers over the video: black for fades, white for flashes.
       const layer = (color: string) => {
         const d = document.createElement("div");
@@ -688,7 +728,8 @@ export class EditEngine {
     if (!this.slots.length) return;
     const upcoming: number[] = [];
     let j = this.index >= 0 ? this.runEnd(this.index) + 1 : this.segAt(this.t);
-    while (upcoming.length < 2 && j < this.data.segments.length) {
+    // Every cut that's close enough to need rolling gets a player (as many as there are free).
+    while (upcoming.length < this.slots.length - 1 && j < this.data.segments.length) {
       if (this.data.segments[j].kind !== "upload") upcoming.push(j);
       j = this.runEnd(j) + 1;
     }
@@ -702,7 +743,11 @@ export class EditEngine {
         if (this.slots[k].phase !== "rolling" && this.slots[k].phase !== "loading") this.startRoll(this.slots[k], n);
         continue;
       }
-      const free = this.slots.findIndex((x, idx) => !taken.has(idx) && x.phase !== "shown" && !upcoming.includes(x.seg));
+      const ok = (x: Slot, idx: number) => !taken.has(idx) && x.phase !== "shown" && !upcoming.includes(x.seg);
+      // Prefer a player that already has this video loaded (from the paused prebuffer).
+      const key = this.data.segments[n].key;
+      let free = this.slots.findIndex((x, idx) => ok(x, idx) && x.key === key);
+      if (free === -1) free = this.slots.findIndex(ok);
       if (free === -1) continue;
       taken.add(free);
       this.startRoll(this.slots[free], n);

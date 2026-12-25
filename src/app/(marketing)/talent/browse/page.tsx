@@ -59,8 +59,8 @@ export default async function BrowseTalentPage({ searchParams }: Props) {
     }));
   } else {
     const [rows, ranked] = await Promise.all([getTalentStats(role, sort, 1000), careerRankedCount(role)]);
-    if (ranked < 300) filling = ranked;
-    cards = rows.map((r) => ({ id: r.id, name: r.name, profile_url: r.profile_url, value: VALUE[sort](r), sub: sort === "movies" ? null : `${r.movies} movies` }));
+    if (ranked < 1000) filling = ranked;
+    cards = rows.map((r) => ({ id: r.id, name: r.name, profile_url: r.profile_url, value: VALUE[sort](r), sub: sort === "movies" ? null : r.rated < r.movies ? `${r.rated} of ${r.movies} movies` : `${r.movies} movies` }));
   }
   // Keep each person's rank in the full list, even when filtered by name.
   let ranked = cards.map((c, i) => ({ ...c, rank: i + 1 as number | null }));

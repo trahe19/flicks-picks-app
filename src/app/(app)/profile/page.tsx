@@ -15,6 +15,7 @@ import { getUserRatings } from "@/services/ratings.service";
 import { getTopFour } from "@/services/library.service";
 import { DeleteAccount, UsernameField } from "@/components/profile/AccountControls";
 import { MusicSettings, PrivacyToggle, TopFourPicker } from "@/components/profile/ProfileExtras";
+import { NudgeSetting } from "@/components/layout/Nudges";
 import { getMusicPrefs } from "@/services/music.service";
 import { PushSettings } from "@/components/push/PushSettings";
 
@@ -91,7 +92,7 @@ export default async function ProfilePage() {
 
       {/* Who you are: your @username leads your profile; a name is optional. */}
       <UsernameField initial={username} />
-      <Card>
+      <Card id="edit-profile" className="scroll-mt-20">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">Edit Profile</CardTitle>
         </CardHeader>
@@ -101,13 +102,18 @@ export default async function ProfilePage() {
       </Card>
 
       <PushSettings />
-      <MusicSettings
-        initialAutoplay={music.autoplay}
-        initialSongs={music.themeSongs}
-        numberOne={topFour[0] ? { id: topFour[0].id, title: topFour[0].title } : null}
-      />
-      <TopFourPicker options={ratedMovies} initial={topFour.map((m) => m?.id ?? null)} />
+      <div id="music" className="scroll-mt-20">
+        <MusicSettings
+          initialAutoplay={music.autoplay}
+          initialSongs={music.themeSongs}
+          numberOne={topFour[0] ? { id: topFour[0].id, title: topFour[0].title } : null}
+        />
+      </div>
+      <div id="top-movies" className="scroll-mt-20">
+        <TopFourPicker options={ratedMovies} initial={topFour.map((m) => m?.id ?? null)} />
+      </div>
       <PrivacyToggle initial={profile.is_public !== false} />
+      <NudgeSetting />
 
       <div className="flex items-center justify-between rounded-xl border p-4">
         <div>
