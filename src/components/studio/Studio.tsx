@@ -225,9 +225,13 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     const sources = [...new Map(segments.filter((x) => x.kind !== "upload").map((x) => [x.key, x])).values()];
     if (!sources.length) return flash("Add a clip from a movie first. The auto edit cuts up its video.");
     const beat = beatGrid.period / fx.rate;
-    const cut = beat * (beat < 0.45 ? 4 : 2);
+    // Each cut is a whole bar (or two) and at least ~3 seconds: YouTube needs a few seconds to get a
+    // clip ready out of sight, so faster cuts would show its loading screen between them.
+    let beats = 4;
+    while (beat * beats < 3.2) beats += 4;
+    const cut = beat * beats;
     const length = Math.min(MAX, Math.max(12, total));
-    const count = Math.min(28, Math.max(6, Math.round(length / cut)));
+    const count = Math.min(28, Math.max(4, Math.round(length / cut)));
     const next: EditSegment[] = [];
     for (let i = 0; i < count; i++) {
       const src = sources[i % sources.length];
@@ -572,7 +576,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
             <h2 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Scissors className="size-4" /> Timeline</h2>
             <div className="ml-auto flex items-center gap-1">
               {segments.length > 0 && track && beatGrid && (
-                <Button size="sm" variant="secondary" onClick={autoEdit} className="h-7 gap-1 px-2 text-xs" title="Chop your clips' videos into quick cuts on the beat">
+                <Button size="sm" variant="secondary" onClick={autoEdit} className="h-7 gap-1 px-2 text-xs" title="Chop your clips' videos into cuts on the beat">
                   <Wand2 className="size-3.5" /> Auto edit
                 </Button>
               )}
