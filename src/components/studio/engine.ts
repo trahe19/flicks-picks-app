@@ -235,6 +235,9 @@ export class EditEngine {
   private state: EngineState = "idle";
   private built: Promise<void> | null = null;
   private lastDriftCheck = 0;
+  /** Playing faster/slower for a moment to catch the clip up with the music (instead of stopping the music). */
+  private catching = 0;
+  private bufferingSince = 0;
   /** Per clip: how far past its start it was shown (see leadIn). */
   private shift = new Map<number, number>();
   private shade: HTMLDivElement | null = null;
@@ -311,7 +314,7 @@ export class EditEngine {
     // Two players roll the clip silently in slow motion, from just before the frame to just past it,
     // half a cycle apart. Starting or jumping back brings YouTube's overlay up for a few seconds, so
     // at any moment at least one of them is past that and on the frame: Play shows it right away.
-    if (!navigator.userActivation?.hasBeenActive) return; // muted video keeps YouTube's controls up
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; // muted video keeps YouTube's controls up
     if (!this.slots[0]?.player || !this.slots[1]?.player) return;
     const from = Math.max(0, target - PREROLL * SLOW);
     const moved = Math.abs(target - this.previewTarget) > 0.05 || this.slots[0].key !== s.key || this.slots[1].key !== s.key;
@@ -518,6 +521,10 @@ export class EditEngine {
     const b = this.data.segments[i + 1];
     return !!a && !!b && a.key === b.key && (a.kind ?? "youtube") === (b.kind ?? "youtube") && Math.abs(b.start - a.end) < 0.35;
   }
+  /** One clip long and looping: it just keeps playing (no reload at the loop). */
+  private continuesLoop(): boolean {
+    return false;
+  }
   /** The last clip in a run of splits that starts at i. */
   private runEnd(i: number): number {
     let j = i;
@@ -704,6 +711,8 @@ export class EditEngine {
       clip?: (index: number) => void;
       /** Paused frame preview while scrubbing: loading, showing the real frame, or off. */
       preview?: (s: "off" | "loading" | "hold" | "on") => void;
+      /** Feed playback: rather wait a moment (spinner) for real video than start on the clips' pictures. */
+      smooth?: boolean;
     } = {},
   ) {
     this.times = segmentTimes(data);
@@ -909,10 +918,13 @@ export class EditEngine {
       if (this.data.segments[j].kind !== "upload") upcoming.push(j);
       j = this.runEnd(j) + 1;
     }
+    // Looping in the feed: the first clip comes back after the last, so roll it in like any other cut.
+    const len = this.data.segments.length;
+    if (this.on.loop && j >= len && upcoming.length < this.slots.length - 1 && this.data.segments[0]?.kind !== "upload" && !this.continuesLoop()) upcoming.push(len);
     const taken = new Set<number>([this.showing === "yt" ? this.active : -1, exclude]);
     for (const n of upcoming) {
       // Not yet: it starts rolling a set time before its cut, so it never has to be corrected.
-      if ((this.times[n]?.from ?? 0) - this.t > this.rollLead(n)) continue;
+      if (this.cutAt(n) - this.t > this.rollLead(n)) continue;
       const k = this.slots.findIndex((x, idx) => x.seg === n && !taken.has(idx) && x.phase !== "shown");
       if (k !== -1) {
         taken.add(k);
@@ -921,7 +933,7 @@ export class EditEngine {
       }
       const ok = (x: Slot, idx: number) => !taken.has(idx) && x.phase !== "shown" && !upcoming.includes(x.seg);
       // Prefer a player that already has this video loaded (from the paused prebuffer).
-      const key = this.data.segments[n].key;
+      const key = this.segOf(n).key;
       let free = this.slots.findIndex((x, idx) => ok(x, idx) && x.key === key);
       if (free === -1) free = this.slots.findIndex(ok);
       if (free === -1) continue;
@@ -935,20 +947,28 @@ export class EditEngine {
    * (PREROLL + 1s), and as long as its start allows in slow motion (up to 12s), so it can play
    * straight through to its start with no seeking (a seek brings the overlay back).
    */
+  /** When cut n happens on the edit's clock (n = number of clips means clip 1 again, at the loop). */
+  private cutAt(n: number): number {
+    return n >= this.data.segments.length ? this.total : (this.times[n]?.from ?? 0);
+  }
+  private segOf(n: number) {
+    return this.data.segments[n >= this.data.segments.length ? 0 : n];
+  }
+
   private rollLead(n: number) {
-    const s = this.data.segments[n];
+    const s = this.segOf(n);
     return Math.min(12, Math.max(PREROLL + 1, s.start / SLOW));
   }
 
   /** Where a waiting clip should be right now: its start, minus the time left until its cut in slow motion. */
   private rollPos(n: number) {
-    const s = this.data.segments[n];
-    const at = this.times[n]?.from ?? 0;
+    const s = this.segOf(n);
+    const at = this.cutAt(n);
     return Math.max(0, s.start - Math.max(0, at - this.t) * SLOW);
   }
 
   private startRoll(slot: Slot, n: number) {
-    const s = this.data.segments[n];
+    const s = this.segOf(n);
     const p = slot.player;
     if (!s || !p) return;
     silence(p);
@@ -980,7 +1000,7 @@ export class EditEngine {
           noCaptions(p);
         }
         // Only fix big drift, and only while there's still time for the overlay to fade before the cut.
-        const left = (this.times[slot.seg]?.from ?? 0) - this.t;
+        const left = this.cutAt(slot.seg) - this.t;
         const want = this.rollPos(slot.seg);
         if (left > PREROLL + 1 && Math.abs(p.getCurrentTime() - want) > 1.5) {
           p.seekTo(want, true);
@@ -1060,6 +1080,7 @@ export class EditEngine {
     // seeking back (a seek would bring YouTube's overlay back).
     const off = expectedAt === undefined ? 0 : p.getCurrentTime() - expectedAt;
     this.shift.set(i, off > -1.2 && off < 3 ? off : 0);
+    this.catching = 0;
     p.setPlaybackRate?.(s.speed);
     p.unMute();
     p.setVolume?.(Math.round(Math.max(0, this.data.clipVolume) * 100));
@@ -1216,6 +1237,15 @@ export class EditEngine {
       await this.startAudio(this.t);
       return;
     }
+    // Feed: wait (spinner) for the clip to roll in clean rather than start on its picture.
+    if (this.on.smooth) {
+      this.setState("idle");
+      await this.preview();
+      if (run !== this.run) return;
+      const w = this.previewTimer ? this.warmStart() : null;
+      if (w) return this.startWarm(run, w);
+      this.setState("loading");
+    }
     // Start right away on the clip's picture; the video takes over in a few seconds.
     this.startStill(i);
     this.prepare(this.stillSlot);
@@ -1319,7 +1349,12 @@ export class EditEngine {
     const slot = this.slots[this.active];
     // On the still, nothing is on screen to wait for: the clock keeps going.
     const p = this.showing === "yt" && !this.stillOn ? slot?.player : null;
-    if (p?.getPlayerState?.() === YT_BUFFERING || (curV && curV.readyState < 3 && !curV.ended)) {
+    // A clip loading for a moment doesn't stop the music (that made it stutter at cuts): the clock
+    // keeps going and the clip catches up after. Only a real stall (over 2.5s) pauses everything.
+    const stalled = p?.getPlayerState?.() === YT_BUFFERING || (curV && curV.readyState < 3 && !curV.ended);
+    if (stalled) this.bufferingSince ||= now;
+    else this.bufferingSince = 0;
+    if (stalled && now - this.bufferingSince > 2500) {
       if (this.ctx?.state === "running") void this.ctx.suspend();
       this.voice?.pause();
       this.syncLayers(true);
@@ -1337,11 +1372,34 @@ export class EditEngine {
     const seg = this.times[i];
     const s = this.data.segments[i];
     if (!seg || !s) return;
-    if (!this.stillOn && now - this.lastDriftCheck > 700) {
+    if (!this.stillOn && !stalled && now - this.lastDriftCheck > (this.catching ? 200 : 600)) {
       this.lastDriftCheck = now;
       const expected = s.start + (this.shift.get(i) ?? 0) + (this.t - seg.from) * s.speed;
-      if (p && Math.abs(p.getCurrentTime() - expected) > 0.5) p.seekTo(expected, true);
-      if (curV && Math.abs(curV.currentTime - expected) > 0.4) curV.currentTime = expected;
+      if (p) {
+        // Behind or ahead of the music: nudge the speed to catch up (a seek would bring YouTube's
+        // overlay back). Only a big gap gets a seek.
+        const gap = expected - p.getCurrentTime();
+        if (Math.abs(gap) > 2.5) {
+          p.seekTo(expected, true);
+          this.catching = 0;
+          p.setPlaybackRate?.(s.speed);
+        } else if (Math.abs(gap) > 0.25) {
+          const want = gap > 0 ? Math.min(2, s.speed * 1.5) : Math.max(0.25, s.speed * 0.5);
+          if (this.catching !== want) {
+            this.catching = want;
+            p.setPlaybackRate?.(want);
+          }
+        } else if (this.catching && Math.abs(gap) < 0.08) {
+          this.catching = 0;
+          p.setPlaybackRate?.(s.speed);
+        }
+      }
+      if (curV) {
+        const gap = expected - curV.currentTime;
+        if (Math.abs(gap) > 1.5) curV.currentTime = expected;
+        else if (Math.abs(gap) > 0.2) curV.playbackRate = s.speed * (gap > 0 ? 1.25 : 0.8);
+        else curV.playbackRate = s.speed;
+      }
     }
     // A few seconds before the cut, start the next YouTube clip rolling out of sight.
     this.paintFx();
@@ -1400,8 +1458,20 @@ export class EditEngine {
           this.hideStill();
           this.startStill(i + 1);
         }
-      } else if (this.on.loop) void this.seek(0);
-      else {
+      } else if (this.on.loop) {
+        // Back to the start: if the first clip has been rolling in, cut to it like any other cut.
+        const wrap = this.slots.find((x) => x.seg === this.data.segments.length && x.phase === "rolling");
+        const st = wrap?.player?.getPlayerState?.();
+        const first = this.data.segments[0];
+        if (wrap && first && (st === YT_PLAYING || st === YT_BUFFERING)) {
+          if (this.stillOn) this.hideStill();
+          this.t = 0;
+          this.catching = 0;
+          wrap.seg = 0;
+          this.reveal(this.slots.indexOf(wrap), 0, first.start);
+          void this.startAudio(0);
+        } else void this.seek(0);
+      } else {
         this.pauseAll();
         this.hideStill();
         this.t = this.total;
