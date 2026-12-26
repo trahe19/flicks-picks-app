@@ -1,4 +1,4 @@
-import { Clapperboard, ListOrdered } from "lucide-react";
+import { Clapperboard, ListOrdered, Package, Scale, Trophy } from "lucide-react";
 import { WeeklyPrompt } from "@/components/templates/WeeklyPrompt";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -35,15 +35,22 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
             <h1 className="font-[family-name:var(--font-display)] text-3xl font-semibold">The Lobby</h1>
             <p className="text-sm text-muted-foreground">What everyone&apos;s watching, rating and arguing about.</p>
           </div>
-          <div className="flex gap-2">
-            <Link href="/make" className="inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-semibold hover:border-primary/60">
-              <ListOrdered className="size-4" /> Tier list
-            </Link>
-            <Link href="/studio" className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
-              <Clapperboard className="size-4" /> Studio
-            </Link>
-          </div>
         </header>
+        {/* Post something: every template one tap away. */}
+        <div className="flex items-center gap-2 overflow-x-auto rounded-2xl border bg-card/60 p-2 [scrollbar-width:none]">
+          <span className="shrink-0 pl-1 text-xs font-semibold text-muted-foreground">Post a</span>
+          {[
+            { href: "/make?t=tier", label: "Tier list", icon: ListOrdered },
+            { href: "/make?t=top10", label: "Top 10", icon: Trophy },
+            { href: "/make?t=overunder", label: "Hot take", icon: Scale },
+            { href: "/make?t=starter", label: "Starter pack", icon: Package },
+            { href: "/studio", label: "Studio edit", icon: Clapperboard },
+          ].map((x) => (
+            <Link key={x.href} href={x.href} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold hover:border-primary/60 hover:text-primary">
+              <x.icon className="size-4" /> {x.label}
+            </Link>
+          ))}
+        </div>
         <WeeklyPrompt compact />
         <nav className="flex border-b">
           {[

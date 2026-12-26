@@ -20,6 +20,7 @@ import { CofounderBadge } from "@/components/premium/CofounderBadge";
 import { getLists } from "@/services/lists.service";
 import { getProfileLobbyPosts, type ArcadePost } from "@/services/lobby.service";
 import { DeletePost } from "@/components/lobby/DeletePost";
+import { DeleteListButton } from "@/components/lists/DeleteListButton";
 import { FollowButton } from "@/components/ratings/FollowButton";
 import { RatingSocial } from "@/components/ratings/RatingSocial";
 import { canSeeRatings, getRatingSocial } from "@/services/social.service";
@@ -184,7 +185,8 @@ export default async function UserPage({ params, searchParams }: Props) {
   else if (active === "actor" || active === "director") list = all.filter((r) => r.role === active);
   const social = await getRatingSocial(list.slice(0, 150).map((r) => r.id), user?.id ?? null);
   // Posts also include what they shared to the Lobby: clips, Studio edits, recasts, Arcade results.
-  const lobby: ArcadePost[] = active === "posts" ? await getProfileLobbyPosts(id, user?.id ?? null).catch(() => []) : [];
+  const lobby: ArcadePost[] = active === "posts" || active === "lists" ? await getProfileLobbyPosts(id, user?.id ?? null).catch(() => []) : [];
+  const templatePosts = lobby.filter((p) => p.game === "list");
   const grid: Array<{ at: string; rating?: UserRating; post?: ArcadePost }> = [
     ...list.map((r) => ({ at: r.created_at, rating: r })),
     ...lobby.map((p) => ({ at: p.at, post: p })),
@@ -386,15 +388,31 @@ export default async function UserPage({ params, searchParams }: Props) {
         {active === "lists" ? (
           <div className="space-y-2">
             {isMe && (
-              <Link href="/lists/new" className="inline-block rounded-full border px-3 py-1 text-sm font-medium hover:bg-accent">
-                + New list
-              </Link>
+              <div className="flex flex-wrap gap-2">
+                <Link href="/make?t=tier" className="inline-block rounded-full bg-primary px-3 py-1 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+                  + Tier list
+                </Link>
+                <Link href="/make?t=top10" className="inline-block rounded-full border px-3 py-1 text-sm font-medium hover:bg-accent">
+                  + Top 10
+                </Link>
+                <Link href="/lists/new" className="inline-block rounded-full border px-3 py-1 text-sm font-medium hover:bg-accent">
+                  + Saved list
+                </Link>
+              </div>
+            )}
+            {templatePosts.length > 0 && (
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+                {templatePosts.map((p) => (
+                  <LobbyTile key={p.id} p={p} mine={isMe} />
+                ))}
+              </div>
             )}
             {lists.length ? (
               <ul className="grid gap-2 sm:grid-cols-2">
                 {lists.map((l) => (
                   <li key={l.id}>
-                    <Link href={`/lists/${l.id}`} className="flex items-center gap-3 rounded-xl bg-muted/30 p-2 hover:ring-1 hover:ring-primary/50">
+                    <div className="flex items-center gap-1 rounded-xl bg-muted/30 pr-1 hover:ring-1 hover:ring-primary/50">
+                    <Link href={`/lists/${l.id}`} className="flex min-w-0 flex-1 items-center gap-3 p-2">
                       <span className="flex -space-x-4">
                         {l.posters.map((src, i) => (
                           <Image key={i} src={src} alt="" width={36} height={54} unoptimized className="h-14 w-9 rounded object-cover ring-2 ring-background" />
@@ -409,11 +427,13 @@ export default async function UserPage({ params, searchParams }: Props) {
                         </span>
                       </span>
                     </Link>
+                    {isMe && <DeleteListButton id={l.id} />}
+                    </div>
                   </li>
                 ))}
               </ul>
-            ) : (
-              <p className="text-sm text-muted-foreground">{isMe ? "Make a list: your all-time favorites, best heist movies, anything." : "No lists yet."}</p>
+            ) : templatePosts.length ? null : (
+              <p className="text-sm text-muted-foreground">{isMe ? "Make a tier list, a top 10 or a saved list of anything you like." : "No lists yet."}</p>
             )}
           </div>
         ) : active === "watched" ? (

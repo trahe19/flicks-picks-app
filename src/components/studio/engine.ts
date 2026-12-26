@@ -135,16 +135,6 @@ export const CLIP_FILTERS: Record<string, string> = {
 /** Slowest speed YouTube plays at: used to stretch the lead-in when a clip starts near 0:00. */
 const SLOW = 0.25;
 
-/**
- * Where to start rolling so a clip reaches `target` after `lead` seconds out of sight. Normally
- * that's just earlier in the video. When the clip starts too close to 0:00 to back up that far,
- * the lead-in plays in slow motion instead (and if even that isn't enough room, the clip shows a
- * hair past its start: under 1.3s, never with YouTube's overlay on it).
- */
-function leadIn(target: number, lead: number, speed: number): { from: number; rate: number } {
-  if (target >= lead * speed) return { from: target - lead * speed, rate: speed };
-  return { from: Math.max(0, target - lead * SLOW), rate: SLOW };
-}
 const YT_PLAYING = 1;
 const YT_BUFFERING = 3;
 
@@ -214,6 +204,12 @@ export class EditEngine {
   /** Per clip: how far past its start it was shown (see leadIn). */
   private shift = new Map<number, number>();
   private shade: HTMLDivElement | null = null;
+  /** Shown instead of the video while the clip under the playhead is still getting ready. */
+  private stillEl: HTMLDivElement | null = null;
+  /** Playing on the still: the clock and music run while this player catches up out of sight. */
+  private stillOn = false;
+  private stillSlot = -1;
+  private stillSince = 0;
   // Paused frame preview (scrubbing): the clip plays silently in slow motion under the cover until
   // YouTube's overlay is gone, then holds on the playhead's frame.
   private previewTimer: ReturnType<typeof setInterval> | null = null;
@@ -673,6 +669,10 @@ export class EditEngine {
         return d;
       };
       this.shade = layer("#000");
+      // The clip's picture, slowly zooming, for the first moments while YouTube gets it ready.
+      this.stillEl = document.createElement("div");
+      this.stillEl.style.cssText = "position:absolute;inset:0;z-index:4;opacity:0;pointer-events:none;background:#000 center/cover no-repeat;transition:opacity 160ms;transform-origin:50% 50%";
+      this.host.appendChild(this.stillEl);
       this.flashEl = layer("#fff");
       // Words on screen (clip text).
       const words = document.createElement("div");
@@ -925,6 +925,93 @@ export class EditEngine {
    * Start playing at the playhead with our cover up: the clip rolls out of sight for a few seconds
    * (so YouTube's overlay is gone), then it's shown and the clock, music and voice start.
    */
+  private showStill(key: string) {
+    const el = this.stillEl;
+    if (!el) return;
+    const hi = `https://i.ytimg.com/vi/${key}/maxresdefault.jpg`;
+    const lo = `https://i.ytimg.com/vi/${key}/hqdefault.jpg`;
+    el.style.backgroundImage = `url("${hi}"), url("${lo}")`;
+    el.style.opacity = "1";
+    el.animate?.([{ transform: "scale(1)" }, { transform: "scale(1.08)" }], { duration: 8000, easing: "ease-out", fill: "forwards" });
+  }
+
+  private hideStill() {
+    this.stillOn = false;
+    this.stillSlot = -1;
+    if (this.stillEl) this.stillEl.style.opacity = "0";
+  }
+
+  /**
+   * Start a YouTube clip instantly: the clock and music go right away over the clip's picture, while
+   * a player rolls out of sight timed to land on the right frame just as YouTube's overlay fades
+   * (a few seconds). Then the video takes over in place. No spinner, no waiting.
+   */
+  private startStill(i: number) {
+    const s = this.data.segments[i];
+    if (!s || s.kind === "upload") return;
+    this.showStill(s.key);
+    const busy = (idx: number) => this.slots[idx].phase === "rolling" && this.slots[idx].seg !== i;
+    let k = this.slots.findIndex((x, idx) => x.key === s.key && !busy(idx) && x.phase !== "shown");
+    if (k === -1) k = this.slots.findIndex((x, idx) => !busy(idx) && x.phase !== "shown");
+    if (k === -1) k = this.slots.findIndex((x) => x.phase !== "shown");
+    if (k === -1) k = 0;
+    // Whatever was on screen goes away (the still covers the switch).
+    for (const x of this.slots) {
+      if (x.phase === "shown") {
+        x.player?.pauseVideo();
+        x.phase = "none";
+        x.seg = -1;
+        x.wrap.style.opacity = "0";
+      }
+    }
+    const slot = this.slots[k];
+    const p = slot.player!;
+    // Where the clip will be when the overlay has faded, minus that time in slow motion.
+    const landAt = s.start + (this.t - this.times[i].from + PREROLL) * s.speed;
+    const from = Math.max(0, landAt - PREROLL * SLOW);
+    silence(p);
+    if (slot.key !== s.key) {
+      p.loadVideoById?.({ videoId: s.key, startSeconds: from });
+      slot.key = s.key;
+    } else {
+      p.seekTo(from, true);
+      p.playVideo();
+    }
+    p.setPlaybackRate?.(SLOW);
+    slot.seg = i;
+    slot.phase = "loading";
+    this.showing = "yt";
+    this.active = k;
+    this.index = i;
+    this.stillOn = true;
+    this.stillSlot = k;
+    this.stillSince = 0;
+    this.on.clip?.(i);
+  }
+
+  /** While on the still: once its player has rolled long enough and is on the frame, show the video. */
+  private checkStill(now: number) {
+    const k = this.stillSlot;
+    const pl = this.slots[k]?.player;
+    const i = this.index;
+    const s = this.data.segments[i];
+    if (!pl || !s || s.kind === "upload") return;
+    if (pl.getPlayerState?.() === YT_PLAYING) {
+      if (!this.stillSince) {
+        this.stillSince = now;
+        pl.setPlaybackRate?.(SLOW);
+      }
+    } else if (pl.getPlayerState?.() === 2 || pl.getPlayerState?.() === 0) pl.playVideo();
+    if (!this.stillSince || now - this.stillSince < PREROLL * 1000 - 100) return;
+    const expected = s.start + (this.t - this.times[i].from) * s.speed;
+    const off = pl.getCurrentTime() - expected;
+    // Close enough to the frame (it may be a touch behind if the clip starts near 0:00): show it.
+    if (off > -1.5 && off < 3) {
+      this.reveal(k, i, expected);
+      this.hideStill();
+    }
+  }
+
   private async startFresh(): Promise<void> {
     const run = ++this.run;
     // The paused preview already has this clip rolling out of sight: start from it instead of
@@ -953,49 +1040,9 @@ export class EditEngine {
       await this.startAudio(this.t);
       return;
     }
-    // A free player that isn't the one on screen.
-    let k = this.slots.findIndex((x, idx) => !(this.showing === "yt" && idx === this.active) && x.phase !== "rolling");
-    if (k === -1) k = this.slots.findIndex((_, idx) => !(this.showing === "yt" && idx === this.active));
-    if (k === -1) k = 0;
-    const slot = this.slots[k];
-    const p = slot.player!;
-    const target = s.start + offset * s.speed;
-    this.on.clip?.(i);
-    slot.seg = i;
-    silence(p);
-    const plan = leadIn(target, PREROLL, s.speed);
-    if (slot.key !== s.key) {
-      p.loadVideoById?.({ videoId: s.key, startSeconds: plan.from });
-      slot.key = s.key;
-    } else {
-      p.seekTo(plan.from, true);
-      p.playVideo();
-    }
-    p.setPlaybackRate?.(plan.rate);
-    slot.phase = "loading";
-    // While this one rolls in under the cover, the next clips start rolling too, so even the first
-    // cut has had time for YouTube's overlay to fade.
-    this.index = i;
-    // Wait until it has been playing (out of sight) for the full lead-in and reached the target frame.
-    let since = 0;
-    await this.waitFor(
-      p,
-      () => {
-        this.prepare(k);
-        this.syncRolling();
-        if (p.getPlayerState?.() !== YT_PLAYING) return false;
-        if (!since) {
-          since = performance.now();
-          p.setPlaybackRate?.(plan.rate);
-        }
-        return performance.now() - since >= PREROLL * 1000 - 150 && p.getCurrentTime() >= target - 0.08;
-      },
-      20000,
-      run,
-    );
-    if (run !== this.run) return;
-    p.setPlaybackRate?.(s.speed);
-    this.reveal(k, i, target);
+    // Start right away on the clip's picture; the video takes over in a few seconds.
+    this.startStill(i);
+    this.prepare(this.stillSlot);
     this.setState("playing");
     this.last = performance.now();
     this.timer ??= setInterval(this.tick, 40);
@@ -1094,7 +1141,8 @@ export class EditEngine {
     if (this.state !== "playing") return;
     const curV = this.showing === "vid" ? this.vslots[this.vActive]?.el : null;
     const slot = this.slots[this.active];
-    const p = this.showing === "yt" ? slot?.player : null;
+    // On the still, nothing is on screen to wait for: the clock keeps going.
+    const p = this.showing === "yt" && !this.stillOn ? slot?.player : null;
     if (p?.getPlayerState?.() === YT_BUFFERING || (curV && curV.readyState < 3 && !curV.ended)) {
       if (this.ctx?.state === "running") void this.ctx.suspend();
       this.voice?.pause();
@@ -1108,11 +1156,12 @@ export class EditEngine {
     this.t = Math.min(this.total, this.t + dt);
     this.on.progress?.(this.t, this.total);
     this.syncLayers();
+    if (this.stillOn) this.checkStill(now);
     const i = this.index;
     const seg = this.times[i];
     const s = this.data.segments[i];
     if (!seg || !s) return;
-    if (now - this.lastDriftCheck > 700) {
+    if (!this.stillOn && now - this.lastDriftCheck > 700) {
       this.lastDriftCheck = now;
       const expected = s.start + (this.shift.get(i) ?? 0) + (this.t - seg.from) * s.speed;
       if (p && Math.abs(p.getCurrentTime() - expected) > 0.5) p.seekTo(expected, true);
@@ -1133,7 +1182,7 @@ export class EditEngine {
       return;
     }
     // The next cuts are already playing out of sight: keep them on schedule.
-    this.prepare();
+    this.prepare(this.stillOn ? this.stillSlot : -1);
     this.syncRolling();
     const ns0 = this.data.segments[i + 1];
     const next = this.slots.find((x) => x.seg === i + 1 && x.phase === "rolling");
@@ -1159,16 +1208,26 @@ export class EditEngine {
           // here would bring YouTube's overlay back).
           const off = np.getCurrentTime() - ns.start;
           if (off < -1.2 || off > 3) np.seekTo(ns.start, true);
+          if (this.stillOn) {
+            this.slots[this.stillSlot]?.player?.pauseVideo();
+            const sl = this.slots[this.stillSlot];
+            if (sl) {
+              sl.phase = "none";
+              sl.seg = -1;
+            }
+            this.hideStill();
+          }
           this.reveal(this.slots.indexOf(next), i + 1, ns.start);
         } else {
-          // Next clip wasn't ready in time: cover up and start it properly.
-          this.pauseAll();
+          // Next clip wasn't ready in time: keep going on its picture while it gets ready.
           this.t = seg.to;
-          void this.startFresh();
+          this.hideStill();
+          this.startStill(i + 1);
         }
       } else if (this.on.loop) void this.seek(0);
       else {
         this.pauseAll();
+        this.hideStill();
         this.t = this.total;
         this.setState("ended");
         this.on.end?.();
@@ -1203,6 +1262,7 @@ export class EditEngine {
   pause() {
     if (!this.playing) return;
     this.run++;
+    this.hideStill();
     this.setState("paused");
     this.pauseAll();
     // Keep the clip at the playhead warm so resuming is instant.
@@ -1225,6 +1285,7 @@ export class EditEngine {
   }
 
   stop() {
+    this.hideStill();
     this.run++;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
