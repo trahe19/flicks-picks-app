@@ -174,6 +174,7 @@ const YT_BUFFERING = 3;
 
 /** Silent but not "muted": YouTube treats muted playback as muted autoplay and keeps its controls up. */
 function silence(p: YTPlayer) {
+  if (typeof p.unMute !== "function") return;
   p.unMute();
   p.setVolume?.(0);
 }
@@ -208,7 +209,11 @@ interface Slot {
   key: string | null;
   /** When it started playing out of sight (for setting slow motion once it's really playing). */
   since?: number;
+  /** YouTube says the player is ready (before that, calling it throws). */
+  ok?: boolean;
 }
+/** A player that can take commands now (the later ones are still being made for a moment). */
+const live = (x: Slot) => !!x.ok && !!x.player;
 
 /**
  * Plays an edit smoothly. Two YouTube players take turns: while one is on screen, the other loads
@@ -317,7 +322,9 @@ export class EditEngine {
     if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; // muted video keeps YouTube's controls up
     if (!this.slots[0]?.player || !this.slots[1]?.player) return;
     const from = Math.max(0, target - PREROLL * SLOW);
-    const moved = Math.abs(target - this.previewTarget) > 0.05 || this.slots[0].key !== s.key || this.slots[1].key !== s.key;
+    // Nothing rolling yet (first time, or an earlier try didn't get going) counts as moved too.
+    const idle = this.warm.every((w) => !w.since && !w.pending && !w.timer);
+    const moved = idle || Math.abs(target - this.previewTarget) > 0.05 || this.slots[0].key !== s.key || this.slots[1].key !== s.key;
     this.previewTarget = target;
     this.previewFrom = from;
     this.vslots.forEach((v) => (v.wrap.style.opacity = "0"));
@@ -341,7 +348,6 @@ export class EditEngine {
       this.warm[k].since = 0;
       this.warm[k].pending = true;
     };
-    if (moved) this.prebuffer(i);
     if (moved) {
       this.warmShown = -1;
       for (const w of this.warm) if (w.timer) clearTimeout(w.timer);
@@ -354,6 +360,12 @@ export class EditEngine {
         this.warm[1].timer = null;
         if (this.previewTimer) roll(1);
       }, (WARM_CYCLE / 2) * 1000);
+      // The next clips load into the spare players (only the ones that are ready).
+      try {
+        this.prebuffer(i);
+      } catch {
+        /* a player went away mid-way: the cuts load as they come */
+      }
     }
     this.previewTimer ??= setInterval(() => {
       const now = performance.now();
@@ -370,6 +382,8 @@ export class EditEngine {
         } else if (st === 2 || st === 0) {
           roll(k); // paused or ended: start again
           continue;
+        } else if ((st === 5 || st === -1) && w.pending) {
+          pl.playVideo(); // cued but not started yet: nudge it
         }
         if (!w.since) continue;
         const pos = pl.getCurrentTime();
@@ -404,7 +418,7 @@ export class EditEngine {
    * rolling), so their video is already downloaded when playback reaches them: no buffering at cuts.
    */
   private prebuffer(from: number) {
-    const spare = this.slots.slice(2);
+    const spare = this.slots.slice(2).filter(live);
     const next: number[] = [];
     for (let j = this.runEnd(from) + 1; j < this.data.segments.length && next.length < spare.length; j = this.runEnd(j) + 1) {
       if (this.data.segments[j].kind !== "upload") next.push(j);
@@ -805,6 +819,7 @@ export class EditEngine {
             playerVars: { controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1, iv_load_policy: 3, modestbranding: 1, cc_load_policy: 0, start: Math.floor(first.start) },
             events: {
               onReady: () => {
+                slot.ok = true;
                 silence(slot.player!);
                 done();
               },
@@ -925,13 +940,13 @@ export class EditEngine {
     for (const n of upcoming) {
       // Not yet: it starts rolling a set time before its cut, so it never has to be corrected.
       if (this.cutAt(n) - this.t > this.rollLead(n)) continue;
-      const k = this.slots.findIndex((x, idx) => x.seg === n && !taken.has(idx) && x.phase !== "shown");
+      const k = this.slots.findIndex((x, idx) => live(x) && x.seg === n && !taken.has(idx) && x.phase !== "shown");
       if (k !== -1) {
         taken.add(k);
         if (this.slots[k].phase !== "rolling" && this.slots[k].phase !== "loading") this.startRoll(this.slots[k], n);
         continue;
       }
-      const ok = (x: Slot, idx: number) => !taken.has(idx) && x.phase !== "shown" && !upcoming.includes(x.seg);
+      const ok = (x: Slot, idx: number) => live(x) && !taken.has(idx) && x.phase !== "shown" && !upcoming.includes(x.seg);
       // Prefer a player that already has this video loaded (from the paused prebuffer).
       const key = this.segOf(n).key;
       let free = this.slots.findIndex((x, idx) => ok(x, idx) && x.key === key);
@@ -989,7 +1004,7 @@ export class EditEngine {
   /** Keep each waiting clip silent, slow, playing and on schedule. */
   private syncRolling() {
     for (const slot of this.slots) {
-      if (slot.phase !== "rolling" || slot.seg < 0) continue;
+      if (slot.phase !== "rolling" || slot.seg < 0 || !live(slot)) continue;
       const p = slot.player;
       if (!p) continue;
       const st = p.getPlayerState?.();
@@ -1148,9 +1163,9 @@ export class EditEngine {
     if (!s || s.kind === "upload") return;
     this.showStill(s.key);
     const busy = (idx: number) => this.slots[idx].phase === "rolling" && this.slots[idx].seg !== i;
-    let k = this.slots.findIndex((x, idx) => x.key === s.key && !busy(idx) && x.phase !== "shown");
-    if (k === -1) k = this.slots.findIndex((x, idx) => !busy(idx) && x.phase !== "shown");
-    if (k === -1) k = this.slots.findIndex((x) => x.phase !== "shown");
+    let k = this.slots.findIndex((x, idx) => live(x) && x.key === s.key && !busy(idx) && x.phase !== "shown");
+    if (k === -1) k = this.slots.findIndex((x, idx) => live(x) && !busy(idx) && x.phase !== "shown");
+    if (k === -1) k = this.slots.findIndex((x) => live(x) && x.phase !== "shown");
     if (k === -1) k = 0;
     // Whatever was on screen goes away (the still covers the switch).
     for (const x of this.slots) {
@@ -1484,7 +1499,7 @@ export class EditEngine {
   private pauseAll() {
     this.vslots.forEach((v) => v.el.pause());
     this.slots.forEach((s) => {
-      s.player?.pauseVideo();
+      if (live(s)) s.player!.pauseVideo();
       if (s.phase === "rolling") s.phase = "warm";
     });
     this.stopMusic?.();
