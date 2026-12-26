@@ -222,6 +222,8 @@ export class EditEngine {
   private lastDriftCheck = 0;
   /** Playing faster/slower for a moment to catch the clip up with the music (instead of stopping the music). */
   private catching = 0;
+  /** The clip on screen is playing past its end while the next one finishes getting ready. */
+  private overrun = false;
   private bufferingSince = 0;
   /** Per clip: how far past its start it was shown (see leadIn). */
   private shift = new Map<number, number>();
@@ -545,7 +547,7 @@ export class EditEngine {
     const fx = s.fx ?? {};
     const local = Math.max(0, this.t - span.from);
     const dur = Math.max(0.01, span.to - span.from);
-    const fr = fxFrame(fx, local, dur, this.t, this.data.beat);
+    const fr = fxFrame(fx, Math.min(local, dur - 0.001), dur, this.t, this.data.beat);
     if (this.shade) this.shade.style.opacity = String(fr.dark);
     if (this.flashEl) this.flashEl.style.opacity = String(fr.white);
     for (const [k, el] of this.overlayEls) {
@@ -997,7 +999,7 @@ export class EditEngine {
     // A slow-motion lead-in can land a moment past the clip's start; keep that offset instead of
     // seeking back (a seek would bring YouTube's overlay back).
     const off = expectedAt === undefined ? 0 : p.getCurrentTime() - expectedAt;
-    this.shift.set(i, off > -1.2 && off < 3 ? off : 0);
+    this.shift.set(i, off > -4 && off < 3 ? off : 0);
     this.catching = 0;
     p.setPlaybackRate?.(s.speed);
     p.unMute();
@@ -1193,7 +1195,8 @@ export class EditEngine {
     const needNext = !this.continues(w.i) && w.i + 1 < this.data.segments.length && this.data.segments[w.i + 1].kind !== "upload";
     // (YouTube's overlay is gone in about 3–4s; PREROLL is the safe figure, so a short first clip
     // only waits for the gap that's really needed.)
-    const extra = needNext ? Math.max(0, PREROLL - 1.5 - left) * 1000 : 0;
+    // (If clip 2 still isn't ready at its cut, clip 1 keeps rolling a moment: no need to wait long.)
+    const extra = needNext ? Math.max(0, PREROLL - 3 - left) * 1000 : 0;
     let k = w.k;
     if (!this.warmClean(k) || extra) {
       this.setState("loading");
@@ -1354,10 +1357,24 @@ export class EditEngine {
           void this.startFresh();
         }
       } else if (i + 1 < this.data.segments.length) {
-        // Playing (or just buffering a moment): switch to it. The clock waits out any buffering.
-        if (next && (next.player?.getPlayerState?.() === YT_PLAYING || next.player?.getPlayerState?.() === YT_BUFFERING)) {
+        // The next clip should be rolling out of sight by now. If it isn't quite ready (still
+        // loading, or YouTube's start-up title could still be showing), keep the clip on screen
+        // playing a moment longer rather than ever showing a picture or a stall; the next clip
+        // then starts from its first frame and gives up that moment at its end, so later cuts stay
+        // on the beat.
+        const nst = next?.player?.getPlayerState?.();
+        const nextPlaying = !!next && (nst === YT_PLAYING || nst === YT_BUFFERING);
+        const clean = nextPlaying && !!next!.since && now - next!.since >= (PREROLL - 0.5) * 1000;
+        const over = this.t - seg.to;
+        const curRolling = !this.stillOn && p?.getPlayerState?.() === YT_PLAYING;
+        if (!(nextPlaying && (clean || over > 2 || !curRolling)) && curRolling && over < 3) {
+          this.overrun = true;
+          return;
+        }
+        this.overrun = false;
+        if (nextPlaying) {
           const ns = this.data.segments[i + 1];
-          const np = next.player;
+          const np = next!.player!;
           // Land on it as it is (a clip that starts right at 0:00 may show a moment late; seeking
           // here would bring YouTube's overlay back).
           const off = np.getCurrentTime() - ns.start;
@@ -1371,7 +1388,8 @@ export class EditEngine {
             }
             this.hideStill();
           }
-          this.reveal(this.slots.indexOf(next), i + 1, ns.start);
+          // Late by `over` seconds: start it from its first frame (it gives up that time at its end).
+          this.reveal(this.slots.indexOf(next!), i + 1, ns.start + Math.max(0, this.t - this.times[i + 1].from) * ns.speed);
         } else {
           // Next clip wasn't ready in time: keep going on its picture while it gets ready.
           this.t = seg.to;

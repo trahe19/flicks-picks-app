@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { preconnect, preload } from "react-dom";
 import Link from "next/link";
 import {
-  ArrowDown, ArrowUp, Bookmark, Check, CheckSquare, Zap, Clapperboard, Copy, Layers, Merge, Mic, Music2, Pause, Play, Plus, Popcorn, Redo2, Scissors, Search, Shuffle, Sparkles, Square, Trash2, Undo2, Upload, Wand2,
+  ArrowDown, ArrowUp, Bookmark, Check, CheckSquare, Clapperboard, Copy, Layers, Merge, Mic, Music2, Pause, Play, Plus, Popcorn, Redo2, Scissors, Search, Shuffle, Sparkles, Square, Trash2, Undo2, Upload, Wand2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SoundtrackPlayer } from "@/components/ratings/SoundtrackPlayer";
@@ -257,16 +257,20 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
    * Auto edit: chop the videos already in your edit into quick cuts, one every couple of beats, spread
    * across each video, starting the song at its drop. Undo brings your edit back.
    */
-  const autoEdit = () => {
+  const autoEdit = (only?: EditSegment[]) => {
     if (!beatGrid) return flash("Add a song first. The auto edit cuts to its beat.");
     // Instant edits (your clips and stills) can cut on every beat or two; YouTube clips need a few
     // seconds each to get ready out of sight, so they cut on whole bars of at least ~3 seconds.
-    const fast = canCanvas(draftBase);
-    const sources = [...new Map(segments.filter((x) => (fast ? true : x.kind !== "upload")).map((x) => [`${x.key}|${x.url ?? ""}`, x])).values()];
+    const base = only ?? segments;
+    const fast = only ? only.every((x) => x.kind === "upload" || x.kind === "image" || x.kind === "giphy") : canCanvas(draftBase);
+    const sources = [...new Map(base.filter((x) => (fast ? true : x.kind !== "upload")).map((x) => [`${x.key}|${x.url ?? ""}`, x])).values()];
     if (!sources.length) return flash("Add a clip from a movie first. The auto edit cuts up its video.");
     const beat = beatGrid.period / fx.rate;
-    let beats = fast ? 1 : 4;
-    while (beat * beats < (fast ? 0.7 : 3.2)) beats += fast ? 1 : 4;
+    // YouTube: one trailer can cut faster (its clips load from the same video); several videos
+    // need a bit longer each. If a clip is ever late, the one on screen keeps rolling a moment.
+    const minCut = fast ? 0.7 : sources.length === 1 ? 1.8 : 2.6;
+    let beats = fast ? 1 : 2;
+    while (beat * beats < minCut) beats += fast ? 1 : 2;
     const cut = beat * beats;
     const length = Math.min(MAX, Math.max(12, total));
     const count = Math.min(28, Math.max(4, Math.round(length / cut)));
@@ -742,7 +746,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
                 </>
               )}
               {segments.length > 0 && track && beatGrid && (
-                <Button size="sm" variant="secondary" onClick={autoEdit} className="h-7 gap-1 px-2 text-xs" title="Chop your clips' videos into cuts on the beat">
+                <Button size="sm" variant="secondary" onClick={() => autoEdit()} className="h-7 gap-1 px-2 text-xs" title="Chop your clips' videos into cuts on the beat">
                   <Wand2 className="size-3.5" /> Auto edit
                 </Button>
               )}
@@ -913,15 +917,6 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
         <section className="space-y-2 rounded-2xl border p-4">
           <input value={title} onChange={(e) => setTitle(e.target.value.slice(0, 80))} placeholder="Name your edit" className="w-full rounded-md border bg-background px-3 py-2 text-sm font-semibold" />
           <textarea value={caption} onChange={(e) => setCaption(e.target.value.slice(0, 500))} placeholder="Caption" rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-          {segments.length > 0 && rendering === null && (
-            <p className="text-xs text-muted-foreground">
-              {canCanvas(draft)
-                ? "No YouTube clips: it plays instantly in the Lobby."
-                : segments.some((x) => x.kind === "upload")
-                  ? "Mixes YouTube clips with your own, so it plays live and can take a few seconds to start. Use GIPHY, photos or your own clips for instant playback."
-                  : "Made from YouTube clips, so it plays live and can take a few seconds to start. Use GIPHY, photos or your own clips for instant playback."}
-            </p>
-          )}
           {error && <p className="text-sm text-destructive">{error}</p>}
           {rendering !== null && (
             <div className="space-y-1.5 rounded-lg bg-primary/10 p-3 text-sm">
@@ -952,7 +947,16 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
 
       {/* Right: tools */}
       <div className="space-y-4">
-        <ClipPicker signedIn={signedIn} onAdd={addSegment} saved={saved} onSave={saveForLater} onDeleteSaved={removeSaved} />
+        <ClipPicker
+          signedIn={signedIn}
+          onAdd={addSegment}
+          onAutoCut={(seg) => {
+            if (!beatGrid) {
+              addSegment(seg);
+              return flash("Trailer added. Pick a song, then tap Auto edit to cut it to the beat.");
+            }
+            autoEdit([seg]);
+          }} saved={saved} onSave={saveForLater} onDeleteSaved={removeSaved} />
         <MusicPanel drop={drop} bpm={beatGrid?.bpm ?? null} track={track} setTrack={setTrack} fx={fx} setFx={setFx} clipVolume={clipVolume} setClipVolume={setClipVolume} editSeconds={total} savedSounds={savedSounds} onToggleSave={toggleSaveSound} />
         <SoundLayers layers={layers} setLayers={setLayers} time={time} total={total} savedSounds={savedSounds} onToggleSave={toggleSaveSound} />
         <VoicePanel
@@ -1046,19 +1050,22 @@ function DraftsBar({
 /** Find a movie, pick one of its videos, mark the moment, add it to the timeline. */
 function ClipPicker({
   onAdd,
+  onAutoCut,
   signedIn,
   saved,
   onSave,
   onDeleteSaved,
 }: {
   onAdd: (s: EditSegment) => void;
+  /** Cut this whole video to the song's beat (replaces the edit; undo brings it back). */
+  onAutoCut?: (s: EditSegment) => void;
   signedIn: boolean;
   saved: SavedItem[];
   onSave: (s: EditSegment) => void;
   onDeleteSaved: (id: string) => void;
 }) {
   // Stills and your own video come first: those edits play instantly once posted.
-  const [mode, setMode] = useState<"giphy" | "stills" | "upload" | "movies" | "popular" | "saved">("giphy");
+  const [mode, setMode] = useState<"giphy" | "stills" | "upload" | "movies" | "popular" | "saved">("movies");
   const [popular, setPopular] = useState<PopularClip[] | null>(null);
   useEffect(() => {
     if (popular !== null) return;
@@ -1195,18 +1202,22 @@ function ClipPicker({
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 text-sm font-semibold"><Clapperboard className="size-4 text-primary" /> Add clips</h2>
         <div className="flex rounded-full border p-0.5 text-xs">
-          {(["giphy", "upload", "stills", "movies", "popular", "saved"] as const).map((m) => (
+          {(mode === "giphy" || mode === "stills" ? (["movies", "popular", "upload", "saved", mode] as const) : (["movies", "popular", "upload", "saved"] as const)).map((m) => (
             <button
               key={m}
               onClick={() => setMode(m)}
-              title={m === "giphy" || m === "stills" || m === "upload" ? "Instant: plays right away" : "YouTube: plays live, can take a few seconds to start"}
+              title={m === "movies" ? "Official trailers and clips from YouTube" : undefined}
               className={cn("inline-flex items-center gap-0.5 rounded-full px-2 py-0.5", mode === m ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
             >
-              {(m === "giphy" || m === "stills" || m === "upload") && <Zap className="size-3" />}
-              {m === "giphy" ? "GIPHY" : m === "stills" ? "Photos" : m === "upload" ? "Your clips" : m === "movies" ? "YouTube" : m === "popular" ? "Popular" : "Saved"}
+              {m === "giphy" ? "GIPHY" : m === "stills" ? "Photos" : m === "upload" ? "Your clips" : m === "movies" ? "Movies" : m === "popular" ? "Popular" : "Saved"}
             </button>
           ))}
         </div>
+      </div>
+      <div className="-mt-1 flex justify-end gap-2 text-[11px] text-muted-foreground">
+        <span>More:</span>
+        <button onClick={() => setMode("giphy")} className={cn("hover:text-foreground", mode === "giphy" && "font-semibold text-primary")}>GIPHY</button>
+        <button onClick={() => setMode("stills")} className={cn("hover:text-foreground", mode === "stills" && "font-semibold text-primary")}>Photos</button>
       </div>
       {mode === "giphy" && <GiphyPicker onAdd={onAdd} />}
       {mode === "stills" && <StillsPicker onAdd={onAdd} />}
@@ -1409,6 +1420,17 @@ function ClipPicker({
             >
               <Plus className="size-4" /> Add {r1((Math.max(outT, inT + 0.5) - inT) / speed)}s to timeline
             </Button>
+            {onAutoCut && duration > 8 && (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="gap-1"
+                title="Cut this whole video into an edit on your song's beat"
+                onClick={() => onAutoCut({ tmdb_id: movie.tmdb_id, movie_title: movie.title, key: video.key, start: 0, end: Math.min(duration, 6), speed: 1, dur: duration })}
+              >
+                <Wand2 className="size-4" /> Auto-cut
+              </Button>
+            )}
             {signedIn && (
               <Button
                 size="sm"

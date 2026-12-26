@@ -766,3 +766,10 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - `canCanvas(edit)` = no YouTube clips (uploads, photos, GIPHY). The Studio uses `CanvasEngine` for these; only `canRender` edits (uploads + photos) get recorded to a file — GIPHY content isn't recorded/stored by us. Lobby: `EditPlayer` → `RenderedEdit` (file) | `CanvasEdit` (CanvasEngine live, preloads 1.5 screens ahead, autoplay, loop, "Tap for sound" if audio isn't unlocked) | `StitchedEdit` (YouTube).
 - Studio picker tabs: ⚡GIPHY (default) · ⚡Your clips · ⚡Photos (renamed from Stills) · YouTube · Popular · Saved.
 - Needs: a GIPHY developer API key in Vercel as `NEXT_PUBLIC_GIPHY_API_KEY` (beta keys: 100 calls/hour; production upgrade via GIPHY's dashboard). Until then the GIPHY tab explains it isn't connected.
+
+## 2026-12-25 — YouTube-first: smoother cuts, one-trailer edits
+- Decision: YouTube is the main footage source (HD, every movie); GIPHY/Photos moved under "More" in the clip picker; tabs now Movies · Popular · Your clips · Saved (Movies default).
+- Engine cut logic: if the next clip isn't ready (not playing yet, or rolled < PREROLL−0.5s so YouTube's start-up title could show), the clip on screen keeps playing up to 2–3s (`overrun`) instead of switching to a still; when the next clip reveals late it starts from its first frame (`reveal` shift clamp widened to −4s) and gives up that time at its end, keeping later cuts on the beat. Still-picture fallback only if the current clip can't keep rolling or after 3s. Effects clamp `local` to the clip length during an overrun.
+- `startWarm` waits only `PREROLL − 3 − first clip length` for clip 2 (overrun covers the rest).
+- Studio: "Auto-cut" button in the YouTube picker (whole video → beat cuts; adds it and asks for a song if none). `autoEdit(only?)` accepts sources; YouTube min cut 1.8s for a single trailer, 2.6s for several videos (was 3.2s, whole bars).
+- Removed the "plays live / slower" note by the Post button.
