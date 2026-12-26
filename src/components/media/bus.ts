@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 
 /**
  * One sound at a time. Anything that starts playing (a soundtrack preview, a clip, an edit, a
@@ -76,4 +76,79 @@ export function useOffscreenPause(ref: RefObject<HTMLElement | null>, pause: () 
     io.observe(el);
     return () => io.disconnect();
   }, [ref, pause, enabled]);
+}
+
+/**
+ * Feed autoplay, Instagram-style: of the players on screen, the one most in view plays by itself
+ * and stops when you scroll past. Browsers only allow sound after the first tap on the page, so
+ * until then nothing starts on its own (the next tap anywhere turns autoplay on).
+ */
+type AutoEntry = { el: HTMLElement; ratio: number; play: () => void; stop: () => void };
+const autoEntries = new Set<AutoEntry>();
+let autoActive: AutoEntry | null = null;
+let autoTimer: ReturnType<typeof setTimeout> | null = null;
+function activated(): boolean {
+  const ua = typeof navigator !== "undefined" ? navigator.userActivation : undefined;
+  return !ua || ua.hasBeenActive;
+}
+function pickAuto() {
+  if (autoTimer) clearTimeout(autoTimer);
+  // Settle for a moment so a fast scroll doesn't start every post it passes.
+  autoTimer = setTimeout(() => {
+    autoTimer = null;
+    let best: AutoEntry | null = null;
+    for (const e of autoEntries) {
+      if (e.ratio < 0.6) continue;
+      if (!best || e.ratio > best.ratio + 0.05 || (Math.abs(e.ratio - best.ratio) <= 0.05 && e.el.getBoundingClientRect().top < best.el.getBoundingClientRect().top)) best = e;
+    }
+    if (best === autoActive) return;
+    if (autoActive && autoActive.ratio < 0.6) autoActive.stop();
+    autoActive = best;
+    if (best && activated()) best.play();
+  }, 250);
+}
+if (typeof document !== "undefined") {
+  const w = window as unknown as { __fpAutoplay?: boolean };
+  if (!w.__fpAutoplay) {
+    w.__fpAutoplay = true;
+    // The first tap anywhere turns autoplay on: start whatever's in view (unless the tap was on
+    // a player itself, which starts on its own).
+    const unlock = (ev: Event) => {
+      document.removeEventListener("pointerdown", unlock, true);
+      if ((ev.target as HTMLElement)?.closest?.("[data-autoplay]")) return;
+      setTimeout(() => {
+        if (autoActive && !autoTimer) autoActive.play();
+        else pickAuto();
+      }, 50);
+    };
+    document.addEventListener("pointerdown", unlock, true);
+  }
+}
+
+export function useFeedAutoplay(ref: RefObject<HTMLElement | null>, play: () => void, stop: () => void, enabled = true) {
+  const playRef = useRef(play);
+  const stopRef = useRef(stop);
+  useEffect(() => {
+    playRef.current = play;
+    stopRef.current = stop;
+  });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !enabled || typeof IntersectionObserver === "undefined") return;
+    const entry: AutoEntry = { el, ratio: 0, play: () => playRef.current(), stop: () => stopRef.current() };
+    autoEntries.add(entry);
+    const io = new IntersectionObserver(
+      ([e]) => {
+        entry.ratio = e.isIntersecting ? e.intersectionRatio : 0;
+        pickAuto();
+      },
+      { threshold: [0, 0.3, 0.6, 0.8, 1] },
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      autoEntries.delete(entry);
+      if (autoActive === entry) autoActive = null;
+    };
+  }, [ref, enabled]);
 }

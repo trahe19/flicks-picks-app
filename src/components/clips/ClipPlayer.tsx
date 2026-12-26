@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { claimSound, useOffscreenPause } from "@/components/media/bus";
+import { claimSound, useFeedAutoplay, useOffscreenPause } from "@/components/media/bus";
 import { Music2, Pause, Play } from "lucide-react";
 import { loadYouTube, ytThumb, type YTPlayer } from "@/components/clips/youtube";
 import type { ClipData } from "@/services/clip.service";
@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Plays a clip: the movie's YouTube video looping between start and end (muted when there's a
- * song) with the song playing alongside. Nothing starts until it's tapped.
+ * song) with the song playing alongside. Plays by itself when it's the post most in view (once
+ * you've tapped the page), or tap to play.
  */
 /** Seconds of video that roll under the cover before it lifts (YouTube's overlay is gone by then). */
 const LEAD = 5;
@@ -123,14 +124,41 @@ export function ClipPlayer({ clip }: { clip: ClipData }) {
     setTimeout(() => clearInterval(iv), 20000);
   };
 
-  const toggle = () => {
+  /** You paused it yourself: it stays paused until you play it (or scroll away and back). */
+  const userPaused = useRef(false);
+  const playNow = () => {
     if (!started) return void start();
+    if (playing) return;
+    claimSound(pause, audio.current);
+    const p = player.current;
+    rollTo(Math.max(clip.start, p?.getCurrentTime() ?? clip.start), false);
+    setPlaying(true);
+  };
+  // Plays by itself when it's the post most in view; stops when you scroll past.
+  useFeedAutoplay(
+    box,
+    () => {
+      if (!userPaused.current) playNow();
+    },
+    () => {
+      userPaused.current = false;
+      pause();
+    },
+  );
+
+  const toggle = () => {
+    if (!started) {
+      userPaused.current = false;
+      return void start();
+    }
     if (playing) {
+      userPaused.current = true;
       player.current?.pauseVideo();
       audio.current?.pause();
       setPlaying(false);
       return;
     }
+    userPaused.current = false;
     // Resume: roll back a few seconds under the cover so YouTube's overlay is gone when it shows.
     claimSound(pause, audio.current);
     const p = player.current;
@@ -140,7 +168,7 @@ export function ClipPlayer({ clip }: { clip: ClipData }) {
   };
 
   return (
-    <div ref={box} className={cn("relative aspect-video overflow-hidden bg-black", fs.boxClass)}>
+    <div ref={box} data-autoplay className={cn("relative aspect-video overflow-hidden bg-black", fs.boxClass)}>
       <div className="absolute inset-0 isolate [&>iframe]:pointer-events-none [&>iframe]:size-full">
         <div ref={host} />
       </div>

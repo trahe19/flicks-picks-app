@@ -2,7 +2,7 @@
 
 import { segThumb } from "@/components/studio/thumb";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { claimSound, useOffscreenPause } from "@/components/media/bus";
+import { claimSound, useFeedAutoplay, useOffscreenPause } from "@/components/media/bus";
 import { Music2, Pause, Play } from "lucide-react";
 import { EditEngine, editLength } from "@/components/studio/engine";
 import { FullscreenButton, useFullscreen } from "@/components/media/fullscreen";
@@ -10,12 +10,18 @@ import { cn } from "@/lib/utils";
 import type { EditData } from "@/services/studio.service";
 
 /** Only one edit in the feed keeps its clips loading ahead at a time (the one you're looking at). */
-let warmOwner: { release: () => void } | null = null;
+let warmOwner: { release: () => void; playing: () => boolean; dist: () => number } | null = null;
+/** How far a post is from the middle of the screen (the closest one gets to warm up). */
+const distOf = (el: HTMLElement) => {
+  const r = el.getBoundingClientRect();
+  return Math.abs(r.top + r.height / 2 - window.innerHeight / 2);
+};
 
 /**
- * An edit in the feed: tap to play the cut with its music and voiceover; loops until paused.
- * Once it's on screen (and you've tapped the page once, which browsers require before video can
- * load), its first clips start loading out of sight, so Play starts on real video.
+ * An edit in the feed: plays by itself (with its music and voiceover) when it's the post most in
+ * view, and loops until you pause it or scroll on. Its clips start loading out of sight about a
+ * screen before you reach it. Browsers allow none of this until the first tap on the page; before
+ * that, tap to play.
  */
 export function EditPlayer({ edit }: { edit: EditData }) {
   const host = useRef<HTMLDivElement | null>(null);
@@ -50,40 +56,58 @@ export function EditPlayer({ edit }: { edit: EditData }) {
     return engine.current;
   }, [edit, total]);
 
-  // Load the first clips ahead while the post is on screen.
+  // Load the first clips ahead as the post comes up (about a screen before you reach it), so it
+  // starts on real video the moment it's in view.
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    let visible = false;
+    let near = false;
     const me = {
+      playing: () => !!engine.current?.playing,
+      dist: () => distOf(el),
       release: () => {
         if (engine.current && !engine.current.playing) {
           engine.current.destroy();
           engine.current = null;
           setStarted(false);
+          setStarting(false);
         }
       },
     };
     const warm = () => {
-      if (!visible || engine.current?.playing) return;
+      if (!near || engine.current?.playing) return;
       const ua = navigator.userActivation;
       if (ua && !ua.hasBeenActive) return;
-      if (warmOwner && warmOwner !== me) warmOwner.release();
+      if (warmOwner && warmOwner !== me) {
+        // A post closer to the middle of the screen keeps its warm-up (it plays next).
+        if (!warmOwner.playing() && warmOwner.dist() <= me.dist()) return;
+        warmOwner.release();
+      }
       warmOwner = me;
       void make()?.preview();
     };
     const io = new IntersectionObserver(
       ([e]) => {
-        visible = e.isIntersecting && e.intersectionRatio >= 0.5;
-        if (visible) warm();
+        near = e.isIntersecting;
+        if (near) warm();
       },
-      { threshold: [0, 0.5] },
+      { rootMargin: "100% 0px 100% 0px" },
     );
     io.observe(el);
     // Browsers allow video only after the first tap on the page: warm up then.
     document.addEventListener("pointerdown", warm, { capture: true, passive: true });
+    // As you scroll, the next post takes over the warm-up once it's the closer one.
+    let last = 0;
+    const onScroll = () => {
+      const now = performance.now();
+      if (now - last < 400) return;
+      last = now;
+      warm();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       io.disconnect();
+      window.removeEventListener("scroll", onScroll);
       document.removeEventListener("pointerdown", warm, { capture: true });
       if (warmOwner === me) warmOwner = null;
     };
@@ -91,31 +115,43 @@ export function EditPlayer({ edit }: { edit: EditData }) {
 
   useEffect(() => () => engine.current?.destroy(), []);
 
+  /** You paused this one yourself: it stays paused until you play it (or scroll away and back). */
+  const userPaused = useRef(false);
+  const play = useCallback(async () => {
+    const e = make();
+    if (!e || e.playing) return;
+    claimSound(pause, null, groupId);
+    setStarted(true);
+    setPlaying(true);
+    setStarting(true);
+    await e.play();
+  }, [make, pause, groupId]);
+
+  // Plays by itself when it's the post most in view; stops when you scroll past.
+  useFeedAutoplay(
+    box,
+    () => {
+      if (!userPaused.current) void play();
+    },
+    () => {
+      userPaused.current = false;
+      pause();
+    },
+  );
+
   const toggle = async () => {
     if (!host.current) return;
-    if (!playing) claimSound(pause, null, groupId);
-    if (!started) {
-      const e = make();
-      if (!e) return;
-      setStarted(true);
-      setPlaying(true);
-      setStarting(true);
-      await e.play();
+    if (engine.current?.playing) {
+      userPaused.current = true;
+      pause();
       return;
     }
-    const e = make();
-    if (!e) return;
-    if (playing) {
-      e.pause();
-      setPlaying(false);
-    } else {
-      setPlaying(true);
-      await e.resume();
-    }
+    userPaused.current = false;
+    await play();
   };
 
   return (
-    <div ref={box} data-sound-group={groupId} className={cn("relative aspect-video overflow-hidden bg-black [&_iframe]:pointer-events-none [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full", fs.boxClass)}>
+    <div ref={box} data-autoplay data-sound-group={groupId} className={cn("relative aspect-video overflow-hidden bg-black [&_iframe]:pointer-events-none [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full", fs.boxClass)}>
       <div ref={host} className="absolute inset-0 isolate" />
       {(!started || loading || starting) && edit.segments[0] && (
         <div className="absolute inset-0">

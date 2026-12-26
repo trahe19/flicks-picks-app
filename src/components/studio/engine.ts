@@ -15,6 +15,28 @@ function impulse(ctx: AudioContext, seconds = 2.8, decay = 2.5): AudioBuffer {
   return buf;
 }
 
+/**
+ * One audio context for every edit on the page, switched on by the first tap (phones only let audio
+ * start from a tap, so edits that start by themselves later still have sound).
+ */
+let shared: AudioContext | null = null;
+export function sharedAudio(): AudioContext {
+  shared ??= new AudioContext();
+  return shared;
+}
+if (typeof document !== "undefined") {
+  const unlock = () => {
+    try {
+      const c = sharedAudio();
+      if (c.state === "suspended") void c.resume();
+    } catch {
+      /* no audio support */
+    }
+  };
+  document.addEventListener("pointerdown", unlock, { capture: true, once: true });
+  document.addEventListener("touchend", unlock, { capture: true, once: true });
+}
+
 const decoded = new Map<string, Promise<AudioBuffer>>();
 /** Fetch and decode a song once per page. */
 export function decodeTrack(ctx: BaseAudioContext, url: string): Promise<AudioBuffer> {
@@ -258,7 +280,7 @@ export class EditEngine {
   private previewTarget = 0;
   private previewFrom = 0;
   /** The two warm players (slots 0 and 1): when each last (re)started rolling, and their timers. */
-  private warm: Array<{ since: number; pending: boolean; timer: ReturnType<typeof setTimeout> | null }> = [
+  private warm: Array<{ since: number; pending: boolean; timer: ReturnType<typeof setTimeout> | null; nudged?: number }> = [
     { since: 0, pending: false, timer: null },
     { since: 0, pending: false, timer: null },
   ];
@@ -273,7 +295,7 @@ export class EditEngine {
     const m = this.data.music;
     if (!m) return;
     try {
-      this.ctx ??= new AudioContext();
+      this.ctx ??= sharedAudio();
       warmTrack(this.ctx, m.track.audio);
     } catch {
       /* no audio support */
@@ -382,8 +404,9 @@ export class EditEngine {
         } else if (st === 2 || st === 0) {
           roll(k); // paused or ended: start again
           continue;
-        } else if ((st === 5 || st === -1) && w.pending) {
-          pl.playVideo(); // cued but not started yet: nudge it
+        } else if ((st === 5 || st === -1) && w.pending && now - (w.nudged ?? 0) > 1500) {
+          w.nudged = now;
+          pl.playVideo(); // cued but not started yet: nudge it (not every tick: that restarts the load)
         }
         if (!w.since) continue;
         const pos = pl.getCurrentTime();
@@ -1295,7 +1318,9 @@ export class EditEngine {
     // If the cut is close, give the next clip time to roll in out of sight too.
     const left = this.times[w.i].to - this.t;
     const needNext = !this.continues(w.i) && w.i + 1 < this.data.segments.length && this.data.segments[w.i + 1].kind !== "upload";
-    const extra = needNext ? Math.max(0, PREROLL + 1 - left) * 1000 : 0;
+    // (YouTube's overlay is gone in about 3–4s; PREROLL is the safe figure, so a short first clip
+    // only waits for the gap that's really needed.)
+    const extra = needNext ? Math.max(0, PREROLL - 1.5 - left) * 1000 : 0;
     let k = w.k;
     if (!this.warmClean(k) || extra) {
       this.setState("loading");
@@ -1519,7 +1544,7 @@ export class EditEngine {
 
   async play() {
     if (!this.data.segments.length) return;
-    this.ctx ??= new AudioContext();
+    this.ctx ??= sharedAudio();
     if (this.ctx.state === "suspended") await this.ctx.resume();
     if (this.state === "ended" || this.t >= this.total - 0.05) this.t = 0;
     await this.startFresh();
@@ -1579,7 +1604,7 @@ export class EditEngine {
     });
     this.vslots = [];
     this.built = null;
-    this.ctx?.close().catch(() => {});
+    // The audio context is shared by every edit on the page: leave it open.
     this.ctx = null;
     this.voice?.pause();
     this.voice = null;
