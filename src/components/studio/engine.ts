@@ -535,10 +535,6 @@ export class EditEngine {
     const b = this.data.segments[i + 1];
     return !!a && !!b && a.key === b.key && (a.kind ?? "youtube") === (b.kind ?? "youtube") && Math.abs(b.start - a.end) < 0.35;
   }
-  /** One clip long and looping: it just keeps playing (no reload at the loop). */
-  private continuesLoop(): boolean {
-    return false;
-  }
   /** The last clip in a run of splits that starts at i. */
   private runEnd(i: number): number {
     let j = i;
@@ -933,9 +929,15 @@ export class EditEngine {
       if (this.data.segments[j].kind !== "upload") upcoming.push(j);
       j = this.runEnd(j) + 1;
     }
-    // Looping in the feed: the first clip comes back after the last, so roll it in like any other cut.
+    // Looping in the feed: the clips come back around after the last one, so roll those in too.
     const len = this.data.segments.length;
-    if (this.on.loop && j >= len && upcoming.length < this.slots.length - 1 && this.data.segments[0]?.kind !== "upload" && !this.continuesLoop()) upcoming.push(len);
+    if (this.on.loop && j >= len) {
+      let w = 0;
+      while (upcoming.length < this.slots.length - 1 && w < len) {
+        if (this.data.segments[w].kind !== "upload") upcoming.push(len + w);
+        w = this.runEnd(w) + 1;
+      }
+    }
     const taken = new Set<number>([this.showing === "yt" ? this.active : -1, exclude]);
     for (const n of upcoming) {
       // Not yet: it starts rolling a set time before its cut, so it never has to be corrected.
@@ -962,12 +964,17 @@ export class EditEngine {
    * (PREROLL + 1s), and as long as its start allows in slow motion (up to 12s), so it can play
    * straight through to its start with no seeking (a seek brings the overlay back).
    */
-  /** When cut n happens on the edit's clock (n = number of clips means clip 1 again, at the loop). */
+  /**
+   * When cut n happens on the edit's clock. Looping, n past the last clip means the next time
+   * around (n = clips + 1 is the second clip after the loop), so cuts load across the loop too.
+   */
   private cutAt(n: number): number {
-    return n >= this.data.segments.length ? this.total : (this.times[n]?.from ?? 0);
+    const len = this.data.segments.length;
+    return n >= len ? this.total + (this.times[n - len]?.from ?? 0) : (this.times[n]?.from ?? 0);
   }
   private segOf(n: number) {
-    return this.data.segments[n >= this.data.segments.length ? 0 : n];
+    const len = this.data.segments.length;
+    return this.data.segments[n >= len ? n - len : n];
   }
 
   private rollLead(n: number) {
@@ -1482,7 +1489,9 @@ export class EditEngine {
           if (this.stillOn) this.hideStill();
           this.t = 0;
           this.catching = 0;
-          wrap.seg = 0;
+          // Cuts already rolling for the next time around are now just this time around.
+          const len = this.data.segments.length;
+          for (const x of this.slots) if (x.seg >= len) x.seg -= len;
           this.reveal(this.slots.indexOf(wrap), 0, first.start);
           void this.startAudio(0);
         } else void this.seek(0);
