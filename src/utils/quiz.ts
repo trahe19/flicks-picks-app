@@ -71,12 +71,19 @@ function pickDistinct<T>(pool: T[], n: number, rand: () => number, not: (x: T) =
 const money = (m: number) => (m >= 1000 ? `$${(m / 1000).toFixed(1)}B` : `$${Math.round(m)}M`);
 
 /** The day's quiz. `posters` maps movie id → poster URL (poster questions need one). */
+/** Movies the daily quiz draws from (the list as of Dec 26, 2026; newer rows are left out so past days never change). */
+const DAILY_POOL = 918;
+
 export function buildQuiz(seed: string, posters: Record<string, string>): QuizQuestion[] {
   const rand = seededRandom(`flickspicks-quiz-${seed}`);
-  const movies = shuffle(ALL_TIME_MOVIES, rand);
-  const withPoster = movies.filter((m) => posters[m.id]);
-  // From Dec 24, 2026 each day draws 7 of 13 question types (so no two days feel alike).
   const day = seed.slice(0, 10);
+  // From Dec 26, 2026 a daily quiz depends only on its date: the movie pool is frozen (rows added to
+  // the list later don't change it) and which posters have loaded doesn't change the picks (that
+  // reshuffled a day's questions mid-day and marked people's saved answers wrong).
+  const stable = /^\d{4}-\d{2}-\d{2}$/.test(seed) && day >= "2026-12-26";
+  const movies = shuffle(stable ? ALL_TIME_MOVIES.slice(0, DAILY_POOL) : ALL_TIME_MOVIES, rand);
+  const withPoster = stable ? movies : movies.filter((m) => posters[m.id]);
+  // From Dec 24, 2026 each day draws 7 of 13 question types (so no two days feel alike).
   const ALL: QuizKind[] = ["year", "poster", "director", "star", "boxoffice", "bestpic", "studio", "critics", "oscars", "costar", "filmography", "starredin", "oldest"];
   const kinds: QuizKind[] =
     day < "2026-12-24"
@@ -101,7 +108,11 @@ export function buildQuiz(seed: string, posters: Record<string, string>): QuizQu
     } else if (kind === "poster") {
       const m = next(withPoster.length ? withPoster : movies);
       const wrong = pickDistinct(movies, 3, rand, (x) => x.id === m.id || x.title === m.title).map((x) => x.title);
-      out.push({ kind, prompt: "Which movie is this poster from?", image: posters[m.id] ?? null, blur: true, options: shuffle([m.title, ...wrong], rand), answer: m.title, fact: `${m.title} (${m.year}), starring ${m.lead}.` });
+      out.push(
+        posters[m.id] || !stable
+          ? { kind, prompt: "Which movie is this poster from?", image: posters[m.id] ?? null, blur: true, options: shuffle([m.title, ...wrong], rand), answer: m.title, fact: `${m.title} (${m.year}), starring ${m.lead}.` }
+          : { kind, prompt: `Which ${m.year} movie starred ${m.lead}?`, image: null, blur: false, options: shuffle([m.title, ...wrong], rand), answer: m.title, fact: `${m.title} (${m.year}), directed by ${m.director}.` },
+      );
     } else if (kind === "director") {
       const m = next(movies);
       const wrong = [...new Set(pickDistinct(movies, 12, rand, (x) => x.director === m.director).map((x) => x.director))].slice(0, 3);

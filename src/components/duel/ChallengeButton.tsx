@@ -21,12 +21,29 @@ export function ChallengeButton({ game }: { game: DuelGame }) {
   const room = MAX_PLAYERS - 1;
   const [, start] = useTransition();
 
+  const [failed, setFailed] = useState(false);
+  const load = () => {
+    setFailed(false);
+    setInfo(null);
+    start(async () => {
+      // A page left open across an update can't reach the server's new code: say so instead of
+      // spinning forever, and offer a reload.
+      const timeout = new Promise<null>((r) => setTimeout(() => r(null), 12000));
+      try {
+        const r = await Promise.race([challengeListAction(), timeout]);
+        if (r) setInfo(r);
+        else setFailed(true);
+      } catch {
+        setFailed(true);
+      }
+    });
+  };
   const onOpen = (o: boolean) => {
     setOpen(o);
     if (!o) return;
     setMsg(null);
     setChosen([]);
-    start(async () => setInfo(await challengeListAction()));
+    load();
   };
 
   const toggle = (id: string) =>
@@ -35,7 +52,7 @@ export function ChallengeButton({ game }: { game: DuelGame }) {
   const send = () =>
     start(async () => {
       setSending(true);
-      const r = await challengeAction(chosen, game);
+      const r = await challengeAction(chosen, game).catch(() => ({ id: undefined, error: "Couldn't send the invites. Reload the page and try again." }));
       setSending(false);
       if (r.id) router.push(`/arcade/duel/${r.id}`);
       else setMsg(r.error ?? "Couldn't send the invites.");
@@ -54,7 +71,15 @@ export function ChallengeButton({ game }: { game: DuelGame }) {
           <DialogDescription>
             Pick up to {room} people you follow. Each gets a notification, joins your lobby, and you press Start once everyone you want is in.
           </DialogDescription>
-          {!info ? (
+          {failed ? (
+            <div className="space-y-2 text-sm">
+              <p>Couldn&apos;t load the people you follow. The site may have just updated.</p>
+              <div className="flex gap-2">
+                <button onClick={() => location.reload()} className="rounded-full bg-primary px-4 py-1.5 font-semibold text-primary-foreground">Reload the page</button>
+                <button onClick={load} className="rounded-full border px-4 py-1.5 font-medium">Try again</button>
+              </div>
+            </div>
+          ) : !info ? (
             <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Loading…</p>
           ) : !info.signedIn ? (
             <Link href="/login" className="text-sm font-medium text-primary hover:underline">Sign in to challenge friends</Link>

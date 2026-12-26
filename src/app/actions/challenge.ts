@@ -5,7 +5,7 @@ import { setCaption } from "@/services/recast.service";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { saveEntry } from "@/services/challenge.service";
-import { submitPractice, recordGoatDaily, recordQuizDaily, shareArcade, type PracticeResult } from "@/services/arcade-stats.service";
+import { submitPractice, recordGoatDaily, recordQuizDaily, getQuizDaily, shareArcade, type PracticeResult } from "@/services/arcade-stats.service";
 import { isPremium } from "@/services/premium.service";
 import type { PickInput } from "@/utils/challenge";
 
@@ -47,6 +47,13 @@ export async function recordQuizAction(day: string, score: number): Promise<void
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (user) await recordQuizDaily(user.id, day, score);
+}
+
+/** Your saved Movie Quiz score for a day (what counts), or null. */
+export async function myQuizScoreAction(day: string): Promise<number | null> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  return user ? getQuizDaily(user.id, day).catch(() => null) : null;
 }
 
 /** Share a finished Arcade round to the Lobby. */

@@ -122,6 +122,14 @@ export async function recordQuizDaily(userId: string, day: string, score: number
   await admin.from("arcade_results").insert({ user_id: userId, game: "quiz_daily", round_key: day, score, max_score: 10, accuracy: score * 10 });
 }
 
+/** Your saved Movie Quiz score for a day (null if you haven't finished it). */
+export async function getQuizDaily(userId: string, day: string): Promise<number | null> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const admin = createAdminClient();
+  const { data } = await admin.from("arcade_results").select("score").eq("user_id", userId).eq("game", "quiz_daily").eq("round_key", day).maybeSingle();
+  return data ? Number(data.score) : null;
+}
+
 export interface ArcadeStats {
   monthly: { accuracy: number | null; entries: number; practiceAccuracy: number | null; practiceRounds: number };
   goat: { best: number | null; average: number | null; days: number };
