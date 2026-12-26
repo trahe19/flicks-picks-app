@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { SoundtrackPlayer } from "@/components/ratings/SoundtrackPlayer";
 import { loadYouTube, ytThumb, type YTPlayer } from "@/components/clips/youtube";
+import { canRender, renderEdit } from "@/components/studio/render";
 import { CLIP_FILTERS, EditEngine, decodeTrack, editLength, playMusic, segmentTimes } from "@/components/studio/engine";
 import { detectBeats, editBeats, findDrop, type BeatGrid } from "@/components/studio/beats";
 import { createEditAction, movieVideosAction, myIdAction, sceneSearchAction, searchStudioMoviesAction, vibeTracksAction } from "@/app/actions/recast";
@@ -543,10 +544,38 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   const [posting, startPost] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [postedId, setPostedId] = useState<string | null>(null);
+  // Making the video file (edits of your own clips): progress 0–1, or null when not rendering.
+  const [rendering, setRendering] = useState<number | null>(null);
+  const renderAbort = useRef<AbortController | null>(null);
   const publish = () =>
     startPost(async () => {
       setError(null);
       engine.current?.pause();
+      // Your own clips: make the whole edit into one video file first, so it plays instantly in
+      // the Lobby (like a TikTok or Reel).
+      let rendered: EditData["rendered"] | undefined;
+      if (canRender(draft)) {
+        const uid = await myIdAction();
+        if (!uid) return setError("Sign in to post.");
+        const ac = new AbortController();
+        renderAbort.current = ac;
+        setRendering(0);
+        try {
+          const r = await renderEdit(draft, (p) => setRendering(p), ac.signal);
+          setRendering(1);
+          const path = `${uid}/render-${crypto.randomUUID()}.${r.ext}`;
+          const supabase = createClient();
+          const up = await supabase.storage.from("studio-video").upload(path, r.blob, { contentType: r.type });
+          if (up.error) throw new Error(`Couldn't upload your video: ${up.error.message}`);
+          rendered = { url: supabase.storage.from("studio-video").getPublicUrl(path).data.publicUrl, poster: r.poster, type: r.type };
+        } catch (e) {
+          setRendering(null);
+          renderAbort.current = null;
+          return setError(e instanceof Error ? e.message : "Couldn't make your video.");
+        }
+        setRendering(null);
+        renderAbort.current = null;
+      }
       let voice: EditData["voice"] = null;
       if (voiceBlob) {
         const uid = await myIdAction();
@@ -559,7 +588,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
         if (up.error) return setError(`Couldn't upload your voiceover: ${up.error.message}`);
         voice = { url: supabase.storage.from("studio-audio").getPublicUrl(path).data.publicUrl, volume: voiceVolume };
       }
-      const r = await createEditAction({ ...draft, voice }, caption);
+      const r = await createEditAction({ ...draft, voice, ...(rendered ? { rendered } : {}) }, caption);
       if (r.id) {
         if (draftId) deleteDraft(draftId);
         clearCurrent();
@@ -834,10 +863,36 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
         <section className="space-y-2 rounded-2xl border p-4">
           <input value={title} onChange={(e) => setTitle(e.target.value.slice(0, 80))} placeholder="Name your edit" className="w-full rounded-md border bg-background px-3 py-2 text-sm font-semibold" />
           <textarea value={caption} onChange={(e) => setCaption(e.target.value.slice(0, 500))} placeholder="Caption" rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          {segments.length > 0 && rendering === null && (
+            <p className="text-xs text-muted-foreground">
+              {canRender(draft)
+                ? "Made from your own clips: it posts as one video that plays instantly in the Lobby."
+                : segments.some((x) => x.kind === "upload")
+                  ? "Mixes YouTube clips with your own, so it plays live and can take a few seconds to start. Use only your own clips for instant playback."
+                  : "Made from YouTube clips, so it plays live and can take a few seconds to start. Use your own clips (Upload) for instant playback."}
+            </p>
+          )}
           {error && <p className="text-sm text-destructive">{error}</p>}
+          {rendering !== null && (
+            <div className="space-y-1.5 rounded-lg bg-primary/10 p-3 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold">{rendering >= 1 ? "Uploading your video…" : "Making your video…"}</span>
+                <span className="tabular-nums text-muted-foreground">{Math.round(rendering * 100)}%</span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+                <div className="h-full bg-primary transition-[width]" style={{ width: `${Math.round(rendering * 100)}%` }} />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                It plays your edit through once to record it, so keep this tab open.{" "}
+                {rendering < 1 && (
+                  <button onClick={() => renderAbort.current?.abort()} className="underline underline-offset-2">Cancel</button>
+                )}
+              </p>
+            </div>
+          )}
           {signedIn ? (
             <Button onClick={publish} disabled={posting || !segments.length || total > MAX} className="w-full">
-              {posting ? "Posting…" : "Post to the Lobby"}
+              {posting ? (rendering !== null ? "Making your video…" : "Posting…") : "Post to the Lobby"}
             </Button>
           ) : (
             <Button asChild className="w-full"><Link href="/login?next=/studio">Sign in to post your edit</Link></Button>

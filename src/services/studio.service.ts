@@ -138,6 +138,20 @@ export interface EditData {
   clipVolume: number;
   /** The song's beat on the edit's clock (for effects that hit on the beat): seconds per beat and one beat's time. */
   beat?: { period: number; at: number };
+  /** The whole edit made into one video file (uploaded clips only): the Lobby plays this instantly. */
+  rendered?: { url: string; poster: string | null; type: string };
+}
+
+/** A rendered edit must be a file in your own Studio video folder. */
+function cleanRendered(r: unknown, userId: string): EditData["rendered"] | null {
+  const x = r as EditData["rendered"] | null;
+  const supa = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const folder = `${supa}/storage/v1/object/public/studio-video/${userId}/`;
+  if (!x || !supa || typeof x.url !== "string" || !x.url.startsWith(folder) || x.url.includes("..")) return null;
+  // The cover is a small JPEG kept with the post.
+  const poster = typeof x.poster === "string" && x.poster.startsWith("data:image/jpeg;base64,") && x.poster.length < 90_000 ? x.poster : null;
+  const type = x.type === "video/webm" ? "video/webm" : "video/mp4";
+  return { url: x.url, poster, type };
 }
 
 export interface StudioMovie {
@@ -262,6 +276,7 @@ export async function createEdit(userId: string, input: EditData, caption: strin
     ...(layers.length ? { layers } : {}),
     voice,
     clipVolume: num(input.clipVolume, 0, 1, music || voice ? 0 : 1),
+    ...(cleanRendered(input.rendered, userId) ? { rendered: cleanRendered(input.rendered, userId)! } : {}),
     ...(music && input.beat && Number(input.beat.period) >= 0.2 && Number(input.beat.period) <= 3
       ? { beat: { period: Math.round(Number(input.beat.period) * 10000) / 10000, at: Math.round(num(input.beat.at, -3600, 3600, 0) * 1000) / 1000 } }
       : {}),

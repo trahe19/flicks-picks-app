@@ -1,16 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Swords, Trophy, Loader2, Check } from "lucide-react";
+import { Swords, Trophy, Loader2, Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { GoatDraft } from "@/components/arcade/GoatDraft";
 import { QuizDuel } from "@/components/duel/QuizDuel";
 import { useDuel } from "@/components/duel/useDuel";
 import { cancelMatchAction, goatMoveAction, readyAction, rematchAction, respondAction, startMatchAction } from "@/app/actions/duel";
-import { DUEL_GAME_LABEL, quizCorrect, type DuelMatch, type GoatDuelState, type QuizDuelState } from "@/utils/duel";
-import { QUIZ_LENGTH } from "@/utils/quiz";
+import { DUEL_GAME_LABEL, quizCorrect, quizPoints, type DuelMatch, type GoatDuelState, type QuizDuelState } from "@/utils/duel";
+import { QUIZ_LENGTH, buildQuiz } from "@/utils/quiz";
 
 function Avatar({ name, src, className }: { name: string; src: string | null; className?: string }) {
   return src ? (
@@ -207,6 +207,7 @@ export function DuelRoom({ initial, meId, posters }: { initial: DuelMatch; meId:
             );
           })}
         </ol>
+        {match.game === "quiz" && s.kind === "quiz" && <QuizReview seed={match.seed} posters={posters} answers={s.answers} names={match.players.map((_, i) => nameOf(i))} />}
         <button
           disabled={pending}
           onClick={() =>
@@ -239,5 +240,41 @@ export function DuelRoom({ initial, meId, posters }: { initial: DuelMatch; meId:
         </>
       )}
     </div>
+  );
+}
+
+/** Every question after a Quiz Duel: the right answer, and what each player picked. */
+function QuizReview({ seed, posters, answers, names }: { seed: string; posters: Record<string, string>; answers: QuizDuelState["answers"]; names: string[] }) {
+  const questions = useMemo(() => buildQuiz(`duel-${seed}`, posters), [seed, posters]);
+  return (
+    <details className="group rounded-xl bg-black/20 text-left" open>
+      <summary className="cursor-pointer list-none px-3 py-2 text-sm font-semibold">
+        Questions and answers <span className="text-xs font-normal text-muted-foreground group-open:hidden">(tap to show)</span>
+      </summary>
+      <ol className="space-y-3 px-3 pb-3">
+        {questions.map((q, n) => (
+          <li key={n} className="space-y-1 border-t border-white/5 pt-2 text-sm">
+            <p className="text-muted-foreground">
+              {n + 1}. {q.prompt}
+            </p>
+            <p className="font-semibold text-emerald-300">{q.answer}</p>
+            <ul className="space-y-0.5 text-xs">
+              {answers.map((list, i) => {
+                const x = list[n];
+                return (
+                  <li key={i} className="flex items-center gap-1.5">
+                    {x?.ok ? <Check className="size-3.5 text-emerald-400" /> : <X className="size-3.5 text-rose-400" />}
+                    <span className="font-medium">{names[i]}:</span>
+                    <span className="truncate text-muted-foreground">{x?.a ?? "No answer"}</span>
+                    <span className="ml-auto tabular-nums">+{quizPoints(x)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            {q.fact && <p className="text-[11px] text-muted-foreground">{q.fact}</p>}
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }

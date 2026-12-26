@@ -3,7 +3,7 @@
 import { segThumb } from "@/components/studio/thumb";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { claimSound, useFeedAutoplay, useOffscreenPause } from "@/components/media/bus";
-import { Music2, Pause, Play } from "lucide-react";
+import { Music2, Pause, Play, VolumeX } from "lucide-react";
 import { EditEngine, editLength } from "@/components/studio/engine";
 import { FullscreenButton, useFullscreen } from "@/components/media/fullscreen";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,141 @@ const distOf = (el: HTMLElement) => {
  * that, tap to play.
  */
 export function EditPlayer({ edit }: { edit: EditData }) {
+  return edit.rendered ? <RenderedEdit edit={edit} /> : <StitchedEdit edit={edit} />;
+}
+
+/**
+ * A rendered edit: one video file, played like a Reel or TikTok. It loads ahead as you scroll
+ * toward it, starts the moment it's the post in view, and loops. If the browser won't start it
+ * with sound yet (no tap on the page so far), it plays muted with a tap-to-unmute button.
+ */
+function RenderedEdit({ edit }: { edit: EditData }) {
+  const r = edit.rendered!;
+  const box = useRef<HTMLDivElement | null>(null);
+  const video = useRef<HTMLVideoElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [waiting, setWaiting] = useState(false);
+  const [near, setNear] = useState(false);
+  const total = editLength(edit);
+  const fs = useFullscreen(box);
+  const userPaused = useRef(false);
+  const cover = r.poster ?? (edit.segments[0] ? segThumb(edit.segments[0]) : undefined);
+
+  const pause = useCallback(() => {
+    video.current?.pause();
+    setPlaying(false);
+  }, []);
+  useOffscreenPause(box, pause);
+
+  const play = useCallback(async () => {
+    const v = video.current;
+    if (!v) return;
+    claimSound(pause, v);
+    setPlaying(true);
+    try {
+      await v.play();
+      setMuted(v.muted);
+    } catch {
+      // Not allowed with sound yet: play muted (tap to unmute).
+      v.muted = true;
+      setMuted(true);
+      await v.play().catch(() => setPlaying(false));
+    }
+  }, [pause]);
+
+  // Start loading about a screen before it comes into view.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: "150% 0px 150% 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useFeedAutoplay(
+    box,
+    () => {
+      if (!userPaused.current) void play();
+    },
+    () => {
+      userPaused.current = false;
+      pause();
+    },
+  );
+
+  const toggle = () => {
+    const v = video.current;
+    if (!v) return;
+    if (playing && !v.paused) {
+      userPaused.current = true;
+      pause();
+      return;
+    }
+    userPaused.current = false;
+    void play();
+  };
+
+  return (
+    <div ref={box} data-autoplay className={cn("relative aspect-video overflow-hidden bg-black", fs.boxClass)}>
+      <video
+        ref={video}
+        src={r.url}
+        poster={cover}
+        preload={near ? "auto" : "metadata"}
+        playsInline
+        loop
+        className="absolute inset-0 size-full object-contain"
+        onTimeUpdate={(e) => setProgress(e.currentTarget.currentTime / (e.currentTarget.duration || total || 1))}
+        onWaiting={() => setWaiting(true)}
+        onPlaying={() => setWaiting(false)}
+        onPause={() => setPlaying(false)}
+        onPlay={() => setPlaying(true)}
+      />
+      <button onClick={toggle} aria-label={playing ? "Pause edit" : "Play edit"} className="absolute inset-0 flex items-center justify-center">
+        {!playing && (
+          <span className="flex size-16 items-center justify-center rounded-full bg-white/90 text-black shadow-2xl">
+            <Play className="ml-1 size-7 fill-black" />
+          </span>
+        )}
+        {playing && waiting && <span className="size-8 animate-spin rounded-full border-[3px] border-white/30 border-t-white" />}
+      </button>
+      {muted && playing && (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            const v = video.current;
+            if (!v) return;
+            v.muted = false;
+            setMuted(false);
+          }}
+          className="absolute left-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/20"
+        >
+          <VolumeX className="size-3.5" /> Tap for sound
+        </button>
+      )}
+      {!(muted && playing) && (
+        <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+          Edit · {edit.segments.length} clip{edit.segments.length === 1 ? "" : "s"} · {Math.round(total)}s
+        </span>
+      )}
+      {edit.music && (
+        <span className="pointer-events-none absolute bottom-3 left-3 right-14 flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-xs text-white backdrop-blur">
+          <Music2 className={playing ? "size-3.5 shrink-0 animate-pulse text-primary" : "size-3.5 shrink-0"} />
+          <span className="truncate">{edit.music.track.name} · {edit.music.track.artist}{edit.music.rate < 0.95 ? " (slowed)" : edit.music.rate > 1.05 ? " (sped up)" : ""}</span>
+        </span>
+      )}
+      <FullscreenButton full={fs.full} onToggle={fs.toggle} />
+      <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-white/10">
+        <span className="block h-full bg-primary" style={{ width: `${Math.min(100, progress * 100)}%` }} />
+      </span>
+    </div>
+  );
+}
+
+/** An edit made of YouTube clips: played live by stitching the clips together. */
+function StitchedEdit({ edit }: { edit: EditData }) {
   const host = useRef<HTMLDivElement | null>(null);
   const engine = useRef<EditEngine | null>(null);
   const [started, setStarted] = useState(false);
