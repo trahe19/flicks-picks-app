@@ -12,7 +12,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { Button } from "@/components/ui/button";
 import { getGuildsForCritic } from "@/services/guild.service";
 import { getSeasonStandings, getMatchupByMonth } from "@/services/matchup.service";
-import { MatchupCard } from "@/components/matchup/MatchupCard";
 import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
 import { JoinCodeForm } from "@/components/hero/JoinCodeForm";
@@ -50,14 +49,25 @@ export default async function DashboardPage() {
       const idx = standings.standings.findIndex((r) => r.critic_id === userId);
       const row = idx >= 0 ? standings.standings[idx] : null;
       const matchup = monthMatchups.find((x) => x.critic_a_id === userId || x.critic_b_id === userId) ?? null;
+      const mineA = matchup?.critic_a_id === userId;
+      const opp = matchup ? (mineA ? matchup.critic_b : matchup.critic_a) : null;
+      const score = (x: { total_score: number } | null | undefined) => (x ? Number(x.total_score) : null);
       return {
         guild: g,
         record: row ? { wins: row.wins, losses: row.losses, rank: idx + 1, of: standings.standings.length } : undefined,
-        matchup,
+        matchup: matchup
+          ? {
+              opponent: opp?.team_name || opp?.display_name || "Your rival",
+              mine: score(mineA ? matchup.score_a : matchup.score_b),
+              theirs: score(mineA ? matchup.score_b : matchup.score_a),
+              final: !!matchup.is_final,
+              bye: !!matchup.is_bye,
+              won: matchup.winner_id ? matchup.winner_id === userId : null,
+            }
+          : null,
       };
     })
   );
-  const matchups = perGuild.filter((x) => x.matchup);
   // Practice simulations don't use up a guild spot.
   const canAddGuild = guilds.filter((g) => !g.is_simulation).length < MAX_GUILDS;
   const [upcoming, rosterPosters] = await Promise.all([getUpcomingPosterMovies(14), myRosterPosters(userId, guilds.map((g) => g.id))]);
@@ -68,7 +78,10 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-3xl font-black tracking-tight">{guilds.length ? "Your guilds" : "Let’s get your guild going"}</h1>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-primary">Fantasy</p>
+          <h1 className="text-4xl font-black tracking-tight sm:text-5xl">{guilds.length ? "Your guilds" : "Let’s get your guild going"}</h1>
+        </div>
         {guilds.length > 0 && canAddGuild && (
           <div className="flex items-center gap-2">
             <JoinCodeForm />
@@ -85,25 +98,18 @@ export default async function DashboardPage() {
       {guilds.length === 0 ? (
         <GetStarted />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {perGuild.map(({ guild, record }) => (
-            <GuildTile key={guild.id} guild={guild} record={record} posters={rosterPosters.get(guild.id) ?? []} />
+        <div className="grid gap-5 sm:grid-cols-2">
+          {perGuild.map(({ guild, record, matchup }, i) => (
+            <GuildTile
+              key={guild.id}
+              guild={guild}
+              record={record}
+              matchup={matchup}
+              posters={rosterPosters.get(guild.id) ?? []}
+              wide={perGuild.length === 1 || (perGuild.length % 2 === 1 && i === 0)}
+            />
           ))}
         </div>
-      )}
-
-      {matchups.length > 0 && (
-        <section className="space-y-3">
-          <SectionLabel>This month</SectionLabel>
-          <div className="grid gap-4 md:grid-cols-2">
-            {matchups.map(({ guild, matchup }) => (
-              <Link key={matchup!.id} href={`/guilds/${guild.id}/matchups`} className="block space-y-1">
-                <p className="text-xs text-muted-foreground">{guild.name}</p>
-                <MatchupCard matchup={matchup!} />
-              </Link>
-            ))}
-          </div>
-        </section>
       )}
 
       <FantasyTools />

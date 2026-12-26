@@ -1,7 +1,7 @@
 "use client";
 
 import { loadYouTube, type YTPlayer } from "@/components/clips/youtube";
-import type { EditData, EditMusic } from "@/services/studio.service";
+import type { ClipFx, EditData, EditMusic } from "@/services/studio.service";
 
 /** A reverb "room": a short burst of decaying noise, made on the fly (no files to load). */
 function impulse(ctx: AudioContext, seconds = 2.8, decay = 2.5): AudioBuffer {
@@ -131,7 +131,41 @@ export const CLIP_FILTERS: Record<string, string> = {
   cool: "hue-rotate(-12deg) saturate(1.15) brightness(1.02)",
   warm: "sepia(0.25) saturate(1.3) hue-rotate(-8deg)",
   dream: "blur(1px) brightness(1.1) saturate(1.2)",
+  noir: "grayscale(1) contrast(1.6) brightness(0.85)",
+  blockbuster: "contrast(1.25) saturate(1.25) sepia(0.15) hue-rotate(-10deg)",
+  faded: "contrast(0.8) saturate(0.7) brightness(1.12)",
+  sunset: "sepia(0.4) saturate(1.6) hue-rotate(-20deg) brightness(1.05)",
+  neon: "saturate(2.2) contrast(1.2) hue-rotate(15deg)",
+  matrix: "sepia(0.6) hue-rotate(60deg) saturate(2) contrast(1.2) brightness(0.9)",
+  cyber: "hue-rotate(200deg) saturate(1.8) contrast(1.15)",
+  golden: "sepia(0.5) saturate(1.5) brightness(1.08) contrast(1.05)",
+  arctic: "hue-rotate(-30deg) saturate(0.7) brightness(1.15) contrast(1.05)",
+  retro: "sepia(0.35) saturate(1.4) contrast(0.9) hue-rotate(-15deg)",
+  moody: "contrast(1.2) saturate(0.6) brightness(0.8) hue-rotate(-8deg)",
+  pastel: "saturate(0.6) brightness(1.2) contrast(0.85)",
+  infrared: "hue-rotate(180deg) saturate(1.8) contrast(1.1)",
+  chrome: "grayscale(0.4) contrast(1.4) brightness(1.1) saturate(1.2)",
 };
+export const TEXT_COLORS: Record<string, string> = { white: "#fff", yellow: "#ffe14d", red: "#ff4d5e", cyan: "#4de8ff", pink: "#ff6ad5", lime: "#a6ff4d" };
+/** How long an intro / outro move takes (seconds of edit time). */
+const MOVE = 0.45;
+const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+/** Repeatable pseudo-random number in 0–1 for a step (glitch jumps). */
+const hash = (n: number) => {
+  const x = Math.sin(n * 12.9898) * 43758.5453;
+  return x - Math.floor(x);
+};
+const GRAIN = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")`;
+const OVERLAY_CSS: Record<string, string> = {
+  letterbox: "background:linear-gradient(#000 0 11%,transparent 11% 89%,#000 89%)",
+  vignette: "background:radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,.78) 100%)",
+  grain: `background-image:${GRAIN};mix-blend-mode:overlay;opacity:.55`,
+  vhs: "background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px),linear-gradient(90deg,rgba(255,0,80,.08),rgba(0,200,255,.08));mix-blend-mode:multiply",
+  glow: "background:radial-gradient(ellipse at center,rgba(255,255,255,.35),transparent 70%);mix-blend-mode:screen",
+  leak: "background:linear-gradient(115deg,rgba(255,120,40,.55),transparent 40%,transparent 65%,rgba(255,60,140,.45));mix-blend-mode:screen",
+  border: "box-shadow:inset 0 0 0 clamp(6px,2.2cqw,18px) #fff",
+};
+
 /** Slowest speed YouTube plays at: used to stretch the lead-in when a clip starts near 0:00. */
 const SLOW = 0.25;
 
@@ -422,6 +456,9 @@ export class EditEngine {
     this.on.preview?.("off");
   }
   private words: HTMLDivElement | null = null;
+  private wordsIn: HTMLSpanElement | null = null;
+  private wordsKey = "";
+  private overlayEls = new Map<string, HTMLDivElement>();
   /** Extra sound layers that are playing right now, by layer index. */
   private layerEls = new Map<number, HTMLAudioElement>();
 
@@ -488,7 +525,7 @@ export class EditEngine {
     return j;
   }
 
-  /** Clip effects (fades, flash, filter, zoom) for the moment on screen. */
+  /** Clip effects (fades, flash, looks, motion, transitions, overlays, text) for the moment on screen. */
   private paintFx() {
     const i = this.index;
     const s = this.data.segments[i];
@@ -500,29 +537,159 @@ export class EditEngine {
       if (w.style.filter) w.style.filter = "";
       if (w.style.transform) w.style.transform = "";
     }
-    if (!s || !span) {
+    const hideAll = () => {
       if (this.words) this.words.style.opacity = "0";
       if (this.shade) this.shade.style.opacity = "0";
       if (this.flashEl) this.flashEl.style.opacity = "0";
-      return;
-    }
+      for (const el of this.overlayEls.values()) el.style.display = "none";
+    };
+    if (!s || !span) return hideAll();
     const fx = s.fx ?? {};
     const local = Math.max(0, this.t - span.from);
     const dur = Math.max(0.01, span.to - span.from);
+    const p = local / dur;
+    // Fades.
     let dark = 0;
     if (fx.fadeIn) dark = Math.max(dark, 1 - local / fx.fadeIn);
     if (fx.fadeOut) dark = Math.max(dark, 1 - (dur - local) / fx.fadeOut);
     if (this.shade) this.shade.style.opacity = String(Math.min(1, Math.max(0, dark)));
-    if (this.flashEl) this.flashEl.style.opacity = String(fx.flash && local < 0.4 ? 1 - local / 0.4 : 0);
-    if (this.words) {
-      if (this.words.textContent !== (fx.text ?? "")) this.words.textContent = fx.text ?? "";
-      this.words.style.opacity = fx.text ? "1" : "0";
+    // Flash in, and strobe.
+    let white = fx.flash && local < 0.4 ? 1 - local / 0.4 : 0;
+    if (fx.strobe) white = Math.max(white, Math.floor(local * 10) % 2 ? 0 : 0.5);
+    if (this.flashEl) this.flashEl.style.opacity = String(white);
+    // Overlays.
+    const on = new Set(fx.overlays ?? []);
+    if (fx.glitch) on.add("vhs");
+    for (const [k, el] of this.overlayEls) {
+      const show = on.has(k);
+      el.style.display = show ? "block" : "none";
+      if (show && k === "grain") el.style.backgroundPosition = `${Math.floor(hash(Math.floor(this.t * 24)) * 160)}px ${Math.floor(hash(Math.floor(this.t * 24) + 7) * 160)}px`;
+      if (show && k === "leak") el.style.opacity = String(0.55 + 0.35 * Math.sin(this.t * 1.7));
     }
-    if (active) {
-      active.style.filter = CLIP_FILTERS[fx.filter ?? "none"] ?? "";
-      const p = local / dur;
-      active.style.transform = fx.zoom === "in" ? `scale(${1 + 0.18 * p})` : fx.zoom === "out" ? `scale(${1.18 - 0.18 * p})` : "";
+    // Text.
+    this.paintWords(fx, local);
+    if (!active) return;
+
+    // Look + fine tuning.
+    const f: string[] = [];
+    const look = CLIP_FILTERS[fx.filter ?? "none"];
+    if (look) f.push(look);
+    if (fx.bright) f.push(`brightness(${1 + fx.bright * 0.5})`);
+    if (fx.contrast) f.push(`contrast(${1 + fx.contrast * 0.6})`);
+    if (fx.sat) f.push(`saturate(${Math.max(0, 1 + fx.sat)})`);
+    if (fx.warmth) f.push(fx.warmth > 0 ? `sepia(${fx.warmth * 0.45}) saturate(${1 + fx.warmth * 0.3})` : `hue-rotate(${fx.warmth * -18}deg) saturate(${1 - fx.warmth * 0.15})`);
+    let blur = (fx.blur ?? 0) * 8;
+    // Motion + transitions build one transform.
+    let scale = 1;
+    let tx = 0; // % of the frame
+    let ty = 0;
+    let rot = 0;
+    let hue = 0;
+    switch (fx.zoom) {
+      case "in": scale = 1 + 0.18 * p; break;
+      case "out": scale = 1.18 - 0.18 * p; break;
+      case "panL": scale = 1.2; tx = 7 - 14 * p; break;
+      case "panR": scale = 1.2; tx = -7 + 14 * p; break;
+      case "panUp": scale = 1.2; ty = 7 - 14 * p; break;
+      case "panDown": scale = 1.2; ty = -7 + 14 * p; break;
+      case "punch": scale = local < 0.08 ? 1 : 1.06 + 0.16 * (1 - ease((local - 0.08) / 0.5)); break;
+      case "pulse": scale = 1.02 + 0.05 * Math.abs(Math.sin(local * Math.PI * 2)); break;
+      case "beat": {
+        const b = this.data.beat;
+        const period = b?.period ?? 0.5;
+        const phase = ((((this.t - (b?.at ?? 0)) / period) % 1) + 1) % 1;
+        scale = 1.02 + 0.09 * Math.pow(1 - phase, 3);
+        break;
+      }
+      case "shake": scale = 1.06; tx = Math.sin(local * 53) * 1.3; ty = Math.cos(local * 47) * 1.1; break;
+      case "drift": scale = 1.08 + 0.04 * p; rot = Math.sin(local * 0.9) * 1.4; tx = Math.sin(local * 0.6) * 1.5; break;
+      case "tilt": scale = 1.12; rot = -3 + 6 * p; break;
     }
+    const move = (kind: string | undefined, q: number, out: boolean) => {
+      if (!kind || q <= 0) return;
+      const dir = out ? -1 : 1;
+      switch (kind) {
+        case "zoom": scale *= 1 + 0.55 * q; break;
+        case "blur": blur += 16 * q; break;
+        case "whip": tx += 70 * q * dir; blur += 22 * q; break;
+        case "slideL": tx += 100 * q * dir; break;
+        case "slideR": tx -= 100 * q * dir; break;
+        case "slideUp": ty += 100 * q * dir; break;
+        case "spin": rot += 200 * q * dir; scale *= 1 - 0.45 * q; break;
+        case "shake": tx += Math.sin(local * 90) * 5 * q; ty += Math.cos(local * 77) * 4 * q; break;
+        case "glitch": {
+          const r = hash(Math.floor(this.t * 30));
+          tx += (r - 0.5) * 12 * q;
+          hue += r > 0.5 ? 90 : -90;
+          scale *= 1 + 0.08 * q;
+          break;
+        }
+        case "pop": {
+          // Small, then a little past full size, then settle.
+          const x = 1 - q;
+          scale *= out ? 1 - 0.4 * q : x < 0.7 ? 0.6 + 0.6 * (x / 0.7) : 1.2 - 0.2 * ((x - 0.7) / 0.3);
+          break;
+        }
+      }
+    };
+    move(fx.intro, 1 - ease(local / MOVE), false);
+    move(fx.outro, ease(1 - (dur - local) / MOVE), true);
+    if (fx.glitch) {
+      const step = Math.floor(this.t * 12);
+      if (hash(step) > 0.72) {
+        tx += (hash(step + 3) - 0.5) * 6;
+        hue += hash(step + 5) > 0.5 ? 70 : -70;
+      }
+    }
+    if (hue) f.push(`hue-rotate(${hue}deg)`);
+    if (blur > 0.1) f.push(`blur(${blur.toFixed(1)}px)`);
+    active.style.filter = f.join(" ");
+    const t: string[] = [];
+    if (tx || ty) t.push(`translate(${tx.toFixed(2)}%,${ty.toFixed(2)}%)`);
+    if (rot) t.push(`rotate(${rot.toFixed(2)}deg)`);
+    if (scale !== 1) t.push(`scale(${scale.toFixed(4)})`);
+    if (fx.mirror) t.push("scaleX(-1)");
+    active.style.transform = t.join(" ");
+  }
+
+  /** Words on screen: style, position and color, plus the typewriter and pop-in moves. */
+  private paintWords(fx: ClipFx, local: number) {
+    const box = this.words;
+    const el = this.wordsIn;
+    if (!box || !el) return;
+    if (!fx.text) {
+      box.style.opacity = "0";
+      return;
+    }
+    const style = fx.textStyle ?? "classic";
+    const color = TEXT_COLORS[fx.textColor ?? "white"] ?? "#fff";
+    const key = `${style}|${fx.textPos ?? "bottom"}|${color}`;
+    if (key !== this.wordsKey) {
+      this.wordsKey = key;
+      const pos = fx.textPos ?? (style === "subtitle" ? "bottom" : "bottom");
+      box.style.top = pos === "top" ? "8%" : pos === "middle" ? "50%" : "auto";
+      box.style.bottom = pos === "bottom" ? (style === "subtitle" ? "6%" : "9%") : "auto";
+      box.style.transform = pos === "middle" ? "translateY(-50%)" : "";
+      const base = `color:${color};font-weight:800;font-size:clamp(14px,4.2cqw,34px);line-height:1.15;display:inline;box-decoration-break:clone;-webkit-box-decoration-break:clone;font-family:inherit;letter-spacing:normal;text-transform:none;padding:0;background:none;-webkit-text-stroke:0;`;
+      const extra: Record<string, string> = {
+        classic: "text-shadow:0 2px 10px rgba(0,0,0,.85),0 0 2px #000;",
+        outline: "text-shadow:none;-webkit-text-stroke:2px #000;paint-order:stroke fill;font-weight:900;",
+        box: "text-shadow:none;background:rgba(0,0,0,.78);padding:.12em .45em;border-radius:.2em;",
+        neon: `text-shadow:0 0 4px #fff,0 0 10px ${color},0 0 22px ${color},0 0 40px ${color};color:#fff;`,
+        bold: "text-shadow:0 3px 0 #000,0 0 14px rgba(0,0,0,.7);font-weight:900;text-transform:uppercase;letter-spacing:.04em;font-size:clamp(18px,6cqw,52px);",
+        typewriter: "text-shadow:0 2px 8px rgba(0,0,0,.9);font-family:ui-monospace,Menlo,monospace;font-weight:700;",
+        pop: "text-shadow:0 3px 0 #000,0 0 12px rgba(0,0,0,.6);font-weight:900;display:inline-block;",
+        subtitle: "text-shadow:none;background:rgba(0,0,0,.6);padding:.1em .4em;font-weight:600;font-size:clamp(12px,3.2cqw,26px);",
+      };
+      el.style.cssText = base + (extra[style] ?? extra.classic);
+    }
+    const shown = style === "typewriter" ? fx.text.slice(0, Math.max(1, Math.floor(local * 22))) : fx.text;
+    if (el.textContent !== shown) el.textContent = shown;
+    if (style === "pop") {
+      const x = Math.min(1, local / 0.3);
+      el.style.transform = `scale(${x < 0.7 ? 0.4 + 0.8 * (x / 0.7) : 1.2 - 0.2 * ((x - 0.7) / 0.3)})`;
+    }
+    box.style.opacity = "1";
   }
   private run = 0; // bumps on every play/seek/stop so stale async work bows out
 
@@ -668,6 +835,12 @@ export class EditEngine {
         this.host.appendChild(d);
         return d;
       };
+      // Overlays (letterbox, grain, VHS…) sit under the fades so a fade covers them too.
+      for (const [k, css] of Object.entries(OVERLAY_CSS)) {
+        const d = layer("transparent");
+        d.style.cssText += `;${css};display:none`;
+        this.overlayEls.set(k, d);
+      }
       this.shade = layer("#000");
       // The clip's picture, slowly zooming, for the first moments while YouTube gets it ready.
       this.stillEl = document.createElement("div");
@@ -677,10 +850,13 @@ export class EditEngine {
       // Words on screen (clip text).
       const words = document.createElement("div");
       words.style.cssText =
-        "position:absolute;left:6%;right:6%;bottom:9%;z-index:6;text-align:center;pointer-events:none;color:#fff;font-weight:800;font-size:clamp(14px,4.2cqw,34px);line-height:1.15;text-shadow:0 2px 10px rgba(0,0,0,.85),0 0 2px #000;opacity:0;transition:opacity 150ms";
+        "position:absolute;left:6%;right:6%;bottom:9%;z-index:6;text-align:center;pointer-events:none;opacity:0;transition:opacity 150ms";
+      const inner = document.createElement("span");
+      words.appendChild(inner);
       this.host.style.containerType = "inline-size";
       this.host.appendChild(words);
       this.words = words;
+      this.wordsIn = inner;
       await Promise.all(this.slots.map((s) => s.ready));
     });
     return this.built;

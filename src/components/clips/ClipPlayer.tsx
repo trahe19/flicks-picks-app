@@ -5,6 +5,8 @@ import { claimSound, useOffscreenPause } from "@/components/media/bus";
 import { Music2, Pause, Play } from "lucide-react";
 import { loadYouTube, ytThumb, type YTPlayer } from "@/components/clips/youtube";
 import type { ClipData } from "@/services/clip.service";
+import { FullscreenButton, useFullscreen } from "@/components/media/fullscreen";
+import { cn } from "@/lib/utils";
 
 /**
  * Plays a clip: the movie's YouTube video looping between start and end (muted when there's a
@@ -29,6 +31,7 @@ export function ClipPlayer({ clip }: { clip: ClipData }) {
   // under our cover for that long, starting a little before the moment, then the cover lifts.
   const [warming, setWarming] = useState(false);
   const box = useRef<HTMLDivElement | null>(null);
+  const fs = useFullscreen(box);
   const pause = useCallback(() => {
     player.current?.pauseVideo();
     audio.current?.pause();
@@ -137,7 +140,7 @@ export function ClipPlayer({ clip }: { clip: ClipData }) {
   };
 
   return (
-    <div ref={box} className="relative aspect-video overflow-hidden bg-black">
+    <div ref={box} className={cn("relative aspect-video overflow-hidden bg-black", fs.boxClass)}>
       <div className="absolute inset-0 isolate [&>iframe]:pointer-events-none [&>iframe]:size-full">
         <div ref={host} />
       </div>
@@ -163,13 +166,14 @@ export function ClipPlayer({ clip }: { clip: ClipData }) {
         {clip.end - clip.start}s clip
       </span>
       {clip.track && (
-        <span className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-xs text-white backdrop-blur">
+        <span className="pointer-events-none absolute bottom-3 left-3 right-14 flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-xs text-white backdrop-blur">
           <Music2 className={playing ? "size-3.5 shrink-0 animate-pulse text-primary" : "size-3.5 shrink-0"} />
           <span className="truncate">
             {clip.track.name} · {clip.track.artist}
           </span>
         </span>
       )}
+      <FullscreenButton full={fs.full} onToggle={fs.toggle} />
       {clip.track && <audio ref={audio} src={clip.track.audio} preload="none" loop />}
     </div>
   );

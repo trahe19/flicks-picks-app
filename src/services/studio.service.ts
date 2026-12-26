@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { searchMovies, tmdbPosterUrl } from "@/lib/tmdb/client";
 import { TRACK_URL, trackSource } from "@/utils/music-source";
 import { movieVideos, type ClipTrack, type ClipVideo } from "@/services/clip.service";
+import { FX_FILTERS, FX_MOTIONS, FX_OVERLAYS, FX_TEXT_COLORS, FX_TEXT_STYLES, FX_TRANSITIONS } from "@/utils/studio-fx";
 import { SceneSearchError, embeddableIds, searchScenes } from "@/lib/youtube/client";
 
 export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2] as const;
@@ -20,25 +21,60 @@ export interface ClipFx {
   fadeOut?: number;
   /** A quick white flash as the clip starts. */
   flash?: boolean;
-  /** A look: bw, vintage, vivid, dramatic, cool, warm, dream. */
+  /** A look (see FX_FILTERS). */
   filter?: string;
-  /** Slow push in or pull out over the clip. */
-  zoom?: "in" | "out";
+  /** Movement over the clip (see FX_MOTIONS). */
+  zoom?: string;
+  /** How the clip comes in / goes out (see FX_TRANSITIONS). */
+  intro?: string;
+  outro?: string;
+  /** Fine tuning, each −1 to 1 (blur 0 to 1). */
+  bright?: number;
+  contrast?: number;
+  sat?: number;
+  warmth?: number;
+  blur?: number;
+  /** Layers on top of the picture (see FX_OVERLAYS). */
+  overlays?: string[];
+  /** Flip left to right. */
+  mirror?: boolean;
+  /** White flicker all through the clip. */
+  strobe?: boolean;
+  /** Digital glitch jumps all through the clip. */
+  glitch?: boolean;
   /** Words on screen over the clip. */
   text?: string;
+  textStyle?: string;
+  textPos?: "top" | "middle" | "bottom";
+  textColor?: string;
 }
-const FILTER_NAMES = ["none", "bw", "vintage", "vivid", "dramatic", "cool", "warm", "dream"];
+const has = (list: readonly string[], v: unknown): v is string => typeof v === "string" && list.includes(v);
 function cleanFx(v: unknown): ClipFx | undefined {
   const f = v as Partial<ClipFx> | null;
   if (!f || typeof f !== "object") return undefined;
   const out: ClipFx = {};
   const secs = (x: unknown) => (typeof x === "number" && x > 0 ? Math.min(3, Math.round(x * 10) / 10) : undefined);
+  const dial = (x: unknown, lo = -1) => (typeof x === "number" && Number.isFinite(x) && x !== 0 ? Math.round(Math.min(1, Math.max(lo, x)) * 100) / 100 || undefined : undefined);
   if (secs(f.fadeIn)) out.fadeIn = secs(f.fadeIn);
   if (secs(f.fadeOut)) out.fadeOut = secs(f.fadeOut);
   if (f.flash === true) out.flash = true;
-  if (typeof f.filter === "string" && FILTER_NAMES.includes(f.filter) && f.filter !== "none") out.filter = f.filter;
-  if (f.zoom === "in" || f.zoom === "out") out.zoom = f.zoom;
-  if (typeof f.text === "string" && f.text.trim()) out.text = f.text.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 80);
+  if (has(FX_FILTERS, f.filter) && f.filter !== "none") out.filter = f.filter;
+  if (has(FX_MOTIONS, f.zoom)) out.zoom = f.zoom;
+  if (has(FX_TRANSITIONS, f.intro)) out.intro = f.intro;
+  if (has(FX_TRANSITIONS, f.outro)) out.outro = f.outro;
+  for (const k of ["bright", "contrast", "sat", "warmth"] as const) if (dial(f[k])) out[k] = dial(f[k]);
+  if (dial(f.blur, 0)) out.blur = dial(f.blur, 0);
+  const ov = Array.isArray(f.overlays) ? [...new Set(f.overlays.filter((x) => has(FX_OVERLAYS, x)))] : [];
+  if (ov.length) out.overlays = ov;
+  if (f.mirror === true) out.mirror = true;
+  if (f.strobe === true) out.strobe = true;
+  if (f.glitch === true) out.glitch = true;
+  if (typeof f.text === "string" && f.text.trim()) {
+    out.text = f.text.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 80);
+    if (has(FX_TEXT_STYLES, f.textStyle) && f.textStyle !== "classic") out.textStyle = f.textStyle;
+    if (f.textPos === "top" || f.textPos === "middle") out.textPos = f.textPos;
+    if (has(FX_TEXT_COLORS, f.textColor) && f.textColor !== "white") out.textColor = f.textColor;
+  }
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -100,6 +136,8 @@ export interface EditData {
   voice: { url: string; volume: number } | null;
   /** Volume of the movie clips themselves, 0–1. */
   clipVolume: number;
+  /** The song's beat on the edit's clock (for effects that hit on the beat): seconds per beat and one beat's time. */
+  beat?: { period: number; at: number };
 }
 
 export interface StudioMovie {
@@ -224,6 +262,9 @@ export async function createEdit(userId: string, input: EditData, caption: strin
     ...(layers.length ? { layers } : {}),
     voice,
     clipVolume: num(input.clipVolume, 0, 1, music || voice ? 0 : 1),
+    ...(music && input.beat && Number(input.beat.period) >= 0.2 && Number(input.beat.period) <= 3
+      ? { beat: { period: Math.round(Number(input.beat.period) * 10000) / 10000, at: Math.round(num(input.beat.at, -3600, 3600, 0) * 1000) / 1000 } }
+      : {}),
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = createAdminClient() as unknown as { from: (t: string) => any };

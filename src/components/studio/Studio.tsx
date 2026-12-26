@@ -5,18 +5,19 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { preconnect, preload } from "react-dom";
 import Link from "next/link";
 import {
-  ArrowDown, ArrowUp, Bookmark, Check, Clapperboard, Copy, Layers, Merge, Mic, Music2, Pause, Play, Plus, Popcorn, Redo2, Scissors, Search, Square, Trash2, Undo2, Upload, Wand2,
+  ArrowDown, ArrowUp, Bookmark, Check, CheckSquare, Clapperboard, Copy, Layers, Merge, Mic, Music2, Pause, Play, Plus, Popcorn, Redo2, Scissors, Search, Shuffle, Sparkles, Square, Trash2, Undo2, Upload, Wand2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SoundtrackPlayer } from "@/components/ratings/SoundtrackPlayer";
 import { loadYouTube, ytThumb, type YTPlayer } from "@/components/clips/youtube";
-import { EditEngine, decodeTrack, editLength, playMusic, segmentTimes } from "@/components/studio/engine";
+import { CLIP_FILTERS, EditEngine, decodeTrack, editLength, playMusic, segmentTimes } from "@/components/studio/engine";
 import { detectBeats, editBeats, findDrop, type BeatGrid } from "@/components/studio/beats";
 import { createEditAction, movieVideosAction, myIdAction, sceneSearchAction, searchStudioMoviesAction, vibeTracksAction } from "@/app/actions/recast";
 import { createClient } from "@/lib/supabase/client";
 import type { ClipTrack, ClipVideo } from "@/services/clip.service";
 import { MAX_LAYERS, type ClipFx, type EditData, type EditLayer, type EditMusic, type EditSegment, type StudioMovie } from "@/services/studio.service";
 import { cn } from "@/lib/utils";
+import { FullscreenButton, useFullscreen } from "@/components/media/fullscreen";
 import { TrimBar } from "@/components/studio/TrimBar";
 import { claimSound } from "@/components/media/bus";
 import { UploadPicker } from "@/components/studio/UploadPicker";
@@ -120,13 +121,39 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     });
   };
 
+  const stageBox = useRef<HTMLDivElement | null>(null);
+  const stageFs = useFullscreen(stageBox);
   const [selected, setSelectedRaw] = useState<number | null>(null);
   // The song or a sound layer picked on the timeline (its controls stay highlighted until let go).
   const [soundSel, setSoundSel] = useState<"music" | number | null>(null);
+  // More clips picked along with `selected` (Shift/⌘-click, or Select mode on phones).
+  const [extra, setExtra] = useState<number[]>([]);
+  const [multiMode, setMultiMode] = useState(false);
   const setSelected = useCallback((v: number | null | ((prev: number | null) => number | null)) => {
     setSelectedRaw(v);
+    setExtra([]);
     setSoundSel(null);
   }, []);
+  /** Every picked clip, in timeline order. */
+  const picked = useMemo(() => (selected === null ? [] : [...new Set([...extra, selected])].sort((a, b) => a - b)), [extra, selected]);
+  const togglePick = (i: number) => {
+    setSoundSel(null);
+    if (selected === null) return setSelectedRaw(i);
+    if (i === selected) {
+      if (!extra.length) return setSelectedRaw(null);
+      setSelectedRaw(extra[extra.length - 1]);
+      return setExtra(extra.slice(0, -1));
+    }
+    if (extra.includes(i)) return setExtra(extra.filter((x) => x !== i));
+    setExtra([...extra.filter((x) => x !== selected), selected]);
+    setSelectedRaw(i);
+  };
+  const pickAll = () => {
+    if (!segments.length) return;
+    setSoundSel(null);
+    setSelectedRaw(segments.length - 1);
+    setExtra(segments.map((_, i) => i).slice(0, -1));
+  };
 
   // ── Undo / redo (clips, song, effects, sound layers) ──
   type Snap = { segments: EditSegment[]; track: ClipTrack | null; fx: Fx; layers: EditLayer[] };
@@ -181,12 +208,12 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   });
 
   const music: EditMusic | null = track ? { track, ...fx } : null;
-  const draft: EditData = useMemo(
+  const draftBase: EditData = useMemo(
     () => ({ title, segments, music, layers, voice: voiceUrl ? { url: voiceUrl, volume: voiceVolume } : null, clipVolume }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [title, segments, track, fx, layers, voiceUrl, voiceVolume, clipVolume]
   );
-  const total = editLength(draft);
+  const total = editLength(draftBase);
 
   // ── The song's beat, for beat markers and "Cut to the beat" ──
   const [grid, setGrid] = useState<{ audio: string; grid: BeatGrid | null; drop: number | null } | null>(null);
@@ -216,6 +243,11 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   const beatGrid = grid && grid.audio === track?.audio ? grid.grid : null;
   const drop = grid && grid.audio === track?.audio ? grid.drop : null;
   const beats = useMemo(() => (beatGrid ? editBeats(beatGrid, fx.start ?? 0, fx.rate, total) : []), [beatGrid, fx.start, fx.rate, total]);
+  // The edit as played and posted: with the song's beat on the edit's clock (for "on the beat" motion).
+  const draft: EditData = useMemo(
+    () => (beatGrid && track ? { ...draftBase, beat: { period: beatGrid.period / fx.rate, at: (beatGrid.offset - (fx.start ?? 0)) / fx.rate } } : draftBase),
+    [draftBase, beatGrid, track, fx.rate, fx.start],
+  );
   /**
    * Auto edit: chop the videos already in your edit into quick cuts, one every couple of beats, spread
    * across each video, starting the song at its drop. Undo brings your edit back.
@@ -338,6 +370,55 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     return () => a.removeEventListener("loadedmetadata", done);
   }, [voiceUrl]);
   const setSeg = (i: number, patch: Partial<EditSegment>) => setSegments((x) => x.map((y, j) => (j === i ? { ...y, ...patch } : y)));
+  // ── Several clips at once ──
+  const pickedSet = new Set(picked);
+  const setPicked = (fn: (s: EditSegment) => Partial<EditSegment>) => setSegments((x) => x.map((y, j) => (pickedSet.has(j) ? { ...y, ...fn(y) } : y)));
+  /** Effects changed on the picked clip: the same change goes to every picked clip (other settings stay theirs). */
+  const fxToPicked = (before: ClipFx, after: ClipFx) => {
+    const keys = new Set([...Object.keys(before), ...Object.keys(after)] as Array<keyof ClipFx>);
+    const changed = [...keys].filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
+    setPicked((y) => {
+      const next: ClipFx = { ...(y.fx ?? {}) };
+      for (const k of changed) {
+        if (after[k] === undefined) delete next[k];
+        else (next as Record<string, unknown>)[k] = after[k];
+      }
+      return { fx: Object.keys(next).length ? next : undefined };
+    });
+  };
+  const deletePicked = () => {
+    setSegments((x) => x.filter((_, j) => !pickedSet.has(j)));
+    setSelected(null);
+  };
+  const duplicatePicked = () => {
+    const copies = picked.map((j) => ({ ...segments[j] }));
+    const after = picked[picked.length - 1];
+    setSegments((x) => [...x.slice(0, after + 1), ...copies, ...x.slice(after + 1)]);
+    setSelectedRaw(after + copies.length);
+    setExtra(copies.map((_, k) => after + 1 + k).slice(0, -1));
+  };
+  /** Mix up the order of the picked clips (they keep their spots on the timeline). */
+  const shufflePicked = () => {
+    const order = [...picked].sort(() => Math.random() - 0.5);
+    setSegments((x) => {
+      const y = [...x];
+      picked.forEach((slot, k) => (y[slot] = x[order[k]]));
+      return y;
+    });
+  };
+  /** Move the picked clips one spot left or right together. */
+  const nudgePicked = (dir: -1 | 1) => {
+    if (dir < 0 ? picked[0] === 0 : picked[picked.length - 1] === segments.length - 1) return;
+    setSegments((x) => {
+      const y = [...x];
+      const list = dir < 0 ? picked : [...picked].reverse();
+      for (const j of list) [y[j + dir], y[j]] = [y[j], y[j + dir]];
+      return y;
+    });
+    setSelectedRaw((v) => (v === null ? v : v + dir));
+    setExtra((e) => e.map((j) => j + dir));
+  };
+  const fxToEveryClip = (f: ClipFx) => setSegments((x) => x.map((y) => ({ ...y, fx: Object.keys(f).length ? { ...f } : undefined })));
   /** Split the picked clip (or, with none picked, the clip under the playhead) at the playhead. */
   const splitAtPlayhead = () => {
     const times = segmentTimes({ segments });
@@ -355,25 +436,30 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       const k = e.key.toLowerCase();
+      if ((e.metaKey || e.ctrlKey) && k === "a") {
+        e.preventDefault();
+        return pickAll();
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.code === "Space") {
         e.preventDefault();
         togglePlay();
       } else if (k === "s") splitAtPlayhead();
-      else if (k === "d" && selected !== null && segments[selected]) {
-        setSegments((x) => [...x.slice(0, selected + 1), { ...x[selected] }, ...x.slice(selected + 1)]);
-        setSelected(selected + 1);
-      } else if ((k === "delete" || k === "backspace") && selected !== null) {
+      else if (k === "d" && selected !== null && segments[selected]) duplicatePicked();
+      else if ((k === "delete" || k === "backspace") && selected !== null) {
         e.preventDefault();
-        setSegments((x) => x.filter((_, j) => j !== selected));
-        setSelected(null);
+        deletePicked();
       } else if (k === "arrowleft" || k === "arrowright") {
         e.preventDefault();
         const step = (e.shiftKey ? 1 : 0.1) * (k === "arrowleft" ? -1 : 1);
         seek(Math.min(editLength({ segments }), Math.max(0, r1(time + step))));
       } else if (k === "home") seek(0);
-      else if (k === "escape") setSelected(null);
+      else if (k === "escape") {
+        setSelected(null);
+        setMultiMode(false);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -516,10 +602,12 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
       {/* Left: stage + timeline */}
       <div className="space-y-4">
         <div
+          ref={stageBox}
           data-sound-group="studio-edit"
-          className="relative aspect-video cursor-pointer overflow-hidden rounded-2xl bg-black ring-1 ring-white/10 [&_iframe]:pointer-events-none [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full"
+          className={cn("relative aspect-video cursor-pointer overflow-hidden rounded-2xl bg-black ring-1 ring-white/10 [&_iframe]:pointer-events-none [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full", stageFs.boxClass)}
           onClick={togglePlay}
         >
+          {segments.length > 0 && <FullscreenButton full={stageFs.full} onToggle={stageFs.toggle} className={stageFs.full ? undefined : "bottom-auto top-3"} />}
           <div ref={stage} className="absolute inset-0 isolate" />
           {!segments.length && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center text-white/60">
@@ -574,7 +662,21 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
         <section className="space-y-2">
           <div className="flex items-center gap-2">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wider text-muted-foreground"><Scissors className="size-4" /> Timeline</h2>
-            <div className="ml-auto flex items-center gap-1">
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+              {segments.length > 1 && (
+                <>
+                  <Button
+                    size="sm"
+                    variant={multiMode ? "default" : "outline"}
+                    onClick={() => setMultiMode((v) => !v)}
+                    className="h-7 gap-1 px-2 text-xs"
+                    title="Tap clips to pick several at once (or Shift/⌘-click)"
+                  >
+                    <CheckSquare className="size-3.5" /> {multiMode ? "Done picking" : "Select"}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={pickAll} className="h-7 px-2 text-xs" title="Pick every clip (⌘A)">All</Button>
+                </>
+              )}
               {segments.length > 0 && track && beatGrid && (
                 <Button size="sm" variant="secondary" onClick={autoEdit} className="h-7 gap-1 px-2 text-xs" title="Chop your clips' videos into cuts on the beat">
                   <Wand2 className="size-3.5" /> Auto edit
@@ -598,6 +700,9 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
               total={total}
               time={time}
               selected={selected}
+              picked={picked}
+              multiMode={multiMode}
+              onTogglePick={togglePick}
               selectedSound={soundSel}
               musicLabel={track ? `${track.name} · ${track.artist}${fx.rate < 0.95 ? " (slowed)" : fx.rate > 1.05 ? " (sped up)" : ""}` : null}
               voiceLength={voiceUrl ? voiceLength : null}
@@ -622,7 +727,46 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
               }}
             />
           )}
-          {selected !== null && segments[selected] && (
+          {picked.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/40 bg-primary/5 p-2 text-sm">
+              <span className="flex -space-x-3">
+                {picked.slice(0, 4).map((j) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={j} src={segThumb(segments[j])} alt="" className="h-9 w-14 rounded object-cover ring-2 ring-background" />
+                ))}
+              </span>
+              <span className="min-w-0 flex-1 font-semibold">{picked.length} clips picked</span>
+              <select
+                value={picked.every((j) => segments[j].speed === segments[picked[0]].speed) ? segments[picked[0]].speed : ""}
+                onChange={(e) => setPicked(() => ({ speed: Number(e.target.value) }))}
+                className="rounded-md border bg-background px-2 py-1 text-xs"
+                aria-label="Speed for all picked clips"
+              >
+                <option value="" disabled>Mixed speeds</option>
+                {SPEEDS.map((v) => (
+                  <option key={v} value={v}>{v}x{v < 1 ? " slo-mo" : v > 1 ? " fast" : ""}</option>
+                ))}
+              </select>
+              <Button size="sm" variant={effecting ? "default" : "secondary"} onClick={() => setEffecting((v) => !v)} className="gap-1"><Wand2 className="size-3.5" /> Effects</Button>
+              <Button size="sm" variant="secondary" onClick={() => setPicked(() => ({ fx: undefined }))} title="Take every effect off the picked clips">Clear effects</Button>
+              <Button size="sm" variant="ghost" onClick={shufflePicked} title="Mix up their order"><Shuffle className="size-3.5" /></Button>
+              <Button size="sm" variant="ghost" onClick={duplicatePicked} aria-label="Duplicate picked clips" title="Duplicate (D)"><Copy className="size-3.5" /></Button>
+              <Button size="sm" variant="ghost" onClick={() => picked.forEach((j) => saveForLater(segments[j]))} aria-label="Save picked clips for other edits" title="Save for other edits"><Bookmark className="size-3.5" /></Button>
+              <Button size="sm" variant="ghost" disabled={picked[0] === 0} onClick={() => nudgePicked(-1)} aria-label="Move picked clips left"><ArrowUp className="size-3.5 -rotate-90" /></Button>
+              <Button size="sm" variant="ghost" disabled={picked[picked.length - 1] === segments.length - 1} onClick={() => nudgePicked(1)} aria-label="Move picked clips right"><ArrowDown className="size-3.5 -rotate-90" /></Button>
+              <Button size="sm" variant="ghost" onClick={deletePicked} className="text-destructive" aria-label="Delete picked clips" title="Delete (⌫)"><Trash2 className="size-4" /></Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelected(null)} className="text-xs">Let go</Button>
+            </div>
+          )}
+          {picked.length > 1 && effecting && selected !== null && segments[selected] && (
+            <ClipEffects
+              fx={segments[selected].fx ?? {}}
+              count={picked.length}
+              onChange={(next) => fxToPicked(segments[selected].fx ?? {}, next)}
+              onApplyAll={() => fxToEveryClip(segments[selected].fx ?? {})}
+            />
+          )}
+          {picked.length === 1 && selected !== null && segments[selected] && (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card/60 p-2 text-sm">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={segThumb(segments[selected])} alt="" className="h-9 w-16 shrink-0 rounded object-cover" />
@@ -663,10 +807,10 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
               <Button size="sm" variant="ghost" onClick={() => { setSegments((x) => x.filter((_, j) => j !== selected)); setSelected(null); }} className="text-destructive" aria-label="Delete clip"><Trash2 className="size-4" /></Button>
             </div>
           )}
-          {selected !== null && segments[selected] && effecting && (
-            <ClipEffects fx={segments[selected].fx ?? {}} onChange={(fx) => setSeg(selected, { fx })} />
+          {picked.length === 1 && selected !== null && segments[selected] && effecting && (
+            <ClipEffects fx={segments[selected].fx ?? {}} onChange={(fx) => setSeg(selected, { fx: Object.keys(fx).length ? fx : undefined })} onApplyAll={segments.length > 1 ? () => fxToEveryClip(segments[selected].fx ?? {}) : undefined} />
           )}
-          {selected !== null && segments[selected] && trimming && (() => {
+          {picked.length === 1 && selected !== null && segments[selected] && trimming && (() => {
             const s = segments[selected];
             const span = segmentTimes({ segments })[selected];
             const videoAt = span ? Math.min(s.end, Math.max(s.start, s.start + (time - span.from) * s.speed)) : s.start;
@@ -1214,57 +1358,250 @@ function ClipTrimmer({ seg, playhead, onChange, onSeek }: { seg: EditSegment; pl
 }
 
 const FADES = [0, 0.5, 1, 2];
-const LOOKS: Array<{ k: string; label: string }> = [
-  { k: "none", label: "None" },
-  { k: "bw", label: "B&W" },
-  { k: "vintage", label: "Vintage" },
-  { k: "vivid", label: "Vivid" },
-  { k: "dramatic", label: "Dramatic" },
-  { k: "cool", label: "Cool" },
-  { k: "warm", label: "Warm" },
-  { k: "dream", label: "Dreamy" },
+const LOOKS: Array<{ k: string; label: string; css: string }> = [
+  ["none", "None"], ["blockbuster", "Blockbuster"], ["noir", "Noir"], ["bw", "B&W"], ["vintage", "Vintage"], ["retro", "Retro"],
+  ["vivid", "Vivid"], ["dramatic", "Dramatic"], ["moody", "Moody"], ["golden", "Golden"], ["sunset", "Sunset"], ["warm", "Warm"],
+  ["cool", "Cool"], ["arctic", "Arctic"], ["faded", "Faded"], ["pastel", "Pastel"], ["dream", "Dreamy"], ["neon", "Neon"],
+  ["cyber", "Cyber"], ["matrix", "Matrix"], ["infrared", "Infrared"], ["chrome", "Chrome"],
+].map(([k, label]) => ({ k, label, css: CLIP_FILTERS[k] ?? "" }));
+const MOTIONS: Array<[string, string]> = [
+  ["", "None"], ["in", "Zoom in"], ["out", "Zoom out"], ["punch", "Punch in"], ["beat", "Pulse on the beat"], ["pulse", "Pulse"],
+  ["panL", "Pan left"], ["panR", "Pan right"], ["panUp", "Pan up"], ["panDown", "Pan down"], ["shake", "Camera shake"], ["drift", "Handheld drift"], ["tilt", "Tilt"],
+];
+const MOVES: Array<[string, string]> = [
+  ["", "Cut"], ["zoom", "Zoom"], ["whip", "Whip"], ["blur", "Blur"], ["slideL", "Slide ←"], ["slideR", "Slide →"], ["slideUp", "Slide ↑"],
+  ["spin", "Spin"], ["shake", "Shake"], ["glitch", "Glitch"], ["pop", "Pop"],
+];
+const OVERLAYS: Array<[string, string]> = [
+  ["letterbox", "Cinema bars"], ["vignette", "Vignette"], ["grain", "Film grain"], ["vhs", "VHS lines"], ["glow", "Glow"], ["leak", "Light leak"], ["border", "White frame"],
+];
+const TEXT_STYLES: Array<[string, string]> = [
+  ["classic", "Classic"], ["bold", "BOLD"], ["outline", "Outline"], ["box", "Boxed"], ["neon", "Neon"], ["typewriter", "Typewriter"], ["pop", "Pop in"], ["subtitle", "Subtitle"],
+];
+const TEXT_SWATCH: Record<string, string> = { white: "#fff", yellow: "#ffe14d", red: "#ff4d5e", cyan: "#4de8ff", pink: "#ff6ad5", lime: "#a6ff4d" };
+/** One-tap styles: a look, motion, moves and overlays together (your words stay). */
+const FX_PRESETS: Array<{ label: string; emoji: string; fx: ClipFx }> = [
+  { label: "Trailer", emoji: "🎬", fx: { filter: "blockbuster", overlays: ["letterbox", "vignette"], zoom: "in", fadeIn: 0.5 } },
+  { label: "Hype", emoji: "⚡", fx: { filter: "vivid", zoom: "beat", intro: "whip", flash: true, contrast: 0.2 } },
+  { label: "Retro VHS", emoji: "📼", fx: { filter: "retro", overlays: ["vhs", "grain"], glitch: true } },
+  { label: "Noir", emoji: "🕵️", fx: { filter: "noir", overlays: ["grain", "vignette"], zoom: "drift" } },
+  { label: "Dreamy", emoji: "☁️", fx: { filter: "dream", overlays: ["glow", "leak"], intro: "blur", fadeIn: 1 } },
+  { label: "Glitch", emoji: "👾", fx: { filter: "cyber", glitch: true, intro: "glitch", outro: "glitch" } },
+  { label: "Golden hour", emoji: "🌅", fx: { filter: "golden", overlays: ["leak"], zoom: "drift", warmth: 0.3 } },
+  { label: "Horror", emoji: "🩸", fx: { filter: "moody", overlays: ["vignette", "grain"], zoom: "shake", bright: -0.25 } },
+  { label: "Music video", emoji: "🎤", fx: { filter: "neon", zoom: "pulse", overlays: ["glow"], intro: "pop" } },
+  { label: "Action", emoji: "💥", fx: { filter: "dramatic", zoom: "punch", intro: "zoom", outro: "whip", flash: true } },
+  { label: "Memory", emoji: "📷", fx: { filter: "faded", overlays: ["border", "grain"], zoom: "out", fadeOut: 1 } },
+  { label: "Matrix", emoji: "🟩", fx: { filter: "matrix", overlays: ["vhs"], intro: "glitch", zoom: "in" } },
+];
+const pickOf = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
+/** A random style that still looks good together. */
+function surprise(): ClipFx {
+  const f: ClipFx = { filter: pickOf(LOOKS.slice(1)).k, zoom: pickOf(MOTIONS.slice(1))[0] };
+  if (Math.random() < 0.6) f.intro = pickOf(MOVES.slice(1))[0];
+  if (Math.random() < 0.3) f.outro = pickOf(MOVES.slice(1))[0];
+  const ov = OVERLAYS.filter(() => Math.random() < 0.22).map((o) => o[0]);
+  if (ov.length) f.overlays = ov.slice(0, 2);
+  if (Math.random() < 0.25) f.flash = true;
+  return f;
+}
+const STYLE_KEYS: Array<keyof ClipFx> = ["filter", "zoom", "intro", "outro", "overlays", "glitch", "strobe", "flash", "fadeIn", "fadeOut", "bright", "contrast", "sat", "warmth", "blur", "mirror"];
+
+type FxTab = "styles" | "looks" | "adjust" | "motion" | "moves" | "overlays" | "text";
+const FX_TABS: Array<[FxTab, string]> = [
+  ["styles", "Styles"], ["looks", "Looks"], ["adjust", "Adjust"], ["motion", "Motion"], ["moves", "In & out"], ["overlays", "Overlays"], ["text", "Text"],
 ];
 
-/** CapCut-style effects for one clip: fades, a flash, a look, a slow zoom. */
-function ClipEffects({ fx, onChange }: { fx: ClipFx; onChange: (fx: ClipFx) => void }) {
-  const chip = (on: boolean) => cn("rounded-full border px-2.5 py-1 text-[11px] font-semibold", on ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary/60");
-  const set = (patch: Partial<ClipFx>) => onChange({ ...fx, ...patch });
+/** CapCut-style effects for a clip (or several picked clips): styles, looks, tuning, motion, transitions, overlays and text. */
+function ClipEffects({ fx, onChange, count = 1, onApplyAll }: { fx: ClipFx; onChange: (fx: ClipFx) => void; count?: number; onApplyAll?: () => void }) {
+  const [tab, setTab] = useState<FxTab>("styles");
+  const chip = (on: boolean) => cn("rounded-full border px-2.5 py-1 text-[11px] font-semibold transition", on ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary/60");
+  const set = (patch: Partial<ClipFx>) => {
+    const next: ClipFx = { ...fx, ...patch };
+    for (const k of Object.keys(next) as Array<keyof ClipFx>) if (next[k] === undefined || next[k] === false || (Array.isArray(next[k]) && !(next[k] as unknown[]).length)) delete next[k];
+    onChange(next);
+  };
+  const applyStyle = (style: ClipFx) => {
+    const clear = Object.fromEntries(STYLE_KEYS.map((k) => [k, undefined])) as Partial<ClipFx>;
+    set({ ...clear, ...style });
+  };
+  const used = STYLE_KEYS.filter((k) => fx[k] !== undefined).length;
+  const dial = (k: "bright" | "contrast" | "sat" | "warmth" | "blur", label: string, lo = -1) => (
+    <label className="flex items-center gap-2">
+      <span className="w-20 shrink-0 text-muted-foreground">{label}</span>
+      <input
+        type="range"
+        min={lo}
+        max={1}
+        step={0.05}
+        value={fx[k] ?? 0}
+        onChange={(e) => set({ [k]: Number(e.target.value) || undefined })}
+        onDoubleClick={() => set({ [k]: undefined })}
+        className="min-w-0 flex-1 accent-[var(--primary)]"
+      />
+      <span className="w-9 text-right tabular-nums text-muted-foreground">{Math.round((fx[k] ?? 0) * 100)}</span>
+    </label>
+  );
+  const sample = (css: string, label: string, on: boolean, onClick: () => void) => (
+    <button key={label} onClick={onClick} className={cn("group flex w-[72px] shrink-0 flex-col items-center gap-1 rounded-lg p-1 text-[10px] font-semibold", on ? "bg-primary/15 text-primary ring-1 ring-primary" : "hover:bg-white/5")}>
+      <span className="block h-11 w-full overflow-hidden rounded-md bg-[linear-gradient(135deg,#f97316,#ec4899_35%,#6366f1_65%,#22d3ee)]" style={{ filter: css }}>
+        <span className="block h-full w-full bg-[radial-gradient(circle_at_30%_35%,rgba(255,255,255,.7),transparent_35%),linear-gradient(transparent_60%,rgba(0,0,0,.55))]" />
+      </span>
+      {label}
+    </button>
+  );
   return (
-    <div className="space-y-2.5 rounded-xl border bg-card/40 p-3 text-xs">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="w-16 text-muted-foreground">Fade in</span>
-        {FADES.map((s) => (
-          <button key={s} onClick={() => set({ fadeIn: s || undefined })} className={chip((fx.fadeIn ?? 0) === s)}>{s ? `${s}s` : "Off"}</button>
+    <div className="space-y-3 rounded-xl border bg-card/40 p-3 text-xs">
+      <div className="flex items-center gap-2">
+        <p className="font-semibold">{count > 1 ? `Effects for ${count} clips` : "Clip effects"}</p>
+        {count > 1 && <span className="text-[11px] text-muted-foreground">Changes go to every picked clip</span>}
+        <div className="ml-auto flex items-center gap-1">
+          {used > 0 && (
+            <button onClick={() => applyStyle({})} className="rounded-full px-2 py-1 text-[11px] text-muted-foreground hover:text-foreground">Reset</button>
+          )}
+          {onApplyAll && (
+            <button onClick={onApplyAll} className="rounded-full border px-2.5 py-1 text-[11px] font-semibold hover:border-primary/60" title="Copy these effects onto every clip in the edit">
+              Apply to every clip
+            </button>
+          )}
+        </div>
+      </div>
+      <div data-no-pull className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+        {FX_TABS.map(([k, label]) => (
+          <button key={k} onClick={() => setTab(k)} className={cn("shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold", tab === k ? "bg-foreground text-background" : "bg-white/5 text-muted-foreground hover:text-foreground")}>
+            {label}
+          </button>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="w-16 text-muted-foreground">Fade out</span>
-        {FADES.map((s) => (
-          <button key={s} onClick={() => set({ fadeOut: s || undefined })} className={chip((fx.fadeOut ?? 0) === s)}>{s ? `${s}s` : "Off"}</button>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="w-16 text-muted-foreground">Look</span>
-        {LOOKS.map((l) => (
-          <button key={l.k} onClick={() => set({ filter: l.k === "none" ? undefined : l.k })} className={chip((fx.filter ?? "none") === l.k)}>{l.label}</button>
-        ))}
-      </div>
-      <label className="flex items-center gap-1.5">
-        <span className="w-16 text-muted-foreground">Text</span>
-        <input
-          value={fx.text ?? ""}
-          onChange={(e) => set({ text: e.target.value.slice(0, 80) || undefined })}
-          placeholder="Words on screen over this clip"
-          className="min-w-0 flex-1 rounded-md border bg-background px-2 py-1 text-xs"
-        />
-      </label>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="w-16 text-muted-foreground">Motion</span>
-        <button onClick={() => set({ zoom: undefined })} className={chip(!fx.zoom)}>None</button>
-        <button onClick={() => set({ zoom: "in" })} className={chip(fx.zoom === "in")}>Zoom in</button>
-        <button onClick={() => set({ zoom: "out" })} className={chip(fx.zoom === "out")}>Zoom out</button>
-        <button onClick={() => set({ flash: fx.flash ? undefined : true })} className={chip(!!fx.flash)}>Flash in</button>
-      </div>
+
+      {tab === "styles" && (
+        <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+          <button onClick={() => applyStyle(surprise())} className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-primary/60 bg-primary/5 px-2 py-2.5 font-semibold text-primary hover:bg-primary/10">
+            <Sparkles className="size-4" /> Surprise me
+          </button>
+          {FX_PRESETS.map((p) => (
+            <button key={p.label} onClick={() => applyStyle(p.fx)} className="flex flex-col items-center gap-1 rounded-xl border bg-white/[0.03] px-2 py-2.5 font-semibold hover:border-primary/60 hover:bg-white/5">
+              <span className="text-base leading-none">{p.emoji}</span>
+              {p.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {tab === "looks" && (
+        <div data-no-pull className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+          {LOOKS.map((l) => sample(l.css, l.label, (fx.filter ?? "none") === l.k, () => set({ filter: l.k === "none" ? undefined : l.k })))}
+        </div>
+      )}
+
+      {tab === "adjust" && (
+        <div className="space-y-2">
+          {dial("bright", "Brightness")}
+          {dial("contrast", "Contrast")}
+          {dial("sat", "Saturation")}
+          {dial("warmth", "Warmth")}
+          {dial("blur", "Blur", 0)}
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <span className="w-20 text-muted-foreground">Flip</span>
+            <button onClick={() => set({ mirror: !fx.mirror || undefined })} className={chip(!!fx.mirror)}>Mirror</button>
+          </div>
+          <p className="text-[11px] text-muted-foreground">Double-tap a slider to reset it.</p>
+        </div>
+      )}
+
+      {tab === "motion" && (
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap gap-1.5">
+            {MOTIONS.map(([k, label]) => (
+              <button key={k || "none"} onClick={() => set({ zoom: k || undefined })} className={chip((fx.zoom ?? "") === k)}>{label}</button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="w-16 text-muted-foreground">All through</span>
+            <button onClick={() => set({ strobe: !fx.strobe || undefined })} className={chip(!!fx.strobe)}>Strobe</button>
+            <button onClick={() => set({ glitch: !fx.glitch || undefined })} className={chip(!!fx.glitch)}>Glitch</button>
+          </div>
+          {fx.zoom === "beat" && <p className="text-[11px] text-muted-foreground">Hits on every beat of your song (add a song first).</p>}
+        </div>
+      )}
+
+      {tab === "moves" && (
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="w-16 text-muted-foreground">In</span>
+            {MOVES.map(([k, label]) => (
+              <button key={k || "cut"} onClick={() => set({ intro: k || undefined })} className={chip((fx.intro ?? "") === k)}>{label}</button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="w-16 text-muted-foreground">Out</span>
+            {MOVES.map(([k, label]) => (
+              <button key={k || "cut"} onClick={() => set({ outro: k || undefined })} className={chip((fx.outro ?? "") === k)}>{label}</button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="w-16 text-muted-foreground">Fade in</span>
+            {FADES.map((s) => (
+              <button key={s} onClick={() => set({ fadeIn: s || undefined })} className={chip((fx.fadeIn ?? 0) === s)}>{s ? `${s}s` : "Off"}</button>
+            ))}
+            <button onClick={() => set({ flash: !fx.flash || undefined })} className={chip(!!fx.flash)}>White flash</button>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="w-16 text-muted-foreground">Fade out</span>
+            {FADES.map((s) => (
+              <button key={s} onClick={() => set({ fadeOut: s || undefined })} className={chip((fx.fadeOut ?? 0) === s)}>{s ? `${s}s` : "Off"}</button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === "overlays" && (
+        <div className="flex flex-wrap gap-1.5">
+          {OVERLAYS.map(([k, label]) => {
+            const on = !!fx.overlays?.includes(k);
+            return (
+              <button key={k} onClick={() => set({ overlays: on ? fx.overlays!.filter((x) => x !== k) : [...(fx.overlays ?? []), k] })} className={chip(on)}>
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {tab === "text" && (
+        <div className="space-y-2.5">
+          <input
+            value={fx.text ?? ""}
+            onChange={(e) => set({ text: e.target.value.slice(0, 80) || undefined })}
+            placeholder="Words on screen over this clip"
+            className="w-full rounded-md border bg-background px-2 py-1.5 text-xs"
+          />
+          <div className="flex flex-wrap gap-1.5">
+            {TEXT_STYLES.map(([k, label]) => (
+              <button key={k} onClick={() => set({ textStyle: k === "classic" ? undefined : k })} className={chip((fx.textStyle ?? "classic") === k)}>{label}</button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="w-16 text-muted-foreground">Where</span>
+            {(["top", "middle", "bottom"] as const).map((k) => (
+              <button key={k} onClick={() => set({ textPos: k === "bottom" ? undefined : k })} className={chip((fx.textPos ?? "bottom") === k)}>{k[0].toUpperCase() + k.slice(1)}</button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-16 text-muted-foreground">Color</span>
+            {Object.entries(TEXT_SWATCH).map(([k, c]) => (
+              <button
+                key={k}
+                onClick={() => set({ textColor: k === "white" ? undefined : k })}
+                aria-label={k}
+                className={cn("size-6 rounded-full ring-2 ring-offset-2 ring-offset-background", (fx.textColor ?? "white") === k ? "ring-primary" : "ring-transparent")}
+                style={{ background: c }}
+              />
+            ))}
+          </div>
+          {!fx.text && <p className="text-[11px] text-muted-foreground">Type something to see the styles.</p>}
+        </div>
+      )}
     </div>
   );
 }

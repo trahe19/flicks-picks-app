@@ -18,6 +18,9 @@ export function EditorTimeline({
   total,
   time,
   selected,
+  picked = [],
+  multiMode = false,
+  onTogglePick,
   selectedSound = null,
   musicLabel,
   voiceLength,
@@ -32,6 +35,11 @@ export function EditorTimeline({
   total: number;
   time: number;
   selected: number | null;
+  /** Every picked clip (several when picking more than one). */
+  picked?: number[];
+  /** Tapping a clip adds it to (or takes it out of) the picks. */
+  multiMode?: boolean;
+  onTogglePick?: (i: number) => void;
   /** The song or sound layer picked for editing (tap again to let go). */
   selectedSound?: "music" | number | null;
   musicLabel: string | null;
@@ -98,6 +106,7 @@ export function EditorTimeline({
 
   // Something picked: everything else steps back so it stands out.
   const picking = selected !== null || selectedSound !== null;
+  const isPicked = (i: number) => picked.includes(i) || selected === i;
   const starts = segments.reduce<number[]>((acc, s, i) => [...acc, i === 0 ? 0 : acc[i - 1] + (segments[i - 1].end - segments[i - 1].start) / segments[i - 1].speed], []);
   return (
     <div className="space-y-1.5">
@@ -163,21 +172,29 @@ export function EditorTimeline({
                     setDragOver(null);
                   }}
                   onClick={(e) => {
+                    // Shift / ⌘ / Ctrl-click, or Select mode: add or take out this clip.
+                    if (onTogglePick && (multiMode || e.shiftKey || e.metaKey || e.ctrlKey)) return onTogglePick(i);
                     // Tap a clip to pick it, tap it again to let go.
-                    if (selected === i) return onSelect(null);
+                    if (selected === i && picked.length <= 1) return onSelect(null);
                     onSelect(i);
                     onSeek(Math.min(total, tAt(e.clientX)));
                   }}
                   className={cn(
                     "absolute top-1.5 h-[52px] overflow-hidden rounded-md border-2 bg-cover bg-center text-left transition-[box-shadow,opacity]",
-                    selected === i ? "z-[1] border-primary shadow-[0_0_0_2px_rgba(0,0,0,0.6)]" : "border-white/20 hover:border-white/50",
-                    picking && selected !== i && "opacity-40 hover:opacity-80",
+                    isPicked(i) ? "z-[1] border-primary shadow-[0_0_0_2px_rgba(0,0,0,0.6)]" : "border-white/20 hover:border-white/50",
+                    picking && !isPicked(i) && "opacity-40 hover:opacity-80",
                     dragOver === i && dragFrom !== i && "ring-2 ring-sky-400",
                     dragFrom === i && "opacity-50",
                   )}
                   style={{ left, width: Math.max(14, len * pxs - 2), backgroundImage: `url(${segThumb(s)})` }}
                   title={`${s.movie_title} · ${len.toFixed(1)}s${s.speed !== 1 ? ` · ${s.speed}x` : ""}`}
                 >
+                  {(multiMode || picked.length > 1) && (
+                    <span className={cn("absolute right-1 top-1 flex size-4 items-center justify-center rounded-sm border text-[10px] font-black", isPicked(i) ? "border-primary bg-primary text-primary-foreground" : "border-white/70 bg-black/50")}>
+                      {isPicked(i) ? "✓" : ""}
+                    </span>
+                  )}
+                  {s.fx && Object.keys(s.fx).length > 0 && <span className="absolute left-1 top-1 rounded bg-black/70 px-1 text-[9px] font-bold text-primary">FX</span>}
                   <span className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1 text-[10px] font-medium text-white">
                     {s.speed !== 1 && <b className="text-primary">{s.speed}x </b>}
                     {s.movie_title}
@@ -259,7 +276,7 @@ export function EditorTimeline({
           </div>
         </div>
       </div>
-      <p className="text-[11px] text-muted-foreground">Tap a clip or sound to pick it, tap it again (or an empty spot) to let go. Drag on the timeline to move the playhead, drag a clip onto another to reorder. Keys: Space play, S split, D duplicate, Delete remove, ← → nudge.</p>
+      <p className="text-[11px] text-muted-foreground">Tap a clip or sound to pick it, tap it again (or an empty spot) to let go. Shift-click, ⌘A or Select to pick several clips at once. Drag on the timeline to move the playhead, drag a clip onto another to reorder. Keys: Space play, S split, D duplicate, Delete remove, ← → nudge.</p>
     </div>
   );
 }

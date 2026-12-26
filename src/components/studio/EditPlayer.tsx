@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { claimSound, useOffscreenPause } from "@/components/media/bus";
 import { Music2, Pause, Play } from "lucide-react";
 import { EditEngine, editLength } from "@/components/studio/engine";
+import { FullscreenButton, useFullscreen } from "@/components/media/fullscreen";
+import { cn } from "@/lib/utils";
 import type { EditData } from "@/services/studio.service";
 
 /** An edit in the feed: tap to play the cut with its music and voiceover; loops until paused. */
@@ -23,6 +25,7 @@ export function EditPlayer({ edit }: { edit: EditData }) {
     setPlaying(false);
   }, []);
   useOffscreenPause(box, pause);
+  const fs = useFullscreen(box);
 
   useEffect(() => () => engine.current?.destroy(), []);
 
@@ -46,7 +49,7 @@ export function EditPlayer({ edit }: { edit: EditData }) {
   };
 
   return (
-    <div ref={box} data-sound-group={groupId} className="relative aspect-video overflow-hidden bg-black [&_iframe]:pointer-events-none [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full">
+    <div ref={box} data-sound-group={groupId} className={cn("relative aspect-video overflow-hidden bg-black [&_iframe]:pointer-events-none [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full", fs.boxClass)}>
       <div ref={host} className="absolute inset-0 isolate" />
       {(!started || loading) && edit.segments[0] && (
         <div className="absolute inset-0">
@@ -69,17 +72,18 @@ export function EditPlayer({ edit }: { edit: EditData }) {
             <Play className="ml-1 size-7 fill-black" />
           </span>
         )}
-        {playing && <Pause className="absolute right-3 top-3 size-5 text-white/70" />}
+        {playing && !fs.full && <Pause className="absolute right-3 top-3 size-5 text-white/70" />}
       </button>
       <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
         Edit · {edit.segments.length} clip{edit.segments.length === 1 ? "" : "s"} · {Math.round(total)}s
       </span>
       {edit.music && (
-        <span className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-xs text-white backdrop-blur">
+        <span className="pointer-events-none absolute bottom-3 left-3 right-14 flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-xs text-white backdrop-blur">
           <Music2 className={playing ? "size-3.5 shrink-0 animate-pulse text-primary" : "size-3.5 shrink-0"} />
           <span className="truncate">{edit.music.track.name} · {edit.music.track.artist}{edit.music.rate < 0.95 ? " (slowed)" : edit.music.rate > 1.05 ? " (sped up)" : ""}</span>
         </span>
       )}
+      <FullscreenButton full={fs.full} onToggle={fs.toggle} />
       <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-white/10">
         <span className="block h-full bg-primary" style={{ width: `${Math.min(100, progress * 100)}%` }} />
       </span>
