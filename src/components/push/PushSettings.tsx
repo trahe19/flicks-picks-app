@@ -95,7 +95,7 @@ export function PushSettings() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="flex items-center gap-1.5 text-sm font-medium"><BellRing className="size-4 text-primary" /> Phone notifications</p>
-          <p className="text-xs text-muted-foreground">Likes, comments, follows, 1v1 challenges and guild news on your lock screen, even when FlicksPicks is closed.</p>
+          <p className="text-xs text-muted-foreground">Likes, comments, follows, live Arcade challenges and guild news on your lock screen, even when FlicksPicks is closed.</p>
         </div>
         {support === "ok" &&
           (on ? (

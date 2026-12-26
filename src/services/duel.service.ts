@@ -1,7 +1,8 @@
 /**
- * Live 1v1 Arcade matches (Premium). A challenge goes out as a notification; once accepted,
- * both players open the match and play on their own devices. Every move is a guarded update of
- * the match row (version check), and both screens watch that row live. SERVER-ONLY.
+ * Live Arcade matches for 2 to 4 players (Premium). The host invites up to three people; each
+ * gets a notification and joins from the match page; the host presses Start once everyone they
+ * want is in. Every move is a guarded update of the match row (version check), and every screen
+ * watches that row live. SERVER-ONLY.
  */
 import { randomUUID } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -14,10 +15,12 @@ import {
   DUEL_PICK_GRACE_MS,
   DUEL_PICK_SECONDS,
   INVITE_TTL_MS,
+  MAX_PLAYERS,
   QUIZ_GAP_MS,
   START_DELAY_MS,
   emptyQuizState,
   quizTotal,
+  winnersOf,
   type DuelGame,
   type DuelMatch,
   type DuelPlayer,
@@ -36,7 +39,12 @@ interface Row {
   id: string;
   game: DuelGame;
   host_id: string;
-  guest_id: string;
+  guest_id: string | null;
+  /** Seats, host first (null on matches from before groups). */
+  player_ids: string[] | null;
+  invited_ids: string[] | null;
+  declined_ids: string[] | null;
+  scores: number[] | null;
   status: DuelStatus;
   seed: string;
   state: DuelState;
@@ -52,17 +60,26 @@ async function readRow(id: string, admin: Admin): Promise<Row> {
   if (!data) throw new Error("That match is gone.");
   const row = data as Row;
   if (row.status === "pending" && Date.now() - new Date(row.created_at).getTime() > INVITE_TTL_MS) row.status = "expired";
+  // Older 1v1 matches: the guest is seat 1 once they accepted.
+  if (!row.player_ids) {
+    row.player_ids = row.status === "pending" || !row.guest_id ? [row.host_id] : [row.host_id, row.guest_id];
+    row.invited_ids = row.status === "pending" && row.guest_id ? [row.guest_id] : [];
+  }
+  row.invited_ids ??= [];
+  row.declined_ids ??= [];
   return row;
 }
 
-function seatOf(row: Row, userId: string): 0 | 1 {
-  if (row.host_id === userId) return 0;
-  if (row.guest_id === userId) return 1;
+/** Your seat, or -1 if you're only invited so far. */
+function seatOf(row: Row, userId: string): number {
+  const seat = row.player_ids!.indexOf(userId);
+  if (seat >= 0) return seat;
+  if (row.invited_ids!.includes(userId) || row.declined_ids!.includes(userId)) return -1;
   throw new Error("This match isn't yours.");
 }
 
 /** Read, change, write back only if nobody else moved first (retries a few times). */
-async function mutate(id: string, userId: string, fn: (row: Row, seat: 0 | 1, now: number) => Partial<Row> | null): Promise<void> {
+async function mutate(id: string, userId: string, fn: (row: Row, seat: number, now: number) => Partial<Row> | null): Promise<void> {
   const admin = createAdminClient();
   for (let attempt = 0; attempt < 4; attempt++) {
     const row = await readRow(id, admin);
@@ -90,8 +107,10 @@ export async function getMatch(id: string, userId: string): Promise<DuelMatch> {
   const admin = createAdminClient();
   const row = await readRow(id, admin);
   seatOf(row, userId);
-  const ps = await players([row.host_id, row.guest_id], admin);
-  const fallback = (pid: string): DuelPlayer => ({ id: pid, name: "Critic", avatar: null });
+  const ids = [...row.player_ids!, ...row.invited_ids!, ...row.declined_ids!];
+  const ps = await players(ids, admin);
+  const get = (pid: string): DuelPlayer => ps.get(pid) ?? { id: pid, name: "Critic", avatar: null };
+  const old = row.scores ?? [row.host_score, row.guest_score].filter((x) => x !== null);
   return {
     id: row.id,
     game: row.game,
@@ -99,8 +118,11 @@ export async function getMatch(id: string, userId: string): Promise<DuelMatch> {
     seed: row.seed,
     state: row.state ?? {},
     version: row.version,
-    players: [ps.get(row.host_id) ?? fallback(row.host_id), ps.get(row.guest_id) ?? fallback(row.guest_id)],
-    scores: [row.host_score === null ? null : Number(row.host_score), row.guest_score === null ? null : Number(row.guest_score)],
+    players: row.player_ids!.map(get),
+    invited: row.invited_ids!.map(get),
+    declined: row.declined_ids!.map(get),
+    hostId: row.host_id,
+    scores: row.player_ids!.map((_, i) => (old[i] === null || old[i] === undefined ? null : Number(old[i]))),
     winnerId: row.winner_id,
     createdAt: row.created_at,
     serverNow: Date.now(),
@@ -120,127 +142,169 @@ export async function challengeable(userId: string): Promise<DuelPlayer[]> {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export async function createMatch(hostId: string, guestId: string, game: DuelGame): Promise<string> {
-  if (hostId === guestId) throw new Error("Challenge someone else.");
-  if (!(await isPremium(hostId))) throw new Error("1v1 challenges are part of Premium.");
-  if (!(await isPremium(guestId))) throw new Error("They need Premium to play 1v1.");
+/** Invite up to three people you follow to a live match; you host it and start it when ready. */
+export async function createMatch(hostId: string, inviteIds: string[], game: DuelGame): Promise<string> {
+  const ids = [...new Set(inviteIds)].filter((x) => x && x !== hostId).slice(0, MAX_PLAYERS - 1);
+  if (!ids.length) throw new Error("Pick at least one person to play.");
+  if (!(await isPremium(hostId))) throw new Error("Live challenges are part of Premium.");
   const admin = createAdminClient();
-  const { data: follows } = await admin.from("follows").select("follower_id").eq("follower_id", hostId).eq("followee_id", guestId).maybeSingle();
-  if (!follows) throw new Error("Follow them first, then challenge them.");
-  // One open challenge per pair: replace any older one still waiting.
-  await raw(admin).from("arcade_matches").update({ status: "cancelled" }).eq("host_id", hostId).eq("guest_id", guestId).eq("status", "pending");
+  const { data: follows } = await admin.from("follows").select("followee_id").eq("follower_id", hostId).in("followee_id", ids);
+  const followed = new Set((follows ?? []).map((f) => f.followee_id as string));
+  for (const g of ids) {
+    if (!followed.has(g)) throw new Error("You can only invite people you follow.");
+    if (!(await isPremium(g))) throw new Error("Everyone you invite needs Premium.");
+  }
   const id = randomUUID();
   const { error } = await raw(admin)
     .from("arcade_matches")
-    .insert({ id, game, host_id: hostId, guest_id: guestId, seed: randomUUID(), state: {} });
+    .insert({ id, game, host_id: hostId, guest_id: ids[0], player_ids: [hostId], invited_ids: ids, declined_ids: [], seed: randomUUID(), state: {} });
   if (error) throw new Error(error.message);
-  const ps = await players([hostId], admin);
-  await notify(
-    {
-      userId: guestId,
-      kind: "duel_invite",
-      title: `${ps.get(hostId)?.name ?? "Someone"} challenged you to a ${DUEL_GAME_LABEL[game]}`,
-      body: "Tap to accept and play live, 1v1.",
-      href: `/arcade/duel/${id}`,
-      dedupeKey: `duel:${id}`,
-    },
-    admin,
-  );
+  await inviteAll(id, hostId, ids, game, admin, false);
   return id;
 }
 
+async function inviteAll(id: string, hostId: string, ids: string[], game: DuelGame, admin: Admin, rematch: boolean) {
+  const ps = await players([hostId], admin);
+  const host = ps.get(hostId)?.name ?? "Someone";
+  const group = ids.length > 1 ? ` with ${ids.length} others` : "";
+  await Promise.all(
+    ids.map((uid) =>
+      notify(
+        {
+          userId: uid,
+          kind: "duel_invite",
+          title: rematch ? `${host} wants a rematch: ${DUEL_GAME_LABEL[game]}` : `${host} invited you to a ${DUEL_GAME_LABEL[game]}${group}`,
+          body: "Tap to join. It starts when the host is ready.",
+          href: `/arcade/duel/${id}`,
+          dedupeKey: `duel:${id}:${uid}`,
+        },
+        admin,
+      ).catch(() => {}),
+    ),
+  );
+}
+
+/** Join (or pass on) a match you were invited to. */
 export async function respond(id: string, userId: string, accept: boolean): Promise<void> {
   let host = "";
   let game: DuelGame = "quiz";
-  await mutate(id, userId, (row, seat) => {
-    if (seat !== 1) throw new Error("Only the person challenged can answer.");
-    if (row.status !== "pending") throw new Error(row.status === "expired" ? "This challenge expired." : "This challenge was already answered.");
+  await mutate(id, userId, (row) => {
+    if (!row.invited_ids!.includes(userId)) throw new Error(row.player_ids!.includes(userId) ? "You're already in." : "This invite isn't open anymore.");
+    if (row.status !== "pending") throw new Error(row.status === "expired" ? "This invite expired." : "This match already started.");
+    if (accept && row.player_ids!.length >= MAX_PLAYERS) throw new Error("This match is full.");
     host = row.host_id;
     game = row.game;
-    return accept
-      ? { status: "active", state: row.game === "quiz" ? emptyQuizState() : ({ kind: "goat", ready: [false, false], started: false } as unknown as GoatDuelState) }
-      : { status: "declined" };
+    const invited_ids = row.invited_ids!.filter((x) => x !== userId);
+    return accept ? { player_ids: [...row.player_ids!, userId], invited_ids } : { invited_ids, declined_ids: [...row.declined_ids!, userId] };
   });
   const admin = createAdminClient();
   const ps = await players([userId], admin);
-  const name = ps.get(userId)?.name ?? "Your opponent";
+  const name = ps.get(userId)?.name ?? "Someone";
   await notify(
     accept
-      ? { userId: host, kind: "duel_accept", title: `${name} accepted your ${DUEL_GAME_LABEL[game]}`, body: "They're waiting. Jump in.", href: `/arcade/duel/${id}`, dedupeKey: `duel-accept:${id}` }
-      : { userId: host, kind: "duel_decline", title: `${name} passed on your ${DUEL_GAME_LABEL[game]}`, href: `/arcade/duel/${id}`, dedupeKey: `duel-decline:${id}` },
+      ? { userId: host, kind: "duel_accept", title: `${name} joined your ${DUEL_GAME_LABEL[game]}`, body: "Start whenever everyone's in.", href: `/arcade/duel/${id}`, dedupeKey: `duel-accept:${id}:${userId}` }
+      : { userId: host, kind: "duel_decline", title: `${name} passed on your ${DUEL_GAME_LABEL[game]}`, href: `/arcade/duel/${id}`, dedupeKey: `duel-decline:${id}:${userId}` },
     admin,
   );
 }
 
-export async function cancelMatch(id: string, userId: string): Promise<void> {
-  await mutate(id, userId, (row) => (row.status === "pending" || row.status === "active" ? { status: "cancelled" } : null));
-}
-
-function goatStart(seed: string, now: number): Partial<GoatDuelState> {
-  const layout = randomLayout(seededRandom(`${seed}-layout`));
-  const rosters = [emptyRoster(layout), emptyRoster(layout)];
-  const pool = spinPool(seededRandom(`${seed}-p0`), rosters[0], new Set());
-  return { started: true, rosters, turn: 0, pool, rerolls: [1, 1], lastPick: null, usedPools: [pool.label], best: [[], []], turnAt: now + START_DELAY_MS };
-}
-
-/** A player opened the match. When both have, the game starts a few seconds later. */
-export async function markReady(id: string, userId: string): Promise<void> {
-  await mutate(id, userId, (row, seat, now) => {
-    if (row.status !== "active") return null;
-    const s = row.state as QuizDuelState | GoatDuelState;
-    if (!s?.ready || s.ready[seat]) return null;
-    const ready: [boolean, boolean] = seat === 0 ? [true, s.ready[1]] : [s.ready[0], true];
-    const both = ready[0] && ready[1];
-    if (s.kind === "quiz") return { state: { ...s, ready, ...(both && s.q < 0 ? { q: 0, qStart: now + START_DELAY_MS } : {}) } };
-    return { state: { ...s, ready, ...(both && !s.started ? goatStart(row.seed, now) : {}) } as GoatDuelState };
+/** The host starts the match with whoever has joined (at least one other player). */
+export async function startMatch(id: string, userId: string): Promise<void> {
+  await mutate(id, userId, (row, _seat, now) => {
+    if (row.host_id !== userId) throw new Error("Only the host can start.");
+    if (row.status !== "pending") return null;
+    const n = row.player_ids!.length;
+    if (n < 2) throw new Error("Wait for at least one person to join.");
+    const ready = Array(n).fill(true);
+    const state: DuelState =
+      row.game === "quiz"
+        ? { ...emptyQuizState(n), ready, q: 0, qStart: now + START_DELAY_MS }
+        : ({ kind: "goat", ready, ...goatStart(row.seed, now, n) } as GoatDuelState);
+    // Anyone who hasn't answered misses this one.
+    return { status: "active", state, invited_ids: [] };
   });
 }
 
-function finishQuiz(s: QuizDuelState): Partial<Row> {
-  const a = quizTotal(s.answers[0]);
-  const b = quizTotal(s.answers[1]);
-  return { status: "done", host_score: a, guest_score: b };
+/** The host calls the match off; anyone else just leaves the lobby before the start. */
+export async function cancelMatch(id: string, userId: string): Promise<void> {
+  await mutate(id, userId, (row) => {
+    if (row.status !== "pending" && row.status !== "active") return null;
+    if (row.host_id === userId) return { status: "cancelled" };
+    if (row.status === "pending") {
+      return { player_ids: row.player_ids!.filter((x) => x !== userId), invited_ids: row.invited_ids!.filter((x) => x !== userId), declined_ids: [...row.declined_ids!, userId] };
+    }
+    throw new Error("Only the host can call off a match in progress.");
+  });
+}
+
+function goatStart(seed: string, now: number, n = 2): Partial<GoatDuelState> {
+  const layout = randomLayout(seededRandom(`${seed}-layout`));
+  const rosters = Array.from({ length: n }, () => emptyRoster(layout));
+  const pool = spinPool(seededRandom(`${seed}-p0`), rosters[0], new Set());
+  return { started: true, rosters, turn: 0, pool, rerolls: Array(n).fill(1), lastPick: null, usedPools: [pool.label], best: Array.from({ length: n }, () => []), turnAt: now + START_DELAY_MS };
+}
+
+/** A player opened the match (older 1v1 matches start once both have; group matches start from the host). */
+export async function markReady(id: string, userId: string): Promise<void> {
+  await mutate(id, userId, (row, seat, now) => {
+    if (row.status !== "active" || seat < 0) return null;
+    const s = row.state as QuizDuelState | GoatDuelState;
+    if (!s?.ready || s.ready[seat]) return null;
+    const ready = s.ready.map((r, i) => r || i === seat);
+    const all = ready.every(Boolean);
+    if (s.kind === "quiz") return { state: { ...s, ready, ...(all && s.q < 0 ? { q: 0, qStart: now + START_DELAY_MS } : {}) } };
+    return { state: { ...s, ready, ...(all && !s.started ? goatStart(row.seed, now, ready.length) : {}) } as GoatDuelState };
+  });
+}
+
+/** Final scores and the winner (null when the top score is shared). */
+function finish(row: Row, scores: number[]): Partial<Row> {
+  const w = winnersOf(scores);
+  return {
+    status: "done",
+    scores,
+    host_score: scores[0] ?? null,
+    guest_score: scores[1] ?? null,
+    winner_id: w.length === 1 ? row.player_ids![w[0]] : null,
+  };
 }
 
 function advanceQuiz(row: Row, s: QuizDuelState, now: number): Partial<Row> {
   const next = { ...s, q: s.q + 1, qStart: now + QUIZ_GAP_MS };
-  if (next.q >= QUIZ_LENGTH) {
-    const done = finishQuiz(next);
-    return { ...done, state: next, winner_id: done.host_score === done.guest_score ? null : (done.host_score! > done.guest_score! ? row.host_id : row.guest_id) };
-  }
+  if (next.q >= QUIZ_LENGTH) return { ...finish(row, next.answers.map(quizTotal)), state: next };
   return { state: next };
 }
 
 export async function quizAnswer(id: string, userId: string, q: number, answer: string | null, ok: boolean, ms: number): Promise<void> {
   await mutate(id, userId, (row, seat, now) => {
     const s = row.state as QuizDuelState;
-    if (row.status !== "active" || s.kind !== "quiz" || s.q !== q || now < s.qStart - 500) return null;
+    if (row.status !== "active" || s.kind !== "quiz" || s.q !== q || now < s.qStart - 500 || seat < 0) return null;
     if (s.answers[seat][q]) return null;
     // Server time decides how long it took (the client's number only if it's close).
     const took = Math.min(QUIZ_SECONDS * 1000, Math.max(0, now - s.qStart));
     const used = Math.abs(took - ms) < 1500 ? ms : took;
-    const answers = [s.answers[0].slice(), s.answers[1].slice()] as QuizDuelState["answers"];
+    const answers = s.answers.map((x) => x.slice());
     answers[seat][q] = { a: answer, ok: !!answer && ok, ms: used };
     const next = { ...s, answers };
-    return answers[0][q] && answers[1][q] ? advanceQuiz(row, next, now) : { state: next };
+    return answers.every((x) => x[q]) ? advanceQuiz(row, next, now) : { state: next };
   });
 }
 
-/** Either player can close a question once its clock has run out (a missing answer = a miss). */
+/** Any player can close a question once its clock has run out (a missing answer = a miss). */
 export async function quizTimeout(id: string, userId: string, q: number): Promise<void> {
   await mutate(id, userId, (row, _seat, now) => {
     const s = row.state as QuizDuelState;
     if (row.status !== "active" || s.kind !== "quiz" || s.q !== q) return null;
     if (now < s.qStart + QUIZ_SECONDS * 1000 + 400) return null;
-    const answers = [s.answers[0].slice(), s.answers[1].slice()] as QuizDuelState["answers"];
-    for (const i of [0, 1]) answers[i][q] = answers[i][q] ?? { a: null, ok: false, ms: QUIZ_SECONDS * 1000 };
+    const answers = s.answers.map((x) => x.slice());
+    for (const list of answers) list[q] = list[q] ?? { a: null, ok: false, ms: QUIZ_SECONDS * 1000 };
     return advanceQuiz(row, { ...s, answers }, now);
   });
 }
 
 /**
  * A GOAT pick or re-spin: the player whose turn it is sends the whole draft after their move
- * (picks and spins happen on their screen). If a player goes quiet past the clock, the other
+ * (picks and spins happen on their screen). If a player goes quiet past the clock, another
  * player's screen makes the auto-pick for them.
  */
 export async function goatMove(id: string, userId: string, version: number, next: Pick<GoatDuelState, "rosters" | "turn" | "pool" | "rerolls" | "lastPick" | "usedPools" | "best">): Promise<{ stale?: boolean }> {
@@ -253,38 +317,37 @@ export async function goatMove(id: string, userId: string, version: number, next
       return null;
     }
     const overdue = now > s.turnAt + DUEL_PICK_SECONDS * 1000 + DUEL_PICK_GRACE_MS;
-    if (s.turn !== seat && !overdue) throw new Error("It's not your pick.");
+    if (seat < 0 || (s.turn !== seat && !overdue)) throw new Error("It's not your pick.");
     // Shape check: same roster spots, nothing removed.
     const keys = Object.keys(s.rosters[0]).sort().join();
-    if (next.rosters?.length !== 2 || next.rosters.some((r) => Object.keys(r).sort().join() !== keys)) throw new Error("That draft doesn't match.");
+    const n = s.rosters.length;
+    if (next.rosters?.length !== n || next.rosters.some((r) => Object.keys(r).sort().join() !== keys)) throw new Error("That draft doesn't match.");
     const filled = (rs: GoatDuelState["rosters"]) => rs.flatMap((r) => Object.values(r)).filter(Boolean).length;
     const before = filled(s.rosters);
     const after = filled(next.rosters);
     if (after < before || after > before + 1) throw new Error("That draft doesn't match.");
-    const state: GoatDuelState = { ...s, ...next, turn: next.turn === 1 ? 1 : 0, turnAt: now };
-    if (after === Object.keys(s.rosters[0]).length * 2) {
-      const a = rosterTotal(next.rosters[0]);
-      const b = rosterTotal(next.rosters[1]);
-      return { state: { ...state, pool: null }, status: "done", host_score: a, guest_score: b, winner_id: a === b ? null : a > b ? row.host_id : row.guest_id };
-    }
+    const turn = Number.isInteger(next.turn) && next.turn >= 0 && next.turn < n ? next.turn : 0;
+    const state: GoatDuelState = { ...s, ...next, turn, turnAt: now };
+    if (after === Object.keys(s.rosters[0]).length * n) return { state: { ...state, pool: null }, ...finish(row, next.rosters.map(rosterTotal)) };
     return { state };
   });
   return stale ? { stale } : {};
 }
 
-/** A new match against the same opponent (the person asking hosts). */
+/** A new match with the same players (the person asking hosts; everyone else gets an invite). */
 export async function rematch(id: string, userId: string): Promise<string> {
   const admin = createAdminClient();
   const row = await readRow(id, admin);
-  const seat = seatOf(row, userId);
-  const other = seat === 0 ? row.guest_id : row.host_id;
-  // A rematch doesn't need a follow-back: you just played them.
-  if (!(await isPremium(userId)) || !(await isPremium(other))) throw new Error("Both players need Premium for 1v1.");
-  await raw(admin).from("arcade_matches").update({ status: "cancelled" }).eq("host_id", userId).eq("guest_id", other).eq("status", "pending");
+  if (seatOf(row, userId) < 0) throw new Error("Only players can ask for a rematch.");
+  const others = row.player_ids!.filter((x) => x !== userId);
+  // A rematch doesn't need a follow: you just played them.
+  if (!(await isPremium(userId))) throw new Error("Live challenges are part of Premium.");
+  for (const o of others) if (!(await isPremium(o))) throw new Error("Everyone needs Premium for live challenges.");
   const newId = randomUUID();
-  const { error } = await raw(admin).from("arcade_matches").insert({ id: newId, game: row.game, host_id: userId, guest_id: other, seed: randomUUID(), state: {} });
+  const { error } = await raw(admin)
+    .from("arcade_matches")
+    .insert({ id: newId, game: row.game, host_id: userId, guest_id: others[0] ?? null, player_ids: [userId], invited_ids: others, declined_ids: [], seed: randomUUID(), state: {} });
   if (error) throw new Error(error.message);
-  const ps = await players([userId], admin);
-  await notify({ userId: other, kind: "duel_invite", title: `${ps.get(userId)?.name ?? "Your opponent"} wants a rematch: ${DUEL_GAME_LABEL[row.game]}`, body: "Tap to accept and play live.", href: `/arcade/duel/${newId}`, dedupeKey: `duel:${newId}` }, admin);
+  await inviteAll(newId, userId, others, row.game, admin, true);
   return newId;
 }

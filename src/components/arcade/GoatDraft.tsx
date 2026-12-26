@@ -38,18 +38,20 @@ import { DUEL_PICK_GRACE_MS, type GoatDuelState } from "@/utils/duel";
 
 type Mode = "daily" | "versus" | "bot" | "online";
 
-/** Live 1v1 (Arcade challenges): the draft lives on the server and both screens mirror it. */
+/** Live Arcade challenges (2 to 4 players): the draft lives on the server and every screen mirrors it. */
 export interface GoatOnline {
   state: GoatDuelState;
   version: number;
-  seat: 0 | 1;
-  names: [string, string];
+  /** Your seat (0 = host). */
+  seat: number;
+  /** Everyone's names by seat (2 to 4 players). */
+  names: string[];
   /** Server-synced clock. */
   now: () => number;
   onMove: (next: Pick<GoatDuelState, "rosters" | "turn" | "pool" | "rerolls" | "lastPick" | "usedPools" | "best">) => void;
 }
 const PICK_SECONDS = 25;
-const TEAM_COLORS = ["bg-[oklch(0.82_0.16_80)]", "bg-[oklch(0.7_0.17_220)]"];
+const TEAM_COLORS = ["bg-[oklch(0.82_0.16_80)]", "bg-[oklch(0.7_0.17_220)]", "bg-[oklch(0.74_0.17_150)]", "bg-[oklch(0.72_0.18_330)]"];
 
 /** Daily spins come from today's seed plus the step, so a resumed draft gets the same spins as everyone else. */
 // What you've been shown lately (practice games), so new games steer away from it.
@@ -126,7 +128,7 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
   const [lastPick, setLastPick] = useState<{ team: number; id: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [best, setBest] = useState<number[][]>([[], []]);
-  // Pick clocks wait until you press Start (live 1v1 has its own countdown).
+  // Pick clocks wait until you press Start (live matches have their own countdown).
   const [ready, setReady] = useState(!!online);
 
   // What's saved on this device (read after mount, so the server render matches).
@@ -146,12 +148,12 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
     });
   }, [mode]);
 
-  const teams = mode === "daily" ? 1 : 2;
+  const teams = mode === "daily" ? 1 : mode === "online" && online ? online.state.rosters.length : 2;
   // This game's slots come from the roster itself (today's Daily layout, or a random one).
   const slots = useMemo(() => slotsOf(rosters[0]), [rosters]);
   const [usedPools, setUsedPools] = useState<string[]>([]);
 
-  // Live 1v1: mirror the server's draft whenever it changes.
+  // Live match: mirror the server's draft whenever it changes.
   const onlineVersion = online?.version;
   const onlineState = online?.state;
   useEffect(() => {
@@ -232,7 +234,7 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
       const next = rosters.map((r, i) => (i === turn ? { ...r, [slot]: value } : r));
       setRosters(next);
       setLastPick({ team: turn, id: value });
-      const nextTurn = teams === 2 ? 1 - turn : 0;
+      const nextTurn = teams > 1 ? (turn + 1) % teams : 0;
       const nextTaken = new Set([...taken, value]);
       const allDone = next.slice(0, teams).every((r) => Object.values(r).every(Boolean));
       let nextPool: Pool | null = null;
@@ -247,7 +249,7 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
         setTimeLeft(PICK_SECONDS);
       }
       if (mode === "online") {
-        online?.onMove({ rosters: next, turn: (allDone ? turn : nextTurn) as 0 | 1, pool: nextPool, rerolls, lastPick: { team: turn, id: value }, usedPools: nextUsed, best: nextBest });
+        online?.onMove({ rosters: next, turn: allDone ? turn : nextTurn, pool: nextPool, rerolls, lastPick: { team: turn, id: value }, usedPools: nextUsed, best: nextBest });
       }
     },
     [rosters, turn, teams, taken, mode, usedPools, pool, best, rerolls, online],
@@ -267,7 +269,7 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
     return () => clearTimeout(t);
   }, [mode, ready, done, isBotTurn, pool, timeLeft, rosters, turn, taken, pick]);
 
-  // Live 1v1 clock (from the server's turn start). Out of time → auto-pick; if the other player has
+  // Live match clock (from the server's turn start). Out of time → auto-pick; if whoever is up has
   // gone quiet well past their clock, this screen auto-picks for them so the match keeps moving.
   const autoFired = useRef(-1);
   useEffect(() => {
@@ -328,7 +330,7 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
     setUsedPools((u) => [...u, nextPool.label]);
     setTimeLeft(PICK_SECONDS);
     if (mode === "online") {
-      online?.onMove({ rosters, turn: turn as 0 | 1, pool: nextPool, rerolls: rerolls.map((n, i) => (i === turn ? n - 1 : n)), lastPick, usedPools: [...usedPools, nextPool.label], best });
+      online?.onMove({ rosters, turn, pool: nextPool, rerolls: rerolls.map((n, i) => (i === turn ? n - 1 : n)), lastPick, usedPools: [...usedPools, nextPool.label], best });
     }
   };
 
@@ -393,7 +395,10 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
     const possible = list.reduce((n, x) => n + x, 0);
     return possible > 0 ? Math.min(100, Math.round((totals[i] / possible) * 100)) : null;
   });
-  const winner = teams === 2 && done ? (totals[0] === totals[1] ? -1 : totals[0] > totals[1] ? 0 : 1) : null;
+  // Winner's index, -1 for a tie at the top (null while drafting or solo).
+  const topScore = Math.max(...totals.slice(0, teams));
+  const leaders = totals.slice(0, teams).map((t, i) => (t === topScore ? i : -1)).filter((i) => i >= 0);
+  const winner = teams > 1 && done ? (leaders.length > 1 ? -1 : leaders[0]) : null;
   const teamName = (i: number) =>
     mode === "online" && online ? (i === online.seat ? "You" : online.names[i]) : mode === "bot" ? (i === 0 ? "You" : "Bot") : mode === "daily" ? "Your team" : `Team ${i === 0 ? "A" : "B"}`;
 
@@ -409,9 +414,9 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
       </div>}
 
       {/* Rosters */}
-      <div className={cn("grid gap-6", teams === 2 && "md:grid-cols-2")}>
+      <div className={cn("grid gap-6", teams > 1 && "md:grid-cols-2")}>
         {rosters.slice(0, teams).map((roster, i) => (
-          <div key={i} className={cn("min-w-0 space-y-2 transition-opacity", teams === 2 && !done && turn !== i && "opacity-55")}>
+          <div key={i} className={cn("min-w-0 space-y-2 transition-opacity", teams > 1 && !done && turn !== i && "opacity-55")}>
             <p className="text-center text-lg font-black tracking-wide sm:text-xl">
               {teamName(i).toUpperCase()} : <span className="tabular-nums">{totals[i].toFixed(1)}</span> PTS
               {winner === i && <Trophy className="ml-2 inline size-5 text-[oklch(0.82_0.16_80)]" />}
@@ -459,7 +464,7 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
         <div className="space-y-4 rounded-2xl border bg-card/40 p-4 sm:p-6">
           <div className="flex flex-col items-center gap-2 text-center">
             <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-              {teams === 2 ? `${teamName(turn)} drafting from` : "Drafting from"} · {POOL_KIND_LABEL[pool.kind]}
+              {teams > 1 ? `${teamName(turn)} drafting from` : "Drafting from"} · {POOL_KIND_LABEL[pool.kind]}
             </p>
             <div className="rounded-xl bg-primary px-6 py-3 text-xl font-black text-primary-foreground shadow-lg sm:text-2xl">
               {pool.label}
@@ -546,10 +551,16 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
             </>
           ) : (
             <>
-              <p className="text-2xl font-black">{winner === -1 ? "It's a tie!" : `${teamName(winner!)} win${mode === "bot" && winner === 0 ? "" : "s"}!`}</p>
+              <p className="text-2xl font-black">
+                {winner === -1
+                  ? leaders.length < teams
+                    ? `Tie at the top: ${leaders.map(teamName).join(" & ")}`
+                    : "It's a tie!"
+                  : `${teamName(winner!)} win${teamName(winner!) === "You" ? "" : "s"}!`}
+              </p>
               {accuracy.some((a) => a !== null) && (
                 <p className="text-sm text-muted-foreground">
-                  Accuracy: {[0, 1].map((i) => `${teamName(i)} ${accuracy[i] ?? "–"}%`).join(" · ")}
+                  Accuracy: {accuracy.slice(0, teams).map((a, i) => `${teamName(i)} ${a ?? "–"}%`).join(" · ")}
                   <span className="block text-xs">How close each team came to the best pick on every spin</span>
                 </p>
               )}

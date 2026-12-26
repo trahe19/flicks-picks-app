@@ -13,9 +13,9 @@ const GUIDES: Record<ScoringGame, Guide> = {
       { label: "15 seconds a question", detail: "Running out of time counts as wrong. Speed doesn't add points in solo play." },
       { label: "No penalty for guessing", detail: "A wrong answer and a blank are both 0, so always pick something." },
       { label: "Daily vs Practice", detail: "Daily: one try a day, same questions for everyone, keeps your streak. Practice: unlimited, nothing saved." },
-      { label: "Duels", detail: "100 points per right answer, plus up to 50 more for answering fast. Wrong answers score 0." },
+      { label: "Live matches (2–4 players)", detail: "100 points per right answer, plus up to 50 more for answering fast. Wrong answers score 0. Highest total wins." },
     ],
-    tips: ["Guess before the clock hits 0: a guess can be right, a timeout never is.", "In a duel, a fast right answer beats a slow one by up to 50 points."],
+    tips: ["Guess before the clock hits 0: a guess can be right, a timeout never is.", "In a live match, a fast right answer beats a slow one by up to 50 points."],
   },
   goat: {
     title: "How GOAT Draft is scored",
@@ -24,6 +24,7 @@ const GUIDES: Record<ScoringGame, Guide> = {
       { label: "A movie's points", detail: "Its US box office in today's dollars, plus critic scores, plus its audience rating, plus bonuses and Oscar wins (Best Picture is worth the most)." },
       { label: "A star's or director's points", detail: "The average of their movies in the game, plus 3 for each extra movie they have (up to +9)." },
       { label: "25 seconds a pick", detail: "If time runs out, a random movie from the spin is picked for you. Each team gets one re-spin." },
+      { label: "Live matches (2–4 players)", detail: "Players take turns in seat order, host first, one pick per turn, until every roster is full. Highest total wins." },
       { label: "Accuracy", detail: "Your total compared with the best possible pick from every spin you got. 100% means you never left points on the table." },
     ],
     tips: [

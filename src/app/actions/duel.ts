@@ -13,6 +13,7 @@ import {
   quizTimeout,
   rematch,
   respond,
+  startMatch,
 } from "@/services/duel.service";
 import type { DuelGame, DuelMatch, DuelPlayer, GoatDuelState } from "@/utils/duel";
 
@@ -35,9 +36,9 @@ export async function challengeListAction(): Promise<{ signedIn: boolean; premiu
   }
 }
 
-export async function challengeAction(opponentId: string, game: DuelGame): Promise<{ id?: string; error?: string }> {
+export async function challengeAction(inviteIds: string[], game: DuelGame): Promise<{ id?: string; error?: string }> {
   try {
-    return { id: await createMatch(await me(), opponentId, game) };
+    return { id: await createMatch(await me(), inviteIds, game) };
   } catch (e) {
     return fail(e, "Couldn't send the challenge.");
   }
@@ -57,6 +58,15 @@ export async function respondAction(id: string, accept: boolean): Promise<{ erro
     return {};
   } catch (e) {
     return fail(e, "Couldn't answer the challenge.");
+  }
+}
+
+export async function startMatchAction(id: string): Promise<{ error?: string }> {
+  try {
+    await startMatch(id, await me());
+    return {};
+  } catch (e) {
+    return fail(e, "Couldn't start.");
   }
 }
 

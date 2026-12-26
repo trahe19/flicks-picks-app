@@ -1,13 +1,15 @@
 /**
- * Live 1v1 Arcade matches: shared types and rules (used by the server and both players' screens).
- * Seat 0 = the player who sent the challenge, seat 1 = the player who accepted.
+ * Live Arcade matches for 2 to 4 players: shared types and rules (used by the server and every
+ * player's screen). Seat 0 = the host (who sent the invites); other seats in the order people joined.
  */
 import { QUIZ_LENGTH, QUIZ_SECONDS } from "@/utils/quiz";
 import type { Pool, Roster } from "@/utils/goat";
 
 export type DuelGame = "quiz" | "goat";
 export type DuelStatus = "pending" | "active" | "done" | "declined" | "cancelled" | "expired";
-export const DUEL_GAME_LABEL: Record<DuelGame, string> = { quiz: "Quiz Duel", goat: "GOAT Draft head-to-head" };
+export const DUEL_GAME_LABEL: Record<DuelGame, string> = { quiz: "Quiz Duel", goat: "GOAT Draft showdown" };
+/** Most players in one match (the host plus three). */
+export const MAX_PLAYERS = 4;
 
 /** Seconds between a reveal and the next question. */
 export const QUIZ_GAP_MS = 3000;
@@ -26,19 +28,21 @@ export interface QuizAnswer {
 }
 export interface QuizDuelState {
   kind: "quiz";
-  ready: [boolean, boolean];
+  ready: boolean[];
   /** Current question (−1 before the start, QUIZ_LENGTH when finished). */
   q: number;
   /** When the current question opens (ms since epoch, server clock). */
   qStart: number;
-  answers: [Array<QuizAnswer | null>, Array<QuizAnswer | null>];
+  /** One list per seat. */
+  answers: Array<Array<QuizAnswer | null>>;
 }
 export interface GoatDuelState {
   kind: "goat";
-  ready: [boolean, boolean];
+  ready: boolean[];
   started: boolean;
   rosters: Roster[];
-  turn: 0 | 1;
+  /** Whose pick it is (a seat). */
+  turn: number;
   pool: Pool | null;
   rerolls: number[];
   lastPick: { team: number; id: string } | null;
@@ -61,8 +65,15 @@ export interface DuelMatch {
   seed: string;
   state: DuelState;
   version: number;
-  players: [DuelPlayer, DuelPlayer];
-  scores: [number | null, number | null];
+  /** Everyone in the match, by seat (host first). */
+  players: DuelPlayer[];
+  /** Invited but haven't answered yet (before the start). */
+  invited: DuelPlayer[];
+  /** Said no. */
+  declined: DuelPlayer[];
+  hostId: string;
+  /** Final scores by seat (null until the end). */
+  scores: Array<number | null>;
   winnerId: string | null;
   createdAt: string;
   /** Server clock when this was read (for syncing timers). */
@@ -78,10 +89,17 @@ export function quizPoints(x: QuizAnswer | null | undefined): number {
 export const quizTotal = (list: Array<QuizAnswer | null>) => list.reduce((n, x) => n + quizPoints(x), 0);
 export const quizCorrect = (list: Array<QuizAnswer | null>) => list.filter((x) => x?.ok).length;
 
-export const emptyQuizState = (): QuizDuelState => ({
+export const emptyQuizState = (n = 2): QuizDuelState => ({
   kind: "quiz",
-  ready: [false, false],
+  ready: Array(n).fill(false),
   q: -1,
   qStart: 0,
-  answers: [Array(QUIZ_LENGTH).fill(null), Array(QUIZ_LENGTH).fill(null)],
+  answers: Array.from({ length: n }, () => Array(QUIZ_LENGTH).fill(null)),
 });
+
+/** Winners by seat: the highest score (everyone tied for it). */
+export function winnersOf(scores: Array<number | null>): number[] {
+  const nums = scores.map((x) => x ?? -Infinity);
+  const top = Math.max(...nums);
+  return nums.map((x, i) => (x === top ? i : -1)).filter((i) => i >= 0);
+}

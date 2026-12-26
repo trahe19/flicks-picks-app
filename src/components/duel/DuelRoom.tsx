@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Swords, Trophy, Loader2 } from "lucide-react";
+import { Swords, Trophy, Loader2, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { GoatDraft } from "@/components/arcade/GoatDraft";
 import { QuizDuel } from "@/components/duel/QuizDuel";
 import { useDuel } from "@/components/duel/useDuel";
-import { cancelMatchAction, goatMoveAction, readyAction, rematchAction, respondAction } from "@/app/actions/duel";
+import { cancelMatchAction, goatMoveAction, readyAction, rematchAction, respondAction, startMatchAction } from "@/app/actions/duel";
 import { DUEL_GAME_LABEL, quizCorrect, type DuelMatch, type GoatDuelState, type QuizDuelState } from "@/utils/duel";
 import { QUIZ_LENGTH } from "@/utils/quiz";
 
@@ -21,26 +21,31 @@ function Avatar({ name, src, className }: { name: string; src: string | null; cl
   );
 }
 
-/** One live 1v1 match: the invite, the waiting room, the game and the result. */
+/** One live match (2 to 4 players): the lobby, the game and the final standings. */
 export function DuelRoom({ initial, meId, posters }: { initial: DuelMatch; meId: string; posters: Record<string, string> }) {
   const router = useRouter();
   const { match, refresh, now, error } = useDuel(initial.id, initial);
-  const seat: 0 | 1 = match.players[0].id === meId ? 0 : 1;
-  const other = match.players[1 - seat];
+  const seat = match.players.findIndex((p) => p.id === meId);
+  const isHost = match.hostId === meId;
+  const invitedMe = match.invited.some((p) => p.id === meId);
+  const host = match.players[0];
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
   const s = match.state as QuizDuelState | GoatDuelState;
+  const label = DUEL_GAME_LABEL[match.game];
+  const digits = match.game === "goat" ? 1 : 0;
 
-  // Opening an accepted match marks you ready; the game starts once both players are here.
+  // Older 1v1 matches start once both screens are open.
   const readied = useRef(false);
   useEffect(() => {
-    if (match.status !== "active" || readied.current || !s?.ready || s.ready[seat]) return;
+    if (match.status !== "active" || seat < 0 || readied.current || !s?.ready || s.ready[seat]) return;
     readied.current = true;
     void readyAction(match.id).then(refresh);
   }, [match.status, match.id, s, seat, refresh]);
 
   const act = (fn: () => Promise<{ error?: string }>) =>
     start(async () => {
+      setMsg(null);
       const r = await fn();
       if (r.error) setMsg(r.error);
       await refresh();
@@ -56,61 +61,96 @@ export function DuelRoom({ initial, meId, posters }: { initial: DuelMatch; meId:
     [match.id, match.version, refresh],
   );
 
-  const vs = (
-    <div className="flex items-center justify-center gap-4">
-      <div className="flex min-w-0 flex-col items-center gap-1">
-        <Avatar name={match.players[seat].name} src={match.players[seat].avatar} />
-        <span className="max-w-28 truncate text-sm font-semibold">You</span>
-      </div>
-      <Swords className="size-6 shrink-0 text-primary" />
-      <div className="flex min-w-0 flex-col items-center gap-1">
-        <Avatar name={other.name} src={other.avatar} />
-        <span className="max-w-28 truncate text-sm font-semibold">{other.name}</span>
-      </div>
-    </div>
+  const nameOf = (i: number) => (i === seat ? "You" : match.players[i]?.name ?? "Critic");
+
+  const seatRow = (p: { id: string; name: string; avatar: string | null }, state: "in" | "waiting" | "out", i: number) => (
+    <li key={p.id} className={cn("flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left", state === "in" ? "border-white/10 bg-white/[0.03]" : "border-dashed border-white/10", state === "out" && "opacity-50")}>
+      <Avatar name={p.name} src={p.avatar} className="size-9 text-sm" />
+      <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+        {p.id === meId ? "You" : p.name}
+        {i === 0 && <span className="ml-2 text-[11px] font-medium uppercase tracking-wider text-primary">Host</span>}
+      </span>
+      {state === "in" ? (
+        <span className="flex items-center gap-1 text-xs font-medium text-emerald-400"><Check className="size-3.5" /> In</span>
+      ) : state === "waiting" ? (
+        <span className="flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Invited</span>
+      ) : (
+        <span className="text-xs text-muted-foreground">Passed</span>
+      )}
+    </li>
   );
 
   const panel = (children: React.ReactNode) => (
     <div className="mx-auto max-w-md space-y-5 rounded-2xl border bg-card/40 p-6 text-center">
-      {vs}
       {children}
       {msg && <p className="text-sm text-destructive">{msg}</p>}
     </div>
   );
 
   if (match.status === "pending") {
+    const joined = match.players.length;
     return panel(
-      seat === 1 ? (
-        <>
-          <p className="text-lg font-bold">{other.name} challenged you to a {DUEL_GAME_LABEL[match.game]}</p>
-          <p className="text-sm text-muted-foreground">You&apos;ll play live, at the same time, on your own screens.</p>
+      <>
+        <div className="space-y-1">
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary">Lobby</p>
+          <p className="text-xl font-black">{label}</p>
+          <p className="text-sm text-muted-foreground">
+            {invitedMe ? `${host.name} invited you. Join, and the game starts when they press Start.` : isHost ? "Start whenever everyone you want is in. Anyone who hasn't joined sits this one out." : `You're in. ${host.name} starts the game.`}
+          </p>
+        </div>
+        <ul className="space-y-2">
+          {match.players.map((p, i) => seatRow(p, "in", i))}
+          {match.invited.map((p) => seatRow(p, "waiting", -1))}
+          {match.declined.map((p) => seatRow(p, "out", -1))}
+        </ul>
+        {invitedMe ? (
           <div className="flex justify-center gap-2">
             <button disabled={pending} onClick={() => act(() => respondAction(match.id, true))} className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60">
-              Accept and play
+              Join
             </button>
             <button disabled={pending} onClick={() => act(() => respondAction(match.id, false))} className="rounded-full border px-5 py-2 text-sm font-medium disabled:opacity-60">
-              Decline
+              Pass
             </button>
           </div>
-        </>
-      ) : (
-        <>
-          <p className="text-lg font-bold">Waiting for {other.name} to accept</p>
-          <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" /> They got a notification. Keep this page open and the game starts as soon as they join.
-          </p>
-          <button disabled={pending} onClick={() => act(() => cancelMatchAction(match.id))} className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
-            Cancel challenge
-          </button>
-        </>
-      ),
+        ) : isHost ? (
+          <div className="space-y-3">
+            <button
+              disabled={pending || joined < 2}
+              onClick={() => act(() => startMatchAction(match.id))}
+              className="w-full rounded-full bg-primary py-3 text-base font-bold text-primary-foreground transition disabled:opacity-40"
+            >
+              {joined < 2 ? "Waiting for someone to join…" : `Start with ${joined} players`}
+            </button>
+            <button disabled={pending} onClick={() => act(() => cancelMatchAction(match.id))} className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+              Call it off
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" /> Waiting for {host.name} to start…
+            </p>
+            <button disabled={pending} onClick={() => act(() => cancelMatchAction(match.id))} className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+              Leave
+            </button>
+          </div>
+        )}
+      </>,
     );
   }
 
-  if (match.status === "declined" || match.status === "cancelled" || match.status === "expired") {
-    const text = match.status === "declined" ? `${seat === 0 ? other.name : "You"} passed on this one.` : match.status === "expired" ? "This challenge expired." : "This challenge was called off.";
+  if (match.status === "declined" || match.status === "cancelled" || match.status === "expired" || seat < 0) {
+    const text =
+      seat < 0 && (match.status === "active" || match.status === "done")
+        ? "This match started without you."
+        : match.status === "declined"
+          ? "Nobody could make this one."
+          : match.status === "expired"
+            ? "This invite expired."
+            : "This match was called off.";
     return panel(
       <>
+        <Swords className="mx-auto size-7 text-primary" />
         <p className="text-lg font-bold">{text}</p>
         <Link href={match.game === "quiz" ? "/arcade/quiz?mode=practice" : "/arcade/goat"} className="inline-block text-sm text-primary underline underline-offset-4">
           Back to the Arcade
@@ -119,34 +159,54 @@ export function DuelRoom({ initial, meId, posters }: { initial: DuelMatch; meId:
     );
   }
 
-  const bothReady = !!s?.ready?.[0] && !!s?.ready?.[1];
-  if (match.status === "active" && !bothReady) {
+  const allReady = !!s?.ready?.length && s.ready.every(Boolean);
+  if (match.status === "active" && !allReady) {
     return panel(
       <>
-        <p className="text-lg font-bold">{DUEL_GAME_LABEL[match.game]}</p>
+        <p className="text-lg font-bold">{label}</p>
         <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> Waiting for {other.name} to open the match…
+          <Loader2 className="size-4 animate-spin" /> Waiting for everyone to open the match…
         </p>
-        <button disabled={pending} onClick={() => act(() => cancelMatchAction(match.id))} className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
-          Call it off
-        </button>
       </>,
     );
   }
 
+  const standings =
+    match.status === "done"
+      ? match.players
+          .map((p, i) => ({ i, p, score: match.scores[i] ?? 0, right: s.kind === "quiz" ? quizCorrect(s.answers[i] ?? []) : null }))
+          .sort((a, b) => b.score - a.score)
+          .map((x, _n, all) => ({ ...x, rank: all.findIndex((y) => y.score === x.score) + 1 }))
+      : [];
+  const top = standings[0]?.score;
+  const winners = standings.filter((x) => x.score === top);
+  const headline = !standings.length
+    ? ""
+    : winners.length > 1
+      ? winners.some((w) => w.i === seat)
+        ? "You tied for the win!"
+        : "It's a tie at the top"
+      : winners[0].i === seat
+        ? "You win!"
+        : `${winners[0].p.name} wins`;
   const result =
     match.status === "done" ? (
-      <div className="mx-auto max-w-md space-y-3 rounded-2xl border border-primary/40 bg-primary/5 p-6 text-center">
+      <div className="mx-auto max-w-md space-y-4 rounded-2xl border border-primary/40 bg-primary/5 p-6 text-center">
         <Trophy className="mx-auto size-8 text-primary" />
-        <p className="text-2xl font-black">{match.winnerId === null ? "It's a tie!" : match.winnerId === meId ? "You win!" : `${other.name} wins`}</p>
-        <p className="text-sm tabular-nums text-muted-foreground">
-          You {match.scores[seat]?.toFixed(match.game === "goat" ? 1 : 0)} · {other.name} {match.scores[1 - seat]?.toFixed(match.game === "goat" ? 1 : 0)}
-          {match.game === "quiz" && s.kind === "quiz" && (
-            <span className="block text-xs">
-              {quizCorrect(s.answers[seat])}/{QUIZ_LENGTH} right vs {quizCorrect(s.answers[1 - seat])}/{QUIZ_LENGTH}
-            </span>
-          )}
-        </p>
+        <p className="text-2xl font-black">{headline}</p>
+        <ol className="space-y-2 text-left">
+          {standings.map((x) => {
+            return (
+              <li key={x.p.id} className={cn("flex items-center gap-3 rounded-xl px-3 py-2", x.i === seat ? "bg-primary/15 ring-1 ring-primary/40" : "bg-black/20")}>
+                <span className="w-5 text-center text-sm font-black tabular-nums text-muted-foreground">{x.rank}</span>
+                <Avatar name={x.p.name} src={x.p.avatar} className="size-8 text-sm" />
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{nameOf(x.i)}</span>
+                {x.right !== null && <span className="text-xs tabular-nums text-muted-foreground">{x.right}/{QUIZ_LENGTH}</span>}
+                <span className="font-black tabular-nums">{x.score.toFixed(digits)}</span>
+              </li>
+            );
+          })}
+        </ol>
         <button
           disabled={pending}
           onClick={() =>
@@ -158,7 +218,7 @@ export function DuelRoom({ initial, meId, posters }: { initial: DuelMatch; meId:
           }
           className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
         >
-          Rematch
+          Rematch everyone
         </button>
         {msg && <p className="text-sm text-destructive">{msg}</p>}
       </div>
@@ -173,10 +233,7 @@ export function DuelRoom({ initial, meId, posters }: { initial: DuelMatch; meId:
         <>
           {result}
           {s.kind === "goat" && s.started && (
-            <GoatDraft
-              posters={posters}
-              online={{ state: s, version: match.version, seat, names: [match.players[0].name, match.players[1].name], now, onMove: goatMove }}
-            />
+            <GoatDraft posters={posters} online={{ state: s, version: match.version, seat, names: match.players.map((p) => p.name), now, onMove: goatMove }} />
           )}
           {msg && match.status !== "done" && <p className="text-center text-sm text-destructive">{msg}</p>}
         </>

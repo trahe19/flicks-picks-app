@@ -8,18 +8,20 @@ import { quizAnswerAction, quizTimeoutAction } from "@/app/actions/duel";
 import { quizPoints, quizTotal, type DuelMatch, type QuizDuelState } from "@/utils/duel";
 
 /**
- * Quiz Duel: the same 10 questions on both screens at the same moment. Right answers score 100,
- * plus up to 50 for speed. Each question closes when both have answered or the clock runs out,
- * then both see the answer and each other's pick before the next one.
+ * Quiz Duel: the same 10 questions on every screen at the same moment (2 to 4 players). Right
+ * answers score 100, plus up to 50 for speed. Each question closes when everyone has answered or
+ * the clock runs out, then everyone sees the answer and each other's picks before the next one.
  */
-export function QuizDuel({ match, seat, posters, now, refresh }: { match: DuelMatch; seat: 0 | 1; posters: Record<string, string>; now: () => number; refresh: () => Promise<void> }) {
+export function QuizDuel({ match, seat, posters, now, refresh }: { match: DuelMatch; seat: number; posters: Record<string, string>; now: () => number; refresh: () => Promise<void> }) {
   const s = match.state as QuizDuelState;
   const questions = useMemo(() => buildQuiz(`duel-${match.seed}`, posters), [match.seed, posters]);
   const [t, setT] = useState(() => now());
   const [picked, setPicked] = useState<{ q: number; a: string } | null>(null);
   const timedOut = useRef(-1);
-  const other = (1 - seat) as 0 | 1;
   const names = match.players.map((p, i) => (i === seat ? "You" : p.name));
+  // You first, then everyone else in seat order.
+  const order = [seat, ...match.players.map((_, i) => i).filter((i) => i !== seat)];
+  const others = order.slice(1);
 
   useEffect(() => {
     const iv = setInterval(() => setT(now()), 200);
@@ -40,7 +42,7 @@ export function QuizDuel({ match, seat, posters, now, refresh }: { match: DuelMa
 
   // Scores count finished questions only (the other player's current pick stays hidden).
   const done = Math.max(0, Math.min(q, QUIZ_LENGTH));
-  const totals = [0, 1].map((i) => quizTotal(s.answers[i].slice(0, done)));
+  const totals = s.answers.map((list) => quizTotal(list.slice(0, done)));
 
   const answer = (a: string) => {
     if (!live || picked?.q === q || s.answers[seat][q]) return;
@@ -49,8 +51,8 @@ export function QuizDuel({ match, seat, posters, now, refresh }: { match: DuelMa
   };
 
   const header = (
-    <div className="grid grid-cols-2 gap-3">
-      {[seat, other].map((i) => (
+    <div className={cn("grid gap-2 sm:gap-3", order.length > 2 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2")}>
+      {order.map((i) => (
         <div key={i} className={cn("rounded-xl border p-3", i === seat ? "border-primary/50 bg-primary/5" : "bg-card/40")}>
           <p className="truncate text-xs font-semibold uppercase tracking-wider text-muted-foreground">{names[i]}</p>
           <p className="text-2xl font-black tabular-nums">{totals[i]}</p>
@@ -89,7 +91,7 @@ export function QuizDuel({ match, seat, posters, now, refresh }: { match: DuelMa
           <p className="text-sm text-muted-foreground">{pq.prompt}</p>
           <p className="text-lg font-bold text-emerald-300">{pq.answer}</p>
           <div className="grid gap-2 sm:grid-cols-2">
-            {[seat, other].map((i) => {
+            {order.map((i) => {
               const x = s.answers[i][q - 1];
               return (
                 <div key={i} className="flex items-center gap-2 rounded-lg bg-black/30 px-3 py-2 text-sm">
@@ -110,7 +112,8 @@ export function QuizDuel({ match, seat, posters, now, refresh }: { match: DuelMa
 
   const cur = questions[q];
   const mine = s.answers[seat][q]?.a ?? (picked?.q === q ? picked.a : undefined);
-  const theyAnswered = !!s.answers[other][q];
+  const inCount = others.filter((i) => !!s.answers[i][q]).length;
+  const waitingOn = others.filter((i) => !s.answers[i][q]).map((i) => names[i]);
   return (
     <div className="space-y-4">
       {header}
@@ -151,7 +154,13 @@ export function QuizDuel({ match, seat, posters, now, refresh }: { match: DuelMa
               ))}
             </div>
             <p className="text-xs text-muted-foreground">
-              {mine !== undefined ? (theyAnswered ? "Both in. Revealing…" : `Locked in. Waiting for ${names[other]}…`) : theyAnswered ? `${names[other]} has answered. Quick!` : "Faster right answers score more."}
+              {mine !== undefined
+                ? waitingOn.length
+                  ? `Locked in. Waiting for ${waitingOn.join(", ")}…`
+                  : "Everyone's in. Revealing…"
+                : inCount
+                  ? `${inCount === others.length && others.length === 1 ? names[others[0]] + " has" : `${inCount} of ${others.length} have`} answered. Quick!`
+                  : "Faster right answers score more."}
             </p>
           </div>
         </div>
