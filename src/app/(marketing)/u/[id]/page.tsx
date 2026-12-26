@@ -19,6 +19,7 @@ import { PremiumBadge } from "@/components/premium/PremiumBadge";
 import { CofounderBadge } from "@/components/premium/CofounderBadge";
 import { getLists } from "@/services/lists.service";
 import { getProfileLobbyPosts, type ArcadePost } from "@/services/lobby.service";
+import { PostBar } from "@/components/templates/PostBar";
 import { DeletePost } from "@/components/lobby/DeletePost";
 import { DeleteListButton } from "@/components/lists/DeleteListButton";
 import { FollowButton } from "@/components/ratings/FollowButton";
@@ -385,16 +386,12 @@ export default async function UserPage({ params, searchParams }: Props) {
           ))}
         </nav>
 
+        {isMe && (active === "posts" || active === "lists") && <PostBar />}
+
         {active === "lists" ? (
           <div className="space-y-2">
             {isMe && (
               <div className="flex flex-wrap gap-2">
-                <Link href="/make?t=tier" className="inline-block rounded-full bg-primary px-3 py-1 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
-                  + Tier list
-                </Link>
-                <Link href="/make?t=top10" className="inline-block rounded-full border px-3 py-1 text-sm font-medium hover:bg-accent">
-                  + Top 10
-                </Link>
                 <Link href="/lists/new" className="inline-block rounded-full border px-3 py-1 text-sm font-medium hover:bg-accent">
                   + Saved list
                 </Link>

@@ -9,13 +9,6 @@ function ordinal(n: number): string {
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
 
-/** Every guild gets its own color, the same every visit. */
-function hueOf(id: string): number {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return h % 360;
-}
-
 function initials(name: string): string {
   const words = name.replace(/[^\p{L}\p{N}\s]/gu, "").trim().split(/\s+/).filter(Boolean);
   return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? "G").slice(0, 2)).toUpperCase();
@@ -31,8 +24,9 @@ export interface GuildTileMatchup {
 }
 
 /**
- * A guild as the main event: its own color and crest, your roster's posters fanned out over a
- * blurred wall of them, your rank big and bold, and this month's matchup right on the card.
+ * A guild as the main event, in the site's colors (charcoal and gold): a crest with its initials,
+ * your roster's posters fanned out over a dimmed wall of them, your rank big in gold, and this
+ * month's matchup right on the card.
  */
 export function GuildTile({
   guild,
@@ -48,9 +42,6 @@ export function GuildTile({
   /** Spans the whole row (when it's your only guild). */
   wide?: boolean;
 }) {
-  const hue = hueOf(guild.id);
-  const accent = `oklch(0.78 0.17 ${hue})`;
-  const deep = `oklch(0.42 0.16 ${hue})`;
   const lead = matchup && !matchup.bye && matchup.mine !== null && matchup.theirs !== null ? matchup.mine - matchup.theirs : null;
   const status = !matchup
     ? null
@@ -72,28 +63,23 @@ export function GuildTile({
     <Link
       href={`/guilds/${guild.id}`}
       className={cn(
-        "group relative block overflow-hidden rounded-3xl p-[1.5px] transition duration-300 hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        "group relative block overflow-hidden rounded-3xl border border-white/10 bg-card transition duration-300 hover:-translate-y-1 hover:border-primary/50 hover:shadow-[0_24px_60px_-30px_var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
         wide && "sm:col-span-2",
       )}
-      style={{ boxShadow: `0 20px 60px -25px ${accent}` }}
     >
-      {/* Spinning color edge */}
-      <span
-        aria-hidden
-        className="absolute -inset-[60%] animate-spin opacity-60 transition-opacity duration-300 [animation-duration:7s] group-hover:opacity-100"
-        style={{ background: `conic-gradient(from 0deg, transparent 0 55%, ${accent} 70%, #fff 75%, ${accent} 80%, transparent 95%)` }}
-      />
-      <div className={cn("relative h-64 overflow-hidden rounded-[calc(1.5rem-1.5px)] bg-neutral-950 sm:h-72", wide && "sm:h-80")}>
+      {/* Gold hairline along the top, brighter on hover */}
+      <span aria-hidden className="absolute inset-x-6 top-0 z-10 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent opacity-60 transition-opacity duration-300 group-hover:opacity-100" />
+      <div className={cn("relative h-64 overflow-hidden sm:h-72", wide && "sm:h-80")}>
         {/* Blurred wall of posters */}
         {posters.length > 0 && (
-          <div aria-hidden className="absolute inset-0 grid scale-125 grid-cols-4 opacity-50 blur-2xl saturate-150 transition duration-700 group-hover:opacity-70">
+          <div aria-hidden className="absolute inset-0 grid scale-125 grid-cols-4 opacity-35 blur-2xl grayscale-[35%] transition duration-700 group-hover:opacity-50">
             {[...posters, ...posters, ...posters, ...posters].slice(0, 8).map((src, i) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img key={i} src={src} alt="" className="size-full object-cover" />
             ))}
           </div>
         )}
-        <div aria-hidden className="absolute inset-0" style={{ background: `radial-gradient(ellipse at 15% 20%, ${deep} 0%, transparent 60%), linear-gradient(100deg, rgba(10,10,10,.96) 25%, rgba(10,10,10,.6) 60%, rgba(10,10,10,.15))` }} />
+        <div aria-hidden className="absolute inset-0 bg-[linear-gradient(100deg,var(--card)_28%,color-mix(in_oklab,var(--card)_70%,transparent)_60%,transparent)]" />
 
         {/* Poster fan */}
         <div className="absolute inset-y-0 right-0 flex w-[55%] items-center justify-end pr-5 [perspective:900px]">
@@ -122,15 +108,17 @@ export function GuildTile({
 
         <div className="relative flex h-full flex-col justify-between p-5 sm:p-6">
           <div className="flex items-start gap-3">
-            <span
-              className="flex size-14 shrink-0 items-center justify-center rounded-2xl text-xl font-black text-black shadow-lg ring-2 ring-white/20 transition duration-300 group-hover:rotate-[-6deg] group-hover:scale-110"
-              style={{ background: `linear-gradient(135deg, #fff -20%, ${accent} 45%, ${deep})` }}
-            >
-              {initials(guild.name)}
+            <span className="relative flex size-14 shrink-0 items-center justify-center transition duration-300 group-hover:scale-105">
+              {/* Crest: a shield outlined in gold with the guild's initials */}
+              <svg viewBox="0 0 56 64" aria-hidden className="absolute inset-0 size-full">
+                <path d="M28 2 52 10v20c0 16-10.5 26-24 32C14.5 56 4 46 4 30V10Z" className="fill-background/80 stroke-primary" strokeWidth="2" />
+                <path d="M28 8 46 14v16c0 12-7.8 20-18 25C17.8 50 10 42 10 30V14Z" className="fill-none stroke-primary/30" strokeWidth="1" />
+              </svg>
+              <span className="relative -mt-1 font-[family-name:var(--font-display)] text-lg font-semibold text-primary">{initials(guild.name)}</span>
             </span>
             <div className="min-w-0 pt-0.5">
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-[0.25em]" style={{ color: accent }}>
+                <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-primary">
                   {guild.is_simulation ? "Replay" : `Season ${guild.season_year}`}
                 </span>
               </div>
@@ -141,7 +129,7 @@ export function GuildTile({
           <div className="space-y-3">
             {record ? (
               <div className="flex items-end gap-3">
-                <span className="font-black leading-none tabular-nums text-white" style={{ fontSize: "clamp(2.75rem, 7vw, 4rem)", textShadow: `0 0 30px ${accent}` }}>
+                <span className="font-[family-name:var(--font-display)] font-semibold leading-none tabular-nums text-primary" style={{ fontSize: "clamp(2.75rem, 7vw, 4rem)" }}>
                   {ordinal(record.rank)}
                 </span>
                 <span className="pb-1.5 text-sm leading-tight text-white/70">
@@ -156,7 +144,7 @@ export function GuildTile({
             )}
             {matchup && status && (
               <div className="flex max-w-[17rem] items-center gap-2 rounded-full bg-black/55 py-1 pl-2.5 pr-1 text-xs text-white ring-1 ring-white/10 backdrop-blur">
-                <Swords className="size-3.5 shrink-0" style={{ color: accent }} />
+                <Swords className="size-3.5 shrink-0 text-primary" />
                 <span className="min-w-0 flex-1 truncate">
                   {matchup.bye ? "This month" : <>vs <b>{matchup.opponent}</b></>}
                   {!matchup.bye && matchup.mine !== null && matchup.theirs !== null && (
@@ -168,7 +156,7 @@ export function GuildTile({
                 <span
                   className={cn(
                     "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider",
-                    status.tone === "win" ? "bg-emerald-400 text-black" : status.tone === "loss" ? "bg-rose-500 text-white" : "bg-white/15 text-white",
+                    status.tone === "win" ? "bg-primary text-primary-foreground" : status.tone === "loss" ? "bg-white/10 text-white/80 ring-1 ring-white/15" : "bg-white/10 text-white",
                   )}
                 >
                   {status.text}
@@ -178,7 +166,7 @@ export function GuildTile({
           </div>
         </div>
 
-        <span className="absolute bottom-5 right-5 flex size-10 translate-x-2 items-center justify-center rounded-full bg-white text-black opacity-0 shadow-xl transition duration-300 group-hover:translate-x-0 group-hover:opacity-100 sm:bottom-6 sm:right-6">
+        <span className="absolute bottom-5 right-5 flex size-10 translate-x-2 items-center justify-center rounded-full bg-primary text-primary-foreground opacity-0 shadow-xl transition duration-300 group-hover:translate-x-0 group-hover:opacity-100 sm:bottom-6 sm:right-6">
           <ArrowRight className="size-5" />
         </span>
       </div>

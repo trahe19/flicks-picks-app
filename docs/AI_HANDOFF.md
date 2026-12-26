@@ -745,3 +745,8 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Studio Post: if `canRender` → render (progress + cancel), upload to `studio-video/{uid}/render-*.mp4|webm`, post with `data.rendered {url, poster, type}` (server `cleanRendered` requires the uploader's own folder; poster must be a small data URL since the bucket only allows video types). A note by Post says whether the edit will be instant (own clips) or live (YouTube).
 - Feed: `EditPlayer` → `RenderedEdit` for rendered posts: plain <video> (preload auto from 1.5 screens away), autoplay via `useFeedAutoplay`, falls back to muted autoplay + "Tap for sound", loop, progress, full screen. YouTube edits use `StitchedEdit` (the old engine).
 - Quiz Duel results now list every question with the right answer and each player's pick/points (`QuizReview` in DuelRoom).
+
+## 2026-12-25 — Header, profile post bar, guild cards in house style
+- Removed the header Create menu (`CreateMenu.tsx` deleted); the Studio button is back in the header where it was.
+- `components/templates/PostBar.tsx` ("Post a Tier list / Top 10 / Hot take / Starter pack / Studio edit"): used in the Lobby and on your own profile's Posts and Lists tabs (the Lists tab keeps "+ Saved list").
+- `GuildTile`: dropped per-guild rainbow hues and the spinning conic edge (they broke the charcoal + one-gold design). Now: card border with gold hover glow, gold hairline on top, dimmed poster wall, a gold-outlined shield crest with initials in the display font, rank in gold display type, gold "Up/Won" pill, gold enter arrow.
