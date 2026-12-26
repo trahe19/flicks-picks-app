@@ -9,6 +9,7 @@ export function SiteFooter() {
         <Link href="/how-to-play" className="hover:text-foreground">How to play</Link>
         <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
         <Link href="/terms" className="hover:text-foreground">Terms</Link>
+        <Link href="/copyright" className="hover:text-foreground">Copyright</Link>
       </p>
       <p>© {new Date().getFullYear()} Flicks Picks. For entertainment purposes only.</p>
       <p><TmdbAttribution /></p>

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createRecast, searchActors, setCaption, type ActorHit, type RecastSwap } from "@/services/recast.service";
 import { createClip, movieVideos, searchTracks, type ClipTrack } from "@/services/clip.service";
-import { createEdit, searchStudioMovies, type EditData, searchMovieScenes } from "@/services/studio.service";
+import { createEdit, searchStudioMovies, studioStills, type EditData, type StudioStill, searchMovieScenes } from "@/services/studio.service";
 
 async function me(): Promise<string> {
   const supabase = await createClient();
@@ -68,6 +68,12 @@ export async function searchStudioMoviesAction(q: string) {
   } catch {
     return [];
   }
+}
+
+/** A movie's official stills and posters for photo edits. */
+export async function studioStillsAction(tmdbId: number): Promise<StudioStill[]> {
+  if (!Number.isInteger(tmdbId) || tmdbId <= 0) return [];
+  return studioStills(tmdbId).catch(() => []);
 }
 
 export async function movieVideosAction(tmdbId: number) {

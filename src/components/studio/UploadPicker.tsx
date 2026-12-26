@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Plus, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { TrimBar } from "@/components/studio/TrimBar";
 import { createClient } from "@/lib/supabase/client";
 import { myIdAction } from "@/app/actions/recast";
@@ -44,6 +45,7 @@ export function UploadPicker({ signedIn, maxLength, onAdd }: { signedIn: boolean
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
+  const [batch, setBatch] = useState<{ done: number; total: number } | null>(null);
 
   useEffect(() => () => {
     if (src) URL.revokeObjectURL(src);
@@ -68,6 +70,63 @@ export function UploadPicker({ signedIn, maxLength, onAdd }: { signedIn: boolean
     setIn(0);
     setOut(4);
     setThumb(undefined);
+  };
+
+  // Several clips at once from your camera roll: each uploads and lands on the timeline whole
+  // (up to 10s each); split or trim them there.
+  const addMany = async (list: FileList | null) => {
+    const files = [...(list ?? [])].filter((f) => f.type.startsWith("video/"));
+    if (!files.length) return;
+    setError(null);
+    const big = files.filter((f) => f.size > MAX_BYTES);
+    const ok = files.filter((f) => f.size <= MAX_BYTES).slice(0, 12);
+    if (!ok.length) return setError("Those videos are over 50 MB each. Trim them on your phone first.");
+    const uid = await myIdAction();
+    if (!uid) return setError("Sign in to upload.");
+    setBatch({ done: 0, total: ok.length });
+    const supabase = createClient();
+    // Read each file's length and a frame first (fast, on the device), then upload in order.
+    for (const f of ok) {
+      try {
+        const local = URL.createObjectURL(f);
+        const meta = await new Promise<{ dur: number; thumb?: string }>((resolve) => {
+          const v = document.createElement("video");
+          v.muted = true;
+          v.playsInline = true;
+          v.preload = "metadata";
+          v.src = local;
+          v.onloadedmetadata = () => {
+            v.currentTime = Math.min(0.5, (v.duration || 1) / 2);
+          };
+          v.onseeked = () => resolve({ dur: v.duration || 4, thumb: grabFrame(v) });
+          v.onerror = () => resolve({ dur: 4 });
+          setTimeout(() => resolve({ dur: v.duration || 4 }), 8000);
+        });
+        URL.revokeObjectURL(local);
+        const id = crypto.randomUUID();
+        const ext = (f.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "mp4";
+        const path = `${uid}/${id}.${ext}`;
+        const res = await supabase.storage.from("studio-video").upload(path, f, { contentType: f.type, upsert: false });
+        if (res.error) throw new Error(res.error.message);
+        onAdd({
+          tmdb_id: 0,
+          movie_title: f.name.replace(/\.[^.]+$/, "").slice(0, 40) || "My clip",
+          key: `upload:${id}`,
+          start: 0,
+          end: r1(Math.max(0.5, Math.min(10, meta.dur))),
+          speed: 1,
+          kind: "upload",
+          url: supabase.storage.from("studio-video").getPublicUrl(path).data.publicUrl,
+          thumb: meta.thumb,
+          dur: meta.dur || undefined,
+        });
+      } catch (e) {
+        setError(`Couldn't upload ${f.name}: ${e instanceof Error ? e.message : "try again"}`);
+      }
+      setBatch((b) => (b ? { ...b, done: b.done + 1 } : b));
+    }
+    setBatch(null);
+    if (big.length) setError(`${big.length} video${big.length === 1 ? " was" : "s were"} over 50 MB and skipped.`);
   };
 
   const add = async () => {
@@ -110,11 +169,18 @@ export function UploadPicker({ signedIn, maxLength, onAdd }: { signedIn: boolean
 
   return (
     <div className="space-y-2">
-      <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground hover:border-primary/60 hover:text-foreground">
-        <Upload className="size-4" /> {file ? `Change video (${file.name.slice(0, 28)})` : "Choose a video from your device"}
+      <label className={cn("flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-primary/50 bg-primary/10 px-3 py-4 text-sm font-semibold text-primary hover:bg-primary/15", batch && "pointer-events-none opacity-70")}>
+        <Upload className="size-4" />
+        {batch ? `Uploading ${Math.min(batch.done + 1, batch.total)} of ${batch.total}…` : "Add clips from your camera roll"}
+        <input type="file" accept="video/*" multiple className="hidden" onChange={(e) => void addMany(e.target.files).then(() => (e.target.value = ""))} />
+      </label>
+      <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-2.5 text-xs text-muted-foreground hover:border-primary/60 hover:text-foreground">
+        {file ? `Trim another (now: ${file.name.slice(0, 28)})` : "Or pick one video and trim it before adding"}
         <input type="file" accept="video/*" className="hidden" onChange={(e) => pick(e.target.files?.[0] ?? null)} />
       </label>
-      <p className="text-[11px] text-muted-foreground">Up to 50 MB. Only use videos you made or have the right to share.</p>
+      <p className="text-[11px] text-muted-foreground">
+        Up to 50 MB each. Only use videos you made or have the right to share. <Link href="/copyright" className="underline underline-offset-2">Copyright</Link>
+      </p>
       {src && (
         <>
           <video

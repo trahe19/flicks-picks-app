@@ -5,12 +5,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { preconnect, preload } from "react-dom";
 import Link from "next/link";
 import {
-  ArrowDown, ArrowUp, Bookmark, Check, CheckSquare, Clapperboard, Copy, Layers, Merge, Mic, Music2, Pause, Play, Plus, Popcorn, Redo2, Scissors, Search, Shuffle, Sparkles, Square, Trash2, Undo2, Upload, Wand2,
+  ArrowDown, ArrowUp, Bookmark, Check, CheckSquare, Zap, Clapperboard, Copy, Layers, Merge, Mic, Music2, Pause, Play, Plus, Popcorn, Redo2, Scissors, Search, Shuffle, Sparkles, Square, Trash2, Undo2, Upload, Wand2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SoundtrackPlayer } from "@/components/ratings/SoundtrackPlayer";
 import { loadYouTube, ytThumb, type YTPlayer } from "@/components/clips/youtube";
 import { canRender, renderEdit } from "@/components/studio/render";
+import { CanvasEngine } from "@/components/studio/canvas-engine";
+import { StillsPicker } from "@/components/studio/StillsPicker";
 import { CLIP_FILTERS, EditEngine, decodeTrack, editLength, playMusic, segmentTimes } from "@/components/studio/engine";
 import { detectBeats, editBeats, findDrop, type BeatGrid } from "@/components/studio/beats";
 import { createEditAction, movieVideosAction, myIdAction, sceneSearchAction, searchStudioMoviesAction, vibeTracksAction } from "@/app/actions/recast";
@@ -255,19 +257,25 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
    */
   const autoEdit = () => {
     if (!beatGrid) return flash("Add a song first. The auto edit cuts to its beat.");
-    const sources = [...new Map(segments.filter((x) => x.kind !== "upload").map((x) => [x.key, x])).values()];
+    // Instant edits (your clips and stills) can cut on every beat or two; YouTube clips need a few
+    // seconds each to get ready out of sight, so they cut on whole bars of at least ~3 seconds.
+    const fast = canRender(draftBase);
+    const sources = [...new Map(segments.filter((x) => (fast ? true : x.kind !== "upload")).map((x) => [`${x.key}|${x.url ?? ""}`, x])).values()];
     if (!sources.length) return flash("Add a clip from a movie first. The auto edit cuts up its video.");
     const beat = beatGrid.period / fx.rate;
-    // Each cut is a whole bar (or two) and at least ~3 seconds: YouTube needs a few seconds to get a
-    // clip ready out of sight, so faster cuts would show its loading screen between them.
-    let beats = 4;
-    while (beat * beats < 3.2) beats += 4;
+    let beats = fast ? 1 : 4;
+    while (beat * beats < (fast ? 0.7 : 3.2)) beats += fast ? 1 : 4;
     const cut = beat * beats;
     const length = Math.min(MAX, Math.max(12, total));
     const count = Math.min(28, Math.max(4, Math.round(length / cut)));
     const next: EditSegment[] = [];
     for (let i = 0; i < count; i++) {
       const src = sources[i % sources.length];
+      if (src.kind === "image") {
+        // A still holds for the cut, with its own effects kept.
+        next.push({ ...src, start: 0, end: Math.round(cut * 100) / 100 });
+        continue;
+      }
       const dur = src.dur ?? Math.max(src.end + 25, 60);
       const lo = Math.min(8, dur * 0.08);
       const hi = Math.max(lo + 2, dur - 12);
@@ -305,7 +313,9 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
 
   // ── Preview stage ─────────────────────────────────────────────────────
   const stage = useRef<HTMLDivElement | null>(null);
-  const engine = useRef<EditEngine | null>(null);
+  // YouTube edits play through the live engine; edits of your own clips and stills through the
+  // instant canvas player (the same drawing the posted video is recorded with).
+  const engine = useRef<EditEngine | CanvasEngine | null>(null);
   const [engState, setEngState] = useState<"idle" | "loading" | "playing" | "paused" | "ended">("idle");
   // Paused frame preview while you move the playhead.
   const [previewState, setPreviewState] = useState<"off" | "loading" | "hold" | "on">("off");
@@ -322,9 +332,18 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     if (soundSel !== null) document.getElementById(soundSel === "music" ? "studio-music" : `studio-layer-${soundSel}`)?.classList.add("ring-2", "ring-primary");
   }, [soundSel]);
   useEffect(() => () => engine.current?.destroy(), []);
+  const instant = canRender(draft);
   const getEngine = () => {
+    // Switching between a YouTube edit and an instant one swaps the player.
+    if (engine.current && (engine.current instanceof CanvasEngine) !== instant) {
+      engine.current.destroy();
+      engine.current = null;
+      setEngState("idle");
+      setPreviewState("off");
+    }
     if (!engine.current && stage.current && segments.length) {
-      engine.current = new EditEngine(stage.current, draft, { progress: (t) => setTime(t), state: setEngState, clip: setCurClip, preview: setPreviewState });
+      const on = { progress: (t: number) => setTime(t), state: setEngState, clip: setCurClip, preview: setPreviewState };
+      engine.current = instant ? new CanvasEngine(stage.current, draft, on) : new EditEngine(stage.current, draft, on);
     }
     return engine.current;
   };
@@ -335,7 +354,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
       engine.current = null;
       return;
     }
-    if (engine.current) engine.current.update(draft);
+    if (engine.current && (engine.current instanceof CanvasEngine) === instant) engine.current.update(draft);
     else void getEngine()?.preview(); // warm up the first clip so play starts right away
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, segments.length]);
@@ -370,6 +389,13 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     a.addEventListener("loadedmetadata", done);
     return () => a.removeEventListener("loadedmetadata", done);
   }, [voiceUrl]);
+  /** Add a shot. Stills can't share an edit with YouTube clips (YouTube can't be recorded into the video). */
+  const addSegment = (seg: EditSegment) => {
+    const isYt = (x: EditSegment) => x.kind !== "upload" && x.kind !== "image";
+    if (seg.kind === "image" && segments.some(isYt)) return flash("Stills go with your own clips, not YouTube clips. Start a new edit for stills, or remove the YouTube clips.");
+    if (isYt(seg) && segments.some((x) => x.kind === "image")) return flash("YouTube clips can't go in an edit with stills. Use your own clips with stills.");
+    setSegments((x) => [...x, seg]);
+  };
   const setSeg = (i: number, patch: Partial<EditSegment>) => setSegments((x) => x.map((y, j) => (j === i ? { ...y, ...patch } : y)));
   // ── Several clips at once ──
   const pickedSet = new Set(picked);
@@ -800,17 +826,32 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={segThumb(segments[selected])} alt="" className="h-9 w-16 shrink-0 rounded object-cover" />
               <span className="min-w-0 flex-1 truncate font-medium">{segments[selected].movie_title}</span>
-              <select
-                value={segments[selected].speed}
-                onChange={(e) => setSeg(selected, { speed: Number(e.target.value) })}
-                className="rounded-md border bg-background px-2 py-1 text-xs"
-                aria-label="Speed"
-              >
-                {SPEEDS.map((v) => (
-                  <option key={v} value={v}>{v}x{v < 1 ? " slo-mo" : v > 1 ? " fast" : ""}</option>
-                ))}
-              </select>
-              <Button size="sm" variant={trimming ? "default" : "secondary"} onClick={() => setTrimming((v) => !v)} className="gap-1">Trim</Button>
+              {segments[selected].kind === "image" ? (
+                <select
+                  value={Math.round((segments[selected].end - segments[selected].start) * 10) / 10}
+                  onChange={(e) => setSeg(selected, { start: 0, end: Number(e.target.value) })}
+                  className="rounded-md border bg-background px-2 py-1 text-xs"
+                  aria-label="How long this still shows"
+                >
+                  {[...new Set([0.4, 0.6, 0.8, 1, 1.5, 2, 2.5, 3, 4, 5, 6, Math.round((segments[selected].end - segments[selected].start) * 10) / 10])].sort((a, b) => a - b).map((v) => (
+                    <option key={v} value={v}>{v}s</option>
+                  ))}
+                </select>
+              ) : (
+                <>
+                  <select
+                    value={segments[selected].speed}
+                    onChange={(e) => setSeg(selected, { speed: Number(e.target.value) })}
+                    className="rounded-md border bg-background px-2 py-1 text-xs"
+                    aria-label="Speed"
+                  >
+                    {SPEEDS.map((v) => (
+                      <option key={v} value={v}>{v}x{v < 1 ? " slo-mo" : v > 1 ? " fast" : ""}</option>
+                    ))}
+                  </select>
+                  <Button size="sm" variant={trimming ? "default" : "secondary"} onClick={() => setTrimming((v) => !v)} className="gap-1">Trim</Button>
+                </>
+              )}
               <Button size="sm" variant={effecting ? "default" : "secondary"} onClick={() => setEffecting((v) => !v)} className="gap-1"><Wand2 className="size-3.5" /> Effects</Button>
               <Button size="sm" variant="secondary" onClick={splitAtPlayhead} className="gap-1"><Scissors className="size-3.5" /> Split <kbd className="ml-0.5 rounded bg-black/20 px-1 text-[10px]">S</kbd></Button>
               {(() => {
@@ -839,7 +880,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
           {picked.length === 1 && selected !== null && segments[selected] && effecting && (
             <ClipEffects fx={segments[selected].fx ?? {}} onChange={(fx) => setSeg(selected, { fx: Object.keys(fx).length ? fx : undefined })} onApplyAll={segments.length > 1 ? () => fxToEveryClip(segments[selected].fx ?? {}) : undefined} />
           )}
-          {picked.length === 1 && selected !== null && segments[selected] && trimming && (() => {
+          {picked.length === 1 && selected !== null && segments[selected] && segments[selected].kind !== "image" && trimming && (() => {
             const s = segments[selected];
             const span = segmentTimes({ segments })[selected];
             const videoAt = span ? Math.min(s.end, Math.max(s.start, s.start + (time - span.from) * s.speed)) : s.start;
@@ -902,7 +943,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
 
       {/* Right: tools */}
       <div className="space-y-4">
-        <ClipPicker signedIn={signedIn} onAdd={(seg) => setSegments((x) => [...x, seg])} saved={saved} onSave={saveForLater} onDeleteSaved={removeSaved} />
+        <ClipPicker signedIn={signedIn} onAdd={addSegment} saved={saved} onSave={saveForLater} onDeleteSaved={removeSaved} />
         <MusicPanel drop={drop} bpm={beatGrid?.bpm ?? null} track={track} setTrack={setTrack} fx={fx} setFx={setFx} clipVolume={clipVolume} setClipVolume={setClipVolume} editSeconds={total} savedSounds={savedSounds} onToggleSave={toggleSaveSound} />
         <SoundLayers layers={layers} setLayers={setLayers} time={time} total={total} savedSounds={savedSounds} onToggleSave={toggleSaveSound} />
         <VoicePanel
@@ -1007,7 +1048,8 @@ function ClipPicker({
   onSave: (s: EditSegment) => void;
   onDeleteSaved: (id: string) => void;
 }) {
-  const [mode, setMode] = useState<"movies" | "popular" | "saved" | "upload">("movies");
+  // Stills and your own video come first: those edits play instantly once posted.
+  const [mode, setMode] = useState<"stills" | "upload" | "movies" | "popular" | "saved">("stills");
   const [popular, setPopular] = useState<PopularClip[] | null>(null);
   useEffect(() => {
     if (popular !== null) return;
@@ -1144,13 +1186,20 @@ function ClipPicker({
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 text-sm font-semibold"><Clapperboard className="size-4 text-primary" /> Add clips</h2>
         <div className="flex rounded-full border p-0.5 text-xs">
-          {(["movies", "popular", "saved", "upload"] as const).map((m) => (
-            <button key={m} onClick={() => setMode(m)} className={cn("rounded-full px-2 py-0.5", mode === m ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-              {m === "movies" ? "Movies" : m === "popular" ? "Popular" : m === "saved" ? "Saved" : "Your video"}
+          {(["stills", "upload", "movies", "popular", "saved"] as const).map((m) => (
+            <button
+              key={m}
+              onClick={() => setMode(m)}
+              title={m === "stills" || m === "upload" ? "Instant: posts as one video" : "YouTube: plays live, can take a few seconds to start"}
+              className={cn("inline-flex items-center gap-0.5 rounded-full px-2 py-0.5", mode === m ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+            >
+              {(m === "stills" || m === "upload") && <Zap className="size-3" />}
+              {m === "stills" ? "Stills" : m === "upload" ? "Your clips" : m === "movies" ? "YouTube" : m === "popular" ? "Popular" : "Saved"}
             </button>
           ))}
         </div>
       </div>
+      {mode === "stills" && <StillsPicker onAdd={onAdd} />}
       {mode === "upload" && <UploadPicker signedIn={signedIn} maxLength={MAX} onAdd={onAdd} />}
       {mode === "popular" && (
         <div className="space-y-2">

@@ -5,7 +5,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { searchMovies, tmdbPosterUrl } from "@/lib/tmdb/client";
+import { getMovieImages, searchMovies, tmdbImageUrl, tmdbPosterUrl } from "@/lib/tmdb/client";
 import { TRACK_URL, trackSource } from "@/utils/music-source";
 import { movieVideos, type ClipTrack, type ClipVideo } from "@/services/clip.service";
 import { FX_FILTERS, FX_MOTIONS, FX_OVERLAYS, FX_TEXT_COLORS, FX_TEXT_STYLES, FX_TRANSITIONS } from "@/utils/studio-fx";
@@ -86,8 +86,8 @@ export interface EditSegment {
   start: number;
   end: number;
   speed: number;
-  /** Your own uploaded clip (plays in our player, no YouTube). */
-  kind?: "youtube" | "upload";
+  /** Your own uploaded clip (plays in our player, no YouTube), or a still image (an official movie still or poster, shown for end − start seconds). */
+  kind?: "youtube" | "upload" | "image";
   url?: string;
   /** Small picture of the clip (uploads). */
   thumb?: string;
@@ -98,6 +98,8 @@ export interface EditSegment {
 }
 
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+/** TMDB image URLs a still may use. */
+const STILL_URL = /^https:\/\/image\.tmdb\.org\/t\/p\/(w300|w780|w1280|original)\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/;
 
 export interface EditMusic {
   track: ClipTrack;
@@ -161,6 +163,25 @@ export interface StudioMovie {
   poster: string | null;
 }
 
+export interface StudioStill {
+  /** Full-size image for the edit. */
+  url: string;
+  /** Small image for the picker and timeline. */
+  thumb: string;
+  kind: "still" | "poster";
+}
+/** A movie's official stills (backdrops, text-free first) and posters, for photo edits. */
+export async function studioStills(tmdbId: number): Promise<StudioStill[]> {
+  const { backdrops, posters } = await getMovieImages(tmdbId);
+  // Clean frames (no title text) first, then the rest; best-voted first within each.
+  const wide = [...backdrops].sort((a, b) => Number(!!a.iso_639_1) - Number(!!b.iso_639_1) || b.vote_average - a.vote_average).slice(0, 40);
+  const tall = [...posters].filter((p) => p.iso_639_1 === "en" || !p.iso_639_1).sort((a, b) => b.vote_average - a.vote_average).slice(0, 12);
+  return [
+    ...wide.map((x) => ({ url: tmdbImageUrl(x.file_path, "w1280"), thumb: tmdbImageUrl(x.file_path, "w300"), kind: "still" as const })),
+    ...tall.map((x) => ({ url: tmdbImageUrl(x.file_path, "w780"), thumb: tmdbImageUrl(x.file_path, "w300"), kind: "poster" as const })),
+  ];
+}
+
 export async function searchStudioMovies(q: string): Promise<StudioMovie[]> {
   if (q.trim().length < 2) return [];
   const hits = (await searchMovies(q.trim())) as Array<Awaited<ReturnType<typeof searchMovies>>[number] & { original_language?: string; popularity?: number }>;
@@ -206,7 +227,9 @@ export async function createEdit(userId: string, input: EditData, caption: strin
   const segs = (input.segments ?? []).slice(0, 20);
   if (!segs.length) throw new Error("Add at least one clip.");
   const uploadPrefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/studio-video/${userId}/`;
-  const yt = segs.filter((s) => s.kind !== "upload");
+  const yt = segs.filter((s) => s.kind !== "upload" && s.kind !== "image");
+  const hasYt = yt.length > 0;
+  if (hasYt && segs.some((s) => s.kind === "image")) throw new Error("Stills can't be mixed with YouTube clips. Use stills with your own clips, or YouTube clips on their own.");
   const byMovie = new Map<number, Set<string>>();
   for (const id of new Set(yt.map((s) => Number(s.tmdb_id)))) {
     byMovie.set(id, new Set((await movieVideos(id)).map((v) => v.key)));
@@ -219,6 +242,16 @@ export async function createEdit(userId: string, input: EditData, caption: strin
   const segments: EditSegment[] = segs.map((s) => {
     const tmdb = Number(s.tmdb_id) || 0;
     const upload = s.kind === "upload";
+    if (s.kind === "image") {
+      // Official movie stills and posters, from TMDB's image server only.
+      const url = typeof s.url === "string" ? s.url : "";
+      if (!STILL_URL.test(url)) throw new Error("One of the stills couldn't be found. Remove it and add it again.");
+      const len = Math.round(num(Number(s.end) - Number(s.start), 0.3, 10, 2) * 10) / 10;
+      total += len;
+      const fx = cleanFx(s.fx);
+      const thumb = typeof s.thumb === "string" && STILL_URL.test(s.thumb.replace("/w300/", "/w780/")) ? s.thumb : undefined;
+      return { tmdb_id: tmdb, movie_title: clean(s.movie_title, 120), key: clean(s.key, 120), start: 0, end: len, speed: 1, kind: "image" as const, url, thumb, ...(fx ? { fx } : {}) };
+    }
     if (upload) {
       // Your own clips must be files you uploaded to the Studio.
       if (typeof s.url !== "string" || !s.url.startsWith(uploadPrefix) || s.url.includes("..")) throw new Error("One of your uploaded clips couldn't be found. Upload it again.");
@@ -269,6 +302,8 @@ export async function createEdit(userId: string, input: EditData, caption: strin
     .slice(0, MAX_LAYERS)
     .map((l) => ({ track: cleanTrack(l.track), at: num(l.at, 0, MAX_EDIT_SECONDS, 0), start: num(l.start, 0, 3600, 0), length: num(l.length, 0.5, MAX_EDIT_SECONDS, 5), volume: num(l.volume, 0, 1, 0.8) }));
 
+  // Stills only play from the finished video file.
+  if (segments.some((x) => x.kind === "image") && !cleanRendered(input.rendered, userId)) throw new Error("Your video didn't finish. Post again.");
   const data: EditData = {
     title: clean(input.title, 80) || `Edit: ${segments[0].movie_title}`,
     segments,

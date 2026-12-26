@@ -130,6 +130,24 @@ export async function getGenreMap(): Promise<Map<number, string>> {
   return genreCache;
 }
 
+export interface TmdbImage {
+  file_path: string;
+  width: number;
+  height: number;
+  vote_average: number;
+  iso_639_1: string | null;
+}
+/** A movie's official images: backdrops (wide stills), posters and logos. Cached for a day. */
+export async function getMovieImages(tmdbId: number): Promise<{ backdrops: TmdbImage[]; posters: TmdbImage[] }> {
+  const url = new URL(`${BASE_URL}/movie/${tmdbId}/images`);
+  url.searchParams.set("include_image_language", "en,null");
+  const res = await fetch(url.toString(), { headers: getHeaders(), next: { revalidate: 86400 } });
+  if (!res.ok) throw new Error(`TMDB error ${res.status}`);
+  const d = (await res.json()) as { backdrops?: TmdbImage[]; posters?: TmdbImage[] };
+  return { backdrops: d.backdrops ?? [], posters: d.posters ?? [] };
+}
+export const tmdbImageUrl = (path: string, size: "w300" | "w780" | "w1280" | "original" = "w1280") => `${IMAGE_BASE}/${size}${path}`;
+
 export async function getMovieVideos(tmdbId: number): Promise<TmdbVideoResult[]> {
   const data = await tmdbFetch<{ results: TmdbVideoResult[] }>(`/movie/${tmdbId}/videos`);
   return data.results;
