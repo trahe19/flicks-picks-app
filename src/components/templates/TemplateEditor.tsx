@@ -154,8 +154,45 @@ export function TemplateEditor({ signedIn, initial, initialTitle }: { signedIn: 
           </div>
         </div>
 
-        {/* 3. Rows + search */}
+        {/* 3. Search, then the rows */}
         <div className="space-y-2">
+          <div className="sticky top-16 z-20 rounded-xl border bg-card/95 p-2 shadow-xl backdrop-blur">
+            <p className="mb-1.5 px-1 text-[11px] text-muted-foreground">
+              Adding to <span className="font-bold" style={{ color: def.rows[active].color }}>{def.rows[active].label}</span>. Tap a row to switch. Tap a poster to move or remove it.
+            </p>
+            <div className="flex items-center gap-2 rounded-lg border bg-background px-2">
+              <Search className="size-4 text-muted-foreground" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a movie to add" className="h-10 flex-1 bg-transparent text-sm outline-none" aria-label="Search a movie" />
+              {q && (
+                <button onClick={() => (setQ(""), setHits([]))} aria-label="Clear search" className="text-muted-foreground hover:text-foreground">
+                  <X className="size-4" />
+                </button>
+              )}
+            </div>
+            {q.trim().length >= 2 && hits.length > 0 && (
+              <ul className="mt-1.5 grid max-h-64 grid-cols-1 gap-0.5 overflow-y-auto">
+                {hits.map((h) => (
+                  <li key={h.id}>
+                    <button onClick={() => add(h)} disabled={inList.has(h.id)} className="flex w-full items-center gap-2 rounded-md p-1.5 text-left text-sm hover:bg-accent disabled:opacity-40">
+                      {h.poster ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={h.poster} alt="" className="h-12 w-8 rounded object-cover" />
+                      ) : (
+                        <span className="h-12 w-8 rounded bg-muted" />
+                      )}
+                      <span className="min-w-0 flex-1 truncate">
+                        {h.title} <span className="text-muted-foreground">{h.year}</span>
+                      </span>
+                      <span className="text-xs font-semibold" style={{ color: def.rows[active].color }}>
+                        {inList.has(h.id) ? "Added" : `+ ${def.rows[active].label}`}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
           {def.rows.map((r, i) => (
             <div
               key={r.label}
@@ -225,42 +262,6 @@ export function TemplateEditor({ signedIn, initial, initialTitle }: { signedIn: 
             </div>
           ))}
 
-          <div className="sticky bottom-2 z-20 rounded-xl border bg-card/95 p-2 shadow-xl backdrop-blur">
-            <p className="mb-1.5 px-1 text-[11px] text-muted-foreground">
-              Adding to <span className="font-bold" style={{ color: def.rows[active].color }}>{def.rows[active].label}</span>. Tap a row to switch. Tap a poster to move or remove it.
-            </p>
-            <div className="flex items-center gap-2 rounded-lg border bg-background px-2">
-              <Search className="size-4 text-muted-foreground" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a movie to add" className="h-10 flex-1 bg-transparent text-sm outline-none" aria-label="Search a movie" />
-              {q && (
-                <button onClick={() => (setQ(""), setHits([]))} aria-label="Clear search" className="text-muted-foreground hover:text-foreground">
-                  <X className="size-4" />
-                </button>
-              )}
-            </div>
-            {q.trim().length >= 2 && hits.length > 0 && (
-              <ul className="mt-1.5 grid max-h-64 grid-cols-1 gap-0.5 overflow-y-auto">
-                {hits.map((h) => (
-                  <li key={h.id}>
-                    <button onClick={() => add(h)} disabled={inList.has(h.id)} className="flex w-full items-center gap-2 rounded-md p-1.5 text-left text-sm hover:bg-accent disabled:opacity-40">
-                      {h.poster ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={h.poster} alt="" className="h-12 w-8 rounded object-cover" />
-                      ) : (
-                        <span className="h-12 w-8 rounded bg-muted" />
-                      )}
-                      <span className="min-w-0 flex-1 truncate">
-                        {h.title} <span className="text-muted-foreground">{h.year}</span>
-                      </span>
-                      <span className="text-xs font-semibold" style={{ color: def.rows[active].color }}>
-                        {inList.has(h.id) ? "Added" : `+ ${def.rows[active].label}`}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
         </div>
       </section>
 

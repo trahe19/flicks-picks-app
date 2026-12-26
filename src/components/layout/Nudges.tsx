@@ -41,8 +41,8 @@ export function Nudges() {
   useEffect(() => {
     if (read(NUDGES_OFF_KEY, false)) return;
     if (Date.now() - read(SHOWN_KEY, 0) < GAP_MS) return;
-    // Not while you're working in the Studio, signing in or onboarding.
-    if (/^\/(studio|login|signup|auth|onboarding)/.test(path)) return;
+    // Not while you're making something (Studio, lists), signing in or onboarding.
+    if (/^\/(studio|make|login|signup|auth|onboarding)/.test(path)) return;
     const t = setTimeout(async () => {
       const d = new Date();
       const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

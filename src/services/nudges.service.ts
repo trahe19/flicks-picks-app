@@ -23,7 +23,7 @@ export async function getNudges(userId: string, today: string): Promise<Nudge[]>
   const count = (t: string, col = "user_id") => a.from(t).select("*", { count: "exact", head: true }).eq(col, userId);
   const [rated, guild, push, top, profile, follows, edits, quiz, goat] = await Promise.all([
     has(count("ratings")),
-    has(count("guild_critics")),
+    has(count("guild_critics", "critic_id")),
     has(count("push_subscriptions")),
     has(count("top_four")),
     a.from("profiles").select("avatar_url, theme_track").eq("id", userId).maybeSingle().then((r: { data: { avatar_url: string | null; theme_track: unknown } | null }) => r.data),
