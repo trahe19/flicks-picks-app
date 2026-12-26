@@ -4,7 +4,10 @@ import { segThumb } from "@/components/studio/thumb";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { claimSound, useFeedAutoplay, useOffscreenPause } from "@/components/media/bus";
 import { Music2, Pause, Play, VolumeX } from "lucide-react";
-import { EditEngine, editLength } from "@/components/studio/engine";
+import { EditEngine, editLength, sharedAudio } from "@/components/studio/engine";
+import { CanvasEngine } from "@/components/studio/canvas-engine";
+import { canCanvas } from "@/components/studio/render";
+import { GiphyMark } from "@/components/studio/GiphyMark";
 import { FullscreenButton, useFullscreen } from "@/components/media/fullscreen";
 import { cn } from "@/lib/utils";
 import type { EditData } from "@/services/studio.service";
@@ -24,7 +27,126 @@ const distOf = (el: HTMLElement) => {
  * that, tap to play.
  */
 export function EditPlayer({ edit }: { edit: EditData }) {
-  return edit.rendered ? <RenderedEdit edit={edit} /> : <StitchedEdit edit={edit} />;
+  return edit.rendered ? <RenderedEdit edit={edit} /> : canCanvas(edit) ? <CanvasEdit edit={edit} /> : <StitchedEdit edit={edit} />;
+}
+
+/**
+ * An edit of GIPHY clips, photos and your own clips: played live on a canvas from files that load
+ * ahead as you scroll toward it, so it starts the moment it's in view (no YouTube involved).
+ */
+function CanvasEdit({ edit }: { edit: EditData }) {
+  const box = useRef<HTMLDivElement | null>(null);
+  const host = useRef<HTMLDivElement | null>(null);
+  const engine = useRef<CanvasEngine | null>(null);
+  const [state, setState] = useState<"idle" | "loading" | "playing" | "paused" | "ended">("idle");
+  const [progress, setProgress] = useState(0);
+  const [needsTap, setNeedsTap] = useState(false);
+  const total = editLength(edit);
+  const fs = useFullscreen(box);
+  const userPaused = useRef(false);
+  const playing = state === "playing" || state === "loading";
+  const giphy = edit.segments.some((x) => x.kind === "giphy");
+  const credits = [...new Set(edit.segments.filter((x) => x.kind === "giphy" && x.credit).map((x) => x.credit!))].slice(0, 2);
+
+  const make = useCallback(() => {
+    if (!engine.current && host.current) {
+      engine.current = new CanvasEngine(host.current, edit, { loop: true, state: setState, progress: (t) => setProgress(t / (total || 1)) });
+    }
+    return engine.current;
+  }, [edit, total]);
+
+  // Load the shots about a screen before the post comes into view.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && void make()?.preview(), { rootMargin: "150% 0px 150% 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [make]);
+  useEffect(() => () => engine.current?.destroy(), []);
+
+  const pause = useCallback(() => engine.current?.pause(), []);
+  useOffscreenPause(box, pause);
+  const play = useCallback(async () => {
+    const e = make();
+    if (!e || e.playing) return;
+    claimSound(pause, null, `canvas-${edit.segments[0]?.key}`);
+    await e.play();
+    setNeedsTap(sharedAudio().state !== "running");
+  }, [make, pause, edit.segments]);
+  useFeedAutoplay(
+    box,
+    () => {
+      if (!userPaused.current) void play();
+    },
+    () => {
+      userPaused.current = false;
+      pause();
+    },
+  );
+  const toggle = () => {
+    if (playing) {
+      userPaused.current = true;
+      pause();
+      return;
+    }
+    userPaused.current = false;
+    void play();
+  };
+  const cover = edit.segments[0] ? segThumb(edit.segments[0]) : undefined;
+
+  return (
+    <div ref={box} data-autoplay className={cn("relative aspect-video overflow-hidden bg-black", fs.boxClass)}>
+      <div ref={host} className="absolute inset-0" />
+      {state === "idle" && cover && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={cover} alt="" className="pointer-events-none absolute inset-0 size-full object-cover" />
+      )}
+      <button onClick={toggle} aria-label={playing ? "Pause edit" : "Play edit"} className="absolute inset-0 flex items-center justify-center">
+        {!playing && (
+          <span className="flex size-16 items-center justify-center rounded-full bg-white/90 text-black shadow-2xl">
+            <Play className="ml-1 size-7 fill-black" />
+          </span>
+        )}
+        {state === "loading" && <span className="size-8 animate-spin rounded-full border-[3px] border-white/30 border-t-white" />}
+      </button>
+      {needsTap && playing && edit.music && (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            void sharedAudio().resume().then(() => {
+              setNeedsTap(false);
+              void engine.current?.seek(0);
+            });
+          }}
+          className="absolute left-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/20"
+        >
+          <VolumeX className="size-3.5" /> Tap for sound
+        </button>
+      )}
+      {!(needsTap && playing && edit.music) && (
+        <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+          Edit · {edit.segments.length} shot{edit.segments.length === 1 ? "" : "s"} · {Math.round(total)}s
+        </span>
+      )}
+      {giphy && (
+        <span className="absolute right-3 top-3 z-10 flex flex-col items-end gap-0.5 rounded bg-black/70 px-1.5 py-1">
+          <GiphyMark />
+          {credits.length > 0 && <span className="text-[9px] text-white/60">{credits.join(" · ")}</span>}
+        </span>
+      )}
+      {edit.music && (
+        <span className="pointer-events-none absolute bottom-3 left-3 right-14 flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-xs text-white backdrop-blur">
+          <Music2 className={playing ? "size-3.5 shrink-0 animate-pulse text-primary" : "size-3.5 shrink-0"} />
+          <span className="truncate">{edit.music.track.name} · {edit.music.track.artist}{edit.music.rate < 0.95 ? " (slowed)" : edit.music.rate > 1.05 ? " (sped up)" : ""}</span>
+        </span>
+      )}
+      <FullscreenButton full={fs.full} onToggle={fs.toggle} />
+      <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-white/10">
+        <span className="block h-full bg-primary" style={{ width: `${Math.min(100, progress * 100)}%` }} />
+      </span>
+    </div>
+  );
 }
 
 /**

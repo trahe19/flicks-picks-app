@@ -10,7 +10,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { SoundtrackPlayer } from "@/components/ratings/SoundtrackPlayer";
 import { loadYouTube, ytThumb, type YTPlayer } from "@/components/clips/youtube";
-import { canRender, renderEdit } from "@/components/studio/render";
+import { canCanvas, canRender, renderEdit } from "@/components/studio/render";
+import { GiphyPicker } from "@/components/studio/GiphyPicker";
+import { GiphyMark } from "@/components/studio/GiphyMark";
 import { CanvasEngine } from "@/components/studio/canvas-engine";
 import { StillsPicker } from "@/components/studio/StillsPicker";
 import { CLIP_FILTERS, EditEngine, decodeTrack, editLength, playMusic, segmentTimes } from "@/components/studio/engine";
@@ -259,7 +261,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     if (!beatGrid) return flash("Add a song first. The auto edit cuts to its beat.");
     // Instant edits (your clips and stills) can cut on every beat or two; YouTube clips need a few
     // seconds each to get ready out of sight, so they cut on whole bars of at least ~3 seconds.
-    const fast = canRender(draftBase);
+    const fast = canCanvas(draftBase);
     const sources = [...new Map(segments.filter((x) => (fast ? true : x.kind !== "upload")).map((x) => [`${x.key}|${x.url ?? ""}`, x])).values()];
     if (!sources.length) return flash("Add a clip from a movie first. The auto edit cuts up its video.");
     const beat = beatGrid.period / fx.rate;
@@ -332,7 +334,8 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     if (soundSel !== null) document.getElementById(soundSel === "music" ? "studio-music" : `studio-layer-${soundSel}`)?.classList.add("ring-2", "ring-primary");
   }, [soundSel]);
   useEffect(() => () => engine.current?.destroy(), []);
-  const instant = canRender(draft);
+  // No YouTube clips: the instant canvas player (uploads, stills, GIPHY).
+  const instant = canCanvas(draft);
   const getEngine = () => {
     // Switching between a YouTube edit and an instant one swaps the player.
     if (engine.current && (engine.current instanceof CanvasEngine) !== instant) {
@@ -391,9 +394,10 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   }, [voiceUrl]);
   /** Add a shot. Stills can't share an edit with YouTube clips (YouTube can't be recorded into the video). */
   const addSegment = (seg: EditSegment) => {
-    const isYt = (x: EditSegment) => x.kind !== "upload" && x.kind !== "image";
-    if (seg.kind === "image" && segments.some(isYt)) return flash("Stills go with your own clips, not YouTube clips. Start a new edit for stills, or remove the YouTube clips.");
-    if (isYt(seg) && segments.some((x) => x.kind === "image")) return flash("YouTube clips can't go in an edit with stills. Use your own clips with stills.");
+    const isYt = (x: EditSegment) => x.kind !== "upload" && x.kind !== "image" && x.kind !== "giphy";
+    const instantOnly = (x: EditSegment) => x.kind === "image" || x.kind === "giphy";
+    if (instantOnly(seg) && segments.some(isYt)) return flash("Stills and GIPHY clips go with your own clips, not YouTube clips. Start a new edit, or remove the YouTube clips.");
+    if (isYt(seg) && segments.some(instantOnly)) return flash("YouTube clips can't go in an edit with stills or GIPHY clips.");
     setSegments((x) => [...x, seg]);
   };
   const setSeg = (i: number, patch: Partial<EditSegment>) => setSegments((x) => x.map((y, j) => (j === i ? { ...y, ...patch } : y)));
@@ -663,6 +667,11 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
           onClick={togglePlay}
         >
           {segments.length > 0 && <FullscreenButton full={stageFs.full} onToggle={stageFs.toggle} className={stageFs.full ? undefined : "bottom-auto top-3"} />}
+          {segments.some((x) => x.kind === "giphy") && (
+            <span className="absolute bottom-3 right-3 z-20 rounded bg-black/70 px-1.5 py-1">
+              <GiphyMark />
+            </span>
+          )}
           <div ref={stage} className="absolute inset-0 isolate" />
           {!segments.length && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center text-white/60">
@@ -906,11 +915,11 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
           <textarea value={caption} onChange={(e) => setCaption(e.target.value.slice(0, 500))} placeholder="Caption" rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
           {segments.length > 0 && rendering === null && (
             <p className="text-xs text-muted-foreground">
-              {canRender(draft)
-                ? "Made from your own clips: it posts as one video that plays instantly in the Lobby."
+              {canCanvas(draft)
+                ? "No YouTube clips: it plays instantly in the Lobby."
                 : segments.some((x) => x.kind === "upload")
-                  ? "Mixes YouTube clips with your own, so it plays live and can take a few seconds to start. Use only your own clips for instant playback."
-                  : "Made from YouTube clips, so it plays live and can take a few seconds to start. Use your own clips (Upload) for instant playback."}
+                  ? "Mixes YouTube clips with your own, so it plays live and can take a few seconds to start. Use GIPHY, photos or your own clips for instant playback."
+                  : "Made from YouTube clips, so it plays live and can take a few seconds to start. Use GIPHY, photos or your own clips for instant playback."}
             </p>
           )}
           {error && <p className="text-sm text-destructive">{error}</p>}
@@ -1049,7 +1058,7 @@ function ClipPicker({
   onDeleteSaved: (id: string) => void;
 }) {
   // Stills and your own video come first: those edits play instantly once posted.
-  const [mode, setMode] = useState<"stills" | "upload" | "movies" | "popular" | "saved">("stills");
+  const [mode, setMode] = useState<"giphy" | "stills" | "upload" | "movies" | "popular" | "saved">("giphy");
   const [popular, setPopular] = useState<PopularClip[] | null>(null);
   useEffect(() => {
     if (popular !== null) return;
@@ -1186,19 +1195,20 @@ function ClipPicker({
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 text-sm font-semibold"><Clapperboard className="size-4 text-primary" /> Add clips</h2>
         <div className="flex rounded-full border p-0.5 text-xs">
-          {(["stills", "upload", "movies", "popular", "saved"] as const).map((m) => (
+          {(["giphy", "upload", "stills", "movies", "popular", "saved"] as const).map((m) => (
             <button
               key={m}
               onClick={() => setMode(m)}
-              title={m === "stills" || m === "upload" ? "Instant: posts as one video" : "YouTube: plays live, can take a few seconds to start"}
+              title={m === "giphy" || m === "stills" || m === "upload" ? "Instant: plays right away" : "YouTube: plays live, can take a few seconds to start"}
               className={cn("inline-flex items-center gap-0.5 rounded-full px-2 py-0.5", mode === m ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
             >
-              {(m === "stills" || m === "upload") && <Zap className="size-3" />}
-              {m === "stills" ? "Stills" : m === "upload" ? "Your clips" : m === "movies" ? "YouTube" : m === "popular" ? "Popular" : "Saved"}
+              {(m === "giphy" || m === "stills" || m === "upload") && <Zap className="size-3" />}
+              {m === "giphy" ? "GIPHY" : m === "stills" ? "Photos" : m === "upload" ? "Your clips" : m === "movies" ? "YouTube" : m === "popular" ? "Popular" : "Saved"}
             </button>
           ))}
         </div>
       </div>
+      {mode === "giphy" && <GiphyPicker onAdd={onAdd} />}
       {mode === "stills" && <StillsPicker onAdd={onAdd} />}
       {mode === "upload" && <UploadPicker signedIn={signedIn} maxLength={MAX} onAdd={onAdd} />}
       {mode === "popular" && (

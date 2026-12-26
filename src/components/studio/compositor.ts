@@ -133,6 +133,20 @@ async function loadShot(s: EditData["segments"][number], ac: AudioContext, out: 
   v.playsInline = true;
   v.preload = "auto";
   v.src = s.url!;
+  if (s.kind === "giphy") {
+    // GIPHY clips are silent: no sound routing.
+    v.muted = true;
+    cleanups.push(() => {
+      v.pause();
+      v.removeAttribute("src");
+      v.load();
+    });
+    if (v.readyState < 1) await once(v, "loadedmetadata");
+    v.currentTime = s.start;
+    await once(v, "seeked").catch(() => {});
+    if (v.readyState < 3) await once(v, "canplay").catch(() => {});
+    return v;
+  }
   const src = ac.createMediaElementSource(v);
   const gain = ac.createGain();
   gain.gain.value = Math.max(0, clipVolume);

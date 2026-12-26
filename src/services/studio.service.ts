@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getMovieImages, searchMovies, tmdbImageUrl, tmdbPosterUrl } from "@/lib/tmdb/client";
 import { TRACK_URL, trackSource } from "@/utils/music-source";
 import { movieVideos, type ClipTrack, type ClipVideo } from "@/services/clip.service";
+import { GIPHY_MP4 } from "@/utils/giphy";
 import { FX_FILTERS, FX_MOTIONS, FX_OVERLAYS, FX_TEXT_COLORS, FX_TEXT_STYLES, FX_TRANSITIONS } from "@/utils/studio-fx";
 import { SceneSearchError, embeddableIds, searchScenes } from "@/lib/youtube/client";
 
@@ -87,7 +88,9 @@ export interface EditSegment {
   end: number;
   speed: number;
   /** Your own uploaded clip (plays in our player, no YouTube), or a still image (an official movie still or poster, shown for end − start seconds). */
-  kind?: "youtube" | "upload" | "image";
+  kind?: "youtube" | "upload" | "image" | "giphy";
+  /** Who a GIPHY clip comes from (shown with "Powered by GIPHY"). */
+  credit?: string;
   url?: string;
   /** Small picture of the clip (uploads). */
   thumb?: string;
@@ -227,9 +230,9 @@ export async function createEdit(userId: string, input: EditData, caption: strin
   const segs = (input.segments ?? []).slice(0, 20);
   if (!segs.length) throw new Error("Add at least one clip.");
   const uploadPrefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/studio-video/${userId}/`;
-  const yt = segs.filter((s) => s.kind !== "upload" && s.kind !== "image");
+  const yt = segs.filter((s) => s.kind !== "upload" && s.kind !== "image" && s.kind !== "giphy");
   const hasYt = yt.length > 0;
-  if (hasYt && segs.some((s) => s.kind === "image")) throw new Error("Stills can't be mixed with YouTube clips. Use stills with your own clips, or YouTube clips on their own.");
+  if (hasYt && segs.some((s) => s.kind === "image" || s.kind === "giphy")) throw new Error("Stills and GIPHY clips can't be mixed with YouTube clips. Use them with your own clips, or YouTube clips on their own.");
   const byMovie = new Map<number, Set<string>>();
   for (const id of new Set(yt.map((s) => Number(s.tmdb_id)))) {
     byMovie.set(id, new Set((await movieVideos(id)).map((v) => v.key)));
@@ -242,6 +245,18 @@ export async function createEdit(userId: string, input: EditData, caption: strin
   const segments: EditSegment[] = segs.map((s) => {
     const tmdb = Number(s.tmdb_id) || 0;
     const upload = s.kind === "upload";
+    if (s.kind === "giphy") {
+      // GIPHY clips: their MP4 exactly as GIPHY returned it.
+      const url = typeof s.url === "string" ? s.url : "";
+      if (!GIPHY_MP4.test(url)) throw new Error("One of the GIPHY clips couldn't be found. Remove it and add it again.");
+      const start = Math.max(0, Math.round(num(s.start, 0, 60, 0) * 10) / 10);
+      const end = Math.max(start + 0.3, Math.round(num(s.end, 0, 60, start + 2) * 10) / 10);
+      const speed = SPEEDS.includes(Number(s.speed) as (typeof SPEEDS)[number]) ? Number(s.speed) : 1;
+      total += (end - start) / speed;
+      const fx = cleanFx(s.fx);
+      const thumb = typeof s.thumb === "string" && /^https:\/\/media[0-9]*\.giphy\.com\//.test(s.thumb) ? s.thumb : undefined;
+      return { tmdb_id: 0, movie_title: clean(s.movie_title, 80) || "GIPHY clip", key: clean(s.key, 80), start, end, speed, kind: "giphy" as const, url, thumb, credit: clean(s.credit, 60) || "GIPHY", ...(fx ? { fx } : {}) };
+    }
     if (s.kind === "image") {
       // Official movie stills and posters, from TMDB's image server only.
       const url = typeof s.url === "string" ? s.url : "";
@@ -302,8 +317,6 @@ export async function createEdit(userId: string, input: EditData, caption: strin
     .slice(0, MAX_LAYERS)
     .map((l) => ({ track: cleanTrack(l.track), at: num(l.at, 0, MAX_EDIT_SECONDS, 0), start: num(l.start, 0, 3600, 0), length: num(l.length, 0.5, MAX_EDIT_SECONDS, 5), volume: num(l.volume, 0, 1, 0.8) }));
 
-  // Stills only play from the finished video file.
-  if (segments.some((x) => x.kind === "image") && !cleanRendered(input.rendered, userId)) throw new Error("Your video didn't finish. Post again.");
   const data: EditData = {
     title: clean(input.title, 80) || `Edit: ${segments[0].movie_title}`,
     segments,

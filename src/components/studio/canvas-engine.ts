@@ -42,6 +42,8 @@ export class CanvasEngine {
       state?: (s: State) => void;
       clip?: (index: number) => void;
       preview?: (s: "off" | "loading" | "hold" | "on") => void;
+      /** Start over at the end (feed playback). */
+      loop?: boolean;
     } = {},
   ) {
     this.canvas = document.createElement("canvas");
@@ -249,6 +251,19 @@ export class CanvasEngine {
     const ns = this.data.segments[i + 1];
     if (next && ns && next.paused && Math.abs(next.currentTime - ns.start) > 0.05 && this.times[i].to - this.t < 1.5) next.currentTime = ns.start;
     if (this.t >= this.total - 0.001) {
+      if (this.on.loop) {
+        // Back to the top: park the first shot and restart the sound with it.
+        this.t = 0;
+        this.index = -1;
+        this.pauseVideos();
+        const first = this.videoAt(0);
+        const s0 = this.data.segments[0];
+        if (first && s0) first.currentTime = s0.start;
+        void this.startAudio(0);
+        this.last = performance.now();
+        this.raf = requestAnimationFrame(this.frame);
+        return;
+      }
       this.pauseVideos();
       this.stopAudio();
       this.setState("ended");

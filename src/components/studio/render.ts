@@ -19,9 +19,17 @@ export const RENDER_H = 720;
 /** Storage takes files up to 50 MB: the bitrate is set so even a long edit fits. */
 const MAX_FILE_BYTES = 45 * 1024 * 1024;
 
-/** Every shot is one of your uploads or a still (so it can be recorded into a file). */
+/**
+ * Every shot is one of your uploads or a still (so it can be recorded into a file). GIPHY clips
+ * aren't recorded (their content stays on GIPHY): those edits play live in the instant player.
+ */
 export function canRender(edit: EditData): boolean {
   return edit.segments.length > 0 && edit.segments.every((s) => (s.kind === "upload" || s.kind === "image") && !!s.url);
+}
+
+/** No YouTube clips: the whole edit plays in the instant canvas player (Studio and Lobby). */
+export function canCanvas(edit: Pick<EditData, "segments">): boolean {
+  return edit.segments.length > 0 && edit.segments.every((s) => (s.kind === "upload" || s.kind === "image" || s.kind === "giphy") && !!s.url);
 }
 
 export function renderType(): string | null {
