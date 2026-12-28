@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { RotateCcw, ChevronLeft, ChevronRight, Trophy } from "lucide-react";
+import { RotateCcw, ChevronLeft, ChevronRight, Trophy, UserRound } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getChallenge, getEntryPicks, type BoardRow, type PoolItem } from "@/services/challenge.service";
 import { ArcadeTabs } from "@/components/arcade/ArcadeTabs";
@@ -65,6 +65,9 @@ function Board({ rows, month, empty }: { rows: BoardRow[]; month: string; empty:
           </span>
           <Link href={`/arcade/monthly/${month}?view=${r.user_id}`} className="min-w-0 flex-1 truncate text-sm font-medium hover:underline">
             {r.isMe ? "You" : r.name}
+          </Link>
+          <Link href={`/u/${r.user_id}`} aria-label={`${r.name}'s profile`} title="Profile" className="rounded-full p-1 text-muted-foreground hover:text-primary">
+            <UserRound className="size-4" />
           </Link>
           <span className="text-sm font-bold tabular-nums">{r.points.toFixed(1)}</span>
         </li>

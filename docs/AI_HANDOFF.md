@@ -773,3 +773,12 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - `startWarm` waits only `PREROLL − 3 − first clip length` for clip 2 (overrun covers the rest).
 - Studio: "Auto-cut" button in the YouTube picker (whole video → beat cuts; adds it and asks for a song if none). `autoEdit(only?)` accepts sources; YouTube min cut 1.8s for a single trailer, 2.6s for several videos (was 3.2s, whole bars).
 - Removed the "plays live / slower" note by the Post button.
+
+## 2026-12-26: Challenge picker speed + tappable profiles
+- ChallengeButton prefetches the friend list on page load; reopening shows it instantly and refreshes quietly. `challengeable` is one joined query; `challengeListAction` runs the premium check alongside it.
+- New `src/components/profile/ProfileLink.tsx` (client): wraps a name/picture to open `/u/<id>`, stops the tap reaching the row. Used in the duel lobby and standings, monthly-challenge board (profile icon; the name still opens that person's lineup), guild standings, box score, matchup card, draft order (pre-draft), Awards Night chat, guild roster (not bots). The live draft board is left alone so a tap can't pull someone out mid-draft.
+
+## 2026-12-28: Default-on notifications (friends, daily quiz, what's new)
+- New push categories in `src/utils/push.ts`: friends (`friend_post`), daily (`daily_quiz`), highlights (`highlight_*`). All on unless turned off; the settings list picks them up automatically.
+- `friendPosted()` in notifications.service tells followers when someone posts (edit, clip, recast, list, arcade share, rating posted to the Lobby). At most one per friend per day (dedupe `friendpost:<poster>:<day>`), runs in `after()`.
+- `/api/cron/evening` (22:00 UTC, about 5pm ET, in vercel.json): phone-only quiz reminder for people with notifications on who haven't played today (Eastern day), plus bell+phone "List of the week" and "monthly challenge is open", once each (dedupe keys).

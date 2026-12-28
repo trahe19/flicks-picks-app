@@ -5,6 +5,7 @@ import { Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { MatchupWithScores, MovieScoreBreakdown } from "@/types";
 import { MONTH_NAMES } from "@/utils/season";
+import { ProfileLink } from "@/components/profile/ProfileLink";
 
 interface MatchupCardProps {
   matchup: MatchupWithScores;
@@ -25,6 +26,7 @@ function CriticSide({
   return (
     <div className={cn("flex flex-col items-center gap-2 p-4 flex-1 rounded-lg", isWinner && "bg-primary/10")}>
       {isWinner && <Trophy className="size-4 text-primary mb-1" />}
+      <ProfileLink id={critic.id} className="flex flex-col items-center gap-2 text-center">
       <Avatar className="size-10">
         <AvatarImage src={critic.avatar_url ?? undefined} />
         <AvatarFallback>{initials}</AvatarFallback>
@@ -33,6 +35,7 @@ function CriticSide({
         <span className="block text-sm font-medium line-clamp-1">{critic.team_name?.trim() || critic.display_name}</span>
         {critic.team_name?.trim() && <span className="block text-[11px] text-muted-foreground line-clamp-1">{critic.display_name}</span>}
       </span>
+      </ProfileLink>
       <span className={cn("text-xl font-bold tabular-nums", isWinner ? "text-primary" : "text-foreground")}>
         {score ? Number(score.total_score).toFixed(1) : "—"}
       </span>

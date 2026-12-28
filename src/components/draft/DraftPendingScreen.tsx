@@ -5,6 +5,7 @@ import { AddToCalendar } from "@/components/draft/AddToCalendar";
 import { DraftLobbyControls } from "@/components/draft/DraftLobbyControls";
 import type { Draft } from "@/types";
 import type { Profile } from "@/types/critic";
+import { ProfileLink } from "@/components/profile/ProfileLink";
 
 type Participant = Pick<Profile, "id" | "display_name" | "avatar_url">;
 
@@ -89,7 +90,7 @@ export function DraftPendingScreen({ draft, guildId, guildName, participants, is
                     <AvatarImage src={p.avatar_url ?? undefined} />
                     <AvatarFallback className="text-xs">{initials(p.display_name)}</AvatarFallback>
                   </Avatar>
-                  <span className="text-sm">{p.display_name}</span>
+                  <ProfileLink id={id} className="text-sm">{p.display_name}</ProfileLink>
                 </div>
               );
             })}

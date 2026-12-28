@@ -11,6 +11,7 @@ import { useDuel } from "@/components/duel/useDuel";
 import { cancelMatchAction, goatMoveAction, readyAction, rematchAction, respondAction, startMatchAction } from "@/app/actions/duel";
 import { DUEL_GAME_LABEL, quizCorrect, quizPoints, type DuelMatch, type GoatDuelState, type QuizDuelState } from "@/utils/duel";
 import { QUIZ_LENGTH, buildQuiz } from "@/utils/quiz";
+import { ProfileLink } from "@/components/profile/ProfileLink";
 
 function Avatar({ name, src, className }: { name: string; src: string | null; className?: string }) {
   return src ? (
@@ -65,9 +66,11 @@ export function DuelRoom({ initial, meId, posters }: { initial: DuelMatch; meId:
 
   const seatRow = (p: { id: string; name: string; avatar: string | null }, state: "in" | "waiting" | "out", i: number) => (
     <li key={p.id} className={cn("flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left", state === "in" ? "border-white/10 bg-white/[0.03]" : "border-dashed border-white/10", state === "out" && "opacity-50")}>
-      <Avatar name={p.name} src={p.avatar} className="size-9 text-sm" />
+      <ProfileLink id={p.id} className="shrink-0 hover:no-underline">
+        <Avatar name={p.name} src={p.avatar} className="size-9 text-sm" />
+      </ProfileLink>
       <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-        {p.id === meId ? "You" : p.name}
+        <ProfileLink id={p.id}>{p.id === meId ? "You" : p.name}</ProfileLink>
         {i === 0 && <span className="ml-2 text-[11px] font-medium uppercase tracking-wider text-primary">Host</span>}
       </span>
       {state === "in" ? (
@@ -199,8 +202,10 @@ export function DuelRoom({ initial, meId, posters }: { initial: DuelMatch; meId:
             return (
               <li key={x.p.id} className={cn("flex items-center gap-3 rounded-xl px-3 py-2", x.i === seat ? "bg-primary/15 ring-1 ring-primary/40" : "bg-black/20")}>
                 <span className="w-5 text-center text-sm font-black tabular-nums text-muted-foreground">{x.rank}</span>
-                <Avatar name={x.p.name} src={x.p.avatar} className="size-8 text-sm" />
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{nameOf(x.i)}</span>
+                <ProfileLink id={x.p.id} className="shrink-0 hover:no-underline">
+                  <Avatar name={x.p.name} src={x.p.avatar} className="size-8 text-sm" />
+                </ProfileLink>
+                <ProfileLink id={x.p.id} className="flex-1 truncate text-sm font-semibold">{nameOf(x.i)}</ProfileLink>
                 {x.right !== null && <span className="text-xs tabular-nums text-muted-foreground">{x.right}/{QUIZ_LENGTH}</span>}
                 <span className="font-black tabular-nums">{x.score.toFixed(digits)}</span>
               </li>

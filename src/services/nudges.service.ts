@@ -36,7 +36,7 @@ export async function getNudges(userId: string, today: string): Promise<Nudge[]>
   const out: Nudge[] = [];
   if (!rated) out.push({ key: "rate", title: "Rate a movie you've seen", body: "Your ratings build your profile, your rankings and your picks for you.", href: "/top", cta: "Find a movie" });
   if (!guild) out.push({ key: "guild", title: "Join or start a guild", body: "Draft movies with friends and compete all year in a fantasy movie league.", href: "/guilds", cta: "Go to guilds" });
-  if (!push) out.push({ key: "push", title: "Get notifications on your phone", body: "Likes, comments, challenges and guild news right on your lock screen.", href: "/profile#notifications", cta: "Turn them on" });
+  if (!push) out.push({ key: "push", title: "Get notifications on your phone", body: "Friends' posts, likes, the daily quiz, challenges and guild news on your lock screen.", href: "/profile#notifications", cta: "Turn them on" });
   if (!top) out.push({ key: "top4", title: "Pick your top 4 movies", body: "They show at the top of your profile for everyone who visits.", href: "/profile#top-movies", cta: "Pick them" });
   if (!profile?.avatar_url) out.push({ key: "avatar", title: "Add a profile photo", body: "Friends find you faster with a face on your profile.", href: "/profile#edit-profile", cta: "Add a photo" });
   if (!follows) out.push({ key: "follow", title: "Follow some friends", body: "See their ratings, clips and edits in your Lobby.", href: "/people", cta: "Find people" });

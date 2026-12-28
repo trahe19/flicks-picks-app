@@ -6,7 +6,7 @@
  */
 import webpush from "web-push";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { pushCategory, type PushPrefs } from "@/utils/push";
+import { PUSH_KEYS, pushCategory, type PushPrefs } from "@/utils/push";
 
 // push_subscriptions / push_prefs aren't in the generated types.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -46,7 +46,7 @@ export async function getPushPrefs(userId: string): Promise<PushPrefs> {
 
 export async function setPushPrefs(userId: string, prefs: PushPrefs): Promise<void> {
   const clean: PushPrefs = {};
-  for (const k of ["social", "challenges", "guild", "movies"] as const) if (typeof prefs[k] === "boolean") clean[k] = prefs[k];
+  for (const k of PUSH_KEYS) if (typeof prefs[k] === "boolean") clean[k] = prefs[k];
   const { error } = await db().from("profiles").update({ push_prefs: clean }).eq("id", userId);
   if (error) throw new Error(error.message);
 }

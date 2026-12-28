@@ -132,11 +132,15 @@ export async function getMatch(id: string, userId: string): Promise<DuelMatch> {
 /** Premium players you follow: who you can challenge. */
 export async function challengeable(userId: string): Promise<DuelPlayer[]> {
   const admin = createAdminClient();
-  const { data: f } = await admin.from("follows").select("followee_id").eq("follower_id", userId).limit(1000);
-  const ids = (f ?? []).map((x) => x.followee_id);
-  if (!ids.length) return [];
-  const { data } = await admin.from("profiles").select("id, display_name, avatar_url, is_premium, is_admin").in("id", ids);
-  return (data ?? [])
+  // One query: the people you follow, joined to their profiles (was two round trips).
+  const { data: f } = await admin
+    .from("follows")
+    .select("followee:profiles!follows_followee_id_fkey(id, display_name, avatar_url, is_premium, is_admin)")
+    .eq("follower_id", userId)
+    .limit(1000);
+  type P = { id: string; display_name: string | null; avatar_url: string | null; is_premium: boolean | null; is_admin: boolean | null };
+  const data = (f ?? []).map((x) => (Array.isArray(x.followee) ? x.followee[0] : x.followee) as P | null).filter((p): p is P => !!p);
+  return data
     .filter((p) => p.is_premium || p.is_admin)
     .map((p) => ({ id: p.id, name: p.display_name ?? "Critic", avatar: p.avatar_url ?? null }))
     .sort((a, b) => a.name.localeCompare(b.name));

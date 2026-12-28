@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMovieVideos } from "@/lib/tmdb/client";
 import { TRACK_URL, trackSource } from "@/utils/music-source";
+import { friendPosted } from "@/services/notifications.service";
 
 export interface ClipVideo {
   key: string; // YouTube id
@@ -373,5 +374,6 @@ export async function createClip(
     .select("id")
     .single();
   if (error) throw new Error(error.message);
+  friendPosted(userId, row.id as string, `posted a clip from ${movie.title}`);
   return row.id as string;
 }

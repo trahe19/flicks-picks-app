@@ -2,13 +2,14 @@ import { MiniPoster, formatRelease } from "@/components/gameplay/MiniPoster";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import type { MatchupWithScores, MovieScoreBreakdown } from "@/types";
+import { ProfileLink } from "@/components/profile/ProfileLink";
 
 function money(n: number | null | undefined) {
   if (!n) return "—";
   return n >= 1e9 ? `$${(n / 1e9).toFixed(2)}B` : `$${Math.round(n / 1e6)}M`;
 }
 
-type Side = { name: string; manager: string; total: number; rows: MovieScoreBreakdown[] };
+type Side = { id: string; name: string; manager: string; total: number; rows: MovieScoreBreakdown[] };
 
 /** ESPN-style box score: both lineups side by side with each starter's stat line. */
 export async function BoxScore({ matchup, today }: { matchup: MatchupWithScores; today?: string }) {
@@ -17,6 +18,7 @@ export async function BoxScore({ matchup, today }: { matchup: MatchupWithScores;
     const critic = k === "a" ? matchup.critic_a : matchup.critic_b;
     const score = k === "a" ? matchup.score_a : matchup.score_b;
     return {
+      id: critic.id,
       name: critic.team_name?.trim() || critic.display_name,
       manager: critic.display_name,
       total: Number(score?.total_score ?? 0),
@@ -43,8 +45,10 @@ export async function BoxScore({ matchup, today }: { matchup: MatchupWithScores;
           <div key={id} className={cn("rounded-xl border p-4", winner === id && "border-primary/60 bg-primary/5")}>
             <div className="mb-3 flex items-end justify-between gap-2">
               <div className="min-w-0">
-                <p className="truncate font-semibold">{side.name}</p>
-                {side.name !== side.manager && <p className="truncate text-xs text-muted-foreground">{side.manager}</p>}
+                <ProfileLink id={side.id} className="block">
+                  <p className="truncate font-semibold">{side.name}</p>
+                  {side.name !== side.manager && <p className="truncate text-xs text-muted-foreground">{side.manager}</p>}
+                </ProfileLink>
               </div>
               <p className="text-2xl font-bold tabular-nums">{side.total.toFixed(1)}</p>
             </div>

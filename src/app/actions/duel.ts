@@ -29,8 +29,10 @@ const fail = (e: unknown, fallback: string) => ({ error: e instanceof Error ? e.
 export async function challengeListAction(): Promise<{ signedIn: boolean; premium: boolean; friends: DuelPlayer[] }> {
   try {
     const userId = await me();
-    const premium = await isPremium(userId);
-    return { signedIn: true, premium, friends: premium ? await challengeable(userId) : [] };
+    // Both lookups at once: the list is only shown if you have Premium, but fetching it in parallel
+    // saves a full round trip on every open.
+    const [premium, friends] = await Promise.all([isPremium(userId), challengeable(userId)]);
+    return { signedIn: true, premium, friends: premium ? friends : [] };
   } catch {
     return { signedIn: false, premium: false, friends: [] };
   }

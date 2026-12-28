@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Swords, Loader2, Check } from "lucide-react";
@@ -22,8 +22,28 @@ export function ChallengeButton({ game }: { game: DuelGame }) {
   const [, start] = useTransition();
 
   const [failed, setFailed] = useState(false);
+  // Fetch who you can challenge as soon as the page is up, so the list is already there when you
+  // tap. Opening again shows what we have right away and refreshes quietly behind it.
+  const have = useRef(false);
+  useEffect(() => {
+    let live = true;
+    challengeListAction()
+      .then((r) => {
+        if (!live) return;
+        have.current = true;
+        setInfo(r);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
   const load = () => {
     setFailed(false);
+    if (have.current) {
+      challengeListAction().then((r) => setInfo(r)).catch(() => {});
+      return;
+    }
     setInfo(null);
     start(async () => {
       // A page left open across an update can't reach the server's new code: say so instead of
@@ -31,10 +51,12 @@ export function ChallengeButton({ game }: { game: DuelGame }) {
       const timeout = new Promise<null>((r) => setTimeout(() => r(null), 12000));
       try {
         const r = await Promise.race([challengeListAction(), timeout]);
-        if (r) setInfo(r);
-        else setFailed(true);
+        if (r) {
+          have.current = true;
+          setInfo(r);
+        } else if (!have.current) setFailed(true);
       } catch {
-        setFailed(true);
+        if (!have.current) setFailed(true);
       }
     });
   };

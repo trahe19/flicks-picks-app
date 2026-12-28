@@ -16,6 +16,7 @@ import { getMovieWithStats, getRosterMovies } from "@/services/movie.service";
 import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK } from "@/lib/flags";
 import type { MovieWithStats } from "@/types";
+import { ProfileLink } from "@/components/profile/ProfileLink";
 
 interface Props {
   params: Promise<{ guildId: string }>;
@@ -137,7 +138,11 @@ export default async function RosterPage({ params }: Props) {
             const p = profiles.find((x) => x.id === c.critic_id);
             return (
               <div key={c.critic_id} className="flex items-center justify-between rounded-xl border px-4 py-3">
-                <span className="text-sm font-medium">{p?.display_name ?? "Critic"}</span>
+                {p?.is_bot ? (
+                  <span className="text-sm font-medium">{p?.display_name ?? "Critic"}</span>
+                ) : (
+                  <ProfileLink id={c.critic_id} className="text-sm font-medium">{p?.display_name ?? "Critic"}</ProfileLink>
+                )}
                 <span className="flex gap-1">
                   {p?.is_bot && <Badge variant="outline">Bot</Badge>}
                   <Badge variant={c.role === "owner" ? "gold" : "secondary"} className="capitalize">

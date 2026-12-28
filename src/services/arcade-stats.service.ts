@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { ensurePool, scoreChallenge } from "@/services/challenge.service";
 import { addMonths, bestLineup, challengeStatus, lineupAccuracy, monthKey, validateLineup, SLOTS, type ChallengeKind, type PickInput } from "@/utils/challenge";
 import { getPredictor, getLeaderboard } from "@/services/predictions.service";
+import { friendPosted } from "@/services/notifications.service";
 
 const PRACTICE_OLDEST = "2015-01";
 const MIN_SCORED_MOVIES = 10;
@@ -258,6 +259,7 @@ export async function shareArcade(userId: string, game: ShareGame, roundKey: str
     .select("id")
     .single();
   if (error) throw new Error(error.message);
+  friendPosted(userId, data.id as string, game === "quiz_daily" ? "shared their Movie Quiz score" : game === "goat_daily" ? "shared their GOAT Draft team" : "shared a monthly challenge result");
   return data.id as string;
 }
 

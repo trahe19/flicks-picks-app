@@ -2,6 +2,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SeasonStandings } from "@/types";
+import { ProfileLink } from "@/components/profile/ProfileLink";
 
 interface StandingsTableProps {
   standings: SeasonStandings;
@@ -42,16 +43,16 @@ export function StandingsTable({ standings }: StandingsTableProps) {
                   {isFirst ? <Trophy className="size-3.5 text-primary" /> : i + 1}
                 </td>
                 <td className="px-4 py-3">
-                  <div className="flex items-center gap-2">
+                  <ProfileLink id={row.critic_id} className="flex items-center gap-2 hover:no-underline [&:hover_.pl-name]:underline">
                     <Avatar className="size-6">
                       <AvatarImage src={row.avatar_url ?? undefined} />
                       <AvatarFallback className="text-xs">{initials}</AvatarFallback>
                     </Avatar>
                     <span className="min-w-0">
-                      <span className="block truncate font-medium">{row.team_name?.trim() || row.display_name}</span>
+                      <span className="pl-name block truncate font-medium">{row.team_name?.trim() || row.display_name}</span>
                       {row.team_name?.trim() && <span className="block truncate text-xs text-muted-foreground">{row.display_name}</span>}
                     </span>
-                  </div>
+                  </ProfileLink>
                 </td>
                 <td className={cn("px-4 py-3 text-center font-semibold", row.wins > 0 ? "text-green-500" : "text-muted-foreground")}>{row.wins}</td>
                 <td className="px-4 py-3 text-center text-muted-foreground">{row.losses}</td>

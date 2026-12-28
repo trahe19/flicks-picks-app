@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { loadChatAction, sendChatAction } from "@/app/(app)/guilds/[guildId]/awards-night/actions";
 import type { ChatMessage } from "@/services/chat.service";
+import { ProfileLink } from "@/components/profile/ProfileLink";
 
 /** Refreshes the scoreboard every 30 seconds while the page is open. */
 export function LiveRefresh({ seconds = 30 }: { seconds?: number }) {
@@ -51,7 +52,7 @@ export function GuildChat({ guildId, me, initial }: { guildId: string; me: strin
       <div ref={box} className="flex-1 space-y-2 overflow-y-auto p-3 text-sm">
         {messages.map((m) => (
           <div key={m.id} className={cn("max-w-[85%] rounded-lg px-2.5 py-1.5", m.user_id === me ? "ml-auto bg-primary/15" : "bg-muted/40")}>
-            {m.user_id !== me && <p className="text-[11px] font-semibold text-muted-foreground">{m.name}</p>}
+            {m.user_id !== me && <p className="text-[11px] font-semibold text-muted-foreground"><ProfileLink id={m.user_id}>{m.name}</ProfileLink></p>}
             <p className="whitespace-pre-wrap break-words">{m.body}</p>
           </div>
         ))}

@@ -2,9 +2,12 @@
  * The in-site notification bell. Anything can call notify(); the daily job adds
  * release-day nudges and "rate it" reminders. SERVER-ONLY.
  */
+import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendPush } from "@/services/push.service";
 import { addDays, isoDay } from "@/utils/clock";
+import { openMonth } from "@/utils/challenge";
+import { listOfTheWeek, weeklyHref } from "@/utils/templates";
 import type { NotificationRow } from "@/types/database";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -172,4 +175,80 @@ export async function runLineupReminders(now: Date = new Date()): Promise<number
   }
   await notify(out, admin);
   return out.length;
+}
+
+/**
+ * Tell the people who follow you that you posted something to the Lobby. One notification per
+ * friend per day at most, so a busy poster doesn't flood anyone. Runs after the response is sent,
+ * so posting never waits on it.
+ */
+export function friendPosted(posterId: string, postId: string, what: string): void {
+  const run = async () => {
+    const admin = createAdminClient();
+    const [{ data: who }, { data: fans }] = await Promise.all([
+      admin.from("profiles").select("display_name").eq("id", posterId).maybeSingle(),
+      admin.from("follows").select("follower_id").eq("followee_id", posterId).limit(2000),
+    ]);
+    const ids = (fans ?? []).map((f) => f.follower_id).filter((id) => id !== posterId);
+    if (!ids.length) return;
+    const name = who?.display_name ?? "A friend";
+    const day = isoDay(new Date());
+    await notify(
+      ids.map((userId) => ({ userId, kind: "friend_post", title: `${name} ${what}`, body: "See it in the Lobby.", href: `/r/${postId}`, dedupeKey: `friendpost:${posterId}:${day}` })),
+      admin,
+    );
+  };
+  const safe = () => run().catch((e) => console.error("friend post notify failed:", e));
+  try {
+    after(safe);
+  } catch {
+    void safe();
+  }
+}
+
+/** Today's date in Eastern time (the daily games roll over at local midnight for most players). */
+function easternDay(now: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/**
+ * Evening nudges (see /api/cron/evening): a phone reminder for anyone who hasn't played today's
+ * Movie Quiz, and "what's new" notes when the list of the week or a monthly challenge opens.
+ * Everyone gets these unless they turn the category off.
+ */
+export async function runEveningNudges(now: Date = new Date()): Promise<{ quiz: number; highlights: number }> {
+  const admin = createAdminClient();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = admin as unknown as { from: (t: string) => any };
+  const day = easternDay(now);
+
+  // Daily quiz: phones only (no bell entry), for people with notifications on who haven't played.
+  const { data: subs } = await db.from("push_subscriptions").select("user_id").limit(10000);
+  const withPhones = [...new Set(((subs ?? []) as Array<{ user_id: string }>).map((s) => s.user_id))];
+  let quiz = 0;
+  if (withPhones.length) {
+    const { data: played } = await admin.from("arcade_results").select("user_id").eq("game", "quiz_daily").eq("round_key", day).in("user_id", withPhones);
+    const done = new Set((played ?? []).map((p) => p.user_id));
+    const todo = withPhones.filter((u) => !done.has(u));
+    quiz = todo.length;
+    await sendPush(todo.map((userId) => ({ userId, kind: "daily_quiz", title: "Today's Movie Quiz is up", body: "10 questions, 15 seconds each. Keep your streak going.", href: "/arcade/quiz" })));
+  }
+
+  // What's new: once per week / per monthly challenge, in the bell and on phones.
+  const week = listOfTheWeek(now);
+  const month = openMonth(now);
+  const { data: people } = await db.from("profiles").select("id").or("is_bot.is.null,is_bot.eq.false").limit(5000);
+  const everyone = ((people ?? []) as Array<{ id: string }>).map((p) => p.id);
+  const notes: NotifyInput[] = [];
+  for (const userId of everyone) {
+    notes.push({ userId, kind: "highlight_week", title: `List of the week: ${week.title}`, body: "Everyone's posting their take this week. What's yours?", href: weeklyHref(week), dedupeKey: `highlight:week:${week.since.slice(0, 10)}` });
+    notes.push({ userId, kind: "highlight_month", title: `The ${monthName(month)} challenge is open`, body: "Build a lineup under the cap before it locks.", href: `/arcade/monthly/${month}`, dedupeKey: `highlight:month:${month}` });
+  }
+  for (let i = 0; i < notes.length; i += 500) await notify(notes.slice(i, i + 500), admin);
+  return { quiz, highlights: notes.length };
+}
+
+function monthName(m: string): string {
+  const [y, mo] = m.split("-").map(Number);
+  return new Date(Date.UTC(y, mo - 1, 15)).toLocaleString("en-US", { month: "long", timeZone: "UTC" });
 }
