@@ -183,6 +183,7 @@ export async function scoreMonth(
               total_points: p.total,
               bonuses: p.bonuses,
               profit_pending: p.profitPending,
+              box_office_missing: p.boxOfficeMissing,
             };
           });
         // Talent slots: a share of each qualifying movie's points (lead 50%, co-lead 30%, director 50%).
@@ -206,6 +207,7 @@ export async function scoreMonth(
                   total_points: round2(p.total * share),
                   bonuses: p.bonuses,
                   profit_pending: p.profitPending,
+                  box_office_missing: p.boxOfficeMissing,
                   kind: "talent",
                   talent_role: role,
                   share,

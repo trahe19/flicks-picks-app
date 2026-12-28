@@ -12,6 +12,8 @@ export interface MovieScoreBreakdown {
   total_points: number;
   bonuses?: string[];
   profit_pending?: boolean;
+  /** No US box office reported yet: shown as "box office not reported", total floored at 0. */
+  box_office_missing?: boolean;
   /** Talent rows (actor/director slots): movie_id is "<personId>:<movieId>". */
   kind?: "movie" | "talent";
   talent_role?: "actor" | "director";

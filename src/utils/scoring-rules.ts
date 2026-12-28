@@ -9,6 +9,7 @@
  *             half of it = −15 (floored at −45). No budget reported → 0.
  *             Profit counts once the 4-week numbers are frozen (an opening weekend
  *             against a full budget would swing live scores wildly).
+ *             No US box office reported yet → shown as such, and the movie can't score below 0.
  *   Critics  (avg of Rotten Tomatoes + Metacritic − 50) ÷ 2
  *   Audience (IMDb rating − 6.0) × 5
  *   Bonuses  Critics' Pick (critics 90+) +10 · Crowd Pleaser (IMDb 8.0+) +5 ·
@@ -93,6 +94,8 @@ export interface MoviePoints {
   boxOffice: number;   // gross + profit
   reviews: number;     // critics + audience
   profitPending: boolean;
+  /** Reviews are in but no US box office has been reported (OMDb blank). Scores can't go below 0 while this is true. */
+  boxOfficeMissing: boolean;
   total: number;
 }
 
@@ -156,13 +159,17 @@ export function audiencePoints(imdb: number | null): number {
 export function moviePoints(stats: ScoringStats | null | undefined, final = true, rules: ScoringRules = DEFAULT_RULES): MoviePoints {
   const on = rules.categories;
   if (!stats)
-    return { gross: 0, profit: 0, critics: 0, audience: 0, bonus: 0, bonuses: [], boxOffice: 0, reviews: 0, profitPending: !final && on.profit, total: 0 };
+    return { gross: 0, profit: 0, critics: 0, audience: 0, bonus: 0, bonuses: [], boxOffice: 0, reviews: 0, profitPending: !final && on.profit, boxOfficeMissing: false, total: 0 };
   const gross = on.gross ? grossPoints(stats.box_office_usd) : 0;
   const profit = on.profit && final ? profitPoints(stats.box_office_usd, stats.budget_usd ?? null) : 0;
   const critics = on.critics ? criticPoints(stats.rt_score, stats.meta_score) : 0;
   const audience = on.audience ? audiencePoints(stats.imdb_rating) : 0;
   const earned = earnedBonuses(stats, final).filter((b) => rules.bonuses[b.key] !== false);
   const bonus = earned.reduce((n, b) => n + b.points, 0);
+  // A missing box office number is a data gap, not a flop: until it's reported the movie
+  // keeps its review points but can't drag a lineup below zero.
+  const boxOfficeMissing = on.gross && !(Number(stats.box_office_usd) > 0);
+  const sum = gross + profit + critics + audience + bonus;
   return {
     gross: r2(gross),
     profit: r2(profit),
@@ -173,7 +180,8 @@ export function moviePoints(stats: ScoringStats | null | undefined, final = true
     boxOffice: r2(gross + profit),
     reviews: r2(critics + audience),
     profitPending: !final && on.profit,
-    total: r2(gross + profit + critics + audience + bonus),
+    boxOfficeMissing,
+    total: r2(boxOfficeMissing ? Math.max(0, sum) : sum),
   };
 }
 

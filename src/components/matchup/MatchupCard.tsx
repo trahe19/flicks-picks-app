@@ -69,7 +69,11 @@ function TopMovies({ breakdown }: { breakdown: unknown }) {
           <span className="min-w-0 truncate text-muted-foreground">
             {b.title}
             {b.bonuses?.length ? <span className="text-primary"> · {b.bonuses.join(", ")}</span> : null}
-            {b.profit_pending && b.total_points !== 0 ? <span className="opacity-70"> · profit pending</span> : null}
+            {b.box_office_missing ? (
+              <span className="opacity-70"> · box office not reported yet</span>
+            ) : b.profit_pending && b.total_points !== 0 ? (
+              <span className="opacity-70"> · profit pending</span>
+            ) : null}
           </span>
           <span className="tabular-nums">{b.total_points.toFixed(1)}</span>
         </li>
