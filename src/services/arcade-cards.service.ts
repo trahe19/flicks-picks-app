@@ -17,18 +17,21 @@ export async function arcadeVisuals(rows: Row[]): Promise<Map<string, ArcadeVisu
   const out = new Map<string, ArcadeVisual>();
   if (!rows.length) return out;
   const admin = createAdminClient();
-  const { data: results } = await admin
-    .from("arcade_results")
-    .select("user_id, game, round_key, score, picks, created_at")
-    .in("user_id", [...new Set(rows.map((r) => r.user_id))])
-    .in("round_key", [...new Set(rows.map((r) => r.round_key))]);
+  const needsPosters = rows.some((r) => r.game !== "monthly_practice");
+  // Results and the poster list load together.
+  const [{ data: results }, posters] = await Promise.all([
+    admin
+      .from("arcade_results")
+      .select("user_id, game, round_key, score, picks, created_at")
+      .in("user_id", [...new Set(rows.map((r) => r.user_id))])
+      .in("round_key", [...new Set(rows.map((r) => r.round_key))]),
+    needsPosters ? getAllTimePosters().catch(() => ({}) as Record<string, string>) : Promise.resolve({} as Record<string, string>),
+  ]);
   const resultFor = (r: Row) =>
     (results ?? [])
       .filter((x) => x.user_id === r.user_id && x.game === r.game && x.round_key === r.round_key && x.created_at <= r.created_at)
       .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0];
 
-  const needsPosters = rows.some((r) => r.game !== "monthly_practice");
-  const posters = needsPosters ? await getAllTimePosters().catch(() => ({}) as Record<string, string>) : {};
 
   // GOAT teams
   const goatRows = rows.filter((r) => r.game === "goat_daily");

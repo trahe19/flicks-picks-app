@@ -45,7 +45,11 @@ async function toPosts(rows: Row[], viewerId: string | null): Promise<Post[]> {
   const stIds = ok.filter((r) => r.role === "soundtrack").map((r) => r.id);
   const [social, tracks, picked] = await Promise.all([
     getRatingSocial(ok.map((r) => r.id), viewerId),
-    cachedSoundtracks([...new Set(ok.filter((r) => r.role === "soundtrack").map((r) => r.movies!.id))]).catch(() => new Map<string, Soundtrack>()),
+    // (Never let a slow soundtrack lookup hold the whole feed up.)
+    Promise.race([
+      cachedSoundtracks([...new Set(ok.filter((r) => r.role === "soundtrack").map((r) => r.movies!.id))]).catch(() => new Map<string, Soundtrack>()),
+      new Promise<Map<string, Soundtrack>>((res) => setTimeout(() => res(new Map()), 1200)),
+    ]),
     // Which song each soundtrack post plays (read separately so a missing column can't break the feed).
     stIds.length
       ? createAdminClient()
@@ -119,7 +123,10 @@ const untyped = (a: ReturnType<typeof createAdminClient>) => a as unknown as { f
 async function toArcade(rows: ARow[], viewerId: string | null): Promise<ArcadePost[]> {
   const [social, visuals, extras] = await Promise.all([
     getRatingSocial(rows.map((r) => r.id), viewerId),
-    arcadeVisuals(rows.filter((r) => r.game !== "recast" && r.game !== "clip" && r.game !== "edit" && r.game !== "list")).catch(() => new Map<string, ArcadeVisual>()),
+    Promise.race([
+      arcadeVisuals(rows.filter((r) => r.game !== "recast" && r.game !== "clip" && r.game !== "edit" && r.game !== "list")).catch(() => new Map<string, ArcadeVisual>()),
+      new Promise<Map<string, ArcadeVisual>>((res) => setTimeout(() => res(new Map()), 1500)),
+    ]),
     // Captions and recast details live in newer columns; asked for separately so the feed still
     // loads if they aren't there yet.
     rows.length
@@ -187,7 +194,9 @@ export async function getLobbyFeed(viewerId: string, mode: "following" | "everyo
     rows = rows.filter((r) => visible.has(r.user_id));
     arows = arows.filter((r) => visible.has(r.user_id));
   }
-  const merged: FeedEntry[] = [...(await toPosts(rows, viewerId)), ...(await toArcade(arows, viewerId))];
+  // Ratings and Lobby posts are filled in at the same time.
+  const [posts, arcade] = await Promise.all([toPosts(rows, viewerId), toArcade(arows, viewerId)]);
+  const merged: FeedEntry[] = [...posts, ...arcade];
   return merged.sort((a, b) => b.at.localeCompare(a.at)).slice(0, LOBBY_PAGE);
 }
 
