@@ -277,11 +277,12 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     const length = Math.min(MAX, Math.max(12, total));
     const count = Math.min(28, Math.max(4, Math.round(length / cut)));
     const next: EditSegment[] = [];
+    const group = crypto.randomUUID().slice(0, 8);
     for (let i = 0; i < count; i++) {
       const src = sources[i % sources.length];
       if (src.kind === "image") {
         // A still holds for the cut, with its own effects kept.
-        next.push({ ...src, start: 0, end: Math.round(cut * 100) / 100 });
+        next.push({ ...src, group, start: 0, end: Math.round(cut * 100) / 100 });
         continue;
       }
       const dur = src.dur ?? Math.max(src.end + 25, 60);
@@ -289,9 +290,12 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
       const hi = Math.max(lo + 2, dur - 12);
       // Golden-ratio steps spread the cuts across the whole video without repeating.
       const start = r1(lo + (hi - lo) * (((i + 1) * 0.618034) % 1));
-      next.push({ ...src, fx: undefined, speed: 1, start, end: Math.round((start + cut) * 100) / 100 });
+      next.push({ ...src, group, fx: undefined, speed: 1, start, end: Math.round((start + cut) * 100) / 100 });
     }
-    setSegments(next);
+    // A trailer auto-cut from the clip picker goes after what's already there; Auto edit on the
+    // timeline re-cuts the whole edit.
+    if (only) setSegments((x) => [...x, ...next]);
+    else setSegments(next);
     if (drop !== null) setFx({ ...fx, start: drop });
     setSelected(null);
     flash(`Auto edit: ${count} cuts on the beat (${beatGrid.bpm} BPM)${drop !== null ? ", song starts at the drop" : ""}. Undo to go back.`);
@@ -804,6 +808,11 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
                   <Music2 className="size-3.5" /> {beatGrid ? "Cut to the beat" : "Finding the beat…"}
                 </Button>
               )}
+              {segments.length > 1 && (
+                <Button size="sm" variant="ghost" onClick={() => { const n = segments.length; setSegments([]); setSelected(null); flash(`Cleared ${n} clips. Undo to bring them back.`); }} className="h-7 gap-1 px-2 text-xs text-destructive" title="Remove every clip from the timeline">
+                  <Trash2 className="size-3.5" /> Clear
+                </Button>
+              )}
               <Button size="sm" variant="outline" disabled={!canUndo} onClick={() => restore(history.current.at - 1)} className="h-7 gap-1 px-2 text-xs" title="Undo (⌘Z)"><Undo2 className="size-3.5" /> Undo</Button>
               <Button size="sm" variant="ghost" disabled={!canRedo} onClick={() => restore(history.current.at + 1)} className="h-7 px-2 text-xs" title="Redo (⇧⌘Z)" aria-label="Redo"><Redo2 className="size-3.5" /></Button>
             </div>
@@ -937,6 +946,18 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
               <Button size="sm" variant="ghost" disabled={selected === 0} onClick={() => { setSegments((x) => { const y = [...x]; [y[selected - 1], y[selected]] = [y[selected], y[selected - 1]]; return y; }); setSelected(selected - 1); }} aria-label="Move left"><ArrowUp className="size-3.5 -rotate-90" /></Button>
               <Button size="sm" variant="ghost" disabled={selected === segments.length - 1} onClick={() => { setSegments((x) => { const y = [...x]; [y[selected + 1], y[selected]] = [y[selected], y[selected + 1]]; return y; }); setSelected(selected + 1); }} aria-label="Move right"><ArrowDown className="size-3.5 -rotate-90" /></Button>
               <Button size="sm" variant="ghost" onClick={() => { setSegments((x) => x.filter((_, j) => j !== selected)); setSelected(null); }} className="text-destructive" aria-label="Delete clip"><Trash2 className="size-4" /></Button>
+              {(() => {
+                // Cuts made together, or (for older edits) every cut from the same video.
+                const cur = segments[selected];
+                const same = (y: EditSegment) => (cur.group ? y.group === cur.group : y.key === cur.key && (y.url ?? "") === (cur.url ?? ""));
+                const n = segments.filter(same).length;
+                if (n < 2) return null;
+                return (
+                  <Button size="sm" variant="ghost" className="gap-1 text-destructive" onClick={() => { setSegments((x) => x.filter((y) => !same(y))); setSelected(null); flash(`Removed all ${n} cuts. Undo to bring them back.`); }}>
+                    <Trash2 className="size-3.5" /> Delete all {n} cuts
+                  </Button>
+                );
+              })()}
             </div>
           )}
           {picked.length === 1 && selected !== null && segments[selected] && effecting && (

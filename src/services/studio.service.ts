@@ -91,6 +91,8 @@ export interface EditSegment {
   kind?: "youtube" | "upload" | "image" | "giphy";
   /** Who a GIPHY clip comes from (shown with "Powered by GIPHY"). */
   credit?: string;
+  /** Cuts made together by Auto-cut / Auto edit (so they can be removed together). Editing only. */
+  group?: string;
   url?: string;
   /** Small picture of the clip (uploads). */
   thumb?: string;
