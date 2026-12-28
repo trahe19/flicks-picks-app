@@ -23,7 +23,7 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login?next=/lobby");
   const mode = tab === "everyone" ? "everyone" : "following";
-  const [posts, people] = await Promise.all([getLobbyFeed(user.id, mode, before), findPeople(user.id, q)]);
+  const [posts, people] = await Promise.all([timed("feed", getLobbyFeed(user.id, mode, before)), timed("people", findPeople(user.id, q))]);
   // Suggestions are people you don't follow yet (search them all from the header search).
   const suggestions = q ? people : people.filter((p) => !p.viewerFollows);
   const older = posts.length >= LOBBY_PAGE ? posts[posts.length - 1].at : null;
@@ -117,4 +117,10 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
       </aside>
     </div>
   );
+}
+
+// Temporary: how long each half takes, in the server logs.
+function timed<T>(label: string, p: Promise<T>): Promise<T> {
+  const t0 = Date.now();
+  return p.finally(() => console.log(`[lobby-timing] ${label} ${Date.now() - t0}`));
 }
