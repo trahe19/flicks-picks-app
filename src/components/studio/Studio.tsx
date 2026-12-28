@@ -32,6 +32,7 @@ import { deleteSavedAction, popularClipsAction, popularSongsAction, saveItemActi
 import type { PopularClip, SavedItem } from "@/services/studio-library.service";
 import { EditorTimeline } from "@/components/studio/EditorTimeline";
 import { clearCurrent, currentDraftId, deleteDraft, listDrafts, loadVoice, saveDraft, saveVoice, syncDrafts, type StudioDraft } from "@/components/studio/drafts";
+import { ownWords } from "@/utils/own-words";
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
 type Fx = { rate: number; reverb: number; bass: number; volume: number; start: number };
@@ -986,7 +987,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
         {/* Publish */}
         <section className="space-y-2 rounded-2xl border p-4">
           <input value={title} onChange={(e) => setTitle(e.target.value.slice(0, 80))} placeholder="Name your edit" className="w-full rounded-md border bg-background px-3 py-2 text-sm font-semibold" />
-          <textarea value={caption} onChange={(e) => setCaption(e.target.value.slice(0, 500))} placeholder="Caption" rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          <textarea {...ownWords} value={caption} onChange={(e) => setCaption(e.target.value.slice(0, 500))} placeholder="Caption" rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
           {error && <p className="text-sm text-destructive">{error}</p>}
           {rendering !== null && (
             <div className="space-y-1.5 rounded-lg bg-primary/10 p-3 text-sm">

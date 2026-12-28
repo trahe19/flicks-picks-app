@@ -10,6 +10,7 @@ import { ListView } from "@/components/templates/ListView";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { TEMPLATES, templateDef, type ListMovie, type ListPostData, type TemplateKind } from "@/utils/templates";
+import { ownWords } from "@/utils/own-words";
 
 const DRAFT_KEY = "fp-template-draft-v1";
 type Hit = { id: string; title: string; year: string | null; poster: string | null };
@@ -269,7 +270,7 @@ export function TemplateEditor({ signedIn, initial, initialTitle }: { signedIn: 
       <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">How it looks in the Lobby</p>
         <ListView data={data} link={false} />
-        <textarea value={caption} onChange={(e) => setCaption(e.target.value.slice(0, 500))} placeholder="Say something about it (optional)" rows={2} className="w-full rounded-lg border bg-background p-2 text-sm" />
+        <textarea {...ownWords} value={caption} onChange={(e) => setCaption(e.target.value.slice(0, 500))} placeholder="Say something about it (optional)" rows={2} className="w-full rounded-lg border bg-background p-2 text-sm" />
         {error && <p className="text-sm text-rose-400">{error}</p>}
         {signedIn ? (
           <Button onClick={post} disabled={posting || !count} className="w-full">

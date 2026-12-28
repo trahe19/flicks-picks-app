@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Pencil } from "lucide-react";
 import { setCaptionAction } from "@/app/actions/recast";
+import { ownWords } from "@/utils/own-words";
 
 /**
  * A post's caption. The poster can add or edit it right in the feed (a rating's caption is its
@@ -18,7 +19,7 @@ export function Caption({ kind, id, initial, mine }: { kind: "rating" | "post"; 
   if (editing)
     return (
       <div className="mb-2 space-y-1.5">
-        <textarea
+        <textarea {...ownWords}
           autoFocus
           value={text}
           onChange={(e) => setText(e.target.value.slice(0, 500))}

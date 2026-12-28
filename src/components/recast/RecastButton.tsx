@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { createRecastAction, searchActorsAction } from "@/app/actions/recast";
 import type { ActorHit } from "@/services/recast.service";
 import { cn } from "@/lib/utils";
+import { ownWords } from "@/utils/own-words";
 
 type Cast = { name: string; character: string | null; photoUrl: string | null };
 
@@ -159,7 +160,7 @@ export function RecastButton({ movieId, movieTitle, cast, signedIn }: { movieId:
                     );
                   })}
                 </ul>
-                <textarea
+                <textarea {...ownWords}
                   value={caption}
                   onChange={(e) => setCaption(e.target.value.slice(0, 500))}
                   placeholder="Add a caption (why this cast works)"

@@ -9,6 +9,7 @@ import { loadYouTube, ytThumb, type YTPlayer } from "@/components/clips/youtube"
 import { createClipAction, searchTracksAction } from "@/app/actions/recast";
 import type { ClipTrack, ClipVideo } from "@/services/clip.service";
 import { cn } from "@/lib/utils";
+import { ownWords } from "@/utils/own-words";
 
 const MAX = 15;
 
@@ -203,7 +204,7 @@ function Composer({ movieId, movieTitle, videos, signedIn, onClose }: { movieId:
             </div>
 
             {/* 4. Caption + post */}
-            <textarea value={caption} onChange={(e) => setCaption(e.target.value.slice(0, 500))} placeholder="Add a caption" rows={2} className="w-full rounded-md border bg-background p-2 text-sm" />
+            <textarea {...ownWords} value={caption} onChange={(e) => setCaption(e.target.value.slice(0, 500))} placeholder="Add a caption" rows={2} className="w-full rounded-md border bg-background p-2 text-sm" />
             {error && <p className="text-xs text-destructive">{error}</p>}
             {signedIn ? (
               <Button onClick={post} disabled={pending} className="w-full">
