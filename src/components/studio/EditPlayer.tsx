@@ -13,7 +13,11 @@ import { cn } from "@/lib/utils";
 import type { EditData } from "@/services/studio.service";
 
 /** Only one edit in the feed keeps its clips loading ahead at a time (the one you're looking at). */
-let warmOwner: { release: () => void; playing: () => boolean; dist: () => number } | null = null;
+type WarmMember = { release: () => void; playing: () => boolean; dist: () => number };
+/** Posts with a clip rolling out of sight, ready to show the instant they're in view. Two at a
+ * time: the one you're on and the next, so scrolling lands on a post that's already rolling. */
+const warmPool = new Set<WarmMember>();
+const WARM_POOL = 2;
 /** How far a post is from the middle of the screen (the closest one gets to warm up). */
 const distOf = (el: HTMLElement) => {
   const r = el.getBoundingClientRect();
@@ -93,7 +97,7 @@ function CanvasEdit({ edit }: { edit: EditData }) {
     userPaused.current = false;
     void play();
   };
-  const cover = edit.segments[0] ? segThumb(edit.segments[0]) : undefined;
+  const cover = edit.cover ?? (edit.segments[0] ? segThumb(edit.segments[0]) : undefined);
 
   return (
     <div ref={box} data-autoplay className={cn("relative aspect-video overflow-hidden bg-black", fs.boxClass)}>
@@ -166,7 +170,7 @@ function RenderedEdit({ edit }: { edit: EditData }) {
   const total = editLength(edit);
   const fs = useFullscreen(box);
   const userPaused = useRef(false);
-  const cover = r.poster ?? (edit.segments[0] ? segThumb(edit.segments[0]) : undefined);
+  const cover = edit.cover ?? r.poster ?? (edit.segments[0] ? segThumb(edit.segments[0]) : undefined);
 
   const pause = useCallback(() => {
     video.current?.pause();
@@ -335,12 +339,18 @@ function StitchedEdit({ edit }: { edit: EditData }) {
       if (!near || engine.current?.playing) return;
       const ua = navigator.userActivation;
       if (ua && !ua.hasBeenActive) return;
-      if (warmOwner && warmOwner !== me) {
-        // A post closer to the middle of the screen keeps its warm-up (it plays next).
-        if (!warmOwner.playing() && warmOwner.dist() <= me.dist()) return;
-        warmOwner.release();
+      if (!warmPool.has(me)) {
+        // Playing posts don't count against the pool; of the rest, the farthest from the middle
+        // of the screen gives up its warm-up if this one is closer.
+        const idle = [...warmPool].filter((m) => !m.playing());
+        if (idle.length >= WARM_POOL) {
+          const far = idle.sort((a, b) => b.dist() - a.dist())[0];
+          if (far.dist() <= me.dist()) return;
+          far.release();
+          warmPool.delete(far);
+        }
+        warmPool.add(me);
       }
-      warmOwner = me;
       void make()?.preview();
     };
     const io = new IntersectionObserver(
@@ -348,7 +358,7 @@ function StitchedEdit({ edit }: { edit: EditData }) {
         near = e.isIntersecting;
         if (near) warm();
       },
-      { rootMargin: "100% 0px 100% 0px" },
+      { rootMargin: "200% 0px 200% 0px" },
     );
     io.observe(el);
     // Browsers allow video only after the first tap on the page: warm up then.
@@ -366,7 +376,7 @@ function StitchedEdit({ edit }: { edit: EditData }) {
       io.disconnect();
       window.removeEventListener("scroll", onScroll);
       document.removeEventListener("pointerdown", warm, { capture: true });
-      if (warmOwner === me) warmOwner = null;
+      warmPool.delete(me);
     };
   }, [make]);
 
@@ -413,7 +423,7 @@ function StitchedEdit({ edit }: { edit: EditData }) {
       {(!started || loading || starting) && edit.segments[0] && (
         <div className="absolute inset-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={segThumb(edit.segments[0])} alt="" className="size-full object-cover" />
+          <img src={edit.cover ?? segThumb(edit.segments[0])} alt="" className="size-full object-cover" />
           {(loading || starting) && (
             <span className="absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-sm">
               <span className="size-8 animate-spin rounded-full border-[3px] border-white/30 border-t-white" />
@@ -423,7 +433,7 @@ function StitchedEdit({ edit }: { edit: EditData }) {
       )}
       {started && !playing && !loading && edit.segments[0] && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={segThumb(edit.segments[0])} alt="" className="pointer-events-none absolute inset-0 size-full object-cover brightness-75" />
+        <img src={edit.cover ?? segThumb(edit.segments[0])} alt="" className="pointer-events-none absolute inset-0 size-full object-cover brightness-75" />
       )}
       <button onClick={toggle} aria-label={playing ? "Pause edit" : "Play edit"} className="absolute inset-0 flex items-center justify-center">
         {!playing && (

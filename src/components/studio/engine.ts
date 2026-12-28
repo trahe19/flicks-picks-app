@@ -1196,14 +1196,12 @@ export class EditEngine {
     // (YouTube's overlay is gone in about 3–4s; PREROLL is the safe figure, so a short first clip
     // only waits for the gap that's really needed.)
     // (If clip 2 still isn't ready at its cut, clip 1 keeps rolling a moment: no need to wait long.)
-    const extra = needNext ? Math.max(0, PREROLL - 3 - left) * 1000 : 0;
+    // (Clip 1 keeps rolling past its cut until clip 2 is clean, so there's nothing to wait for.)
+    const extra = needNext && !this.on.smooth ? Math.max(0, PREROLL - 3 - left) * 1000 : 0;
     let k = w.k;
-    // In the Studio, play means play: start on the warm player right away, even if YouTube's own
-    // title bar is still showing for a moment. (The feed waits so posts start clean.)
-    if (!this.on.smooth) {
-      const c = [0, 1].find((x) => this.slots[x]?.key === s.key && this.warmClean(x));
-      if (c !== undefined) k = c;
-    } else if (!this.warmClean(k) || extra) {
+    // Never reveal a player before its head start is done: that's when YouTube's own pause button
+    // and title show. When the paused preview has already rolled past it, this is instant.
+    if (!this.warmClean(k) || extra) {
       this.setState("loading");
       // Keep both rolling until one is clean (the preview's timer keeps them looping).
       const ok = await new Promise<boolean>((resolve) => {

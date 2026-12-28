@@ -145,6 +145,17 @@ export interface EditData {
   beat?: { period: number; at: number };
   /** The whole edit made into one video file (uploaded clips only): the Lobby plays this instantly. */
   rendered?: { url: string; poster: string | null; type: string };
+  /** The picture the Lobby shows for this edit (a frame you picked). */
+  cover?: string;
+}
+
+/** A cover: a frame grabbed from your own clip (small JPEG), a movie still, or a YouTube frame. */
+export function cleanCover(c: unknown): string | null {
+  if (typeof c !== "string") return null;
+  if (c.startsWith("data:image/jpeg;base64,") && c.length < 120_000) return c;
+  if (STILL_URL.test(c)) return c;
+  if (/^https:\/\/i\.ytimg\.com\/vi\/[A-Za-z0-9_-]{11}\/(hqdefault|mqdefault|sddefault|maxresdefault|hq1|hq2|hq3|1|2|3)\.jpg$/.test(c)) return c;
+  return null;
 }
 
 /** A rendered edit must be a file in your own Studio video folder. */
@@ -325,6 +336,7 @@ export async function createEdit(userId: string, input: EditData, caption: strin
     voice,
     clipVolume: num(input.clipVolume, 0, 1, music || voice ? 0 : 1),
     ...(cleanRendered(input.rendered, userId) ? { rendered: cleanRendered(input.rendered, userId)! } : {}),
+    ...(cleanCover(input.cover) ? { cover: cleanCover(input.cover)! } : {}),
     ...(music && input.beat && Number(input.beat.period) >= 0.2 && Number(input.beat.period) <= 3
       ? { beat: { period: Math.round(Number(input.beat.period) * 10000) / 10000, at: Math.round(num(input.beat.at, -3600, 3600, 0) * 1000) / 1000 } }
       : {}),

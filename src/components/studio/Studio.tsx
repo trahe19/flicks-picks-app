@@ -1,6 +1,7 @@
 "use client";
 
 import { StageScrubber } from "@/components/studio/StageScrubber";
+import { CoverPicker } from "@/components/studio/CoverPicker";
 import { segThumb } from "@/components/studio/thumb";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { preconnect, preload } from "react-dom";
@@ -30,7 +31,7 @@ import { UploadPicker } from "@/components/studio/UploadPicker";
 import { deleteSavedAction, popularClipsAction, popularSongsAction, saveItemAction, savedListAction } from "@/app/actions/studio-library";
 import type { PopularClip, SavedItem } from "@/services/studio-library.service";
 import { EditorTimeline } from "@/components/studio/EditorTimeline";
-import { clearCurrent, currentDraftId, deleteDraft, listDrafts, loadVoice, saveDraft, saveVoice, type StudioDraft } from "@/components/studio/drafts";
+import { clearCurrent, currentDraftId, deleteDraft, listDrafts, loadVoice, saveDraft, saveVoice, syncDrafts, type StudioDraft } from "@/components/studio/drafts";
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
 type Fx = { rate: number; reverb: number; bass: number; volume: number; start: number };
@@ -503,11 +504,20 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
 
   // ── Drafts: autosave on this device, so leaving the page never loses work ──
   const [draftId, setDraftId] = useState<string | null>(null);
+  const [cover, setCover] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<StudioDraft[]>([]);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const loaded = useRef(false);
+  /** Whether you've changed anything since this draft opened (only then does it save). */
+  const editedRef = useRef(false);
+  const sigRef = useRef<string | null>(null);
+  const openedAt = useRef(0);
+  const voiceElsewhere = useRef(false);
 
   const openDraft = useCallback(async (d: StudioDraft | null) => {
+    editedRef.current = false;
+    sigRef.current = null;
+    openedAt.current = performance.now();
     engine.current?.destroy();
     engine.current = null;
     setTime(0);
@@ -521,7 +531,10 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     setVoiceVolume(d?.voiceVolume ?? 1);
     setTitle(d?.title ?? "");
     setCaption(d?.caption ?? "");
+    setCover(d?.cover ?? null);
     const blob = d?.hasVoice ? await loadVoice(d.id) : null;
+    // Recorded on another device: keep the flag so that device still finds its voiceover.
+    voiceElsewhere.current = !!d?.hasVoice && !blob;
     setVoiceBlob(blob);
     setVoiceUrl(blob ? URL.createObjectURL(blob) : null);
     setSavedAt(d?.updatedAt ?? null);
@@ -534,22 +547,52 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
     const all = listDrafts();
     setDrafts(all);
     const cur = currentDraftId();
-    void openDraft(all.find((d) => d.id === cur) ?? null);
+    const opened = all.find((d) => d.id === cur) ?? null;
+    void openDraft(opened);
+    // Then pull in drafts from your other devices. If the draft that's open was changed somewhere
+    // else since, and you haven't touched it here yet, switch to the newer copy. With nothing open,
+    // pick up where you left off on the other device.
+    void syncDrafts().then((merged) => {
+      setDrafts(merged);
+      const fresh = opened ? merged.find((d) => d.id === opened.id) : merged[0];
+      if (!fresh) return;
+      const untouched = !editedRef.current;
+      if (untouched && (!opened || fresh.updatedAt > opened.updatedAt)) void openDraft(fresh);
+    });
   }, [openDraft]);
+  // Coming back to the tab (say, after editing on your phone) brings in what changed.
+  useEffect(() => {
+    const onShow = () => {
+      if (document.visibilityState !== "visible") return;
+      void syncDrafts().then(setDrafts);
+    };
+    document.addEventListener("visibilitychange", onShow);
+    return () => document.removeEventListener("visibilitychange", onShow);
+  }, []);
 
   const hasWork = segments.length > 0 || !!track || !!voiceBlob || !!title.trim() || !!caption.trim();
   const snapshot = useCallback(
     (): StudioDraft | null =>
       draftId && hasWork
-        ? { id: draftId, updatedAt: Date.now(), title, caption, segments, track, fx, layers, clipVolume, voiceVolume, hasVoice: !!voiceBlob }
+        ? { id: draftId, updatedAt: Date.now(), title, caption, segments, track, fx, layers, clipVolume, voiceVolume, hasVoice: !!voiceBlob || voiceElsewhere.current, cover }
         : null,
-    [draftId, hasWork, title, caption, segments, track, fx, layers, clipVolume, voiceVolume, voiceBlob],
+    [draftId, hasWork, title, caption, segments, track, fx, layers, clipVolume, voiceVolume, voiceBlob, cover],
   );
   // Save half a second after any change…
   useEffect(() => {
     const d = snapshot();
     if (!d) return;
+    // Only real changes save (and get a new time): opening a draft, here or synced from another
+    // device, mustn't count as an edit or it would overwrite the newer copy.
+    const sig = JSON.stringify({ ...d, updatedAt: 0 });
+    if (sigRef.current === null || performance.now() - openedAt.current < 1500) {
+      sigRef.current = sig;
+      return;
+    }
+    if (sig === sigRef.current) return;
     const t = setTimeout(() => {
+      sigRef.current = sig;
+      editedRef.current = true;
       saveDraft(d);
       setSavedAt(d.updatedAt);
       setDrafts(listDrafts());
@@ -560,7 +603,10 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   useEffect(() => {
     const flush = () => {
       const d = snapshot();
-      if (d) saveDraft(d);
+      if (d && JSON.stringify({ ...d, updatedAt: 0 }) !== sigRef.current && sigRef.current !== null) {
+        sigRef.current = JSON.stringify({ ...d, updatedAt: 0 });
+        saveDraft(d);
+      }
     };
     const onHide = () => document.visibilityState === "hidden" && flush();
     window.addEventListener("pagehide", flush);
@@ -623,7 +669,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
         if (up.error) return setError(`Couldn't upload your voiceover: ${up.error.message}`);
         voice = { url: supabase.storage.from("studio-audio").getPublicUrl(path).data.publicUrl, volume: voiceVolume };
       }
-      const r = await createEditAction({ ...draft, voice, ...(rendered ? { rendered } : {}) }, caption);
+      const r = await createEditAction({ ...draft, voice, ...(rendered ? { rendered } : {}), ...(cover ? { cover } : {}) }, caption);
       if (r.id) {
         if (draftId) deleteDraft(draftId);
         clearCurrent();
@@ -727,6 +773,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
           </span>
         </div>
         <StageScrubber segments={segments} total={total} time={time} onSeek={seek} />
+        <CoverPicker segments={segments} time={time} cover={cover} onPick={setCover} />
 
         {/* Timeline */}
         <section className="space-y-2">

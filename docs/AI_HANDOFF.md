@@ -787,3 +787,12 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Certified Critic (`src/utils/certified.ts` rules, `services/certified.service.ts`, `components/critic/*`): 20 written reviews (50+ chars), 50 ratings, photo, username, bio, top 4, 30 days a member. Worked out live (nothing stored). Badge on the profile header; your own profile shows a checklist with progress and links. Not yet in the Lobby/feeds (would need a stored flag + daily job).
 - Studio: `StageScrubber` filmstrip under the stage; press and drag anywhere, a card shows the clip, movie and time; the stage follows (seeks throttled ~140ms), exact seek on release; arrow keys nudge.
 - engine `startWarm`: in the Studio (not `smooth`) play starts on the warm player immediately instead of waiting for YouTube's overlay to clear. The feed still waits.
+
+- 2026-12-28 deploy fix: friendPosted is called from server actions inside after(); never import notifications.service (or anything pulling web-push / next/server after) into a service that client components import (studio, clip, recast, arcade-stats).
+
+## 2026-12-28 (pm): Studio pristine pass
+- Reverted the Studio instant-reveal: a player is never shown before its hidden head start is done (that's what kept YouTube's pause button/title off screen). The paused preview keeps the clip at the playhead rolled, so play is instant when it's clean.
+- Drafts sync: `studio_drafts` table (migration 20261228120000, owner-only RLS). drafts.ts keeps localStorage and mirrors to the account; `syncDrafts()` merges newest-wins on open and when the tab comes back. Studio only saves on real changes (signature check), so opening a draft never bumps its time and overwrites a newer copy. Voiceover stays on the recording device (hasVoice kept).
+- Lobby: warm pool of 2 posts (the one on screen and the next), warming from two screens away; feed startWarm no longer waits for the next clip (overrun covers it).
+- Cover: `EditData.cover` (cleanCover: small JPEG data URL, TMDB still, or i.ytimg frames incl. hq1–3). `CoverPicker` under the scrubber; "Use the frame at the playhead" for your own clips. Lobby uses the cover.
+- Scrubber card shows the exact frame for uploaded clips (FramePeek); YouTube clips show the clip picture (YouTube gives no per-moment frames).

@@ -76,7 +76,11 @@ export function StageScrubber({ segments, total, time, onSeek }: { segments: Edi
           className="pointer-events-none absolute bottom-full z-30 mb-2 w-40 -translate-x-1/2 overflow-hidden rounded-xl bg-black shadow-2xl ring-1 ring-white/20"
           style={{ left: `clamp(80px, ${pct}%, calc(100% - 80px))` }}
         >
-          <div className="aspect-video bg-cover bg-center" style={{ backgroundImage: `url(${segThumb(s)})` }} />
+          {s.kind === "upload" && s.url ? (
+            <FramePeek url={s.url} at={inClip} poster={segThumb(s)} />
+          ) : (
+            <div className="aspect-video bg-cover bg-center" style={{ backgroundImage: `url(${segThumb(s)})` }} />
+          )}
           <div className="px-2 py-1.5">
             <p className="truncate text-[11px] font-semibold text-white">{s.movie_title}</p>
             <p className="text-[10px] tabular-nums text-white/60">
@@ -132,5 +136,42 @@ export function StageScrubber({ segments, total, time, onSeek }: { segments: Edi
         </div>
       </div>
     </div>
+  );
+}
+
+/** Your own clip's exact frame under your finger (a muted copy that seeks as you drag). */
+function FramePeek({ url, at, poster }: { url: string; at: number; poster: string }) {
+  const v = useRef<HTMLVideoElement | null>(null);
+  const busy = useRef(false);
+  const want = useRef(at);
+  useEffect(() => {
+    want.current = at;
+    const el = v.current;
+    if (!el || busy.current || el.readyState < 1) return;
+    busy.current = true;
+    el.currentTime = at;
+  }, [at]);
+  return (
+    <video
+      ref={v}
+      src={url}
+      poster={poster}
+      muted
+      playsInline
+      preload="auto"
+      className="aspect-video w-full bg-black object-cover"
+      onLoadedMetadata={(e) => {
+        busy.current = true;
+        e.currentTarget.currentTime = want.current;
+      }}
+      onSeeked={(e) => {
+        busy.current = false;
+        // Catch up to where your finger is now.
+        if (Math.abs(e.currentTarget.currentTime - want.current) > 0.05) {
+          busy.current = true;
+          e.currentTarget.currentTime = want.current;
+        }
+      }}
+    />
   );
 }
