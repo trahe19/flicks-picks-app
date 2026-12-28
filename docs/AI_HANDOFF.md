@@ -826,3 +826,9 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
   - Futures: ONE bench spot per team may hold a movie releasing in a later season (`roster_movies.future`). It takes a real roster spot (Tyler's call), scores nothing until its season, and moves into that season's roster at rollover; delays/cancellations are the owner's risk. Draft pool + Vault need a "Futures" filter for dynasty guilds; pick/claim validation must allow one future.
   - Rookie draft at the start of each new dynasty season: actors/directors whose first lead role or first wide-release directing job came in the last 2 years; order = worst record first.
   - Plan: wire futures into draft pool/validation/lineups/scoring, then the season rollover + rookie draft; test with simulator bot seasons before anything goes live.
+
+## 2026-12-28 — Lobby speed, trailers, Studio instant Play
+- Lobby feed: ratings and Lobby posts fill in parallel; likes/comments for both kinds load in one round; people suggestions run in two rounds. Measured ~0.4s (was 2.2–2.8s).
+- The real cost was `getAllTimeLookup` (~1000 TMDB searches) on every Arcade card render. It's now `unstable_cache`d for a day; the Lobby page calls it in `after()` so the build finishes after the response (a capped race alone never let it finish/save). Person photos cached per name for a week.
+- Trailers: movie pages get every TMDB trailer/teaser; `MovieTrailer` listens for YouTube onError 100/101/150 (age-restricted / embed blocked) and moves to the next, else shows "Age-restricted. Watch on YouTube". Age-restricted videos cannot play in any embed, verified users or not.
+- Studio editor Play is instant (`instant = !on.smooth` in startWarm): if no warm player is clean, the nearest one seeks to the frame and is shown at once, YouTube's title showing briefly like the clip picker. Cuts are still rolled in hidden. The Lobby (`smooth`) still waits for a clean start.

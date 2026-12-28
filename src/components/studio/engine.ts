@@ -1192,6 +1192,15 @@ export class EditEngine {
       if (w) return this.startWarm(run, w);
       this.setState("loading");
     }
+    // Editor: get the players going and start the clip now (see startWarm).
+    if (!this.on.smooth) {
+      this.setState("idle");
+      await this.preview();
+      if (run !== this.run) return;
+      const w = this.previewTimer ? this.warmStart() : null;
+      if (w) return this.startWarm(run, w);
+      this.setState("loading");
+    }
     // Start right away on the clip's picture; the video takes over in a few seconds.
     this.startStill(i);
     this.prepare(this.stillSlot);
@@ -1225,9 +1234,24 @@ export class EditEngine {
     // (Clip 1 keeps rolling past its cut until clip 2 is clean, so there's nothing to wait for.)
     const extra = needNext && !this.on.smooth ? Math.max(0, PREROLL - 3 - left) * 1000 : 0;
     let k = w.k;
+    // In the editor, Play starts right away (like the clip picker): if no player has rolled past
+    // YouTube's head start yet, the nearest one jumps to the frame and plays now. YouTube's title
+    // shows for its first few seconds, just as it does in the picker. Cuts later in the edit are
+    // still rolled in out of sight, so nothing shows mid-edit. The Lobby keeps waiting for a clean
+    // start (viewers never see YouTube's title there).
+    const instant = !this.on.smooth;
+    if (instant && !this.warmClean(k)) {
+      const c = [0, 1].find((x) => this.slots[x]?.key === s.key && this.warmClean(x));
+      if (c !== undefined) k = c;
+      else {
+        const p = this.slots[k].player!;
+        p.seekTo(w.target, true);
+        p.playVideo();
+      }
+    }
     // Never reveal a player before its head start is done: that's when YouTube's own pause button
     // and title show. When the paused preview has already rolled past it, this is instant.
-    if (!this.warmClean(k) || extra) {
+    if (!instant && (!this.warmClean(k) || extra)) {
       this.setState("loading");
       // Keep both rolling until one is clean (the preview's timer keeps them looping).
       const ok = await new Promise<boolean>((resolve) => {

@@ -172,10 +172,6 @@ export const LOBBY_PAGE = 20;
  */
 export async function getLobbyFeed(viewerId: string, mode: "following" | "everyone", before?: string): Promise<FeedEntry[]> {
   const admin = createAdminClient();
-  // Temporary: step timings in the server logs, to find what still slows the Lobby.
-  const t0 = Date.now();
-  const lap: string[] = [];
-  const mark = (k: string) => lap.push(`${k}=${Date.now() - t0}`);
   // Only ratings their owners chose to post.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let q = (admin.from("ratings").select(SELECT) as any).eq("in_feed", true).order("updated_at", { ascending: false }).limit(LOBBY_PAGE + 10);
@@ -190,9 +186,7 @@ export async function getLobbyFeed(viewerId: string, mode: "following" | "everyo
     q = q.in("user_id", ids);
     aq = aq.in("user_id", ids);
   }
-  mark("pre");
   const [{ data }, { data: adata }] = await Promise.all([q, aq]);
-  mark("rows");
   let rows = (data ?? []) as unknown as Row[];
   let arows = (adata ?? []) as ARow[];
   if (mode === "everyone") {
@@ -200,13 +194,8 @@ export async function getLobbyFeed(viewerId: string, mode: "following" | "everyo
     rows = rows.filter((r) => visible.has(r.user_id));
     arows = arows.filter((r) => visible.has(r.user_id));
   }
-  mark("visible");
   // Ratings and Lobby posts are filled in at the same time.
-  const [posts, arcade] = await Promise.all([
-    toPosts(rows, viewerId).finally(() => mark("posts")),
-    toArcade(arows, viewerId).finally(() => mark("arcade")),
-  ]);
-  console.log(`[lobby-timing] ${mode} ${lap.join(" ")}`);
+  const [posts, arcade] = await Promise.all([toPosts(rows, viewerId), toArcade(arows, viewerId)]);
   const merged: FeedEntry[] = [...posts, ...arcade];
   return merged.sort((a, b) => b.at.localeCompare(a.at)).slice(0, LOBBY_PAGE);
 }
