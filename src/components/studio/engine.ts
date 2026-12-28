@@ -1241,7 +1241,26 @@ export class EditEngine {
     // start (viewers never see YouTube's title there).
     const instant = !this.on.smooth;
     if (instant && !this.warmClean(k)) {
-      const c = [0, 1].find((x) => this.slots[x]?.key === s.key && this.warmClean(x));
+      const mine = [0, 1].filter((x) => this.slots[x]?.key === s.key);
+      let c = mine.find((x) => this.warmClean(x));
+      // Nearly past YouTube's head start (its pause icon and title): a short wait hides them.
+      if (c === undefined) {
+        const soon = mine.filter((x) => this.warm[x].since).sort((a, b) => this.warm[a].since - this.warm[b].since)[0];
+        const left = soon === undefined ? Infinity : PREROLL * 1000 - (performance.now() - this.warm[soon].since);
+        if (left <= 1200) {
+          this.setState("loading");
+          const until = performance.now() + left + 400;
+          while (performance.now() < until && run === this.run) {
+            await new Promise((r) => setTimeout(r, 60));
+            c = mine.find((x) => this.warmClean(x));
+            if (c !== undefined) break;
+          }
+          if (run !== this.run) return;
+        }
+        // Already rolling: show it as is. A seek would start YouTube's overlay over from the top;
+        // left alone it's already partway gone and the clip is just under a second behind.
+        if (c === undefined && soon !== undefined) c = soon;
+      }
       if (c !== undefined) k = c;
       else {
         const p = this.slots[k].player!;
