@@ -24,6 +24,8 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
   if (!user) redirect("/login?next=/lobby");
   const mode = tab === "everyone" ? "everyone" : "following";
   const [posts, people] = await Promise.all([getLobbyFeed(user.id, mode, before), findPeople(user.id, q)]);
+  // Suggestions are people you don't follow yet (search them all from the header search).
+  const suggestions = q ? people : people.filter((p) => !p.viewerFollows);
   const older = posts.length >= LOBBY_PAGE ? posts[posts.length - 1].at : null;
   const tabHref = (t: string) => (t === "following" ? "/lobby" : `/lobby?tab=${t}`);
 
@@ -85,17 +87,13 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
       </section>
 
       <aside className="space-y-4 lg:sticky lg:top-20 lg:h-fit">
-        <form className="flex gap-2" action="/lobby">
-          {mode === "everyone" && <input type="hidden" name="tab" value="everyone" />}
-          <input name="q" defaultValue={q} placeholder="Find people by name or @username" className="w-full rounded-full border bg-background px-4 py-2 text-sm" />
-        </form>
         <div className="rounded-2xl bg-card p-3 ring-1 ring-white/8">
           <p className="px-1 pb-2 text-sm font-semibold">{q ? "Results" : "People to follow"}</p>
-          {people.length === 0 ? (
-            <p className="px-1 text-sm text-muted-foreground">{q ? "No one by that name." : "No suggestions yet."}</p>
+          {suggestions.length === 0 ? (
+            <p className="px-1 text-sm text-muted-foreground">{q ? "No one by that name." : "You follow everyone we'd suggest. Find more from the search up top."}</p>
           ) : (
             <ul className="space-y-1">
-              {people.slice(0, 8).map((p) => (
+              {suggestions.slice(0, 8).map((p) => (
                 <li key={p.id} className="flex items-center gap-2.5 rounded-lg p-1.5">
                   <Avatar className="size-8">
                     <AvatarImage src={p.avatar_url ?? undefined} className="object-cover" />
@@ -104,8 +102,9 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
                   <div className="min-w-0 flex-1">
                     <Link href={`/u/${p.id}`} className="block truncate text-sm font-medium hover:underline">{p.username ? `@${p.username}` : p.display_name}</Link>
                     <p className="truncate text-[11px] text-muted-foreground">
-                      {p.username && p.display_name !== p.username ? `${p.display_name} · ` : ""}
-                      {p.ratings} rating{p.ratings === 1 ? "" : "s"}
+                      {p.mutuals?.length
+                        ? `Followed by ${p.mutuals.slice(0, 2).join(" and ")}${p.mutuals.length > 2 ? ` +${p.mutuals.length - 2}` : ""}`
+                        : `${p.username && p.display_name !== p.username ? `${p.display_name} · ` : ""}${p.ratings} rating${p.ratings === 1 ? "" : "s"}`}
                     </p>
                   </div>
                   <FollowButton userId={p.id} following={p.viewerFollows} />

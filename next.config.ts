@@ -27,6 +27,9 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
+    // Pages you've been to come back instantly (like flipping between tabs in an app) instead of
+    // re-loading each time; anything you change still refreshes them right away.
+    staleTimes: { dynamic: 30, static: 300 },
     serverActions: {
       allowedOrigins: ["localhost:3000"],
     },

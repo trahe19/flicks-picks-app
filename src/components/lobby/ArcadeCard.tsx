@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDown, Clapperboard, ListOrdered, CalendarRange, Check, Dices, DollarSign, HelpCircle, Shuffle, X } from "lucide-react";
+import { ArrowDown, Clapperboard, ListOrdered, CalendarRange, Check, Dices, DollarSign, HelpCircle, Shuffle } from "lucide-react";
 import { Caption } from "@/components/lobby/Caption";
 import { DeletePost } from "@/components/lobby/DeletePost";
 import type { RecastData } from "@/services/recast.service";
@@ -16,12 +16,12 @@ import type { ArcadePost } from "@/services/lobby.service";
 import type { RatingComment } from "@/services/social.service";
 
 const GAME = {
-  quiz_daily: { label: "Movie Quiz", href: "/arcade/quiz", icon: HelpCircle, color: "#ff8a3d" },
+  quiz_daily: { label: "Movie Quiz", href: "/arcade/quiz", icon: HelpCircle, color: "#f5b942" },
   goat_daily: { label: "GOAT Draft", href: "/arcade/goat", icon: Dices, color: "#f5b942" },
-  monthly_practice: { label: "Monthly Challenge practice", href: "/arcade/monthly/practice", icon: CalendarRange, color: "#ff4fa3" },
-  recast: { label: "a recast", href: "/movies", icon: Shuffle, color: "#7aa2ff" },
-  clip: { label: "a clip", href: "/movies", icon: Clapperboard, color: "#ff5c5c" },
-  edit: { label: "the Studio", href: "/studio", icon: Clapperboard, color: "#ff5c5c" },
+  monthly_practice: { label: "Monthly Challenge practice", href: "/arcade/monthly/practice", icon: CalendarRange, color: "#f5b942" },
+  recast: { label: "a recast", href: "/movies", icon: Shuffle, color: "#f5b942" },
+  clip: { label: "a clip", href: "/movies", icon: Clapperboard, color: "#f5b942" },
+  edit: { label: "the Studio", href: "/studio", icon: Clapperboard, color: "#f5b942" },
   list: { label: "a list", href: "/make", icon: ListOrdered, color: "#f5b942" },
 } as const;
 
@@ -201,18 +201,20 @@ function QuizCard({ href, color, sub, strip }: { href: string; color: string; su
         <ol className="grid grid-cols-10 gap-1 px-2 py-1.5">
           {strip.tiles.map((t, i) => (
             <li key={i} className="min-w-0">
-              <div className={`relative aspect-[2/3] overflow-hidden rounded-sm ring-2 ${t.correct ? "ring-emerald-400" : "ring-rose-500"}`}>
+              <div className={`relative aspect-[2/3] overflow-hidden rounded-sm ring-1 ${t.correct ? "ring-primary" : "ring-white/10"}`}>
                 {t.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={t.image} alt="" loading="lazy" className={`size-full scale-125 object-cover blur-[3px] ${t.correct ? "" : "grayscale"}`} />
+                  <img src={t.image} alt="" loading="lazy" className={`size-full scale-125 object-cover blur-[3px] ${t.correct ? "" : "opacity-40 grayscale"}`} />
                 ) : (
                   <span className="flex size-full items-center justify-center bg-white/5">
                     <DollarSign className="size-4 text-white/40" />
                   </span>
                 )}
-                <span className={`absolute inset-0 flex items-center justify-center ${t.correct ? "bg-emerald-500/25" : "bg-rose-600/35"}`}>
-                  {t.correct ? <Check className="size-4 text-white drop-shadow" strokeWidth={3} /> : <X className="size-4 text-white drop-shadow" strokeWidth={3} />}
-                </span>
+                {t.correct && (
+                  <span className="absolute inset-0 flex items-center justify-center">
+                    <Check className="size-3.5 text-primary drop-shadow" strokeWidth={2.5} />
+                  </span>
+                )}
               </div>
               <p className="mt-1 truncate text-center text-[8px] font-semibold uppercase tracking-wide text-white/50">{quizShort(t.kind)}</p>
             </li>
@@ -237,7 +239,7 @@ function RecastCard({ recast }: { recast: RecastData }) {
         )}
         <span className="absolute inset-0 bg-linear-to-t from-black via-black/50 to-transparent" />
         <span className="absolute bottom-2 left-3 right-3">
-          <span className="block text-[11px] font-bold uppercase tracking-[0.2em] text-[#7aa2ff]">Recast</span>
+          <span className="block text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Recast</span>
           <span className="line-clamp-1 font-[family-name:var(--font-display)] text-2xl font-semibold text-white">{recast.movie_title}</span>
         </span>
       </div>
@@ -247,9 +249,9 @@ function RecastCard({ recast }: { recast: RecastData }) {
             <span className="relative flex shrink-0 flex-col items-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {s.from.photo ? <img src={s.from.photo} alt="" className="size-9 rounded-full object-cover opacity-50 grayscale" /> : <span className="size-9 rounded-full bg-white/10" />}
-              <ArrowDown className="my-0.5 size-3 text-[#7aa2ff]" />
+              <ArrowDown className="my-0.5 size-3 text-primary" />
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {s.to.photo ? <img src={s.to.photo} alt="" className="size-12 rounded-full object-cover ring-2 ring-[#7aa2ff]" /> : <span className="size-12 rounded-full bg-white/10 ring-2 ring-[#7aa2ff]" />}
+              {s.to.photo ? <img src={s.to.photo} alt="" className="size-12 rounded-full object-cover ring-2 ring-primary" /> : <span className="size-12 rounded-full bg-white/10 ring-2 ring-primary" />}
             </span>
             <span className="min-w-0">
               {s.character && <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-white/50">{s.character}</span>}

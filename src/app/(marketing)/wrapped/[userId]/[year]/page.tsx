@@ -74,7 +74,7 @@ export default async function WrappedPage({ params, searchParams }: Props) {
     return (
       <main className="mx-auto max-w-xl px-4 py-24 text-center">
         <p className="text-sm font-semibold uppercase tracking-widest text-cyan-300">FlicksPicks Wrapped {year}</p>
-        <h1 className="mt-3 text-3xl font-bold">Coming {date}</h1>
+        <h1 className="mt-3 text-3xl font-semibold">Coming {date}</h1>
         <p className="mt-3 text-muted-foreground">Keep rating movies, performances and directors. Your year in film drops in early December.</p>
       </main>
     );
@@ -91,7 +91,7 @@ export default async function WrappedPage({ params, searchParams }: Props) {
     return (
       <main className="mx-auto max-w-xl px-4 py-24 text-center">
         <p className="text-sm font-semibold uppercase tracking-widest text-cyan-300">FlicksPicks Wrapped {year}</p>
-        <h1 className="mt-3 text-3xl font-bold">{isMe ? "No ratings this year" : `${first} didn't rate anything this year`}</h1>
+        <h1 className="mt-3 text-3xl font-semibold">{isMe ? "No ratings this year" : `${first} didn't rate anything this year`}</h1>
         <p className="mt-3 text-muted-foreground">Wrapped is built from your ratings. Rate a few movies and check back next December.</p>
       </main>
     );
@@ -106,7 +106,7 @@ export default async function WrappedPage({ params, searchParams }: Props) {
       )}
       <Slide>
         <p className="text-sm font-semibold uppercase tracking-[0.3em] text-cyan-300">FlicksPicks Wrapped {year}</p>
-        <h1 className="text-5xl font-black leading-tight">{isMe ? "Your" : `${first}'s`} year in film</h1>
+        <h1 className="text-5xl font-semibold leading-tight">{isMe ? "Your" : `${first}'s`} year in film</h1>
         <p className="text-white/70">Scroll down.</p>
       </Slide>
 

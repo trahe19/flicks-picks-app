@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { applyReferral } from "@/services/referral.service";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -31,7 +32,11 @@ export async function GET(request: Request) {
         },
         { onConflict: "id", ignoreDuplicates: true }
       );
-      return NextResponse.redirect(`${origin}${next}`);
+      // Brand-new accounts get the welcome steps first (every one skips), then go where they were headed.
+      const fresh = user.created_at && Date.now() - new Date(user.created_at).getTime() < 15 * 60 * 1000;
+      if (fresh) await applyReferral(user.id);
+      const dest = fresh && !next.startsWith("/reset-password") && !next.startsWith("/invite") ? `/welcome?next=${encodeURIComponent(next)}` : next;
+      return NextResponse.redirect(`${origin}${dest}`);
     }
   }
 

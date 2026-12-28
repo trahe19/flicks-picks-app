@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { runDailyJob } from "@/services/jobs.service";
+import { runWeeklyRecap } from "@/services/weekly-recap.service";
 import { loadPastStats } from "@/services/catalog.service";
 import { importAllCareers, loadAllCareerStats } from "@/services/talent-career.service";
 import { hitRemixes } from "@/services/clip.service";
@@ -20,6 +21,8 @@ export async function GET(request: Request) {
   const started = Date.now();
   try {
     const result = await runDailyJob({ forceCatalog });
+    // Mondays: save each team's points and send the week's recap (no-op other days).
+    const recap = await runWeeklyRecap().catch(() => null);
     // Daily movie-data lookups to spend (raise OMDB_DAILY_BUDGET on a paid OMDb plan).
     const budget = Number(process.env.OMDB_DAILY_BUDGET) || 600;
     // Actors' and directors' whole filmographies (TMDB only), then their movies' stats first, so
@@ -29,7 +32,7 @@ export async function GET(request: Request) {
     const careers = await importAllCareers(started + 150_000).catch(() => null);
     const careerStats = await loadAllCareerStats(Math.round(budget * 0.85), started + 230_000).catch(() => null);
     const past = await loadPastStats(budget - (careerStats?.loaded ?? 0), started + 270_000).catch(() => null);
-    return NextResponse.json({ ...result, careers, careerStats, past });
+    return NextResponse.json({ ...result, recap, careers, careerStats, past });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Job failed" }, { status: 500 });
   }

@@ -30,7 +30,7 @@ export default async function BoxOfficeCallPage() {
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-6">
       <ArcadeTabs active="boxoffice" />
       <header className="space-y-1 text-center">
-        <h1 className="text-3xl font-black tracking-tight">Box Office Call</h1>
+        <h1 className="text-3xl font-semibold">Box Office Call</h1>
         <p className="text-sm text-muted-foreground">
           Call the US opening weekend (Friday to Sunday) for upcoming releases. The closer you are, the higher your accuracy. Calls lock when the
           movie opens.

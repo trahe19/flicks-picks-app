@@ -33,7 +33,7 @@ export default async function BrowseMoviesPage({ searchParams }: Props) {
           <Link href="/top" className="text-sm text-muted-foreground hover:text-foreground">
             ← Movies
           </Link>
-          <h1 className="text-3xl font-black tracking-tight">{title}</h1>
+          <h1 className="text-3xl font-semibold">{title}</h1>
         </div>
       </header>
       <Suspense>

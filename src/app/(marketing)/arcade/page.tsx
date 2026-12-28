@@ -51,7 +51,7 @@ const CABINETS: Cabinet[] = [
       { label: "Daily", note: "One shot a day, same quiz for everyone." },
       { label: "Practice", note: "A fresh quiz every time, unlimited." },
     ],
-    color: "#ff8a3d",
+    color: "#f5b942",
   },
   {
     href: "/arcade/monthly",
@@ -64,7 +64,7 @@ const CABINETS: Cabinet[] = [
       { label: "This month", note: "One lineup. It locks when the month starts." },
       { label: "Practice", note: "Replay past months, graded against the best lineup. Premium." },
     ],
-    color: "#ff4fa3",
+    color: "#f5b942",
   },
   {
     href: "/arcade/box-office",
@@ -74,7 +74,7 @@ const CABINETS: Cabinet[] = [
     hook: "Think you can call a hit?",
     body: () => "Guess each new release's opening weekend before it opens. The closer your number, the higher you climb the leaderboard.",
     modes: [{ label: "Every weekend", note: "Call as many openings as you like." }],
-    color: "#3ee6c1",
+    color: "#f5b942",
   },
   {
     href: "/arcade/oscars",
@@ -84,7 +84,7 @@ const CABINETS: Cabinet[] = [
     hook: "Beat your friends on Oscar night.",
     body: () => "Pick the winner in every category before the show. Opens when the nominees are announced.",
     modes: [{ label: "Once a year", note: "Picks lock when the show starts." }],
-    color: "#7aa2ff",
+    color: "#f5b942",
   },
 ];
 
@@ -96,17 +96,9 @@ export default async function ArcadeHub() {
 
   return (
     <main className="mx-auto max-w-6xl space-y-10 px-4 py-10">
-      <header className="space-y-2 text-center">
-        <h1
-          className="font-mono text-5xl font-black uppercase tracking-[0.25em] text-primary sm:text-6xl"
-          style={{ textShadow: "0 0 12px color-mix(in oklch, var(--primary) 70%, transparent), 0 0 32px color-mix(in oklch, var(--primary) 40%, transparent)" }}
-        >
-          Arcade
-        </h1>
-        <p className="font-mono text-xs uppercase tracking-[0.35em] text-muted-foreground">
-          Insert coin · <span className="text-foreground">free play</span> · progress saves
-        </p>
-        <p className="mx-auto max-w-xl pt-2 text-sm text-muted-foreground">
+      <header className="space-y-2">
+        <h1 className="text-4xl font-semibold sm:text-5xl">Arcade</h1>
+        <p className="max-w-xl text-sm text-muted-foreground">
           Quick movie games between matchups. Play the dailies to keep your streak going, then practice as much as you want.
         </p>
       </header>

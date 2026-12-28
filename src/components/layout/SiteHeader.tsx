@@ -23,9 +23,12 @@ export async function SiteHeader() {
   let name = "";
   let avatar: string | null = null;
   let premium = false;
-  const unread = user ? await unreadCount(user.id).catch(() => 0) : 0;
+  // Both at once (they don't depend on each other).
+  const [unread, prof] = user
+    ? await Promise.all([unreadCount(user.id).catch(() => 0), supabase.from("profiles").select("display_name, avatar_url, is_premium").eq("id", user.id).maybeSingle()])
+    : [0, null];
   if (user) {
-    const { data } = await supabase.from("profiles").select("display_name, avatar_url, is_premium").eq("id", user.id).maybeSingle();
+    const data = prof?.data;
     name = data?.display_name ?? user.email ?? "";
     avatar = data?.avatar_url ?? null;
     premium = !!data?.is_premium;

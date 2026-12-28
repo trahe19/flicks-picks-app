@@ -66,7 +66,7 @@ export default async function MockDraftPage({ searchParams }: { searchParams: Pr
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-black tracking-tight">Mock draft · {season}</h1>
+          <h1 className="text-3xl font-semibold">Mock draft · {season}</h1>
           <p className="text-sm text-muted-foreground">
             {hindsight
               ? "Draft with the projections we'd have made before the season, then get graded on what really happened. "

@@ -38,6 +38,13 @@ export function NotificationBell({ initialUnread }: { initialUnread: number }) {
     };
   }, []);
 
+  // The red count on the Home Screen icon follows the bell (and clears once you've read them).
+  useEffect(() => {
+    const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+    if (unread > 0) void nav.setAppBadge?.(unread).catch(() => {});
+    else void nav.clearAppBadge?.().catch(() => {});
+  }, [unread]);
+
   const onOpen = (open: boolean) => {
     if (!open) return;
     start(async () => {

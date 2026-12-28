@@ -2,8 +2,9 @@
 
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import { getPushPrefs, removeSubscription, saveSubscription, sendPush, setPushPrefs, type PushSub } from "@/services/push.service";
+import { getPushPrefs, removeSubscription, saveSubscription, setPushPrefs, type PushSub } from "@/services/push.service";
 import type { PushPrefs } from "@/utils/push";
+import { notify } from "@/services/notifications.service";
 
 async function me(): Promise<string> {
   const supabase = await createClient();
@@ -18,7 +19,8 @@ export async function subscribePushAction(sub: PushSub): Promise<{ error?: strin
     const userId = await me();
     await saveSubscription(userId, sub, (await headers()).get("user-agent"));
     // A first notification so they can see it works.
-    await sendPush([{ userId, kind: "welcome", title: "Notifications are on 🎬", body: "You'll hear about likes, comments, follows, challenges and your guilds here.", href: "/dashboard" }]);
+    // (In the bell too: anything that shows on your phone is also in the app.)
+    await notify([{ userId, kind: "welcome", title: "Notifications are on", body: "You'll hear about likes, comments, follows, challenges and your guilds here.", href: "/dashboard", dedupeKey: "welcome" }]);
     return {};
   } catch (e) {
     return fail(e, "Couldn't turn on notifications.");

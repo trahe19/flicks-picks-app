@@ -18,7 +18,7 @@ export default async function QuizPage({ searchParams }: { searchParams: Promise
     <main className="mx-auto max-w-3xl space-y-6 px-4 py-10">
       <ArcadeTabs active="quiz" />
       <header className="space-y-1 text-center">
-        <h1 className="text-4xl font-black tracking-tight sm:text-5xl">
+        <h1 className="text-4xl font-semibold sm:text-5xl">
           MOVIE <span className="text-primary">QUIZ</span>
         </h1>
         <p className="text-muted-foreground">

@@ -35,7 +35,14 @@ export default async function DashboardPage() {
     userId = user?.id ?? MOCK_USER_ID;
   }
 
+  // Things that don't depend on your guilds start right away, alongside them.
+  const wrappedYear = latestWrappedYear();
+  const upcomingP = getUpcomingPosterMovies(14);
+  const playedP = USE_MOCK ? Promise.resolve([] as string[]) : getPlayedDays(userId).catch(() => [] as string[]);
+  const wrappedP =
+    new Date().getUTCMonth() === 11 && isWrappedOut(wrappedYear) && !USE_MOCK ? hasWrappedRatings(userId, wrappedYear).catch(() => false) : Promise.resolve(false);
   const guilds = await getGuildsForCritic(userId);
+  const postersP = myRosterPosters(userId, guilds.map((g) => g.id));
 
   // Your record and rank in each guild, and this month's matchup there.
   const perGuild = await Promise.all(
@@ -70,17 +77,14 @@ export default async function DashboardPage() {
   );
   // Practice simulations don't use up a guild spot.
   const canAddGuild = guilds.filter((g) => !g.is_simulation).length < MAX_GUILDS;
-  const [upcoming, rosterPosters] = await Promise.all([getUpcomingPosterMovies(14), myRosterPosters(userId, guilds.map((g) => g.id))]);
-  const wrappedYear = latestWrappedYear();
-  const playedDays = USE_MOCK ? [] : await getPlayedDays(userId).catch(() => []);
-  const showWrapped = new Date().getUTCMonth() === 11 && isWrappedOut(wrappedYear) && !USE_MOCK && (await hasWrappedRatings(userId, wrappedYear));
+  const [upcoming, rosterPosters, playedDays, showWrapped] = await Promise.all([upcomingP, postersP, playedP, wrappedP]);
 
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.3em] text-primary">Fantasy</p>
-          <h1 className="text-4xl font-black tracking-tight sm:text-5xl">{guilds.length ? "Your guilds" : "Let’s get your guild going"}</h1>
+          <h1 className="text-4xl font-semibold sm:text-5xl">{guilds.length ? "Your guilds" : "Let’s get your guild going"}</h1>
         </div>
         {guilds.length > 0 && canAddGuild && (
           <div className="flex items-center gap-2">
@@ -94,6 +98,16 @@ export default async function DashboardPage() {
           </div>
         )}
       </div>
+
+      {showWrapped && (
+        <Link
+          href={`/wrapped/${userId}/${wrappedYear}`}
+          className="block rounded-2xl bg-card p-5 ring-1 ring-primary/40 transition hover:ring-primary"
+        >
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary">It&apos;s here</p>
+          <p className="font-[family-name:var(--font-display)] text-2xl font-semibold">Your FlicksPicks Wrapped {wrappedYear}</p>
+        </Link>
+      )}
 
       {guilds.length === 0 ? (
         <GetStarted />
@@ -123,20 +137,10 @@ export default async function DashboardPage() {
         </div>
         <div className="grid gap-3 md:grid-cols-3">
           <DailyStreakCard playedDays={playedDays} />
-          <NeonTile href="/arcade/monthly" icon={CalendarRange} color="#ff4fa3" title="Monthly" line={`${monthLabel(openMonth())} · $100K cap`} />
-          <NeonTile href="/arcade/box-office" icon={Target} color="#3ee6c1" title="Box Office" line="Call this weekend's openings" />
+          <NeonTile href="/arcade/monthly" icon={CalendarRange} color="#f5b942" title="Monthly" line={`${monthLabel(openMonth())} · $100K cap`} />
+          <NeonTile href="/arcade/box-office" icon={Target} color="#f5b942" title="Box Office" line="Call this weekend's openings" />
         </div>
       </section>
-
-      {showWrapped && (
-        <Link
-          href={`/wrapped/${userId}/${wrappedYear}`}
-          className="block rounded-2xl bg-card p-5 ring-1 ring-primary/40 transition hover:ring-primary"
-        >
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary">It&apos;s here</p>
-          <p className="text-2xl font-black">Your FlicksPicks Wrapped {wrappedYear}</p>
-        </Link>
-      )}
 
       <PosterRail movies={upcoming} title="Most anticipated" />
 

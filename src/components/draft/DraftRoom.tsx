@@ -19,6 +19,7 @@ import { parseTalentKey } from "@/utils/talent";
 import { useDraftQueue }           from "@/hooks/useDraftQueue";
 import type { DraftBoardState } from "@/types";
 import type { DraftMovieInfo, MovieWithStats } from "@/types/movie";
+import { MobileDraft } from "@/components/draft/MobileDraft";
 
 type DraftView = "split" | "board" | "list" | "team";
 const SEASON_MONTHS = seasonMonths().map((m) => m.month);
@@ -189,6 +190,30 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
         />
       ) : (
         <>
+          {/* ── Phones: their own layout ─────────────────────────────── */}
+          <MobileDraft
+            available={availableSorted}
+            rankById={rankById}
+            isMyTurn={isMyTurn && draft.status === "active"}
+            disabled={submitting}
+            queue={queue}
+            onToggleQueue={handleToggleQueue}
+            onOpenMovie={handleOpenMovie}
+            onDraft={handleSelectMovie}
+            myPicks={picks
+              .filter((pk) => pk.critic_id === currentUserId)
+              .map((pk) => ({ id: pk.id, title: pk.movie.title, poster_url: pk.movie.poster_url, release_date: pk.movie.release_date }))}
+            months={SEASON_MONTHS}
+            rounds={draft.rounds}
+            onClockName={draft.status === "active" && currentCriticId && currentCriticId !== currentUserId ? participants.find((x) => x.id === currentCriticId)?.display_name ?? null : null}
+            board={
+              <DraftBoardGrid draft={draft} picks={picks} participants={participants} currentPickIndex={currentPickIndex} currentUserId={currentUserId} variant="poster" onOpenMovie={setOpenMovieId} />
+            }
+            order={<DraftOrderPanel draft={draft} participants={participants} currentPickIndex={currentPickIndex} currentCriticId={currentCriticId} currentUserId={currentUserId} />}
+          />
+
+          {/* ── Larger screens: the full room ───────────────────────────── */}
+          <div className="hidden flex-col gap-4 lg:flex">
           {/* ── View switcher ──────────────────────────────────────────── */}
           <div className="flex items-center gap-1 self-start rounded-lg border border-white/10 bg-white/[0.03] p-1" role="tablist" aria-label="Draft room view">
             {VIEWS.map(({ id, label, icon: Icon }) => (
@@ -322,6 +347,7 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
           </div>
         </div>
           )}
+          </div>
         </>
       )}
 

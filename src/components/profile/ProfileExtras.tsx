@@ -59,7 +59,7 @@ export function TopFourPicker({ options, initial }: { options: Array<{ id: strin
               onChange={(e) => setPicks((p) => p.map((x, j) => (j === i ? e.target.value || null : x)))}
               className="rounded-md border bg-background px-3 py-2 text-sm"
             >
-              <option value="">{i === 0 ? "👑 No. 1" : `#${i + 1}`}: none</option>
+              <option value="">{i === 0 ? "No. 1" : `#${i + 1}`}: none</option>
               {/* Each movie can only fill one slot. */}
               {options
                 .filter((o) => o.id === picks[i] || !picks.some((p, j) => j !== i && p === o.id))

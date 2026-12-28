@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Award, TrendingUp, DollarSign } from "lucide-react";
+import { Award, DollarSign, Film, TrendingUp } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { MovieWithStats } from "@/types";
@@ -75,7 +75,7 @@ function RosterMovieRow({ movie }: { movie: MovieWithStats }) {
         {movie.poster_url ? (
           <Image src={movie.poster_url} alt={movie.title} fill className="object-cover" unoptimized={movie.poster_url.includes("mock")} />
         ) : (
-          <div className="flex h-full items-center justify-center text-base">🎬</div>
+          <div className="flex h-full items-center justify-center text-muted-foreground/40"><Film className="size-4" /></div>
         )}
       </div>
       <div className="flex-1 min-w-0">

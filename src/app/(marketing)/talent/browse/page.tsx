@@ -84,7 +84,7 @@ export default async function BrowseTalentPage({ searchParams }: Props) {
         <Link href="/talent" className="text-sm text-muted-foreground hover:text-foreground">
           ← Actors &amp; Directors
         </Link>
-        <h1 className="text-3xl font-black tracking-tight">{title}</h1>
+        <h1 className="text-3xl font-semibold">{title}</h1>
         {sort !== "season" && !q && (
           <p className="mt-1 text-sm text-muted-foreground">
             Whole careers: every notable movie they {role === "director" ? "directed" : "led"}. Box office is US, in today&apos;s dollars.

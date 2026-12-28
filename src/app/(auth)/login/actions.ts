@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { signInWithPassword } from "@/services/auth.service";
 import { emailForUsername, setUsername, usernameTaken, USERNAME_RE } from "@/services/account.service";
+import { applyReferral } from "@/services/referral.service";
 
 type State = { error?: string; sent?: string } | null;
 
@@ -51,7 +52,10 @@ export async function signUpAction(_: State, formData: FormData): Promise<State>
   });
   if (error) return { error: /registered|exists/i.test(error.message) ? "There's already an account with that email. Try signing in." : error.message };
   if (data.user) await setUsername(data.user.id, username).catch(() => {});
-  if (data.session) redirect(next);
+  if (data.session) {
+    if (data.user) await applyReferral(data.user.id);
+    redirect(`/welcome?next=${encodeURIComponent(next)}`);
+  }
   return { sent: `Almost there: we sent a confirmation link to ${email}. Click it and you're in.` };
 }
 

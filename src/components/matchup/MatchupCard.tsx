@@ -44,9 +44,9 @@ function CriticSide({
           {/* Category split only once something has scored (all zeros before release is just noise). */}
           {Number(score.total_score) !== 0 && (
             <div className="flex justify-center gap-3 text-[11px] text-muted-foreground">
-              <span title="Box office">💵 {Number(score.box_office_score).toFixed(1)}</span>
-              <span title="Reviews">⭐ {Number(score.ratings_score).toFixed(1)}</span>
-              <span title="Bonuses">🏅 {Number(score.awards_score).toFixed(1)}</span>
+              <span title="Box office">BO {Number(score.box_office_score).toFixed(1)}</span>
+              <span title="Reviews">Reviews {Number(score.ratings_score).toFixed(1)}</span>
+              <span title="Bonuses">Bonus {Number(score.awards_score).toFixed(1)}</span>
             </div>
           )}
           <TopMovies breakdown={score.breakdown} />

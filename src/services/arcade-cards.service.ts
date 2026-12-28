@@ -65,14 +65,15 @@ export async function arcadeVisuals(rows: Row[]): Promise<Map<string, ArcadeVisu
     const days = [...new Set(quizRows.map((r) => r.round_key))];
     const { data: dayScores } = await admin.from("arcade_results").select("round_key, score").eq("game", "quiz_daily").in("round_key", days);
     for (const r of quizRows) {
-      const marks = [...(r.detail ?? "")].filter((c) => c === "🟩" || c === "🟥");
+      // Results are "●" right / "○" wrong (older ones used colored squares).
+      const marks = [...(r.detail ?? "")].filter((c) => c === "●" || c === "○" || c === "🟩" || c === "🟥").map((c) => (c === "●" || c === "🟩" ? "●" : "○"));
       if (marks.length !== QUIZ_LENGTH) continue;
       const qs = buildQuiz(r.round_key, posters);
-      const score = marks.filter((c) => c === "🟩").length;
+      const score = marks.filter((c) => c === "●").length;
       const others = (dayScores ?? []).filter((d) => d.round_key === r.round_key).map((d) => Number(d.score));
       const percentile = others.length > 1 ? Math.round((others.filter((s) => s <= score).length / others.length) * 100) : null;
       out.set(r.id, {
-        quiz: { tiles: qs.map((q, i) => ({ kind: q.kind, image: q.image, correct: marks[i] === "🟩" })), score, percentile },
+        quiz: { tiles: qs.map((q, i) => ({ kind: q.kind, image: q.image, correct: marks[i] === "●" })), score, percentile },
       });
     }
   }

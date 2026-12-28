@@ -19,7 +19,7 @@ export default function AboutPage() {
       <section className="grid items-center gap-8 sm:grid-cols-[1fr_220px]">
         <div>
           <p className="text-sm font-medium text-primary">About us</p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">Four friends and a spreadsheet</h1>
+          <h1 className="mt-2 text-3xl font-semibold sm:text-4xl">Four friends and a spreadsheet</h1>
           <div className="mt-5 space-y-4 text-[17px] leading-relaxed text-muted-foreground">
             {LETTER.map((p, i) => (
               <p key={i} className={i === 0 ? "text-foreground" : undefined}>{p}</p>

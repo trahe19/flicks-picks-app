@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Shirt, Swords, Trophy, Vault, Users, ListOrdered, Settings, type LucideIcon } from "lucide-react";
+import { LayoutDashboard, MessageCircle, Shirt, Swords, Trophy, Vault, Users, ListOrdered, Settings, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface GuildTab {
@@ -21,6 +21,7 @@ const ICONS = {
   league: Users,
   draft: ListOrdered,
   settings: Settings,
+  chat: MessageCircle,
 } satisfies Record<string, LucideIcon>;
 
 /** Section tabs as pills with icons. Used for a guild (guildId) or any other section (basePath). */

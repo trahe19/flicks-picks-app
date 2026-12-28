@@ -158,3 +158,21 @@ export async function toggleThemeSongAction(movieId: string, song: unknown, on: 
     return fail(e, "Couldn't update your profile soundtrack.");
   }
 }
+
+/** Welcome step: save the four favorites picked from search (ours or any TMDB movie). */
+export async function welcomeTopFourAction(picks: Array<{ movieId?: string; tmdbId?: number }>): Promise<{ error?: string }> {
+  try {
+    const userId = await me();
+    const ids: Array<string | null> = [];
+    for (const p of picks.slice(0, 4)) {
+      if (p.movieId && /^[0-9a-f-]{36}$/.test(p.movieId)) ids.push(p.movieId);
+      else if (typeof p.tmdbId === "number" && Number.isInteger(p.tmdbId) && p.tmdbId > 0) ids.push(await ensureMovieFromTmdb(p.tmdbId));
+    }
+    while (ids.length < 4) ids.push(null);
+    await setTopFour(userId, ids);
+    revalidatePath(`/u/${userId}`);
+    return {};
+  } catch (e) {
+    return fail(e, "Couldn't save your favorites.");
+  }
+}

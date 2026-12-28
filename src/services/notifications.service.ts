@@ -217,7 +217,8 @@ export async function runEveningNudges(now: Date = new Date()): Promise<{ quiz: 
   const db = admin as unknown as { from: (t: string) => any };
   const day = easternDay(now);
 
-  // Daily quiz: phones only (no bell entry), for people with notifications on who haven't played.
+  // Daily quiz: for people with notifications on who haven't played. It goes in the bell too, so
+  // what shows on your phone is always in the app.
   const { data: subs } = await db.from("push_subscriptions").select("user_id").limit(10000);
   const withPhones = [...new Set(((subs ?? []) as Array<{ user_id: string }>).map((s) => s.user_id))];
   let quiz = 0;
@@ -226,7 +227,8 @@ export async function runEveningNudges(now: Date = new Date()): Promise<{ quiz: 
     const done = new Set((played ?? []).map((p) => p.user_id));
     const todo = withPhones.filter((u) => !done.has(u));
     quiz = todo.length;
-    await sendPush(todo.map((userId) => ({ userId, kind: "daily_quiz", title: "Today's Movie Quiz is up", body: "10 questions, 15 seconds each. Keep your streak going.", href: "/arcade/quiz" })));
+    const notes = todo.map((userId) => ({ userId, kind: "daily_quiz", title: "Today's Movie Quiz is up", body: "10 questions, 15 seconds each. Keep your streak going.", href: "/arcade/quiz", dedupeKey: `quiz:${day}` }));
+    for (let i = 0; i < notes.length; i += 500) await notify(notes.slice(i, i + 500), admin);
   }
 
   // What's new: once per week / per monthly challenge, in the bell and on phones.

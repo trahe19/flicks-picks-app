@@ -372,11 +372,14 @@ export async function refreshMovieStats(
 
     let imdbId = m.imdb_id;
     let budget: number | null = null;
+    // TMDB's worldwide gross: kept apart, never used for guild points (see the column's note).
+    let world: number | null = null;
     let popularity: number | null = null;
 
     if (m.tmdb_id) {
       const d = await getMovieDetails(m.tmdb_id, true);
       budget = d.budget > 0 ? d.budget : null;
+      world = d.revenue > 0 ? d.revenue : null;
       popularity = d.popularity ?? null;
       const us = usTheatricalDate(d);
       if (us && us !== m.release_date) {
@@ -421,9 +424,12 @@ export async function refreshMovieStats(
       }
     }
 
-    const { error } = await admin
+    const row = { ...stats, updated_at: new Date().toISOString() };
+    let { error } = await admin
       .from("movie_stats")
-      .upsert({ ...stats, updated_at: new Date().toISOString() }, { onConflict: "movie_id" });
+      .upsert({ ...row, ...(world !== null ? ({ world_box_office_usd: world } as Record<string, unknown>) : {}) }, { onConflict: "movie_id" });
+    // Until the worldwide column exists, save the rest as before.
+    if (error && /world_box_office_usd/.test(error.message)) ({ error } = await admin.from("movie_stats").upsert(row, { onConflict: "movie_id" }));
     if (error) throw new Error(error.message);
 
     const patch: Record<string, unknown> = {};

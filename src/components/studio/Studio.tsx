@@ -1309,7 +1309,7 @@ function ClipPicker({
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={ytThumb(c.key)} alt="" className="size-full object-cover transition group-hover:scale-105" />
                       <span className="absolute left-1 top-1 rounded bg-black/75 px-1 py-0.5 text-[9px] font-semibold text-white">
-                        {c.source === "flickspicks" ? `🔥 ${c.uses} edits` : "Trending movie"}
+                        {c.source === "flickspicks" ? `${c.uses} edits` : "Trending movie"}
                       </span>
                     </span>
                     <span className="mt-1 block truncate text-[11px] font-medium">{c.title}</span>
@@ -1587,19 +1587,19 @@ const TEXT_STYLES: Array<[string, string]> = [
 ];
 const TEXT_SWATCH: Record<string, string> = { white: "#fff", yellow: "#ffe14d", red: "#ff4d5e", cyan: "#4de8ff", pink: "#ff6ad5", lime: "#a6ff4d" };
 /** One-tap styles: a look, motion, moves and overlays together (your words stay). */
-const FX_PRESETS: Array<{ label: string; emoji: string; fx: ClipFx }> = [
-  { label: "Trailer", emoji: "🎬", fx: { filter: "blockbuster", overlays: ["letterbox", "vignette"], zoom: "in", fadeIn: 0.5 } },
-  { label: "Hype", emoji: "⚡", fx: { filter: "vivid", zoom: "beat", intro: "whip", flash: true, contrast: 0.2 } },
-  { label: "Retro VHS", emoji: "📼", fx: { filter: "retro", overlays: ["vhs", "grain"], glitch: true } },
-  { label: "Noir", emoji: "🕵️", fx: { filter: "noir", overlays: ["grain", "vignette"], zoom: "drift" } },
-  { label: "Dreamy", emoji: "☁️", fx: { filter: "dream", overlays: ["glow", "leak"], intro: "blur", fadeIn: 1 } },
-  { label: "Glitch", emoji: "👾", fx: { filter: "cyber", glitch: true, intro: "glitch", outro: "glitch" } },
-  { label: "Golden hour", emoji: "🌅", fx: { filter: "golden", overlays: ["leak"], zoom: "drift", warmth: 0.3 } },
-  { label: "Horror", emoji: "🩸", fx: { filter: "moody", overlays: ["vignette", "grain"], zoom: "shake", bright: -0.25 } },
-  { label: "Music video", emoji: "🎤", fx: { filter: "neon", zoom: "pulse", overlays: ["glow"], intro: "pop" } },
-  { label: "Action", emoji: "💥", fx: { filter: "dramatic", zoom: "punch", intro: "zoom", outro: "whip", flash: true } },
-  { label: "Memory", emoji: "📷", fx: { filter: "faded", overlays: ["border", "grain"], zoom: "out", fadeOut: 1 } },
-  { label: "Matrix", emoji: "🟩", fx: { filter: "matrix", overlays: ["vhs"], intro: "glitch", zoom: "in" } },
+const FX_PRESETS: Array<{ label: string; fx: ClipFx }> = [
+  { label: "Trailer", fx: { filter: "blockbuster", overlays: ["letterbox", "vignette"], zoom: "in", fadeIn: 0.5 } },
+  { label: "Hype", fx: { filter: "vivid", zoom: "beat", intro: "whip", flash: true, contrast: 0.2 } },
+  { label: "Retro VHS", fx: { filter: "retro", overlays: ["vhs", "grain"], glitch: true } },
+  { label: "Noir", fx: { filter: "noir", overlays: ["grain", "vignette"], zoom: "drift" } },
+  { label: "Dreamy", fx: { filter: "dream", overlays: ["glow", "leak"], intro: "blur", fadeIn: 1 } },
+  { label: "Glitch", fx: { filter: "cyber", glitch: true, intro: "glitch", outro: "glitch" } },
+  { label: "Golden hour", fx: { filter: "golden", overlays: ["leak"], zoom: "drift", warmth: 0.3 } },
+  { label: "Horror", fx: { filter: "moody", overlays: ["vignette", "grain"], zoom: "shake", bright: -0.25 } },
+  { label: "Music video", fx: { filter: "neon", zoom: "pulse", overlays: ["glow"], intro: "pop" } },
+  { label: "Action", fx: { filter: "dramatic", zoom: "punch", intro: "zoom", outro: "whip", flash: true } },
+  { label: "Memory", fx: { filter: "faded", overlays: ["border", "grain"], zoom: "out", fadeOut: 1 } },
+  { label: "Matrix", fx: { filter: "matrix", overlays: ["vhs"], intro: "glitch", zoom: "in" } },
 ];
 const pickOf = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 /** A random style that still looks good together. */
@@ -1688,8 +1688,7 @@ function ClipEffects({ fx, onChange, count = 1, onApplyAll }: { fx: ClipFx; onCh
           </button>
           {FX_PRESETS.map((p) => (
             <button key={p.label} onClick={() => applyStyle(p.fx)} className="flex flex-col items-center gap-1 rounded-xl border bg-white/[0.03] px-2 py-2.5 font-semibold hover:border-primary/60 hover:bg-white/5">
-              <span className="text-base leading-none">{p.emoji}</span>
-              {p.label}
+                            {p.label}
             </button>
           ))}
         </div>
@@ -1852,7 +1851,7 @@ function TrackBrowser({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-1.5">
-        {[{ label: "🔥 Hot right now", tag: "" }, ...(onToggleSave ? [{ label: "Saved", tag: "saved" }] : []), ...VIBES].map((v) => (
+        {[{ label: "Hot right now", tag: "" }, ...(onToggleSave ? [{ label: "Saved", tag: "saved" }] : []), ...VIBES].map((v) => (
           <button key={v.tag || "trending"} onClick={() => { setVibe(v.tag); setQ(""); }} className={cn("rounded-full border px-2.5 py-1 text-xs font-semibold", !q && vibe === v.tag ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary/60")}>
             {v.label}
           </button>
@@ -2083,7 +2082,7 @@ function MusicPanel({
                 className={cn("rounded-full border px-2.5 py-0.5 text-[11px] font-semibold", Math.abs((fx.start ?? 0) - drop) < 0.3 ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary/60")}
                 title="Start the song where it hits hardest"
               >
-                ⚡ Start at the drop
+                Start at the drop
               </button>
             )}
           </div>

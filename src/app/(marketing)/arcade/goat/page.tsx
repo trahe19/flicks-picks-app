@@ -16,7 +16,7 @@ export default async function ArcadePage() {
     <main className="mx-auto max-w-5xl space-y-8 px-4 py-10">
       <ArcadeTabs active="goat" />
       <header className="space-y-2 text-center">
-        <h1 className="text-4xl font-black tracking-tight sm:text-5xl">
+        <h1 className="text-4xl font-semibold sm:text-5xl">
           GOAT <span className="text-primary">DRAFT</span>
         </h1>
         <p className="mx-auto max-w-xl text-muted-foreground">

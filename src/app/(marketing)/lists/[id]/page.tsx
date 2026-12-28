@@ -39,7 +39,7 @@ export default async function ListPage({ params }: Props) {
             </span>
           )}
         </p>
-        <h1 className="text-3xl font-black tracking-tight">{list.title}</h1>
+        <h1 className="text-3xl font-semibold">{list.title}</h1>
         {list.description && <p className="text-muted-foreground">{list.description}</p>}
         <p className="text-xs text-muted-foreground">{list.count} movie{list.count === 1 ? "" : "s"}</p>
       </header>

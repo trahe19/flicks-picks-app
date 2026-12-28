@@ -24,8 +24,9 @@ export default async function PostPage({ params }: Props) {
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const post = await getPost(id, user?.id ?? null);
-  const arcade = post ? null : await getArcadePost(id, user?.id ?? null);
+  // A post is either a rating or a Lobby post: look both up (and its comments) at once.
+  const [post, arcadeAny, comments] = await Promise.all([getPost(id, user?.id ?? null), getArcadePost(id, user?.id ?? null), getComments(id, user?.id ?? null)]);
+  const arcade = post ? null : arcadeAny;
 
   return (
     <main className="mx-auto max-w-xl space-y-4 px-4 pb-16 pt-6">
@@ -33,9 +34,9 @@ export default async function PostPage({ params }: Props) {
         <ChevronLeft className="size-4" /> The Lobby
       </Link>
       {post ? (
-        <PostCard post={post} signedIn={!!user} viewerId={user?.id ?? null} defaultOpen comments={await getComments(id, user?.id ?? null)} />
+        <PostCard post={post} signedIn={!!user} viewerId={user?.id ?? null} defaultOpen comments={comments} />
       ) : arcade ? (
-        <ArcadeCard post={arcade} signedIn={!!user} viewerId={user?.id ?? null} defaultOpen comments={await getComments(id, user?.id ?? null)} />
+        <ArcadeCard post={arcade} signedIn={!!user} viewerId={user?.id ?? null} defaultOpen comments={comments} />
       ) : (
         <p className="flex items-center gap-2 rounded-xl border p-6 text-sm text-muted-foreground">
           <Lock className="size-4" /> This post is gone, or it&apos;s on a friends-only profile.

@@ -28,9 +28,10 @@ export async function proxy(request: NextRequest) {
     }
   )
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  // Checked from the signed token (no trip to the auth server on every request); this also
+  // refreshes an expired session, same as before.
+  const { data: claimsData } = await supabase.auth.getClaims()
+  const user = claimsData?.claims?.sub ? { id: claimsData.claims.sub as string } : null
 
   const pathname = request.nextUrl.pathname
 
@@ -51,6 +52,13 @@ export async function proxy(request: NextRequest) {
     loginUrl.search = ''
     loginUrl.searchParams.set('next', pathname + request.nextUrl.search)
     return NextResponse.redirect(loginUrl)
+  }
+
+  // Personal invite links (?ref=<member id>): remember who invited this visitor, so that when they
+  // sign up the two of them follow each other.
+  const ref = request.nextUrl.searchParams.get('ref')
+  if (!user && ref && /^[0-9a-f-]{36}$/.test(ref)) {
+    supabaseResponse.cookies.set('fp_ref', ref, { maxAge: 60 * 60 * 24 * 30, path: '/', sameSite: 'lax', httpOnly: true })
   }
 
   if (isAuthPath && user) {

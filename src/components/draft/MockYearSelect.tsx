@@ -17,7 +17,7 @@ export function MockYearSelect({ years, year }: { years: Array<{ year: number; l
     >
       {years.map((y) => (
         <option key={y.year} value={y.year}>
-          {y.year} season{y.locked ? " 🔒 Premium" : ""}
+          {y.year} season{y.locked ? " · Premium" : ""}
         </option>
       ))}
     </select>

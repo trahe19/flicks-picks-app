@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Star, TrendingUp, Award } from "lucide-react";
+import { Award, Film, Star, TrendingUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { MovieWithStats } from "@/types";
@@ -41,7 +41,7 @@ export function MovieCard({ movie, selected, onSelect, showStats = false, classN
           />
         ) : (
           <div className="flex h-full items-center justify-center">
-            <span className="text-4xl">🎬</span>
+            <Film className="size-8 text-muted-foreground/40" />
           </div>
         )}
 

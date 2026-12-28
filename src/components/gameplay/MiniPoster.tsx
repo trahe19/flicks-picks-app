@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
+import { Film } from "lucide-react";
 
 export function MiniPoster({ src, title, className }: { src: string | null; title: string; className?: string }) {
   return (
@@ -7,7 +8,7 @@ export function MiniPoster({ src, title, className }: { src: string | null; titl
       {src ? (
         <Image src={src} alt={title} fill sizes="40px" className="object-cover" />
       ) : (
-        <div className="flex h-full items-center justify-center text-base">🎬</div>
+        <div className="flex h-full items-center justify-center text-muted-foreground/40"><Film className="size-4" /></div>
       )}
     </div>
   );

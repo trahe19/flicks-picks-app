@@ -5,6 +5,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { ballotPickAction } from "@/app/(marketing)/arcade/oscars/actions";
 import type { BallotCategory } from "@/services/ballots.service";
+import { Trophy } from "lucide-react";
 
 const TIER_LABEL = { picture: "3 pts", major: "2 pts", craft: "1 pt" } as const;
 
@@ -53,7 +54,7 @@ export function OscarBallot({ season, categories, locked, signedIn }: { season: 
                       )}
                     >
                       <span className="truncate">{n.label}</span>
-                      {c.decided && n.won && <span>🏆</span>}
+                      {c.decided && n.won && <Trophy className="size-3.5 text-primary" />}
                     </button>
                   </li>
                 );

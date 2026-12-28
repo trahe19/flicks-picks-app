@@ -4,6 +4,7 @@
  * entry must not break the action that triggered it.
  */
 import { createAdminClient } from "@/lib/supabase/admin";
+import { postEvent } from "@/services/chat.service";
 
 export type ActivityKind =
   | "draft_scheduled"
@@ -32,6 +33,8 @@ export async function logActivity(guildId: string, actorId: string | null, kind:
   } catch {
     // feed is best-effort
   }
+  // The same moment drops into the guild chat for people to react to.
+  if (kind !== "note") await postEvent(guildId, actorId, message);
 }
 
 export async function getActivity(guildId: string, limit = 15): Promise<ActivityItem[]> {

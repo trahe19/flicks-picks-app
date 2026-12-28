@@ -17,6 +17,7 @@ import { getArcadeStats, getArcadeBadges, getPlayedDays, type BadgeGame } from "
 import { StreakText } from "@/components/arcade/StreakText";
 import { PremiumBadge } from "@/components/premium/PremiumBadge";
 import { CofounderBadge } from "@/components/premium/CofounderBadge";
+import { InviteFriendsButton } from "@/components/profile/InviteFriendsButton";
 import { CertifiedBadge } from "@/components/critic/CertifiedBadge";
 import { CertifiedChecklist } from "@/components/critic/CertifiedChecklist";
 import { getCertification } from "@/services/certified.service";
@@ -88,11 +89,36 @@ export default async function UserPage({ params, searchParams }: Props) {
   const { data: { user } } = await supabase.auth.getUser();
   if (id === "me") redirect(user ? `/u/${user.id}${tab !== "posts" ? `?tab=${tab}` : ""}` : "/login");
 
-  const profile = await getPublicProfile(id, user?.id ?? null);
-  if (!profile) notFound();
   const isMe = user?.id === id;
+  const viewer = user?.id ?? null;
+  // Everything this page needs, started together instead of one after another (the profile used
+  // to take ~8 back-to-back trips to the database). The tab data is thrown away if the profile is
+  // private to this visitor.
+  const quiet = <T,>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
+  const tabData = Promise.all([
+    getUserRatings(id),
+    getWatchlist(id),
+    getTopFour(id),
+    getCareer(id),
+    getPredictor(id),
+    getLists(id, viewer),
+    isMe ? getFollowedTalent(id) : Promise.resolve([]),
+    getArcadeStats(id),
+    quiet(getArcadeBadges(id), [] as BadgeGame[]),
+    quiet(getPlayedDays(id), [] as string[]),
+    quiet(getWatched(id), [] as LibraryMovie[]),
+  ]);
+  void tabData.catch(() => {});
+  const lobbyData = quiet(getProfileLobbyPosts(id, viewer), [] as ArcadePost[]);
+  const [profile, ownerMusic, viewerMusic, cert, allowed] = await Promise.all([
+    getPublicProfile(id, viewer),
+    getMusicPrefs(id),
+    getMusicPrefs(viewer),
+    getCertification(id),
+    canSeeRatings(id, viewer),
+  ]);
+  if (!profile) notFound();
   // Their profile theme (a soundtrack), played if the visitor hasn't turned autoplay off.
-  const [ownerMusic, viewerMusic, cert] = await Promise.all([getMusicPrefs(id), getMusicPrefs(user?.id ?? null), getCertification(id)]);
   const initials = profile.display_name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
 
   const header = (
@@ -104,7 +130,7 @@ export default async function UserPage({ params, searchParams }: Props) {
         </Avatar>
         <div className="min-w-0 flex-1">
           {/* Your username is the headline; your name sits under it. */}
-          <h1 className="text-2xl font-bold leading-tight [overflow-wrap:anywhere] sm:text-3xl">{profile.username ? `@${profile.username}` : profile.display_name}</h1>
+          <h1 className="text-2xl font-semibold leading-tight [overflow-wrap:anywhere] sm:text-3xl">{profile.username ? `@${profile.username}` : profile.display_name}</h1>
           {profile.username && profile.display_name && profile.display_name !== profile.username && (
             <p className="text-sm font-medium text-muted-foreground [overflow-wrap:anywhere]">{profile.display_name}</p>
           )}
@@ -133,9 +159,7 @@ export default async function UserPage({ params, searchParams }: Props) {
           <Link href="/profile" className="flex-1 rounded-md border px-3 py-1.5 text-center text-sm font-medium hover:border-primary/60 sm:flex-none">
             Edit profile
           </Link>
-          <Link href="/wrapped" className="flex-1 rounded-md border px-3 py-1.5 text-center text-sm font-medium hover:border-primary/60 sm:flex-none">
-            My Wrapped
-          </Link>
+          <InviteFriendsButton userId={id} className="flex-1 sm:flex-none" />
         </div>
       ) : user ? (
         <div className="sm:shrink-0">
@@ -145,7 +169,7 @@ export default async function UserPage({ params, searchParams }: Props) {
     </header>
   );
 
-  if (!(await canSeeRatings(id, user?.id ?? null))) {
+  if (!allowed) {
     return (
       <main className="mx-auto max-w-4xl space-y-8 px-4 pb-16 pt-8">
         {header}
@@ -164,33 +188,24 @@ export default async function UserPage({ params, searchParams }: Props) {
     );
   }
 
-  const [all, watchlist, topFour, career, calls, lists, talent, arcade, badges, playedDays, watched] = await Promise.all([
-    getUserRatings(id),
-    getWatchlist(id),
-    getTopFour(id),
-    getCareer(id),
-    getPredictor(id),
-    getLists(id, user?.id ?? null),
-    isMe ? getFollowedTalent(id) : Promise.resolve([]),
-    getArcadeStats(id),
-    getArcadeBadges(id).catch((): BadgeGame[] => []),
-    getPlayedDays(id).catch((): string[] => []),
-    getWatched(id).catch((): LibraryMovie[] => []),
-  ]);
+  const [all, watchlist, topFour, career, calls, lists, talent, arcade, badges, playedDays, watched] = await tabData;
   const year = new Date().getUTCFullYear();
   const movies = all.filter((r) => r.role === "movie");
   const thisYear = movies.filter((r) => r.created_at.startsWith(String(year)) || r.created_at.startsWith(String(year - 1) + "-12"));
   const active = TABS.some((t) => t.key === tab) ? tab : "posts";
-  const site = await getMovieScores(movies.map((r) => r.movie.id));
-
   let list: UserRating[] = [];
   // Posts: every rating (movies and actor/director performances), newest first.
   if (active === "posts") list = all.filter((r) => r.in_feed !== false).sort((a, b) => b.created_at.localeCompare(a.created_at));
   else if (active === "ranked") list = movies;
   else if (active === "actor" || active === "director") list = all.filter((r) => r.role === active);
-  const social = await getRatingSocial(list.slice(0, 150).map((r) => r.id), user?.id ?? null);
-  // Posts also include what they shared to the Lobby: clips, Studio edits, recasts, Arcade results.
-  const lobby: ArcadePost[] = active === "posts" || active === "lists" ? await getProfileLobbyPosts(id, user?.id ?? null).catch(() => []) : [];
+  // Site scores, likes/comments and their Lobby posts, together. Posts also include what they shared
+  // to the Lobby: clips, Studio edits, recasts, Arcade results.
+  const [site, social, lobbyAll] = await Promise.all([
+    getMovieScores(movies.map((r) => r.movie.id)),
+    getRatingSocial(list.slice(0, 150).map((r) => r.id), viewer),
+    lobbyData,
+  ]);
+  const lobby: ArcadePost[] = active === "posts" || active === "lists" ? lobbyAll : [];
   const templatePosts = lobby.filter((p) => p.game === "list");
   const grid: Array<{ at: string; rating?: UserRating; post?: ArcadePost }> = [
     ...list.map((r) => ({ at: r.created_at, rating: r })),
@@ -207,9 +222,12 @@ export default async function UserPage({ params, searchParams }: Props) {
     ? { href: `/movies/${ownerMusic.themeSongs[0].movie_id}`, label: ownerMusic.themeSongs.length > 1 ? `${ownerMusic.themeSongs.length}-song soundtrack` : ownerMusic.themeSongs[0].movie_title }
     : null;
   if (!themeTracks.length) {
-    const soundtrackOf = (mid: string) => Promise.race([getSoundtrack(mid).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 3500))]);
-    for (const mid of [...new Set([ownerMusic.themeMovieId, topFour[0]?.id].filter((x): x is string => !!x))]) {
-      const s = await soundtrackOf(mid);
+    // Both looked up at once, and never allowed to hold the page up for long.
+    const soundtrackOf = (mid: string) => Promise.race([getSoundtrack(mid).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 1200))]);
+    const mids = [...new Set([ownerMusic.themeMovieId, topFour[0]?.id].filter((x): x is string => !!x))];
+    const found = await Promise.all(mids.map(soundtrackOf));
+    for (const [n, mid] of mids.entries()) {
+      const s = found[n];
       if (s?.preview_url) {
         themeTracks = [{ src: s.preview_url, title: s.track_name ?? s.album_name ?? "Soundtrack", artwork: s.artwork_url }];
         themeLink = { href: `/movies/${mid}`, label: s.album_name ?? "soundtrack" };
@@ -304,7 +322,7 @@ export default async function UserPage({ params, searchParams }: Props) {
           ))}
           {career.razzies.map((r, i) => (
             <span key={`r${i}`} className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/15 px-3 py-1 text-sm font-medium text-rose-300" title={`${r.guild}, ${r.season}`}>
-              🍇 Razzie · {r.guild} {r.season}
+              Razzie · {r.guild} {r.season}
             </span>
           ))}
           {career.challenge.best && (
@@ -312,7 +330,7 @@ export default async function UserPage({ params, searchParams }: Props) {
           )}
           {calls.badges.map((b) => (
             <span key={b.key} title={b.description} className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 px-3 py-1 text-sm font-medium text-primary">
-              🎯 {b.label}
+              {b.label}
             </span>
           ))}
           {!career.cups.length && !career.razzies.length && !career.challenge.best && !calls.badges.length && (
@@ -488,7 +506,7 @@ export default async function UserPage({ params, searchParams }: Props) {
                   )}
                   <span className="absolute inset-x-0 bottom-0 flex items-end justify-between bg-linear-to-t from-black/85 to-transparent px-2 pb-1.5 pt-6">
                     <span className="text-[11px] text-white/85">
-                      {s && (s.likes || s.comments) ? `♥ ${s.likes}${s.comments ? ` · 💬 ${s.comments}` : ""}` : r.review ? "Review" : ""}
+                      {s && (s.likes || s.comments) ? `${s.likes} like${s.likes === 1 ? "" : "s"}${s.comments ? ` · ${s.comments} comment${s.comments === 1 ? "" : "s"}` : ""}` : r.review ? "Review" : ""}
                     </span>
                     <span className={cn("text-base font-black tabular-nums drop-shadow", scoreTone(r.score))}>{formatScore(r.score)}</span>
                   </span>
@@ -585,7 +603,7 @@ function LobbyTile({ p, mine }: { p: ArcadePost; mine: boolean }) {
         <span className="block truncate text-[11px] font-medium text-white">{title}</span>
       </span>
       <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/85 to-transparent px-2 pb-1.5 pt-6 text-[11px] text-white/85">
-        {p.social.likes || p.social.comments ? `♥ ${p.social.likes}${p.social.comments ? ` · 💬 ${p.social.comments}` : ""}` : (p.caption ?? "")}
+        {p.social.likes || p.social.comments ? `${p.social.likes} like${p.social.likes === 1 ? "" : "s"}${p.social.comments ? ` · ${p.social.comments} comment${p.social.comments === 1 ? "" : "s"}` : ""}` : (p.caption ?? "")}
       </span>
     </Link>
     {mine && <DeletePost kind="post" id={p.id} compact className="absolute right-1 top-1 z-10" />}

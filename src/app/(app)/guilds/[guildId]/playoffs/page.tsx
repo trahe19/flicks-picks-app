@@ -89,12 +89,12 @@ export default async function PlayoffsPage({ params }: Props) {
         </section>
       ) : (
         <>
-          {final && <Matchup title="🏆 Oscar Night: the Flicks Cup final" m={final} waitingLabel="Globes round winner" />}
+          {final && <Matchup title="Oscar Night: the Flicks Cup final" m={final} waitingLabel="Globes round winner" />}
           {semi && <Matchup title="Globes round" m={semi} />}
           {razzie && (
             <>
-              {razzieLoser && <p className="text-sm text-muted-foreground">🍅 {razzieLoser.name} takes home the {guild.season_year} Razzie.</p>}
-              <Matchup title="🍅 The Razzie (loser takes it home)" m={razzie} />
+              {razzieLoser && <p className="text-sm text-muted-foreground">{razzieLoser.name} takes home the {guild.season_year} Razzie.</p>}
+              <Matchup title="The Razzie (loser takes it home)" m={razzie} />
             </>
           )}
         </>

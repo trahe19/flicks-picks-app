@@ -152,13 +152,19 @@ function QuizRun({ day, seed, posters, practice = false, onAgain }: { day: strin
   }
 
   if (done) {
-    const grid = answers.map((a, n) => (a === qs[n]?.answer ? "🟩" : "🟥")).join("");
+    const right = answers.map((a, n) => a === qs[n]?.answer);
+    const grid = right.map((r) => (r ? "●" : "○")).join("");
     const share = `FlicksPicks Movie Quiz ${day}\n${score}/${QUIZ_LENGTH} ${grid}\nflicks-picks-app.vercel.app/arcade/quiz`;
     return (
       <div className="space-y-5 rounded-2xl bg-card p-6 text-center ring-1 ring-white/8">
         <p className="text-sm text-muted-foreground">Today&apos;s score</p>
         <p className="font-[family-name:var(--font-display)] text-6xl font-semibold text-primary">{score}/{QUIZ_LENGTH}</p>
-        <p className="text-2xl tracking-widest">{grid}</p>
+        {/* Ten marks: gold for right, an empty ring for wrong. */}
+        <ol className="flex justify-center gap-2" aria-label={`${score} of ${QUIZ_LENGTH} right`}>
+          {right.map((r, i) => (
+            <li key={i} className={r ? "size-2.5 rounded-full bg-primary" : "size-2.5 rounded-full ring-1 ring-inset ring-white/30"} />
+          ))}
+        </ol>
         <button
           onClick={async () => {
             try {

@@ -432,7 +432,7 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
                   <div className={cn("flex h-14 min-w-0 flex-1 items-center gap-3 overflow-hidden rounded-sm border-2 px-3 py-1.5", v ? "border-border" : "border-dashed border-border/60", fresh && "animate-in fade-in zoom-in-95 border-primary")}>
                     {person ? (
                       <>
-                        <span className="flex size-9 items-center justify-center rounded-full bg-muted text-base">{person.kind === "star" ? "★" : "🎬"}</span>
+                        <span className="flex size-9 items-center justify-center rounded-full bg-muted text-base">{person.kind === "star" ? <Star className="size-4" /> : <Clapperboard className="size-4" />}</span>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold">{person.name}</p>
                           <p className="text-[11px] text-muted-foreground">{person.kind === "star" ? "Star" : "Director"}</p>

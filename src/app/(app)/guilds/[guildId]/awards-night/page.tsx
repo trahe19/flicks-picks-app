@@ -53,7 +53,7 @@ export default async function AwardsNightPage({ params }: { params: Promise<{ gu
           {tonight.length === 0 && <p className="rounded-xl border p-4 text-sm text-muted-foreground">Oscar Night matchups appear once the bracket is set.</p>}
           {tonight.map((m) => (
             <section key={m.id} className="rounded-xl border p-4">
-              <h3 className="mb-3 font-semibold">{m.round === "final" ? "🏆 The Flicks Cup final" : "🍅 The Razzie"}</h3>
+              <h3 className="mb-3 font-semibold">{m.round === "final" ? "The Flicks Cup final" : "The Razzie"}</h3>
               <ol className="space-y-2">
                 {[...m.sides].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).map((s, i) => (
                   <li key={s.critic_id} className={cn("flex items-center gap-3 rounded-lg p-2", i === 0 ? "bg-primary/10" : "bg-muted/30")}>
@@ -81,7 +81,7 @@ export default async function AwardsNightPage({ params }: { params: Promise<{ gu
                       .map((r) => (
                         <li key={r.id} className={cn("flex items-center justify-between gap-2", r.won && "font-semibold text-primary")}>
                           <span className="truncate">
-                            {r.won && "🏆 "}
+                            {r.won && "Winner · "}
                             {r.people?.name ? `${r.people.name} (${r.movies?.title ?? ""})` : r.movies?.title}
                           </span>
                           {isAdmin && (

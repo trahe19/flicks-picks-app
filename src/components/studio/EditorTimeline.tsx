@@ -232,7 +232,7 @@ export function EditorTimeline({
                 ))}
               </span>
             )}
-            {!musicLabel && <span className="absolute left-3 top-1.5 text-[10px] text-white/30">♪ Add a song on the right</span>}
+            {!musicLabel && <span className="absolute left-3 top-1.5 text-[10px] text-white/30">Add a song on the right</span>}
           </div>
           {/* Sound layers lane */}
           {layers.length > 0 && (
@@ -267,7 +267,7 @@ export function EditorTimeline({
                 <Mic className="size-3 shrink-0" /> <span className="truncate">Voiceover</span>
               </div>
             ) : (
-              <span className="absolute left-3 top-1.5 text-[10px] text-white/30">🎙 Record or upload a voiceover</span>
+              <span className="absolute left-3 top-1.5 text-[10px] text-white/30">Record or upload a voiceover</span>
             )}
           </div>
           {/* Playhead */}

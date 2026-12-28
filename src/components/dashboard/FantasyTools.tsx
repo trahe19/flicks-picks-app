@@ -10,9 +10,9 @@ const STUB = {
 } as const;
 
 const TICKETS = [
-  { href: "/mock-draft", icon: Clapperboard, title: "Mock draft", line: "Practice vs. bots", admit: "Admit one", bg: "linear-gradient(135deg, #f5b942, #e08a1e)", ink: "#1a1205" },
-  { href: "/simulate", icon: Film, title: "Season simulator", line: "Replay last season", admit: "Now showing", bg: "linear-gradient(135deg, #e0394b, #8f1d3a)", ink: "#fff" },
-  { href: "/indie", icon: Sprout, title: "Indie Spotlight", line: "Sleeper picks", admit: "Sleepers", bg: "linear-gradient(135deg, #34d399, #0f766e)", ink: "#04231c" },
+  { href: "/mock-draft", icon: Clapperboard, title: "Mock draft", line: "Practice vs. bots", admit: "Admit one", bg: "linear-gradient(135deg, #1f1b14, #121110)", ink: "#f5b942" },
+  { href: "/simulate", icon: Film, title: "Season simulator", line: "Replay last season", admit: "Now showing", bg: "linear-gradient(135deg, #1f1b14, #121110)", ink: "#f5b942" },
+  { href: "/indie", icon: Sprout, title: "Indie Spotlight", line: "Sleeper picks", admit: "Sleepers", bg: "linear-gradient(135deg, #1f1b14, #121110)", ink: "#f5b942" },
 ];
 
 /** Movie-ticket buttons: practice drafting, replay a season, scout the sleepers. */
@@ -23,14 +23,14 @@ export function FantasyTools() {
         <Link
           key={href}
           href={href}
-          className="group relative flex items-stretch overflow-hidden rounded-xl shadow-lg transition duration-200 hover:-translate-y-0.5 hover:shadow-2xl"
+          className="group relative flex items-stretch overflow-hidden rounded-xl ring-1 ring-primary/30 transition duration-200 hover:-translate-y-0.5 hover:ring-primary/70"
           style={{ ...STUB, background: bg, color: ink }}
         >
           <div className="flex min-w-0 flex-1 items-center gap-3 py-5 pl-7 pr-3">
             <Icon className="size-8 shrink-0 transition group-hover:rotate-[-8deg] group-hover:scale-110" />
             <div className="min-w-0">
-              <p className="font-[family-name:var(--font-display)] text-xl font-semibold leading-tight lg:text-2xl">{title}</p>
-              <p className="text-sm opacity-80">{line}</p>
+              <p className="font-[family-name:var(--font-display)] text-xl font-semibold leading-tight text-foreground lg:text-2xl">{title}</p>
+              <p className="text-sm text-muted-foreground">{line}</p>
             </div>
           </div>
           {/* Perforated stub */}

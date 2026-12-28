@@ -385,12 +385,16 @@ export interface PersonCard {
   avatar_url: string | null;
   ratings: number;
   viewerFollows: boolean;
+  /** People you follow who follow them ("Followed by Grant and Will"), up to two names. */
+  mutuals?: string[];
 }
 
-/** People to follow: a name search, or (no query) your guild-mates and the most active raters. */
+/** People to follow: a name search, or (no query) friends of friends first, then your guild-mates
+ * and the most active raters. */
 export async function findPeople(viewerId: string, query?: string): Promise<PersonCard[]> {
   const admin = createAdminClient();
   let ids: string[] = [];
+  let fof = new Map<string, string[]>();
   if (query?.trim()) {
     // By name or @username.
     const filter = userSearchFilter(query);
@@ -411,7 +415,18 @@ export async function findPeople(viewerId: string, query?: string): Promise<Pers
       ? await admin.from("guild_critics").select("critic_id, profiles!inner(is_bot)").in("guild_id", guildIds).eq("profiles.is_bot", false)
       : { data: [] as Array<{ critic_id: string }> };
     const { data: active } = await admin.from("ratings").select("user_id").order("created_at", { ascending: false }).limit(300);
-    ids = [...new Set([...(mates ?? []).map((m) => m.critic_id), ...(active ?? []).map((a) => a.user_id)])].filter((id) => id !== viewerId).slice(0, 30);
+    // Friends of friends: who the people you follow follow, most shared first.
+    const { data: mine2 } = await admin.from("follows").select("followee_id").eq("follower_id", viewerId).limit(500);
+    const following = (mine2 ?? []).map((f) => f.followee_id);
+    const { data: theirs } = following.length ? await admin.from("follows").select("follower_id, followee_id").in("follower_id", following).limit(5000) : { data: [] as Array<{ follower_id: string; followee_id: string }> };
+    const via = new Map<string, string[]>();
+    for (const f of theirs ?? []) {
+      if (f.followee_id === viewerId || following.includes(f.followee_id)) continue;
+      via.set(f.followee_id, [...(via.get(f.followee_id) ?? []), f.follower_id]);
+    }
+    fof = via;
+    const fofIds = [...via.entries()].sort((a, b) => b[1].length - a[1].length).map(([id]) => id);
+    ids = [...new Set([...fofIds, ...(mates ?? []).map((m) => m.critic_id), ...(active ?? []).map((a) => a.user_id)])].filter((id) => id !== viewerId).slice(0, 30);
   }
   if (!ids.length) return [];
   const [{ data: profiles }, { data: counts }, { data: follows }] = await Promise.all([
@@ -422,10 +437,23 @@ export async function findPeople(viewerId: string, query?: string): Promise<Pers
   const count = new Map<string, number>();
   for (const r of counts ?? []) count.set(r.user_id, (count.get(r.user_id) ?? 0) + 1);
   const followed = new Set((follows ?? []).map((f) => f.followee_id));
+  // Names for "Followed by …".
+  const viaIds = [...new Set([...fof.values()].flat())];
+  const { data: viaProfiles } = viaIds.length ? await (admin as unknown as { from: (t: string) => any }).from("profiles").select("id, display_name, username").in("id", viaIds) : { data: [] }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const nameOf = new Map(((viaProfiles ?? []) as Array<{ id: string; display_name: string; username: string | null }>).map((p) => [p.id, p.username ? `@${p.username}` : p.display_name]));
   return (profiles ?? [])
     .filter((p) => !p.is_bot)
-    .map((p) => ({ id: p.id, display_name: p.display_name, username: p.username, avatar_url: p.avatar_url, ratings: count.get(p.id) ?? 0, viewerFollows: followed.has(p.id) }))
-    .sort((a, b) => b.ratings - a.ratings || a.display_name.localeCompare(b.display_name));
+    .map((p) => ({
+      id: p.id,
+      display_name: p.display_name,
+      username: p.username,
+      avatar_url: p.avatar_url,
+      ratings: count.get(p.id) ?? 0,
+      viewerFollows: followed.has(p.id),
+      mutuals: (fof.get(p.id) ?? []).map((x) => nameOf.get(x)).filter((x): x is string => !!x),
+    }))
+    // Friends of friends first (most shared), then the most active.
+    .sort((a, b) => (fof.get(b.id)?.length ?? 0) - (fof.get(a.id)?.length ?? 0) || b.ratings - a.ratings || a.display_name.localeCompare(b.display_name));
 }
 
 export async function getFollowList(userId: string, which: "followers" | "following"): Promise<Array<{ id: string; display_name: string; avatar_url: string | null }>> {

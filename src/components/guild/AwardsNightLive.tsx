@@ -20,8 +20,8 @@ export function LiveRefresh({ seconds = 30 }: { seconds?: number }) {
   return null;
 }
 
-/** Guild chat for awards night (polls every few seconds). */
-export function GuildChat({ guildId, me, initial }: { guildId: string; me: string; initial: ChatMessage[] }) {
+/** Guild chat (polls every few seconds). App moments show as centered lines, not bubbles. */
+export function GuildChat({ guildId, me, initial, tall }: { guildId: string; me: string; initial: ChatMessage[]; tall?: boolean }) {
   const [messages, setMessages] = useState(initial);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -47,15 +47,19 @@ export function GuildChat({ guildId, me, initial }: { guildId: string; me: strin
       if (!fresh.error) setMessages(fresh.messages);
     });
   return (
-    <section className="flex h-[28rem] flex-col rounded-xl border">
-      <p className="border-b px-3 py-2 text-sm font-semibold">Guild chat</p>
+    <section className={cn("flex flex-col rounded-xl border", tall ? "h-[calc(100dvh-16rem)] min-h-[24rem]" : "h-[28rem]")}>
+      {!tall && <p className="border-b px-3 py-2 text-sm font-semibold">Guild chat</p>}
       <div ref={box} className="flex-1 space-y-2 overflow-y-auto p-3 text-sm">
-        {messages.map((m) => (
+        {messages.map((m) =>
+          m.kind === "event" ? (
+            <p key={m.id} className="mx-auto max-w-[90%] py-1 text-center text-xs text-muted-foreground">{m.body}</p>
+          ) : (
           <div key={m.id} className={cn("max-w-[85%] rounded-lg px-2.5 py-1.5", m.user_id === me ? "ml-auto bg-primary/15" : "bg-muted/40")}>
             {m.user_id !== me && <p className="text-[11px] font-semibold text-muted-foreground"><ProfileLink id={m.user_id}>{m.name}</ProfileLink></p>}
             <p className="whitespace-pre-wrap break-words">{m.body}</p>
           </div>
-        ))}
+          ),
+        )}
         {!messages.length && <p className="text-xs text-muted-foreground">No messages yet. Get the trash talk going.</p>}
       </div>
       <form

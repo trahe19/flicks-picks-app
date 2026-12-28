@@ -24,7 +24,7 @@ export default async function EditorialPage({ params }: { params: Promise<{ slug
       <p className="mt-6 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-[oklch(0.82_0.16_80)]">
         <PenLine className="size-3.5" /> FlicksPicks {post.kind}
       </p>
-      <h1 className="mt-2 text-3xl font-extrabold leading-tight sm:text-4xl">{post.title}</h1>
+      <h1 className="mt-2 text-3xl font-semibold leading-tight sm:text-4xl">{post.title}</h1>
       <p className="mt-3 text-lg text-muted-foreground">{post.dek}</p>
       <p className="mt-4 border-b border-white/10 pb-6 text-sm text-muted-foreground">{post.author} · {post.date}</p>
       {post.score !== undefined && (

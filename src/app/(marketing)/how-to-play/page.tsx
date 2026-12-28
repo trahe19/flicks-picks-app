@@ -53,7 +53,7 @@ export default function HowToPlayPage() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-16 space-y-12">
       <header className="space-y-3 text-center">
-        <h1 className="text-3xl font-bold">How to Play</h1>
+        <h1 className="text-3xl font-semibold">How to Play</h1>
         <p className="text-muted-foreground">The fantasy movie league. Here&apos;s everything you need to know.</p>
       </header>
 

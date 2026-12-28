@@ -23,7 +23,7 @@ export default async function OscarBallotPage() {
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-6">
       <ArcadeTabs active="oscars" />
       <header className="space-y-1 text-center">
-        <h1 className="text-3xl font-black tracking-tight">Oscar Ballot</h1>
+        <h1 className="text-3xl font-semibold">Oscar Ballot</h1>
         <p className="text-sm text-muted-foreground">
           Pick the winner in every category. Best Picture is worth 3, the other big categories 2, the rest 1.
           {lock && ` Ballots lock ${lock.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York", timeZoneName: "short" })}.`}

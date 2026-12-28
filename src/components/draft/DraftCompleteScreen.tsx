@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Film, Trophy } from "lucide-react";
+import { Film, Share2, Trophy } from "lucide-react";
 import type { DraftPickWithMovie } from "@/types";
 
 const REDIRECT_SECONDS = 10;
@@ -25,22 +25,40 @@ export function DraftCompleteScreen({ guildId, myPicks, autoRedirect, onViewBoar
   const router = useRouter();
   const dashboard = `/guilds/${guildId}`;
   const [secondsLeft, setSecondsLeft] = useState(REDIRECT_SECONDS);
+  const [sharing, setSharing] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  // The draft card (picks + grade): share the image where phones allow it, otherwise open it.
+  const shareCard = async () => {
+    setStopped(true);
+    setSharing(true);
+    const url = `/api/draft-card/${guildId}`;
+    try {
+      const blob = await fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject()));
+      const file = new File([blob], "flickspicks-draft.png", { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text: "My FlicksPicks draft" });
+      else window.open(url, "_blank");
+    } catch {
+      /* cancelled or not ready */
+    } finally {
+      setSharing(false);
+    }
+  };
 
   useEffect(() => {
-    if (!autoRedirect) return;
+    if (!autoRedirect || stopped) return;
     if (secondsLeft <= 0) {
       router.push(dashboard);
       return;
     }
     const id = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
     return () => clearTimeout(id);
-  }, [autoRedirect, secondsLeft, router, dashboard]);
+  }, [autoRedirect, stopped, secondsLeft, router, dashboard]);
 
   return (
     <div className="glass-card mx-auto max-w-3xl space-y-6 rounded-2xl p-6 text-center sm:p-10">
       <div className="space-y-2">
-        <Trophy className="mx-auto size-10" style={{ color: "var(--neon-gold)" }} />
-        <h2 className="text-2xl font-bold sm:text-3xl">Draft complete!</h2>
+        <Trophy className="mx-auto size-10 text-primary" />
+        <h2 className="font-[family-name:var(--font-display)] text-3xl font-semibold">Draft complete</h2>
         <p className="text-sm text-muted-foreground">
           Your roster is locked in. Monthly matchups start now, and points come from what your movies earn.
         </p>
@@ -68,12 +86,11 @@ export function DraftCompleteScreen({ guildId, myPicks, autoRedirect, onViewBoar
       )}
 
       <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-        <Link
-          href={dashboard}
-          className="cinematic-glow rounded-md px-6 py-2.5 text-sm font-bold"
-          style={{ background: "linear-gradient(135deg, var(--neon-blue), var(--neon-cyan))", color: "oklch(0.06 0 0)" }}
-        >
-          Go to guild dashboard{autoRedirect ? ` (${secondsLeft})` : ""}
+        <button onClick={shareCard} disabled={sharing} className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+          <Share2 className="size-4" /> {sharing ? "Making your card…" : "Share your draft card"}
+        </button>
+        <Link href={dashboard} className="rounded-full border border-white/15 px-5 py-2.5 text-sm hover:bg-white/8">
+          Go to your guild{autoRedirect && !stopped ? ` (${secondsLeft})` : ""}
         </Link>
         <button onClick={onViewBoard} className="rounded-md border border-white/15 px-5 py-2.5 text-sm hover:bg-white/8">
           View the draft board

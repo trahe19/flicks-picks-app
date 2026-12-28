@@ -40,6 +40,7 @@ export default async function GuildLayout({
         ]
       : [{ href: "/draft", label: "Draft", icon: "draft" as const }]),
     { href: "/roster", label: "All Teams", icon: "league" },
+    { href: "/chat", label: "Chat", icon: "chat" },
   ];
 
   return (

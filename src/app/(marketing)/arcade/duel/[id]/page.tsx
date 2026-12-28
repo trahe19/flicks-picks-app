@@ -23,7 +23,7 @@ export default async function DuelPage({ params }: { params: Promise<{ id: strin
       <ArcadeTabs active={match.game === "quiz" ? "quiz" : "goat"} />
       <header className="text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary">{match.players.length + match.invited.length > 2 ? `Live · up to 4 players` : "Live match"}</p>
-        <h1 className="text-3xl font-black tracking-tight sm:text-4xl">{DUEL_GAME_LABEL[match.game]}</h1>
+        <h1 className="text-3xl font-semibold sm:text-4xl">{DUEL_GAME_LABEL[match.game]}</h1>
       </header>
       <DuelRoom initial={match} meId={user.id} posters={posters} />
     </main>
