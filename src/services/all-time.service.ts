@@ -1,6 +1,8 @@
 import { ALL_TIME_MOVIES } from "@/content/all-time-movies";
 import { searchMovies as tmdbSearch, searchPeople, tmdbPosterUrl, tmdbProfileUrl } from "@/lib/tmdb/client";
 import { USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
+import { unstable_cache } from "next/cache";
+import { cache } from "react";
 
 export interface AllTimeLookup {
   poster: string | null;
@@ -12,7 +14,7 @@ export interface AllTimeLookup {
  * cached by Next (1h), so this is cheap after the first load. The id lets every movie
  * on the list link to its page (/film/<tmdbId>, which redirects to /movies/<id> when we track it).
  */
-export async function getAllTimeLookup(): Promise<Record<string, AllTimeLookup>> {
+async function buildAllTimeLookup(): Promise<Record<string, AllTimeLookup>> {
   if (USE_MOCK_SUPPORTING_DATA || !process.env.TMDB_TOKEN) return {};
   const out: Record<string, AllTimeLookup> = {};
   const BATCH = 20;
@@ -30,6 +32,15 @@ export async function getAllTimeLookup(): Promise<Record<string, AllTimeLookup>>
   }
   return out;
 }
+
+/** About a thousand TMDB searches, so the finished table is saved for a day and read in one go
+ * (the Lobby's Arcade cards were spending over a second rebuilding it on every visit). */
+const savedLookup = unstable_cache(buildAllTimeLookup, ["all-time-lookup-v1"], { revalidate: 86400 });
+export const getAllTimeLookup = cache(async (): Promise<Record<string, AllTimeLookup>> => {
+  const saved = await savedLookup();
+  // An empty table (TMDB down) isn't worth keeping; build it fresh next time.
+  return Object.keys(saved).length ? saved : buildAllTimeLookup();
+});
 
 /** Just the posters (used by the GOAT Draft). */
 export async function getAllTimePosters(): Promise<Record<string, string>> {
