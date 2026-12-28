@@ -18,14 +18,14 @@ import { captureWindowStats, freezeReleasedLineups } from "@/services/lineup.ser
 import { scoreMonth } from "@/services/scoring.service";
 import { runPlayoffs } from "@/services/playoff.service";
 import { getTalentPool } from "@/services/draft/talent-pool.service";
-import { loadRosterTalent, creditsInMonth, freezeTalentStarts, bankFinishedRoster } from "@/services/talent.service";
+import { loadRosterTalent, creditsInMonth, freezeTalentStarts, bankFinishedRoster, talentStarters } from "@/services/talent.service";
 import { processBidsForGuild, BID_DAY_UTC, BID_RUN_HOUR_UTC } from "@/services/vault.service";
 import { processDueTrades } from "@/services/trade.service";
 import { logActivity } from "@/services/activity.service";
 import { POOL_LANGUAGE_FILTER, POOL_MIN_POPULARITY } from "@/services/movie.service";
 import { DEFAULT_SCORING_CONFIG } from "@/types/database";
 import { draftPoolStart, seasonWindow, seasonMonths, MONTH_NAMES, periodStartFor } from "@/utils/season";
-import { isMonthFinal, DEFAULT_BENCH_SIZE } from "@/utils/lineup";
+import { isMonthFinal, DEFAULT_BENCH_SIZE, DEFAULT_MAX_STARTERS, effectiveStarters } from "@/utils/lineup";
 import { DEFAULT_TALENT, parseTalentKey, type TalentRole } from "@/utils/talent";
 import { addDays, clockFor, isoDay } from "@/utils/clock";
 
@@ -305,6 +305,9 @@ export async function advanceSimulation(guildId: string, userId: string, step: A
   if (to > max) to = max;
   const now = clockFor(to);
 
+  // 0. Bots set their lineups like a player would (their best movie and talent each month), so
+  // they score in leagues where empty spots don't fill themselves.
+  await startBotLineups(guildId, season).catch(() => {});
   // 1. Vault bids settle on the first Wednesday along the way.
   const bidRun = bidRunBetween(from, to);
   let awarded = 0;
@@ -366,4 +369,45 @@ export async function listSimulations() {
     id: string; name: string; season_year: number; sim_date: string | null; created_at: string; owner_id: string;
     profiles: { display_name: string } | null;
   }>;
+}
+
+/** Bots start their most anticipated movies and talent each month (only where nothing's set yet). */
+async function startBotLineups(guildId: string, season: number): Promise<void> {
+  const admin = createAdminClient();
+  const [{ data: g }, { data: rosters }] = await Promise.all([
+    admin.from("guilds").select("max_starters_per_month, talent_enabled, actor_slots, director_slots").eq("id", guildId).single(),
+    admin
+      .from("rosters")
+      .select("id, profiles!inner(is_bot), roster_movies(movie_id, is_starter, movies(release_date, popularity))")
+      .eq("guild_id", guildId)
+      .eq("season_year", season)
+      .eq("profiles.is_bot", true),
+  ]);
+  type R = { id: string; roster_movies: Array<{ movie_id: string; is_starter: boolean | null; movies: { release_date: string | null; popularity: number | null } | null }> };
+  const bots = (rosters ?? []) as unknown as R[];
+  if (!bots.length) return;
+  const max = g?.max_starters_per_month ?? DEFAULT_MAX_STARTERS;
+  const months = seasonMonths().map((m) => m.month);
+  for (const r of bots) {
+    const input = r.roster_movies.filter((rm) => rm.movies).map((rm) => ({ movie_id: rm.movie_id, release_date: rm.movies!.release_date, popularity: rm.movies!.popularity, is_starter: rm.is_starter }));
+    const start = months.flatMap((m) => [...effectiveStarters(input, m, max, season, true)]).filter((id) => input.find((x) => x.movie_id === id)?.is_starter == null);
+    if (start.length) await admin.from("roster_movies").update({ is_starter: true }).eq("roster_id", r.id).in("movie_id", start);
+  }
+  if (g?.talent_enabled === false) return;
+  const [talentMap, { data: starts }] = await Promise.all([
+    loadRosterTalent(admin, bots.map((r) => r.id)),
+    admin.from("talent_starts").select("roster_id, month, role").in("roster_id", bots.map((r) => r.id)),
+  ]);
+  const rows: Array<{ roster_id: string; month: number; role: TalentRole; person_id: string }> = [];
+  for (const r of bots) {
+    const talent = talentMap.get(r.id) ?? [];
+    for (const month of months) {
+      for (const role of ["actor", "director"] as const) {
+        const slots = role === "actor" ? g?.actor_slots ?? DEFAULT_TALENT.actorSlots : g?.director_slots ?? DEFAULT_TALENT.directorSlots;
+        if (slots <= 0 || (starts ?? []).some((x) => x.roster_id === r.id && x.month === month && x.role === role)) continue;
+        for (const t of talentStarters(talent, [], month, role, slots, season, true)) rows.push({ roster_id: r.id, month, role, person_id: t.person_id });
+      }
+    }
+  }
+  if (rows.length) await admin.from("talent_starts").insert(rows);
 }

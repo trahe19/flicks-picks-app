@@ -42,6 +42,8 @@ export interface LineupMonth {
 export interface LineupView {
   rosterId: string | null;
   maxStarters: number;
+  /** Empty starting spots fill themselves by buzz (a guild setting). */
+  autoFill: boolean;
   benchSize: number;
   rosterLimit: number;
   rosterCount: number;
@@ -142,6 +144,7 @@ export async function getLineup(guildId: string, criticId: string): Promise<Line
   return {
     rosterId,
     maxStarters: guild.max_starters_per_month,
+    autoFill: guild.auto_fill,
     benchSize: guild.bench_size,
     rosterLimit: guild.max_roster_size,
     rosterCount: activeMovies(movies).length,

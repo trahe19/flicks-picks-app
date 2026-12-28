@@ -87,14 +87,17 @@ export default async function DraftPage({ params }: Props) {
   ]);
   // Drafted talent stays out of the pool (getDraftPool already drops drafted movies).
   const draftedKeys = new Set(picks.map((p) => p.movie?.id));
-  // Once you've filled your actor (or director) picks, those drop out of your pool, so Draft
-  // only shows on things you can still take.
+  // Once you've filled your movie, actor or director picks, those drop out of your pool, so
+  // Draft only shows on things you can still take.
   const mine = picks.filter((p) => p.critic_id === userId);
   const fullRole = (role: "actor" | "director", limit: number) => mine.filter((p) => p.movie?.id?.startsWith(`${role}:`)).length >= limit;
   const actorFull = fullRole("actor", guild.actor_picks ?? DEFAULT_TALENT.actorPicks);
   const directorFull = fullRole("director", guild.director_picks ?? DEFAULT_TALENT.directorPicks);
+  const actorPicks = talentOn ? guild.actor_picks ?? DEFAULT_TALENT.actorPicks : 0;
+  const directorPicks = talentOn ? guild.director_picks ?? DEFAULT_TALENT.directorPicks : 0;
+  const movieFull = mine.filter((p) => p.movie?.id && !p.movie.id.includes(":")).length >= Math.max(0, draft.rounds - actorPicks - directorPicks);
   const availableMovies = [
-    ...moviePool,
+    ...(movieFull ? [] : moviePool),
     ...talentPool.filter((t) => !draftedKeys.has(t.id) && !(t.id.startsWith("actor:") && actorFull) && !(t.id.startsWith("director:") && directorFull)),
   ];
 
