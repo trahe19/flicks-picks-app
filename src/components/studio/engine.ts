@@ -364,9 +364,11 @@ export class EditEngine {
         } else if (st === 2 || st === 0) {
           roll(k); // paused or ended: start again
           continue;
-        } else if ((st === 5 || st === -1) && w.pending && now - (w.nudged ?? 0) > 1500) {
+        } else if (w.pending && ((st === 5 && now - (w.nudged ?? 0) > 1500) || (st === -1 && now - (w.nudged ?? 0) > 5000))) {
+          // Cued but not started: nudge it. Still loading (-1): leave it be much longer, since each
+          // nudge restarts the load and on a slow connection it would never get going.
           w.nudged = now;
-          pl.playVideo(); // cued but not started yet: nudge it (not every tick: that restarts the load)
+          pl.playVideo();
         }
         if (!w.since) continue;
         const pos = pl.getCurrentTime();
@@ -739,9 +741,15 @@ export class EditEngine {
       // out of sight, so each cut lands on a clip that's been running (no overlay, no buffering).
       // Enough hidden players that every cut coming up in the next ~12 seconds gets its own, already
       // rolling out of sight when its turn comes (fewer on phones, which run out of memory sooner).
-      const n = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches ? 4 : 6;
-      // The first three come up right away; the rest once those are ready, so the page stays quick.
-      this.slots = [make(), make(), make()];
+      const cap = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches ? 4 : 6;
+      // No more than this edit can use: two that keep the first clip rolling, plus one per cut to a
+      // different spot, plus one for the loop back to the start (a one-clip post needs three, not six,
+      // so it loads fast and leaves room for the next post).
+      let cuts = 0;
+      for (let j = this.runEnd(0) + 1; j < this.data.segments.length; j = this.runEnd(j) + 1) if (this.data.segments[j].kind !== "upload") cuts++;
+      const n = Math.max(3, Math.min(cap, 3 + cuts));
+      // The first ones come up right away; the rest once those are ready, so the page stays quick.
+      this.slots = Array.from({ length: Math.min(3, n) }, make);
       void Promise.all(this.slots.map((x) => x.ready)).then(() => {
         if (!this.host.isConnected || !this.slots.length) return; // closed meanwhile
         for (let k = this.slots.length; k < n; k++) this.slots.push(make());
@@ -1002,7 +1010,7 @@ export class EditEngine {
     this.shift.set(i, off > -4 && off < 3 ? off : 0);
     this.catching = 0;
     p.setPlaybackRate?.(s.speed);
-    p.unMute();
+    p.unMute?.();
     p.setVolume?.(Math.round(Math.max(0, this.data.clipVolume) * 100));
     noCaptions(p);
     slot.wrap.style.zIndex = "2";
@@ -1215,7 +1223,8 @@ export class EditEngine {
             k = c;
             clearInterval(iv);
             resolve(true);
-          } else if (performance.now() - startedAt > 15000) {
+          } else if (performance.now() - startedAt > (this.warm.some((w) => w.since) ? 40000 : 15000)) {
+            // (Once a player is rolling it's only a matter of seconds: don't throw that away.)
             clearInterval(iv);
             resolve(false);
           }

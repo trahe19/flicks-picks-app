@@ -796,3 +796,5 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Lobby: warm pool of 2 posts (the one on screen and the next), warming from two screens away; feed startWarm no longer waits for the next clip (overrun covers it).
 - Cover: `EditData.cover` (cleanCover: small JPEG data URL, TMDB still, or i.ytimg frames incl. hq1–3). `CoverPicker` under the scrubber; "Use the frame at the playhead" for your own clips. Lobby uses the cover.
 - Scrubber card shows the exact frame for uploaded clips (FramePeek); YouTube clips show the clip picture (YouTube gives no per-moment frames).
+
+- 2026-12-28 speed: engine builds only the players a post needs (3 + one per cut, max 6/4), never re-nudges a still-loading (-1) player more than every 5s (each nudge restarted the load), and the feed start waits up to 40s once a warm player is rolling instead of throwing it away at 15s. Measured live before this: a warmed post started 0.77s after scrolling to it; a cold first post took 35s.
