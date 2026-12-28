@@ -41,7 +41,9 @@ export function PickConfirmationDialog({
         <DialogHeader>
           <div className="flex items-center gap-2 mb-1">
             <Clapperboard className="size-4" style={{ color: "var(--neon-cyan)" }} />
-            <DialogTitle className="text-base">Draft this movie?</DialogTitle>
+            <DialogTitle className="text-base">
+              Draft this {movie.id.startsWith("actor:") ? "actor" : movie.id.startsWith("director:") ? "director" : "movie"}?
+            </DialogTitle>
           </div>
           <DialogDescription className="text-sm">
             This pick is permanent. Make sure you want to lock this in.

@@ -9,6 +9,10 @@ import { cn } from "@/lib/utils";
 
 type Tab = "players" | "queue" | "team" | "board";
 
+type Kind = "movie" | "actor" | "director";
+const kindOf = (id: string): Kind => (id.startsWith("actor:") ? "actor" : id.startsWith("director:") ? "director" : "movie");
+const KIND_LABEL: Record<Kind, string> = { movie: "Movies", actor: "Actors", director: "Directors" };
+
 interface Props {
   available: MovieWithStats[];
   rankById: Map<string, number>;
@@ -23,6 +27,8 @@ interface Props {
   rounds: number;
   /** Who's picking now, when it isn't you. */
   onClockName: string | null;
+  /** Seconds left on the current pick (counts down here), and the round. */
+  clock?: { key: number; seconds: number; round: number } | null;
   board: React.ReactNode;
   order: React.ReactNode;
 }
@@ -32,7 +38,7 @@ interface Props {
  * Draft, your queue, and your roster with its open months always in view. (Desktop keeps the
  * full board layout.)
  */
-export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, onToggleQueue, onOpenMovie, onDraft, myPicks, months, rounds, onClockName, board, order }: Props) {
+export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, onToggleQueue, onOpenMovie, onDraft, myPicks, months, rounds, onClockName, clock, board, order }: Props) {
   const [tab, setTab] = useState<Tab>("players");
   const [q, setQ] = useState("");
   const wasMyTurn = useRef(isMyTurn);
@@ -52,22 +58,32 @@ export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, on
 
   const covered = useMemo(() => new Set(myPicks.map((p) => releaseMonth(p.release_date)).filter((m): m is number => m !== null)), [myPicks]);
   const open = months.filter((m) => !covered.has(m));
+  const [kind, setKind] = useState<Kind>("movie");
+  const kinds = useMemo(() => (["movie", "actor", "director"] as Kind[]).filter((k) => available.some((m) => kindOf(m.id) === k)), [available]);
+  // A role you've filled drops out of the pool; fall back to one that's still open.
+  const shown: Kind = kinds.includes(kind) ? kind : kinds[0] ?? "movie";
   const list = useMemo(() => {
-    const base = tab === "queue" ? available.filter((m) => queue.has(m.id)) : available;
+    const base = tab === "queue" ? available.filter((m) => queue.has(m.id)) : available.filter((m) => kindOf(m.id) === shown);
     const s = q.trim().toLowerCase();
     return (s ? base.filter((m) => m.title.toLowerCase().includes(s)) : base).slice(0, 120);
-  }, [available, queue, tab, q]);
+  }, [available, queue, tab, q, shown]);
 
   return (
     <div className="space-y-4 lg:hidden">
       {isMyTurn ? (
         <div className="rounded-2xl bg-primary px-4 py-3 text-primary-foreground">
-          <p className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight">You&apos;re on the clock</p>
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight">You&apos;re on the clock</p>
+            {clock && <Countdown key={clock.key} seconds={clock.seconds} className="text-lg font-semibold tabular-nums" />}
+          </div>
           <p className="text-sm opacity-80">Tap Draft on a movie.{open.length ? ` Still open: ${open.map((m) => MONTH_SHORT[m]).join(", ")}.` : ""}</p>
         </div>
       ) : onClockName ? (
-        <p className="text-sm text-muted-foreground">
-          <span className="font-semibold text-foreground">{onClockName}</span> is picking.
+        <p className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
+          <span>
+            <span className="font-semibold text-foreground">{onClockName}</span> is picking{clock ? ` · Round ${clock.round} of ${rounds}` : ""}.
+          </span>
+          {clock && <Countdown key={clock.key} seconds={clock.seconds} className="tabular-nums" />}
         </p>
       ) : null}
 
@@ -102,14 +118,23 @@ export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, on
 
       {(tab === "players" || tab === "queue") && (
         <div className="space-y-3">
+          {tab === "players" && kinds.length > 1 && (
+            <div className="flex gap-1.5" role="tablist" aria-label="Pick a movie, actor or director">
+              {kinds.map((k) => (
+                <button key={k} role="tab" aria-selected={shown === k} onClick={() => setKind(k)} className={cn("rounded-full px-3 py-1 text-sm font-medium", shown === k ? "bg-primary text-primary-foreground" : "bg-white/5 text-muted-foreground")}>
+                  {KIND_LABEL[k]}
+                </button>
+              ))}
+            </div>
+          )}
           {tab === "players" && (
             <label className="relative block">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search movies" className="w-full rounded-full border bg-background py-2 pl-9 pr-4 text-sm" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${KIND_LABEL[shown].toLowerCase()}`} className="w-full rounded-full border bg-background py-2 pl-9 pr-4 text-sm" />
             </label>
           )}
           {list.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">{tab === "queue" ? "Star movies to line them up here." : "No movies match."}</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">{tab === "queue" ? "Star movies to line them up here." : `No ${KIND_LABEL[shown].toLowerCase()} match.`}</p>
           ) : (
             <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">
               {list.map((m) => {
@@ -124,7 +149,7 @@ export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, on
                     <div className="mt-1.5 flex items-start gap-1">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{m.title}</p>
-                        <p className={cn("text-xs", mo && !covered.has(mo) ? "text-primary" : "text-muted-foreground")}>{mo ? MONTH_SHORT[mo] : "TBA"}</p>
+                        <p className={cn("text-xs", mo && !covered.has(mo) ? "text-primary" : "text-muted-foreground")}>{kindOf(m.id) === "actor" ? "Actor" : kindOf(m.id) === "director" ? "Director" : mo ? MONTH_SHORT[mo] : "TBA"}</p>
                       </div>
                       <button onClick={() => onToggleQueue(m.id)} aria-label={queued ? `Remove ${m.title} from queue` : `Queue ${m.title}`} className="p-1">
                         <Star className={cn("size-4", queued ? "fill-primary text-primary" : "text-muted-foreground")} />
@@ -167,4 +192,14 @@ export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, on
       {tab === "board" && <div className="-mx-4 overflow-x-auto px-4">{board}</div>}
     </div>
   );
+}
+
+/** Seconds left on the pick, counting down. Remounted (by key) for each new pick. */
+function Countdown({ seconds, className }: { seconds: number; className?: string }) {
+  const [left, setLeft] = useState(seconds);
+  useEffect(() => {
+    const id = setInterval(() => setLeft((t) => Math.max(0, t - 1)), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return <span className={className}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span>;
 }

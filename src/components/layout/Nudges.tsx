@@ -43,6 +43,8 @@ export function Nudges() {
     if (Date.now() - read(SHOWN_KEY, 0) < GAP_MS) return;
     // Not while you're making something (Studio, lists), signing in or onboarding.
     if (/^\/(studio|make|login|signup|auth|onboarding)/.test(path)) return;
+    // Nor in a draft room, where a pop-up can cover the pick you're about to make.
+    if (/^\/guilds\/[^/]+\/draft/.test(path)) return;
     const t = setTimeout(async () => {
       const d = new Date();
       const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

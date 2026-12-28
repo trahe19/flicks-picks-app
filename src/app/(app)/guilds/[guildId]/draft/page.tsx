@@ -87,7 +87,16 @@ export default async function DraftPage({ params }: Props) {
   ]);
   // Drafted talent stays out of the pool (getDraftPool already drops drafted movies).
   const draftedKeys = new Set(picks.map((p) => p.movie?.id));
-  const availableMovies = [...moviePool, ...talentPool.filter((t) => !draftedKeys.has(t.id))];
+  // Once you've filled your actor (or director) picks, those drop out of your pool, so Draft
+  // only shows on things you can still take.
+  const mine = picks.filter((p) => p.critic_id === userId);
+  const fullRole = (role: "actor" | "director", limit: number) => mine.filter((p) => p.movie?.id?.startsWith(`${role}:`)).length >= limit;
+  const actorFull = fullRole("actor", guild.actor_picks ?? DEFAULT_TALENT.actorPicks);
+  const directorFull = fullRole("director", guild.director_picks ?? DEFAULT_TALENT.directorPicks);
+  const availableMovies = [
+    ...moviePool,
+    ...talentPool.filter((t) => !draftedKeys.has(t.id) && !(t.id.startsWith("actor:") && actorFull) && !(t.id.startsWith("director:") && directorFull)),
+  ];
 
   const currentPickIndex = picks.length;
 
@@ -111,6 +120,7 @@ export default async function DraftPage({ params }: Props) {
     <div className="space-y-4">
       <PageHeader
         title={draft.status === "completed" ? "Draft Results" : "Draft Room"}
+        className={draft.status === "completed" ? undefined : "hidden lg:flex"}
         actions={
           draft.status === "completed" ? (
             <Link href={`/guilds/${guildId}/draft/grades`} className="rounded-full border px-3 py-1 text-sm font-medium hover:bg-accent">

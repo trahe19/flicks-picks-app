@@ -157,7 +157,8 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
   return (
     <div className="flex flex-col gap-4">
 
-      {/* ── Status bar ─────────────────────────────────────────────── */}
+      {/* ── Status bar (larger screens; phones get a compact one in MobileDraft) ── */}
+      <div className="hidden lg:block">
       <DraftStatusBar
           key={currentPickIndex}
         guildName={guildName}
@@ -169,6 +170,7 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
         participants={participants}
         currentUserId={currentUserId}
       />
+      </div>
 
       {/* ── Global error banner ────────────────────────────────────── */}
       {pickError && !confirmOpen && (
@@ -206,6 +208,7 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
             months={SEASON_MONTHS}
             rounds={draft.rounds}
             onClockName={draft.status === "active" && currentCriticId && currentCriticId !== currentUserId ? participants.find((x) => x.id === currentCriticId)?.display_name ?? null : null}
+            clock={draft.status === "active" ? { key: currentPickIndex, seconds: timeRemainingSeconds, round: Math.floor(currentPickIndex / Math.max(1, draft.draft_order.length)) + 1 } : null}
             board={
               <DraftBoardGrid draft={draft} picks={picks} participants={participants} currentPickIndex={currentPickIndex} currentUserId={currentUserId} variant="poster" onOpenMovie={setOpenMovieId} />
             }
