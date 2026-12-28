@@ -109,12 +109,20 @@ export async function getRatingSocial(ratingIds: string[], viewerId: string | nu
   if (!ids.length) return map;
   const admin = createAdminClient();
   const get = (id: string) => map.get(id) ?? (map.set(id, { ...EMPTY }), map.get(id)!);
-  for (const kind of ["rating", "post"] as const) {
+  // Ratings and Lobby posts keep likes in different tables; all four reads go at once.
+  const kinds = ["rating", "post"] as const;
+  const loaded = await Promise.all(
+    kinds.map((kind) => {
+      const T = TABLES[kind];
+      return Promise.all([
+        raw(admin).from(T.reactions).select(`${T.fk}, user_id, value`).in(T.fk, ids).limit(10000),
+        raw(admin).from(T.comments).select(T.fk).in(T.fk, ids).limit(10000),
+      ]);
+    }),
+  );
+  for (const [n, kind] of kinds.entries()) {
     const T = TABLES[kind];
-    const [{ data: reactions }, { data: comments }] = await Promise.all([
-      raw(admin).from(T.reactions).select(`${T.fk}, user_id, value`).in(T.fk, ids).limit(10000),
-      raw(admin).from(T.comments).select(T.fk).in(T.fk, ids).limit(10000),
-    ]);
+    const [{ data: reactions }, { data: comments }] = loaded[n];
     for (const r of (reactions ?? []) as Array<Record<string, string | number>>) {
       const s = get(String(r[T.fk]));
       if (Number(r.value) > 0) s.likes++;
