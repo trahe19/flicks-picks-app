@@ -1,5 +1,6 @@
 "use client";
 
+import { StageScrubber } from "@/components/studio/StageScrubber";
 import { segThumb } from "@/components/studio/thumb";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { preconnect, preload } from "react-dom";
@@ -725,6 +726,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
             {mmss(time)} / {mmss(total)} {total > MAX && "(max 3:00)"}
           </span>
         </div>
+        <StageScrubber segments={segments} total={total} time={time} onSeek={seek} />
 
         {/* Timeline */}
         <section className="space-y-2">

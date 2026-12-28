@@ -17,6 +17,9 @@ import { getArcadeStats, getArcadeBadges, getPlayedDays, type BadgeGame } from "
 import { StreakText } from "@/components/arcade/StreakText";
 import { PremiumBadge } from "@/components/premium/PremiumBadge";
 import { CofounderBadge } from "@/components/premium/CofounderBadge";
+import { CertifiedBadge } from "@/components/critic/CertifiedBadge";
+import { CertifiedChecklist } from "@/components/critic/CertifiedChecklist";
+import { getCertification } from "@/services/certified.service";
 import { getLists } from "@/services/lists.service";
 import { getProfileLobbyPosts, type ArcadePost } from "@/services/lobby.service";
 import { PostBar } from "@/components/templates/PostBar";
@@ -89,7 +92,7 @@ export default async function UserPage({ params, searchParams }: Props) {
   if (!profile) notFound();
   const isMe = user?.id === id;
   // Their profile theme (a soundtrack), played if the visitor hasn't turned autoplay off.
-  const [ownerMusic, viewerMusic] = await Promise.all([getMusicPrefs(id), getMusicPrefs(user?.id ?? null)]);
+  const [ownerMusic, viewerMusic, cert] = await Promise.all([getMusicPrefs(id), getMusicPrefs(user?.id ?? null), getCertification(id)]);
   const initials = profile.display_name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
 
   const header = (
@@ -105,8 +108,9 @@ export default async function UserPage({ params, searchParams }: Props) {
           {profile.username && profile.display_name && profile.display_name !== profile.username && (
             <p className="text-sm font-medium text-muted-foreground [overflow-wrap:anywhere]">{profile.display_name}</p>
           )}
-          {(profile.isCofounder || profile.isPremium) && (
+          {(profile.isCofounder || profile.isPremium || cert.certified) && (
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              {cert.certified && <CertifiedBadge />}
               {profile.isCofounder && <CofounderBadge />}
               {profile.isPremium && <PremiumBadge />}
             </div>
@@ -227,6 +231,8 @@ export default async function UserPage({ params, searchParams }: Props) {
       {isMe && !profile.isPublic && (
         <p className="flex items-center gap-2 text-xs text-muted-foreground"><Lock className="size-3.5" /> Your profile is friends only: just people you follow back can see your ratings. Change it in Edit profile.</p>
       )}
+
+      {isMe && <CertifiedChecklist cert={cert} />}
 
       {/* Top Four */}
       <section className="space-y-2">

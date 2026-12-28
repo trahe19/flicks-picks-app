@@ -1198,7 +1198,12 @@ export class EditEngine {
     // (If clip 2 still isn't ready at its cut, clip 1 keeps rolling a moment: no need to wait long.)
     const extra = needNext ? Math.max(0, PREROLL - 3 - left) * 1000 : 0;
     let k = w.k;
-    if (!this.warmClean(k) || extra) {
+    // In the Studio, play means play: start on the warm player right away, even if YouTube's own
+    // title bar is still showing for a moment. (The feed waits so posts start clean.)
+    if (!this.on.smooth) {
+      const c = [0, 1].find((x) => this.slots[x]?.key === s.key && this.warmClean(x));
+      if (c !== undefined) k = c;
+    } else if (!this.warmClean(k) || extra) {
       this.setState("loading");
       // Keep both rolling until one is clean (the preview's timer keeps them looping).
       const ok = await new Promise<boolean>((resolve) => {

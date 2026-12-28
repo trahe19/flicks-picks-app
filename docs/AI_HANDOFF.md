@@ -782,3 +782,8 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - New push categories in `src/utils/push.ts`: friends (`friend_post`), daily (`daily_quiz`), highlights (`highlight_*`). All on unless turned off; the settings list picks them up automatically.
 - `friendPosted()` in notifications.service tells followers when someone posts (edit, clip, recast, list, arcade share, rating posted to the Lobby). At most one per friend per day (dedupe `friendpost:<poster>:<day>`), runs in `after()`.
 - `/api/cron/evening` (22:00 UTC, about 5pm ET, in vercel.json): phone-only quiz reminder for people with notifications on who haven't played today (Eastern day), plus bell+phone "List of the week" and "monthly challenge is open", once each (dedupe keys).
+
+## 2026-12-28: Certified Critic + Studio scrubbing
+- Certified Critic (`src/utils/certified.ts` rules, `services/certified.service.ts`, `components/critic/*`): 20 written reviews (50+ chars), 50 ratings, photo, username, bio, top 4, 30 days a member. Worked out live (nothing stored). Badge on the profile header; your own profile shows a checklist with progress and links. Not yet in the Lobby/feeds (would need a stored flag + daily job).
+- Studio: `StageScrubber` filmstrip under the stage; press and drag anywhere, a card shows the clip, movie and time; the stage follows (seeks throttled ~140ms), exact seek on release; arrow keys nudge.
+- engine `startWarm`: in the Studio (not `smooth`) play starts on the warm player immediately instead of waiting for YouTube's overlay to clear. The feed still waits.
