@@ -165,6 +165,15 @@ export function tmdbProfileUrl(profilePath: string, size: "w185" | "h632" = "w18
   return `${IMAGE_BASE}/${size}${profilePath}`;
 }
 
+/** Every usable YouTube trailer, best first (official trailers, then other trailers, then teasers).
+ * Some trailers are age-restricted and YouTube won't play those outside YouTube, so the player
+ * moves to the next one. */
+export function trailerCandidates(videos: TmdbVideoResult[]): string[] {
+  const yt = videos.filter((v) => v.site === "YouTube" && v.key);
+  const rank = (v: TmdbVideoResult) => (v.type === "Trailer" ? 0 : v.type === "Teaser" ? 2 : 4) + (v.official ? 0 : 1);
+  return [...new Set(yt.filter((v) => v.type === "Trailer" || v.type === "Teaser").sort((a, b) => rank(a) - rank(b)).map((v) => `https://www.youtube.com/embed/${v.key}`))].slice(0, 6);
+}
+
 export function findTrailerUrl(videos: TmdbVideoResult[]): string | null {
   const trailer = videos.find(
     (v) => v.site === "YouTube" && v.type === "Trailer" && v.official

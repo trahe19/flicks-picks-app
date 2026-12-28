@@ -44,7 +44,7 @@ export default async function MoviePage({ params }: Props) {
   detail = fill.detail;
   const today = new Date().toISOString().slice(0, 10);
 
-  const { movie, anticipationRank, trailerUrl, credits, studios } = detail;
+  const { movie, anticipationRank, trailerUrl, trailerUrls, credits, studios } = detail;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   const [panel, distribution, onWatchlist, soundtrack, soundtrackAvg, watched] = await Promise.all([
@@ -78,7 +78,7 @@ export default async function MoviePage({ params }: Props) {
           {/* Rating comes first: it's the main thing people do on a movie page. */}
           <MovieRatingPanel soundtrack={soundtrack} soundtrackAvg={soundtrackAvg} movieId={movie.id} panel={panel} signedIn={!!user} distribution={distribution} />
 
-          <MovieTrailer url={trailerUrl} title={movie.title} />
+          <MovieTrailer url={trailerUrl} urls={trailerUrls} title={movie.title} poster={movie.backdrop_url ?? movie.poster_url} />
           {videos.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-white/15 p-4">
               <p className="text-sm">

@@ -409,16 +409,23 @@ export async function findPeople(viewerId: string, query?: string): Promise<Pers
       : { data: [] };
     ids = ((data ?? []) as Array<{ id: string }>).map((p) => p.id);
   } else {
-    const { data: mine } = await admin.from("guild_critics").select("guild_id, guilds!inner(is_simulation)").eq("critic_id", viewerId).eq("guilds.is_simulation", false);
+    // Three independent reads at once, then the two that depend on them at once.
+    const [{ data: mine }, { data: active }, { data: mine2 }] = await Promise.all([
+      admin.from("guild_critics").select("guild_id, guilds!inner(is_simulation)").eq("critic_id", viewerId).eq("guilds.is_simulation", false),
+      admin.from("ratings").select("user_id").order("created_at", { ascending: false }).limit(300),
+      // Friends of friends: who the people you follow follow, most shared first.
+      admin.from("follows").select("followee_id").eq("follower_id", viewerId).limit(500),
+    ]);
     const guildIds = (mine ?? []).map((g) => g.guild_id);
-    const { data: mates } = guildIds.length
-      ? await admin.from("guild_critics").select("critic_id, profiles!inner(is_bot)").in("guild_id", guildIds).eq("profiles.is_bot", false)
-      : { data: [] as Array<{ critic_id: string }> };
-    const { data: active } = await admin.from("ratings").select("user_id").order("created_at", { ascending: false }).limit(300);
-    // Friends of friends: who the people you follow follow, most shared first.
-    const { data: mine2 } = await admin.from("follows").select("followee_id").eq("follower_id", viewerId).limit(500);
     const following = (mine2 ?? []).map((f) => f.followee_id);
-    const { data: theirs } = following.length ? await admin.from("follows").select("follower_id, followee_id").in("follower_id", following).limit(5000) : { data: [] as Array<{ follower_id: string; followee_id: string }> };
+    const [{ data: mates }, { data: theirs }] = await Promise.all([
+      guildIds.length
+        ? admin.from("guild_critics").select("critic_id, profiles!inner(is_bot)").in("guild_id", guildIds).eq("profiles.is_bot", false)
+        : Promise.resolve({ data: [] as Array<{ critic_id: string }> }),
+      following.length
+        ? admin.from("follows").select("follower_id, followee_id").in("follower_id", following).limit(5000)
+        : Promise.resolve({ data: [] as Array<{ follower_id: string; followee_id: string }> }),
+    ]);
     const via = new Map<string, string[]>();
     for (const f of theirs ?? []) {
       if (f.followee_id === viewerId || following.includes(f.followee_id)) continue;
@@ -429,17 +436,18 @@ export async function findPeople(viewerId: string, query?: string): Promise<Pers
     ids = [...new Set([...fofIds, ...(mates ?? []).map((m) => m.critic_id), ...(active ?? []).map((a) => a.user_id)])].filter((id) => id !== viewerId).slice(0, 30);
   }
   if (!ids.length) return [];
-  const [{ data: profiles }, { data: counts }, { data: follows }] = await Promise.all([
+  const viaIds = [...new Set([...fof.values()].flat())];
+  // Names for "Followed by …" load with everything else.
+  const [{ data: profiles }, { data: counts }, { data: follows }, { data: viaProfiles }] = await Promise.all([
     (admin as unknown as { from: (t: string) => any }).from("profiles").select("id, display_name, username, avatar_url, is_bot").in("id", ids) as Promise<{ data: Array<{ id: string; display_name: string; username: string | null; avatar_url: string | null; is_bot: boolean }> | null }>, // eslint-disable-line @typescript-eslint/no-explicit-any
     admin.from("ratings").select("user_id").in("user_id", ids).limit(5000),
     admin.from("follows").select("followee_id").eq("follower_id", viewerId).in("followee_id", ids),
+    viaIds.length ? (admin as unknown as { from: (t: string) => any }).from("profiles").select("id, display_name, username").in("id", viaIds) : Promise.resolve({ data: [] }), // eslint-disable-line @typescript-eslint/no-explicit-any
   ]);
   const count = new Map<string, number>();
   for (const r of counts ?? []) count.set(r.user_id, (count.get(r.user_id) ?? 0) + 1);
   const followed = new Set((follows ?? []).map((f) => f.followee_id));
   // Names for "Followed by …".
-  const viaIds = [...new Set([...fof.values()].flat())];
-  const { data: viaProfiles } = viaIds.length ? await (admin as unknown as { from: (t: string) => any }).from("profiles").select("id, display_name, username").in("id", viaIds) : { data: [] }; // eslint-disable-line @typescript-eslint/no-explicit-any
   const nameOf = new Map(((viaProfiles ?? []) as Array<{ id: string; display_name: string; username: string | null }>).map((p) => [p.id, p.username ? `@${p.username}` : p.display_name]));
   return (profiles ?? [])
     .filter((p) => !p.is_bot)

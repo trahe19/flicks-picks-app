@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK_SUPPORTING_DATA } from "@/lib/flags";
 import {
   findTrailerUrl,
+  trailerCandidates,
   getMovieCredits,
   getMovieDetails,
   getMovieVideos,
@@ -39,6 +40,7 @@ export interface MovieDetail {
   /** Position among upcoming releases by TMDB popularity (1 = most anticipated). null once released. */
   anticipationRank: number | null;
   trailerUrl: string | null;
+  trailerUrls: string[];
   credits: MovieCredits;
   /** Production companies, lead first. */
   studios: string[];
@@ -65,6 +67,17 @@ export async function getCredits(tmdbId: number | null, castLimit = 12): Promise
     };
   } catch {
     return NO_CREDITS;
+  }
+}
+
+/** The trailer plus back-ups, for when YouTube won't play one here (age-restricted). */
+export async function getTrailerUrls(movie: Movie): Promise<string[]> {
+  const saved = movie.trailer_url ? [movie.trailer_url] : [];
+  if (!movie.tmdb_id || USE_MOCK_SUPPORTING_DATA || !process.env.TMDB_TOKEN) return saved;
+  try {
+    return [...new Set([...saved, ...trailerCandidates(await getMovieVideos(movie.tmdb_id))])];
+  } catch {
+    return saved;
   }
 }
 
@@ -114,11 +127,11 @@ export async function getAnticipationRank(movie: Movie): Promise<number | null> 
 export const getMovieDetail = cache(async (id: string): Promise<MovieDetail | null> => {
   const movie = await getMovieWithStats(id);
   if (!movie) return null;
-  const [anticipationRank, trailerUrl, credits, studios] = await Promise.all([
+  const [anticipationRank, trailerUrls, credits, studios] = await Promise.all([
     getAnticipationRank(movie),
-    getTrailerUrl(movie),
+    getTrailerUrls(movie),
     getCredits(movie.tmdb_id),
     getStudios(movie),
   ]);
-  return { movie, anticipationRank, trailerUrl, credits, studios };
+  return { movie, anticipationRank, trailerUrl: trailerUrls[0] ?? null, trailerUrls, credits, studios };
 });
