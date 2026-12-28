@@ -12,7 +12,6 @@ import { canRate, parseScore } from "@/utils/rating";
 import { notify } from "@/services/notifications.service";
 import { visibleRaters, getRatingSocial, type RatingSocial } from "@/services/social.service";
 import type { RatingRole } from "@/types/database";
-import { friendPosted } from "@/services/notifications.service";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -111,7 +110,7 @@ export async function saveRating(userId: string, input: RatingInput): Promise<{ 
 export async function setRatingPosted(
   userId: string,
   input: { movieId: string; role: RatingRole; personId?: string | null; posted: boolean; caption?: string | null; track?: unknown }
-): Promise<void> {
+): Promise<string | null> {
   const admin = createAdminClient();
   const personId = input.role === "movie" || input.role === "soundtrack" ? null : input.personId ?? null;
   const patch: Record<string, unknown> = { in_feed: input.posted };
@@ -123,13 +122,15 @@ export async function setRatingPosted(
   const { data: updated, error } = await q.select("id");
   if (error) throw new Error(error.message);
   const ratingId = (updated as Array<{ id: string }> | null)?.[0]?.id;
-  if (input.posted && ratingId) friendPosted(userId, ratingId, "posted a new rating");
+
   // The soundtrack song that plays with the post.
   if (input.role === "soundtrack" && input.track !== undefined) {
     const track = cleanSong(input.track, input.movieId);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (admin as unknown as { from: (t: string) => any }).from("ratings").update({ track }).eq("user_id", userId).eq("movie_id", input.movieId).eq("role", "soundtrack").is("person_id", null);
   }
+  // The rating's id when it just went up in the Lobby (so friends can be told).
+  return input.posted ? ratingId ?? null : null;
 }
 
 export async function removeRating(userId: string, movieId: string, role: RatingRole, personId?: string | null): Promise<void> {

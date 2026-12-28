@@ -2,7 +2,6 @@
 import { randomUUID } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { templateDef, type ListPostData } from "@/utils/templates";
-import { friendPosted } from "@/services/notifications.service";
 
 const clean = (s: unknown, n: number) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, n) : "");
 
@@ -39,7 +38,6 @@ export async function shareList(userId: string, input: ListPostData, caption: st
     .select("id")
     .single();
   if (error) throw new Error(error.message);
-  friendPosted(userId, row.id as string, `posted a list: ${data.title}`.slice(0, 120));
   return row.id as string;
 }
 

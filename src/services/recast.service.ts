@@ -7,7 +7,6 @@ import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { searchPeople, tmdbProfileUrl } from "@/lib/tmdb/client";
 import { getCredits } from "@/services/movie-detail.service";
-import { friendPosted } from "@/services/notifications.service";
 
 export interface RecastSwap {
   character: string | null;
@@ -85,7 +84,6 @@ export async function createRecast(userId: string, movieId: string, swaps: Recas
     .select("id")
     .single();
   if (error) throw new Error(error.message);
-  friendPosted(userId, row.id as string, `recast ${movie.title}`);
   return row.id as string;
 }
 

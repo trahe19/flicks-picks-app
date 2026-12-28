@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createRecast, searchActors, setCaption, type ActorHit, type RecastSwap } from "@/services/recast.service";
 import { createClip, movieVideos, searchTracks, type ClipTrack } from "@/services/clip.service";
 import { createEdit, searchStudioMovies, studioStills, type EditData, type StudioStill, searchMovieScenes } from "@/services/studio.service";
+import { friendPosted } from "@/services/notifications.service";
+import { after } from "next/server";
 
 async function me(): Promise<string> {
   const supabase = await createClient();
@@ -25,7 +27,9 @@ export async function searchActorsAction(q: string): Promise<ActorHit[]> {
 
 export async function createRecastAction(movieId: string, swaps: RecastSwap[], caption: string): Promise<{ id?: string; error?: string }> {
   try {
-    const id = await createRecast(await me(), movieId, swaps, caption);
+    const uid = await me();
+    const id = await createRecast(uid, movieId, swaps, caption);
+    after(() => friendPosted(uid, id, "posted a recast"));
     revalidatePath("/lobby");
     return { id };
   } catch (e) {
@@ -54,7 +58,9 @@ export async function searchTracksAction(q: string) {
 
 export async function createClipAction(input: { movieId: string; videoKey: string; start: number; end: number; track: ClipTrack | null; caption: string }): Promise<{ id?: string; error?: string }> {
   try {
-    const id = await createClip(await me(), input);
+    const uid = await me();
+    const id = await createClip(uid, input);
+    after(() => friendPosted(uid, id, "posted a new clip"));
     revalidatePath("/lobby");
     return { id };
   } catch (e) {
@@ -102,7 +108,9 @@ export async function vibeTracksAction(q: string, vibe: string) {
 
 export async function createEditAction(data: EditData, caption: string): Promise<{ id?: string; error?: string }> {
   try {
-    const id = await createEdit(await me(), data, caption);
+    const uid = await me();
+    const id = await createEdit(uid, data, caption);
+    after(() => friendPosted(uid, id, "posted a new edit"));
     revalidatePath("/lobby");
     return { id };
   } catch (e) {

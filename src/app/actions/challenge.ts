@@ -8,6 +8,8 @@ import { saveEntry } from "@/services/challenge.service";
 import { submitPractice, recordGoatDaily, recordQuizDaily, getQuizDaily, shareArcade, type PracticeResult } from "@/services/arcade-stats.service";
 import { isPremium } from "@/services/premium.service";
 import type { PickInput } from "@/utils/challenge";
+import { friendPosted } from "@/services/notifications.service";
+import { after } from "next/server";
 
 export async function saveChallengeAction(month: string, picks: PickInput[]): Promise<{ error?: string }> {
   const supabase = await createClient();
@@ -64,6 +66,7 @@ export async function shareArcadeAction(game: "quiz_daily" | "goat_daily" | "mon
   try {
     const id = await shareArcade(user.id, game, roundKey, detail);
     if (caption?.trim()) await setCaption(user.id, "post", id, caption).catch(() => {});
+    after(() => friendPosted(user.id, id, game === "quiz_daily" ? "shared their Movie Quiz score" : game === "goat_daily" ? "shared their GOAT Draft team" : "shared a monthly challenge result"));
     revalidatePath("/lobby");
     return { id };
   } catch (e) {

@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { saveRating, removeRating, setFollow, setRatingPosted } from "@/services/ratings.service";
 import { ensureMovieFromTmdb } from "@/services/movie-import.service";
 import type { RatingRole } from "@/types/database";
+import { friendPosted } from "@/services/notifications.service";
+import { after } from "next/server";
 
 async function me(): Promise<string> {
   const supabase = await createClient();
@@ -80,7 +82,8 @@ export async function rateTmdbAction(input: { tmdbId: number; score: number; rev
 export async function postRatingAction(input: { movieId: string; role: RatingRole; personId?: string | null; posted: boolean; caption?: string | null; track?: unknown }): Promise<{ error?: string }> {
   try {
     const userId = await me();
-    await setRatingPosted(userId, input);
+    const postedId = await setRatingPosted(userId, input);
+    if (postedId) after(() => friendPosted(userId, postedId, "posted a new rating"));
     revalidatePath("/lobby");
     revalidatePath(`/u/${userId}`);
     return {};

@@ -2,7 +2,6 @@
  * The in-site notification bell. Anything can call notify(); the daily job adds
  * release-day nudges and "rate it" reminders. SERVER-ONLY.
  */
-import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendPush } from "@/services/push.service";
 import { addDays, isoDay } from "@/utils/clock";
@@ -179,11 +178,11 @@ export async function runLineupReminders(now: Date = new Date()): Promise<number
 
 /**
  * Tell the people who follow you that you posted something to the Lobby. One notification per
- * friend per day at most, so a busy poster doesn't flood anyone. Runs after the response is sent,
- * so posting never waits on it.
+ * friend per day at most, so a busy poster doesn't flood anyone. Call it from a server action
+ * inside after(), so posting never waits on it.
  */
-export function friendPosted(posterId: string, postId: string, what: string): void {
-  const run = async () => {
+export async function friendPosted(posterId: string, postId: string, what: string): Promise<void> {
+  try {
     const admin = createAdminClient();
     const [{ data: who }, { data: fans }] = await Promise.all([
       admin.from("profiles").select("display_name").eq("id", posterId).maybeSingle(),
@@ -197,12 +196,8 @@ export function friendPosted(posterId: string, postId: string, what: string): vo
       ids.map((userId) => ({ userId, kind: "friend_post", title: `${name} ${what}`, body: "See it in the Lobby.", href: `/r/${postId}`, dedupeKey: `friendpost:${posterId}:${day}` })),
       admin,
     );
-  };
-  const safe = () => run().catch((e) => console.error("friend post notify failed:", e));
-  try {
-    after(safe);
-  } catch {
-    void safe();
+  } catch (e) {
+    console.error("friend post notify failed:", e);
   }
 }
 

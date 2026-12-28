@@ -11,7 +11,6 @@ import { movieVideos, type ClipTrack, type ClipVideo } from "@/services/clip.ser
 import { GIPHY_MP4 } from "@/utils/giphy";
 import { FX_FILTERS, FX_MOTIONS, FX_OVERLAYS, FX_TEXT_COLORS, FX_TEXT_STYLES, FX_TRANSITIONS } from "@/utils/studio-fx";
 import { SceneSearchError, embeddableIds, searchScenes } from "@/lib/youtube/client";
-import { friendPosted } from "@/services/notifications.service";
 
 export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 export const MAX_EDIT_SECONDS = 180;
@@ -338,6 +337,5 @@ export async function createEdit(userId: string, input: EditData, caption: strin
     .select("id")
     .single();
   if (error) throw new Error(error.message);
-  friendPosted(userId, row.id as string, "posted a new edit");
   return row.id as string;
 }
