@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { getAllTimeLookup } from "@/services/all-time.service";
 import { createClient } from "@/lib/supabase/server";
 import { getLobbyFeed, LOBBY_PAGE } from "@/services/lobby.service";
 import { findPeople } from "@/services/ratings.service";
@@ -23,6 +25,9 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login?next=/lobby");
   const mode = tab === "everyone" ? "everyone" : "following";
+  // The Arcade cards' poster table takes several seconds to build, longer than the cards wait for
+  // it, so it's finished (and saved) after the page is sent rather than cut off with the request.
+  after(() => getAllTimeLookup().then(() => undefined, () => undefined));
   const [posts, people] = await Promise.all([timed("feed", getLobbyFeed(user.id, mode, before)), timed("people", findPeople(user.id, q))]);
   // Suggestions are people you don't follow yet (search them all from the header search).
   const suggestions = q ? people : people.filter((p) => !p.viewerFollows);

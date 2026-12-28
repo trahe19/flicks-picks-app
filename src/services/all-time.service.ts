@@ -48,18 +48,21 @@ export async function getAllTimePosters(): Promise<Record<string, string>> {
   return Object.fromEntries(Object.entries(lookup).filter(([, v]) => v.poster).map(([k, v]) => [k, v.poster!]));
 }
 
-/** Photo + TMDB id for each name (so All-Time people link to their pages). Cached by TMDB fetch. */
+/** One person's photo + TMDB id, saved for a week. */
+const personPhoto = unstable_cache(
+  async (n: string): Promise<{ photo: string | null; tmdbId: number } | null> => {
+    const hit = (await searchPeople(n)).sort((a, b) => b.popularity - a.popularity)[0];
+    return hit ? { photo: hit.profile_path ? tmdbProfileUrl(hit.profile_path) : null, tmdbId: hit.id } : null;
+  },
+  ["all-time-person-photo-v1"],
+  { revalidate: 604800 },
+);
+
+/** Photo + TMDB id for each name (so All-Time people link to their pages). */
 export async function getPeoplePhotos(names: string[]): Promise<Record<string, { photo: string | null; tmdbId: number }>> {
   if (USE_MOCK_SUPPORTING_DATA || !process.env.TMDB_TOKEN) return {};
   const out: Record<string, { photo: string | null; tmdbId: number }> = {};
-  for (let i = 0; i < names.length; i += 20) {
-    const results = await Promise.allSettled(
-      names.slice(i, i + 20).map(async (n) => {
-        const hit = (await searchPeople(n)).sort((a, b) => b.popularity - a.popularity)[0];
-        return hit ? ([n, { photo: hit.profile_path ? tmdbProfileUrl(hit.profile_path) : null, tmdbId: hit.id }] as const) : null;
-      }),
-    );
-    for (const r of results) if (r.status === "fulfilled" && r.value) out[r.value[0]] = r.value[1];
-  }
+  const results = await Promise.allSettled([...new Set(names)].map(async (n) => [n, await personPhoto(n)] as const));
+  for (const r of results) if (r.status === "fulfilled" && r.value[1]) out[r.value[0]] = r.value[1];
   return out;
 }
