@@ -458,7 +458,15 @@ export class EditEngine {
       w.pending = false;
     }
     [0, 1].forEach((k) => {
-      if (k !== keep && (pause || keep >= 0)) this.slots[k]?.player?.pauseVideo();
+      if (k !== keep && (pause || keep >= 0)) {
+        const sl = this.slots[k];
+        if (!sl) return;
+        // Out of sight first, then paused (a paused YouTube player shows its title and buttons).
+        sl.wrap.style.opacity = "0";
+        setTimeout(() => {
+          if (sl.wrap.style.opacity === "0") sl.player?.pauseVideo();
+        }, 80);
+      }
     });
     this.on.preview?.("off");
   }
@@ -706,7 +714,9 @@ export class EditEngine {
       this.host.innerHTML = "";
       const make = () => {
         const wrap = document.createElement("div");
-        wrap.style.cssText = "position:absolute;inset:0;opacity:0;transition:opacity 120ms linear;pointer-events:none";
+        // No fade: a YouTube player must be gone the instant it's paused, or its pause screen
+        // (title, buttons) shows while it fades out. Cuts are hard cuts anyway.
+        wrap.style.cssText = "position:absolute;inset:0;opacity:0;pointer-events:none";
         const el = document.createElement("div");
         wrap.appendChild(el);
         this.host.appendChild(wrap);
@@ -1035,8 +1045,11 @@ export class EditEngine {
         if (x === slot) continue;
         x.wrap.style.opacity = "0";
         if (x.phase === "shown") {
-          // The clip that just ended: free its player.
-          x.player?.pauseVideo();
+          // The clip that just ended: free its player, once it's out of sight.
+          const pl = x.player;
+          setTimeout(() => {
+            if (x.wrap.style.opacity === "0") pl?.pauseVideo();
+          }, 80);
           x.phase = "none";
           x.seg = -1;
         }
@@ -1379,23 +1392,23 @@ export class EditEngine {
         // playing a moment longer rather than ever showing a picture or a stall; the next clip
         // then starts from its first frame and gives up that moment at its end, so later cuts stay
         // on the beat.
+        // Never show a clip before its head start is done (YouTube's title and buttons are still
+        // up), and never seek one right before showing it (that brings them back).
         const nst = next?.player?.getPlayerState?.();
-        const nextPlaying = !!next && (nst === YT_PLAYING || nst === YT_BUFFERING);
-        const clean = nextPlaying && !!next!.since && now - next!.since >= (PREROLL - 0.5) * 1000;
+        const nextPlaying = !!next && nst === YT_PLAYING;
+        const ns1 = this.data.segments[i + 1];
+        const off1 = nextPlaying ? next!.player!.getCurrentTime() - ns1.start : 0;
+        const clean = nextPlaying && !!next!.since && now - next!.since >= (PREROLL - 0.5) * 1000 && off1 > -1.2 && off1 < 3;
         const over = this.t - seg.to;
         const curRolling = !this.stillOn && p?.getPlayerState?.() === YT_PLAYING;
-        if (!(nextPlaying && (clean || over > 2 || !curRolling)) && curRolling && over < 3) {
+        if (!clean && curRolling && over < 6) {
+          // The clip on screen keeps playing a moment longer while the next one gets clean.
           this.overrun = true;
           return;
         }
         this.overrun = false;
-        if (nextPlaying) {
-          const ns = this.data.segments[i + 1];
-          const np = next!.player!;
-          // Land on it as it is (a clip that starts right at 0:00 may show a moment late; seeking
-          // here would bring YouTube's overlay back).
-          const off = np.getCurrentTime() - ns.start;
-          if (off < -1.2 || off > 3) np.seekTo(ns.start, true);
+        if (clean) {
+          const ns = ns1;
           if (this.stillOn) {
             this.slots[this.stillSlot]?.player?.pauseVideo();
             const sl = this.slots[this.stillSlot];
@@ -1418,7 +1431,15 @@ export class EditEngine {
         const wrap = this.slots.find((x) => x.seg === this.data.segments.length && x.phase === "rolling");
         const st = wrap?.player?.getPlayerState?.();
         const first = this.data.segments[0];
-        if (wrap && first && (st === YT_PLAYING || st === YT_BUFFERING)) {
+        const wrapClean = !!wrap && st === YT_PLAYING && !!wrap.since && now - wrap.since >= (PREROLL - 0.5) * 1000;
+        const curRolling = !this.stillOn && p?.getPlayerState?.() === YT_PLAYING;
+        if (!wrapClean && wrap && curRolling && this.t - seg.to < 6) {
+          // Same as any cut: keep the last clip going a moment until the first one is clean.
+          this.overrun = true;
+          return;
+        }
+        this.overrun = false;
+        if (wrap && first && wrapClean) {
           if (this.stillOn) this.hideStill();
           this.t = 0;
           this.catching = 0;
@@ -1441,6 +1462,8 @@ export class EditEngine {
   private pauseAll() {
     this.vslots.forEach((v) => v.el.pause());
     this.slots.forEach((s) => {
+      // Hidden before pausing: our own cover shows instead of YouTube's pause screen.
+      s.wrap.style.opacity = "0";
       if (live(s)) s.player!.pauseVideo();
       if (s.phase === "rolling") s.phase = "warm";
     });
