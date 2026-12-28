@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import type { EditData } from "@/services/studio.service";
 
 /** Only one edit in the feed keeps its clips loading ahead at a time (the one you're looking at). */
-type WarmMember = { release: () => void; playing: () => boolean; dist: () => number };
+type WarmMember = { release: () => void; playing: () => boolean; dist: () => number; ready: () => boolean };
 /** Posts with a clip rolling out of sight, ready to show the instant they're in view. Two at a
  * time: the one you're on and the next, so scrolling lands on a post that's already rolling. */
 const warmPool = new Set<WarmMember>();
@@ -325,6 +325,7 @@ function StitchedEdit({ edit }: { edit: EditData }) {
     let near = false;
     const me = {
       playing: () => !!engine.current?.playing,
+      ready: () => !!engine.current?.ready,
       dist: () => distOf(el),
       release: () => {
         if (engine.current && !engine.current.playing) {
@@ -335,10 +336,27 @@ function StitchedEdit({ edit }: { edit: EditData }) {
         }
       },
     };
+    let retry: ReturnType<typeof setTimeout> | null = null;
     const warm = () => {
       if (!near || engine.current?.playing) return;
       const ua = navigator.userActivation;
-      if (ua && !ua.hasBeenActive) return;
+      // Before the first tap nothing may play yet, but the players can already load (that's the
+      // slow part), so the post closest to the middle of the screen gets them ready now.
+      if (ua && !ua.hasBeenActive) {
+        const closest = [...document.querySelectorAll<HTMLElement>("[data-autoplay]")].every((o) => o === el || distOf(o) >= distOf(el));
+        if (closest) void make()?.preview();
+        return;
+      }
+      // One at a time: the post nearer the middle finishes its head start before this one starts
+      // (on a slow connection two at once would make both late).
+      const ahead = [...warmPool].some((m) => m !== me && !m.playing() && !m.ready() && m.dist() < me.dist());
+      if (ahead) {
+        if (!retry) retry = setTimeout(() => {
+          retry = null;
+          warm();
+        }, 1000);
+        return;
+      }
       if (!warmPool.has(me)) {
         // Playing posts don't count against the pool; of the rest, the farthest from the middle
         // of the screen gives up its warm-up if this one is closer.
@@ -377,6 +395,7 @@ function StitchedEdit({ edit }: { edit: EditData }) {
       window.removeEventListener("scroll", onScroll);
       document.removeEventListener("pointerdown", warm, { capture: true });
       warmPool.delete(me);
+      if (retry) clearTimeout(retry);
     };
   }, [make]);
 

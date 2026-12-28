@@ -262,6 +262,11 @@ export class EditEngine {
     }
   }
 
+  /** A warm player is past YouTube's head start and on the frame: Play shows it instantly. */
+  get ready(): boolean {
+    return !!this.previewTimer && [0, 1].some((k) => this.warmClean(k));
+  }
+
   async preview() {
     this.warmAudio();
     if (this.state === "playing" || this.state === "loading") return;
