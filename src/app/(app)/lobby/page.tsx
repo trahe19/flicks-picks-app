@@ -92,7 +92,7 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
       </section>
 
       <aside className="space-y-4 lg:sticky lg:top-20 lg:h-fit">
-        <div className="rounded-2xl bg-card p-3 ring-1 ring-white/8">
+        <div>
           <p className="px-1 pb-2 text-sm font-semibold">{q ? "Results" : "People to follow"}</p>
           {suggestions.length === 0 ? (
             <p className="px-1 text-sm text-muted-foreground">{q ? "No one by that name." : "You follow everyone we'd suggest. Find more from the search up top."}</p>

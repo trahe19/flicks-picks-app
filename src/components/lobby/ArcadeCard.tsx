@@ -31,8 +31,8 @@ export function ArcadeCard({ post, signedIn, defaultOpen, comments, viewerId }: 
   const Icon = g.icon;
   const initials = post.user.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
   return (
-    <article data-post className="overflow-hidden rounded-2xl bg-card ring-1 ring-white/8">
-      <header className="flex items-center gap-3 px-4 py-3">
+    <article data-post className="border-b border-white/8 pb-2">
+      <header className="flex items-center gap-3 px-0.5 py-3">
         <Link href={`/u/${post.user.id}`}>
           <Avatar className="size-9">
             <AvatarImage src={post.user.avatar_url ?? undefined} className="object-cover" />
@@ -119,7 +119,7 @@ export function ArcadeCard({ post, signedIn, defaultOpen, comments, viewerId }: 
           </div>
         </Link>
       )}
-      <div className="px-4 pb-3 pt-2">
+      <div className="px-0.5 pb-2 pt-2">
         <Caption kind="post" id={post.id} initial={post.caption} mine={!!viewerId && viewerId === post.user.id} />
         <RatingSocial ratingId={post.id} initial={post.social} signedIn={signedIn} defaultOpen={defaultOpen} initialComments={comments ?? null} />
       </div>

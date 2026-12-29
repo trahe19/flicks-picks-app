@@ -15,7 +15,7 @@ const HOUSE = [
 export function PromoSlot({ index = 0 }: { index?: number }) {
   const p = HOUSE[index % HOUSE.length];
   return (
-    <aside className="rounded-2xl bg-primary/10 p-4 ring-1 ring-primary/30">
+    <aside className="border-t border-white/8 px-1 pt-4">
       <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">From FlicksPicks</p>
       <p className="mt-1 font-semibold">{p.title}</p>
       <p className="text-sm text-muted-foreground">{p.body}</p>

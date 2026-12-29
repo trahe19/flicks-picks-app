@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Film, Swords } from "lucide-react";
+import { ArrowRight, Swords } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Guild } from "@/types";
 
@@ -42,6 +42,8 @@ export function GuildTile({
   /** Spans the whole row (when it's your only guild). */
   wide?: boolean;
 }) {
+  // Before the draft there's nothing to rank yet, so the tile stays short and says what's next.
+  const drafted = posters.length > 0 || (!!record && record.wins + record.losses > 0);
   const lead = matchup && !matchup.bye && matchup.mine !== null && matchup.theirs !== null ? matchup.mine - matchup.theirs : null;
   const status = !matchup
     ? null
@@ -69,7 +71,7 @@ export function GuildTile({
     >
       {/* Gold hairline along the top, brighter on hover */}
       <span aria-hidden className="absolute inset-x-6 top-0 z-10 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent opacity-60 transition-opacity duration-300 group-hover:opacity-100" />
-      <div className={cn("relative h-64 overflow-hidden sm:h-72", wide && "sm:h-80")}>
+      <div className={cn("relative overflow-hidden", drafted ? cn("h-64 sm:h-72", wide && "sm:h-80") : "h-44")}>
         {/* Blurred wall of posters */}
         {posters.length > 0 && (
           <div aria-hidden className="absolute inset-0 grid scale-125 grid-cols-4 opacity-35 blur-2xl grayscale-[35%] transition duration-700 group-hover:opacity-50">
@@ -101,9 +103,7 @@ export function GuildTile({
                 }
               />
             ))
-          ) : (
-            <Film className="mr-8 size-24 text-white/10" />
-          )}
+          ) : null}
         </div>
 
         <div className="relative flex h-full flex-col justify-between p-5 sm:p-6">
@@ -127,7 +127,7 @@ export function GuildTile({
           </div>
 
           <div className="space-y-3">
-            {record ? (
+            {record && drafted ? (
               <div className="flex items-end gap-3">
                 <span className="font-[family-name:var(--font-display)] font-semibold leading-none tabular-nums text-primary" style={{ fontSize: "clamp(2.75rem, 7vw, 4rem)" }}>
                   {ordinal(record.rank)}

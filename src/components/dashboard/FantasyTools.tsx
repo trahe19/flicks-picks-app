@@ -1,44 +1,25 @@
 import Link from "next/link";
 import { Clapperboard, Film, Sprout } from "lucide-react";
 
-// Ticket-stub cutouts on both short edges.
-const STUB = {
-  WebkitMask:
-    "radial-gradient(circle at 0 50%, transparent 14px, #000 15px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 14px, #000 15px) right / 51% 100% no-repeat",
-  mask:
-    "radial-gradient(circle at 0 50%, transparent 14px, #000 15px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 14px, #000 15px) right / 51% 100% no-repeat",
-} as const;
-
-const TICKETS = [
-  { href: "/mock-draft", icon: Clapperboard, title: "Mock draft", line: "Practice vs. bots", admit: "Admit one", bg: "linear-gradient(135deg, #1f1b14, #121110)", ink: "#f5b942" },
-  { href: "/simulate", icon: Film, title: "Season simulator", line: "Replay last season", admit: "Now showing", bg: "linear-gradient(135deg, #1f1b14, #121110)", ink: "#f5b942" },
-  { href: "/indie", icon: Sprout, title: "Indie Spotlight", line: "Sleeper picks", admit: "Sleepers", bg: "linear-gradient(135deg, #1f1b14, #121110)", ink: "#f5b942" },
+const TOOLS = [
+  { href: "/mock-draft", icon: Clapperboard, title: "Mock draft", line: "Practice against bots" },
+  { href: "/simulate", icon: Film, title: "Season simulator", line: "Replay a past season" },
+  { href: "/indie", icon: Sprout, title: "Indie Spotlight", line: "Sleeper picks" },
 ];
 
-/** Movie-ticket buttons: practice drafting, replay a season, scout the sleepers. */
+/** Practice and scouting links, set in a quiet row (no boxes). */
 export function FantasyTools() {
   return (
-    <div className="grid gap-4 md:grid-cols-3">
-      {TICKETS.map(({ href, icon: Icon, title, line, admit, bg, ink }) => (
-        <Link
-          key={href}
-          href={href}
-          className="group relative flex items-stretch overflow-hidden rounded-xl ring-1 ring-primary/30 transition duration-200 hover:-translate-y-0.5 hover:ring-primary/70"
-          style={{ ...STUB, background: bg, color: ink }}
-        >
-          <div className="flex min-w-0 flex-1 items-center gap-3 py-5 pl-7 pr-3">
-            <Icon className="size-8 shrink-0 transition group-hover:rotate-[-8deg] group-hover:scale-110" />
-            <div className="min-w-0">
-              <p className="font-[family-name:var(--font-display)] text-xl font-semibold leading-tight text-foreground lg:text-2xl">{title}</p>
-              <p className="text-sm text-muted-foreground">{line}</p>
-            </div>
-          </div>
-          {/* Perforated stub */}
-          <div className="flex w-12 shrink-0 items-center justify-center border-l-2 border-dashed pr-3" style={{ borderColor: `${ink}55` }}>
-            <span className="rotate-90 whitespace-nowrap font-mono text-[10px] font-bold uppercase tracking-[0.3em] opacity-80">{admit}</span>
-          </div>
+    <nav aria-label="Fantasy tools" className="grid gap-x-8 gap-y-2 border-y border-white/8 py-4 sm:grid-cols-3">
+      {TOOLS.map(({ href, icon: Icon, title, line }) => (
+        <Link key={href} href={href} className="group flex items-center gap-3 py-1">
+          <Icon className="size-6 shrink-0 text-primary transition group-hover:rotate-[-8deg]" />
+          <span className="min-w-0">
+            <span className="block font-[family-name:var(--font-display)] text-lg font-semibold leading-tight transition-colors group-hover:text-primary">{title}</span>
+            <span className="block text-sm text-muted-foreground">{line}</span>
+          </span>
         </Link>
       ))}
-    </div>
+    </nav>
   );
 }

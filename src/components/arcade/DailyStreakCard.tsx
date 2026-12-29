@@ -23,7 +23,7 @@ export function DailyStreakCard({ playedDays = [] }: { className?: string; playe
       line={playedToday ? "Done today. New spins at midnight." : "Today's spins are live"}
       badge={
         <span className="inline-flex items-center gap-1">
-          {playedToday ? <Check className="size-3.5" /> : <Flame className={streak.count ? "size-3.5 fill-orange-500 text-orange-500" : "size-3.5"} />}
+          {playedToday ? <Check className="size-3.5" /> : <Flame className={streak.count ? "size-3.5 fill-primary text-primary" : "size-3.5"} />}
           {streak.count}-day streak
         </span>
       }
