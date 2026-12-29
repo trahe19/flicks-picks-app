@@ -220,25 +220,32 @@ async function autoDraft(
       };
     })
   );
-  const { data: rosters } = await admin
-    .from("rosters")
-    .insert(p.order.map((critic_id) => ({ guild_id: p.guildId, critic_id, season_year: p.season })))
-    .select("id, critic_id");
-  const rosterOf = new Map((rosters ?? []).map((r) => [r.critic_id, r.id]));
+  // Joining a guild already gives each critic a roster (a database trigger), so use those and
+  // only create what's missing. (Inserting them all again failed quietly and left every team empty.)
+  const { data: existing } = await admin.from("rosters").select("id, critic_id").eq("guild_id", p.guildId).eq("season_year", p.season);
+  const have = new Set((existing ?? []).map((r) => r.critic_id));
+  const missing = p.order.filter((c) => !have.has(c));
+  const { data: made, error: rErr } = missing.length
+    ? await admin.from("rosters").insert(missing.map((critic_id) => ({ guild_id: p.guildId, critic_id, season_year: p.season }))).select("id, critic_id")
+    : { data: [] as Array<{ id: string; critic_id: string }>, error: null };
+  if (rErr) throw new Error(`Couldn't set up the teams: ${rErr.message}`);
+  const rosterOf = new Map([...(existing ?? []), ...(made ?? [])].map((r) => [r.critic_id, r.id]));
   const moviePicks = picks.filter((x) => !parseTalentKey(x.target));
   const talentPicks = picks.filter((x) => parseTalentKey(x.target));
   if (moviePicks.length) {
-    await admin.from("roster_movies").insert(
+    const { error } = await admin.from("roster_movies").insert(
       moviePicks.map((x) => ({ roster_id: rosterOf.get(x.critic_id)!, movie_id: x.target, acquired_via: "draft" as const, is_starter: null }))
     );
+    if (error) throw new Error(`Couldn't fill the teams: ${error.message}`);
   }
   if (talentPicks.length) {
-    await admin.from("roster_people").insert(
+    const { error } = await admin.from("roster_people").insert(
       talentPicks.map((x) => {
         const t = parseTalentKey(x.target)!;
         return { roster_id: rosterOf.get(x.critic_id)!, person_id: t.personId, role: t.role, acquired_via: "draft" };
       })
     );
+    if (error) throw new Error(`Couldn't add actors and directors: ${error.message}`);
   }
   await generateMatchupSchedule(p.guildId, p.order, p.season, admin, { months: p.months });
   await logActivity(p.guildId, null, "draft_completed", "The draft is complete. Set your lineups, then use the sim bar to play the season.");
