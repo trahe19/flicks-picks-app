@@ -67,7 +67,7 @@ export function warmTrack(ctx: BaseAudioContext, url: string): void {
  * Used by the Studio's previews and by edits in the feed.
  */
 /** Stops the song; for a plainly played song (no effects), `el` is its audio element (for mute). */
-export type StopMusic = (() => void) & { el?: HTMLAudioElement };
+export type StopMusic = (() => void) & { el?: HTMLAudioElement; setVolume?: (v: number) => void };
 
 export async function playMusic(ctx: AudioContext, music: EditMusic, offset = 0, out?: AudioNode): Promise<StopMusic> {
   const buffer = await decodeTrack(ctx, music.track.audio).catch(() => null);
@@ -114,7 +114,7 @@ export async function playMusic(ctx: AudioContext, music: EditMusic, offset = 0,
   bass.connect(verb).connect(wet).connect(master);
   master.connect(out ?? ctx.destination);
   src.start(0, offset % buffer.duration);
-  return () => {
+  const stop: StopMusic = () => {
     try {
       src.stop();
     } catch {
@@ -122,6 +122,8 @@ export async function playMusic(ctx: AudioContext, music: EditMusic, offset = 0,
     }
     master.disconnect();
   };
+  stop.setVolume = (v) => (master.gain.value = Math.max(0, v));
+  return stop;
 }
 
 export const editLength = (d: Pick<EditData, "segments">) => d.segments.reduce((n, s) => n + (s.end - s.start) / s.speed, 0);
@@ -719,7 +721,14 @@ export class EditEngine {
       this.warmAudio();
     }
     // Only a volume (or the title) changed: apply it live instead of restarting playback.
-    const sameMusic = JSON.stringify(prev.music ?? null) === JSON.stringify(data.music ?? null);
+    // The music's level alone changing is live too (the Sound mix in the Studio).
+    const noLevel = (d: EditData) => JSON.stringify(d.music ? { ...d.music, volume: 0 } : null);
+    const sameMusic = noLevel(prev) === noLevel(data);
+    if (sameMusic && data.music && prev.music && data.music.volume !== prev.music.volume && this.stopMusic) {
+      const v = Math.min(1, Math.max(0, data.music.volume));
+      if (this.stopMusic.el) this.stopMusic.el.volume = v;
+      else this.stopMusic.setVolume?.(v);
+    }
     // Effects don't change what plays where, so they apply live too.
     const cuts = (d: EditData) => JSON.stringify(d.segments.map((x) => [x.key, x.start, x.end, x.speed, x.url ?? ""]));
     if ((data.segments === prev.segments || cuts(data) === cuts(prev)) && sameMusic && data.voice?.url === prev.voice?.url) {

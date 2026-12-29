@@ -1983,6 +1983,53 @@ function SoundLayers({
   );
 }
 
+/**
+ * What you hear in the edit: the song, the clips' own sound, or both, each with its own level.
+ * Switching to one side remembers the other's level, so switching back restores it.
+ */
+function SoundMix({ hasMusic, music, setMusic, clip, setClip }: { hasMusic: boolean; music: number; setMusic: (v: number) => void; clip: number; setClip: (v: number) => void }) {
+  const saved = useRef({ music: music || 1, clip: clip || 1 });
+  useEffect(() => {
+    if (music > 0) saved.current.music = music;
+    if (clip > 0) saved.current.clip = clip;
+  }, [music, clip]);
+  const mode = !hasMusic || music <= 0 ? (clip > 0 ? "clip" : "none") : clip <= 0 ? "music" : "both";
+  const choose = (m: "both" | "music" | "clip") => {
+    setMusic(m === "clip" ? 0 : saved.current.music);
+    setClip(m === "music" ? 0 : saved.current.clip);
+  };
+  const row = (label: string, v: number, set: (v: number) => void, off?: boolean) => (
+    <label className={cn("flex items-center gap-2 text-[11px] text-muted-foreground", off && "opacity-40")}>
+      <span className="w-20">{label}</span>
+      <input type="range" min={0} max={1} step={0.05} value={v} disabled={off} onChange={(e) => set(Number(e.target.value))} className="flex-1 accent-[var(--primary)]" />
+      <span className="w-12 text-right tabular-nums text-foreground">{Math.round(v * 100)}%</span>
+    </label>
+  );
+  return (
+    <div className="space-y-2.5 border-t pt-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-semibold">Sound</p>
+        <div className="flex gap-1 rounded-full border p-0.5 text-[11px] font-semibold">
+          {([["both", "Both"], ["music", "Music only"], ["clip", "Clip only"]] as const).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              disabled={!hasMusic && k !== "clip"}
+              onClick={() => choose(k)}
+              className={cn("rounded-full px-2.5 py-1 disabled:opacity-40", mode === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {hasMusic && row("Music", music, setMusic)}
+      {row("Clip sound", clip, setClip)}
+      <p className="text-[11px] text-muted-foreground">On iPhone and iPad, YouTube clips play muted in the Lobby, so viewers there hear the music and voiceover only.</p>
+    </div>
+  );
+}
+
 /** Royalty-free songs by vibe, with effects: slowed + reverb, sped up, bass boosted… */
 function MusicPanel({
   drop, bpm, track, setTrack, fx, setFx, clipVolume, setClipVolume, editSeconds, savedSounds, onToggleSave,
@@ -2127,7 +2174,6 @@ function MusicPanel({
             { k: "rate", label: "Speed", min: 0.6, max: 1.4, step: 0.01, show: (v: number) => `${v.toFixed(2)}x` },
             { k: "reverb", label: "Reverb", min: 0, max: 1, step: 0.05, show: (v: number) => `${Math.round(v * 100)}%` },
             { k: "bass", label: "Bass", min: 0, max: 12, step: 1, show: (v: number) => `+${v} dB` },
-            { k: "volume", label: "Music volume", min: 0, max: 1, step: 0.05, show: (v: number) => `${Math.round(v * 100)}%` },
           ] as const).map((c) => (
             <label key={c.k} className="flex items-center gap-2 text-[11px] text-muted-foreground">
               <span className="w-20">{c.label}</span>
@@ -2140,11 +2186,7 @@ function MusicPanel({
           </Button>
         </div>
       )}
-      <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
-        <span className="w-20">Clip sound</span>
-        <input type="range" min={0} max={1} step={0.05} value={clipVolume} onChange={(e) => setClipVolume(Number(e.target.value))} className="flex-1 accent-[var(--primary)]" />
-        <span className="w-12 text-right tabular-nums text-foreground">{Math.round(clipVolume * 100)}%</span>
-      </label>
+      <SoundMix hasMusic={!!track} music={fx.volume} setMusic={(v) => setFx({ ...fx, volume: v })} clip={clipVolume} setClip={setClipVolume} />
     </section>
   );
 }
