@@ -176,7 +176,10 @@ export async function updateLeagueRulesAction(
       }
       if (input.switches) {
         for (const [k, v] of Object.entries(input.switches)) {
-          if (["auto_fill", "razzie_enabled", "trade_bucks"].includes(k) && typeof v === "boolean") patch[k] = v;
+          if (!["auto_fill", "razzie_enabled", "trade_bucks"].includes(k) || typeof v !== "boolean") continue;
+          // Turning auto-fill off (empty spots score nothing) is a Premium lineup rule.
+          if (k === "auto_fill" && v === false && !(await isPremium(uid))) throw new Error("Turning off auto-fill is part of Premium.");
+          patch[k] = v;
         }
       }
       if (input.talent) {

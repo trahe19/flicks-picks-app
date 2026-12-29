@@ -150,9 +150,9 @@ export default async function GuildSettingsPage({ params }: Props) {
           guildId={guildId}
           setting="auto_fill"
           label="Auto-fill empty spots"
-          description="On: if a critic doesn't set a lineup, their most anticipated movies and talent start. Off: an empty spot scores nothing (critics get a reminder before each month)."
+          description={`On: if a critic doesn't set a lineup, their most anticipated movies and talent start. Off: an empty spot scores nothing (critics get a reminder before each month).${isOwner && !ownerPremium ? " Turning it off is part of Premium." : ""}`}
           initial={guild.auto_fill ?? true}
-          canEdit={isOwner}
+          canEdit={isOwner && (ownerPremium || guild.auto_fill === false)}
         />
       </Section>
 

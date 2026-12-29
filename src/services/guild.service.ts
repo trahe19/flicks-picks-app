@@ -100,6 +100,8 @@ export async function createGuild(ownerId: string, input: CreateGuildInput): Pro
   const { data: guild, error: insertError } = await supabase
     .from("guilds")
     .insert({
+      // Empty starting spots fill with the most anticipated movies unless a Premium commissioner turns it off.
+      auto_fill: true,
       name: input.name,
       description: input.description ?? null,
       season_year: input.season_year,

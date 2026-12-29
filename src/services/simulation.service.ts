@@ -91,6 +91,7 @@ export async function createSimulation(input: SimulationInput): Promise<string> 
   const { data: guild, error } = await admin
     .from("guilds")
     .insert({
+      auto_fill: true,
       name: `Sim · ${MONTH_NAMES[startMonth - 1]} ${season}`,
       description: input.friends
         ? `Replay of the ${season} season from ${MONTH_NAMES[startMonth - 1]}. Share the invite code, draft together, then the commissioner moves the calendar a month at a time and real results score it.`
