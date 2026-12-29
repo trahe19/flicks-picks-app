@@ -13,12 +13,16 @@ export function MovieGuessBox({
   disabled,
   exclude = [],
   placeholder = "Search for a movie",
+  options,
 }: {
   onPick: (id: string) => void;
   disabled?: boolean;
   exclude?: string[];
   placeholder?: string;
+  /** Movies to choose from (id, label); the curated all-time list when left out. */
+  options?: Array<[string, string]>;
 }) {
+  const list = useMemo(() => (options ? options.map(([id, label]) => ({ id, label, key: norm(label) })) : GUESSABLE.map((m) => ({ ...m, key: norm(m.label) }))), [options]);
   const [q, setQ] = useState("");
   const [hi, setHi] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -26,16 +30,15 @@ export function MovieGuessBox({
     const n = norm(q.trim());
     if (n.length < 2) return [];
     const skip = new Set(exclude);
-    const starts: typeof GUESSABLE = [];
-    const has: typeof GUESSABLE = [];
-    for (const m of GUESSABLE) {
+    const starts: typeof list = [];
+    const has: typeof list = [];
+    for (const m of list) {
       if (skip.has(m.id)) continue;
-      const t = norm(m.label);
-      if (t.startsWith(n)) starts.push(m);
-      else if (t.includes(n)) has.push(m);
+      if (m.key.startsWith(n)) starts.push(m);
+      else if (m.key.includes(n)) has.push(m);
     }
     return [...starts, ...has].slice(0, 7);
-  }, [q, exclude]);
+  }, [q, exclude, list]);
 
   const pick = (id: string) => {
     onPick(id);

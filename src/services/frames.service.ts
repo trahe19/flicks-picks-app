@@ -7,8 +7,8 @@ import { getMovieImages, tmdbImageUrl, type TmdbImage } from "@/lib/tmdb/client"
 import { getAllTimeLookup } from "@/services/all-time.service";
 import { FRAMES_TRIES } from "@/utils/daily-games";
 
-async function buildStills(movieId: string): Promise<string[]> {
-  const tmdbId = (await getAllTimeLookup())[movieId]?.tmdbId;
+async function buildStills(movieId: string, known: number | null): Promise<string[]> {
+  const tmdbId = known ?? (await getAllTimeLookup())[movieId]?.tmdbId;
   if (!tmdbId) return [];
   const { backdrops } = await getMovieImages(tmdbId).catch(() => ({ backdrops: [] as TmdbImage[] }));
   // Textless stills (no title lettering to give it away), least-known first: the most famous
@@ -22,4 +22,5 @@ async function buildStills(movieId: string): Promise<string[]> {
   return [...new Set(picks.map((p) => tmdbImageUrl(p.file_path, "w780")))];
 }
 
-export const getFramesStills = (movieId: string) => unstable_cache(() => buildStills(movieId), ["frames-stills-v1", movieId], { revalidate: 86400 })();
+export const getFramesStills = (movieId: string, tmdbId: number | null = null) =>
+  unstable_cache(() => buildStills(movieId, tmdbId), ["frames-stills-v1", movieId], { revalidate: 86400 })();

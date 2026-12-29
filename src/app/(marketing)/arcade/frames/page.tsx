@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { DailyPage } from "@/components/arcade/daily/DailyPage";
 import { FramesGame } from "@/components/arcade/daily/FramesGame";
 import { getFramesStills } from "@/services/frames.service";
+import { getArcadePool } from "@/services/arcade-pool.service";
 import { FRAMES_TRIES, framesAnswer } from "@/utils/daily-games";
 import { dayKey } from "@/utils/streak";
 
@@ -12,7 +13,10 @@ export default async function FramesPage({ searchParams }: { searchParams: Promi
   const practice = (await searchParams).mode === "practice";
   // The day follows the US East Coast, so everyone gets the new movie at the same moment.
   const day = dayKey(new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" })));
-  const stills = practice ? [] : await getFramesStills(framesAnswer(day).id).catch(() => []);
+  const pool = await getArcadePool();
+  const answer = framesAnswer(day, pool);
+  const stills = practice ? [] : await getFramesStills(answer.id, answer.tmdbId).catch(() => []);
+  const options = pool.map((m) => [m.id, `${m.title} (${m.year})`] as [string, string]);
   return (
     <DailyPage
       tab="frames"
@@ -22,7 +26,7 @@ export default async function FramesPage({ searchParams }: { searchParams: Promi
       practiceHow="Unlimited movies. Practice doesn't count toward your stats or streak."
       practice={practice}
     >
-      <FramesGame key={practice ? "p" : day} day={day} stills={stills} practice={practice} />
+      <FramesGame key={practice ? "p" : day} day={day} stills={stills} practice={practice} options={options} />
     </DailyPage>
   );
 }

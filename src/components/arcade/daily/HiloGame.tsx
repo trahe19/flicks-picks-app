@@ -5,18 +5,22 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, RotateCcw, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { shareResult } from "./MovieGuessBox";
-import { recordDailyGameAction } from "@/app/actions/daily-games";
-import { HILO_LABEL, byId, hiloChain, hiloShow, hiloValue } from "@/utils/daily-games";
-import { dayKey, recordDailyPlay } from "@/utils/streak";
+import { hiloRunAction, recordDailyGameAction, type HiloMovie } from "@/app/actions/daily-games";
+import { HILO_LABEL, type HiloMetric, type HiloStep } from "@/utils/daily-games";
+import { recordDailyPlay } from "@/utils/streak";
 import { cn } from "@/lib/utils";
 
 interface Saved { day: string; streak: number; over: boolean }
 const KEY = (day: string) => `hilo:${day}`;
 
-export function HiloGame({ posters, practice }: { posters: Record<string, string>; practice: boolean }) {
-  const [day] = useState(() => dayKey());
-  const [seed, setSeed] = useState(() => (practice ? Math.random().toString(36).slice(2) : day));
-  const chain = useMemo(() => hiloChain(seed), [seed]);
+const value = (m: HiloMovie, metric: HiloMetric) => (metric === "box" ? m.adj : m.rt);
+const show = (m: HiloMovie, metric: HiloMetric) =>
+  metric === "box" ? (m.adj >= 1000 ? `$${(m.adj / 1000).toFixed(2)}B` : `$${m.adj}M`) : `${m.rt}%`;
+
+export function HiloGame({ day, run, practice }: { day: string; run: { steps: HiloStep[]; movies: Record<string, HiloMovie> }; practice: boolean }) {
+  const [data, setData] = useState(run);
+  const chain = data.steps;
+  const byId = useMemo(() => new Map(Object.entries(data.movies)), [data]);
   const [round, setRound] = useState(0);
   const [over, setOver] = useState(false);
   const [reveal, setReveal] = useState<null | "right" | "wrong">(null);
@@ -46,6 +50,7 @@ export function HiloGame({ posters, practice }: { posters: Record<string, string
     }
   };
 
+  if (!chain.length) return <p className="text-center text-sm text-muted-foreground">Today&apos;s run didn&apos;t load. Try again in a minute.</p>;
   const step = chain[Math.min(round, chain.length - 1)];
   const a = byId.get(step.a)!;
   const b = byId.get(step.b)!;
@@ -54,7 +59,7 @@ export function HiloGame({ posters, practice }: { posters: Record<string, string
 
   const guess = (higher: boolean) => {
     if (reveal || over) return;
-    const right = higher === hiloValue(b, step.metric) > hiloValue(a, step.metric);
+    const right = higher === value(b, step.metric) > value(a, step.metric);
     setReveal(right ? "right" : "wrong");
     window.setTimeout(() => {
       setReveal(null);
@@ -70,8 +75,8 @@ export function HiloGame({ posters, practice }: { posters: Record<string, string
     }, 1300);
   };
 
-  const again = () => {
-    setSeed(Math.random().toString(36).slice(2));
+  const again = async () => {
+    setData(await hiloRunAction(`p-${Math.random().toString(36).slice(2, 12)}`));
     setRound(0);
     setOver(false);
   };
@@ -105,9 +110,9 @@ export function HiloGame({ posters, practice }: { posters: Record<string, string
         <span className="font-semibold tabular-nums">Streak {round}</span>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <Card posters={posters} id={a.id} title={a.title} year={a.year} value={hiloShow(a, step.metric)} />
+        <Card poster={a.poster} title={a.title} year={a.year} value={show(a, step.metric)} />
         <div className="relative">
-          <Card posters={posters} id={b.id} title={b.title} year={b.year} value={hiloShow(b, step.metric)} hidden={!reveal} />
+          <Card poster={b.poster} title={b.title} year={b.year} value={show(b, step.metric)} hidden={!reveal} />
           {reveal && (
             <span className={cn("absolute right-3 top-3 rounded-full px-2.5 py-1 text-xs font-semibold", reveal === "right" ? "bg-primary text-primary-foreground" : "bg-black/80 text-white")}>
               {reveal === "right" ? "Right" : "Wrong"}
@@ -130,10 +135,10 @@ export function HiloGame({ posters, practice }: { posters: Record<string, string
   );
 }
 
-function Card({ posters, id, title, year, value, hidden }: { posters: Record<string, string>; id: string; title: string; year: number; value?: string; hidden?: boolean }) {
+function Card({ poster, title, year, value, hidden }: { poster: string | null; title: string; year: number; value?: string; hidden?: boolean }) {
   return (
     <div className="relative aspect-[2/3] overflow-hidden rounded-2xl bg-card">
-      {posters[id] && <Image src={posters[id]} alt="" fill sizes="(max-width: 640px) 50vw, 300px" className="object-cover" />}
+      {poster && <Image src={poster} alt="" fill sizes="(max-width: 640px) 50vw, 300px" className="object-cover" />}
       <div className="absolute inset-x-0 bottom-0 space-y-1 bg-gradient-to-t from-black via-black/80 to-transparent p-3 pt-12 text-white">
         <p className="line-clamp-2 font-[family-name:var(--font-display)] text-lg font-semibold leading-tight">{title}</p>
         <p className="text-xs text-white/70">{year}</p>

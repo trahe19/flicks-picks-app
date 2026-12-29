@@ -587,3 +587,38 @@ export async function catalogCounts(): Promise<Record<number, number>> {
   );
   return out;
 }
+
+/**
+ * Cast and directors for released English-language movies that don't have them yet, most popular
+ * first. TMDB only (no daily cap), so this runs as long as the time allows.
+ */
+export async function loadPopularCredits(max: number, deadline: number): Promise<{ filled: number; remaining: boolean }> {
+  const admin = createAdminClient();
+  const today = new Date().toISOString().slice(0, 10);
+  let filled = 0;
+  while (filled < max && Date.now() < deadline) {
+    const { data } = await admin
+      .from("movies")
+      .select("id, tmdb_id")
+      .is("credits_checked_at", null)
+      .eq("original_language", "en")
+      .not("tmdb_id", "is", null)
+      .lte("release_date", today)
+      .order("popularity", { ascending: false })
+      .limit(Math.min(40, max - filled));
+    const batch = data ?? [];
+    if (!batch.length) return { filled, remaining: false };
+    const done = await mapLimit(batch, 8, async (m) => {
+      try {
+        await saveCredits(admin, m.id, await getMovieDetails(m.tmdb_id as number, true));
+        return true;
+      } catch {
+        // Don't retry a broken one forever: mark it checked.
+        await admin.from("movies").update({ credits_checked_at: new Date().toISOString() }).eq("id", m.id);
+        return false;
+      }
+    });
+    filled += done.results.filter(Boolean).length;
+  }
+  return { filled, remaining: true };
+}

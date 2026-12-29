@@ -1,12 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { Check, Loader2, RotateCcw, Share2, SkipForward, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MovieGuessBox, shareResult } from "./MovieGuessBox";
 import { framesGuessAction, framesPracticeAction, framesRevealAction, recordDailyGameAction } from "@/app/actions/daily-games";
-import { FRAMES_TRIES, byId, movieLabel } from "@/utils/daily-games";
+import { FRAMES_TRIES } from "@/utils/daily-games";
 import { recordDailyPlay } from "@/utils/streak";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +16,8 @@ interface Saved { day: string; guesses: Guess[] }
 
 const KEY = (day: string) => `frames:${day}`;
 
-export function FramesGame({ day: serverDay, stills: dailyStills, practice }: { day: string; stills: string[]; practice: boolean }) {
+export function FramesGame({ day: serverDay, stills: dailyStills, practice, options }: { day: string; stills: string[]; practice: boolean; options: Array<[string, string]> }) {
+  const labels = useMemo(() => new Map(options), [options]);
   const day = serverDay;
   const [seed, setSeed] = useState<string | null>(null);
   const [stills, setStills] = useState(dailyStills);
@@ -132,7 +133,7 @@ export function FramesGame({ day: serverDay, stills: dailyStills, practice }: { 
 
       {!done ? (
         <div className="space-y-2">
-          <MovieGuessBox onPick={submit} disabled={busy} exclude={guesses.map((g) => g.id).filter(Boolean) as string[]} placeholder="Name the movie" />
+          <MovieGuessBox onPick={submit} disabled={busy} exclude={guesses.map((g) => g.id).filter(Boolean) as string[]} placeholder="Name the movie" options={options} />
           <div className="flex items-center justify-between text-sm text-muted-foreground">
             <span>{FRAMES_TRIES - guesses.length} {FRAMES_TRIES - guesses.length === 1 ? "guess" : "guesses"} left. Each miss shows another still.</span>
             <Button variant="ghost" size="sm" onClick={() => submit(null)} disabled={busy}>
@@ -164,7 +165,7 @@ export function FramesGame({ day: serverDay, stills: dailyStills, practice }: { 
         <ul className="space-y-1 text-sm text-muted-foreground">
           {guesses.filter((g) => !g.correct).map((g, i) => (
             <li key={i} className="flex items-center gap-2">
-              <X className="size-3.5" /> {g.id ? movieLabel(byId.get(g.id)!) : "Skipped"}
+              <X className="size-3.5" /> {g.id ? labels.get(g.id) ?? "" : "Skipped"}
             </li>
           ))}
         </ul>

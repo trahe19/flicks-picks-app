@@ -23,7 +23,7 @@ function playedToday(game: DailyGame): boolean {
     case "quiz":
       return !!read(`quiz-daily-${d}`)?.done;
     case "hilo":
-      return !!read(`hilo:${d}`)?.over;
+      return !!read(`hilo:${nyDay}`)?.over;
     case "frames": {
       const g = read(`frames:${nyDay}`)?.guesses as Array<{ correct: boolean }> | undefined;
       return !!g && (g.some((x) => x.correct) || g.length >= 6);

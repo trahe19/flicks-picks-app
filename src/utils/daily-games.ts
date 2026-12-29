@@ -34,22 +34,27 @@ export const byId = new Map(ALL_TIME_MOVIES.map((m) => [m.id, m]));
 export const FRAMES_TRIES = 6;
 
 /** Movies people will know from a still: big hits or acclaimed favorites. */
-const FRAMES_POOL = shuffled(
-  ALL_TIME_MOVIES.filter((m) => m.adj >= 150 || (m.imdb >= 8 && m.rt >= 85)).sort((a, b) => a.id.localeCompare(b.id)),
-  "frames-v1",
-);
+const knownFromAStill = (m: AllTimeMovie) => m.adj >= 150 || (m.imdb >= 8 && m.rt >= 85);
+const FRAMES_POOL = shuffled(ALL_TIME_MOVIES.filter(knownFromAStill).sort((a, b) => a.id.localeCompare(b.id)), "frames-v1");
 
-/** Today's movie: works through the pool in a shuffled order, so none repeats for a long while. */
-export function framesAnswer(day: string): AllTimeMovie {
+/**
+ * Today's movie. Two days in three work through the curated list in a shuffled order (no repeats
+ * for a long while); the third draws from the rest of the pool, which grows as the catalog does.
+ */
+export function framesAnswer<T extends AllTimeMovie>(day: string, pool: T[] = ALL_TIME_MOVIES as T[]): T {
   const n = dayNumber(day);
-  return FRAMES_POOL[((n % FRAMES_POOL.length) + FRAMES_POOL.length) % FRAMES_POOL.length];
+  const extras = pool.filter((m) => !byId.has(m.id) && knownFromAStill(m)).sort((a, b) => a.id.localeCompare(b.id));
+  if (extras.length >= 30 && ((n % 3) + 3) % 3 === 2) return extras[Math.floor(seededRandom(`frames-extra:${day}`)() * extras.length)];
+  const k = n - Math.floor(n / 3); // the curated days, counted without gaps
+  const pick = FRAMES_POOL[((k % FRAMES_POOL.length) + FRAMES_POOL.length) % FRAMES_POOL.length];
+  return (pool.find((m) => m.id === pick.id) ?? pick) as T;
 }
 
-/** A practice round: any movie from the pool but today's. */
-export function framesPractice(seed: string, day: string): AllTimeMovie {
-  const today = framesAnswer(day).id;
-  const pick = FRAMES_POOL[Math.floor(seededRandom(seed)() * FRAMES_POOL.length)];
-  return pick.id === today ? FRAMES_POOL[(FRAMES_POOL.indexOf(pick) + 1) % FRAMES_POOL.length] : pick;
+/** A practice round: any well-known movie from the pool but today's. */
+export function framesPractice<T extends AllTimeMovie>(seed: string, day: string, pool: T[] = ALL_TIME_MOVIES as T[]): T {
+  const today = framesAnswer(day, pool).id;
+  const options = pool.filter((m) => knownFromAStill(m) && m.id !== today);
+  return options[Math.floor(seededRandom(seed)() * options.length)];
 }
 
 // ── Higher or Lower ─────────────────────────────────────────────────────────
@@ -72,10 +77,10 @@ export interface HiloStep {
 }
 
 /** A chain of comparisons: each round's second movie is the next round's first. */
-export function hiloChain(seed: string, length = 60): HiloStep[] {
+export function hiloChain(seed: string, length = 60, from: AllTimeMovie[] = ALL_TIME_MOVIES): HiloStep[] {
   const rand = seededRandom(`hilo:${seed}`);
   const pool = shuffled(
-    ALL_TIME_MOVIES.filter((m) => m.adj > 0 && m.rt > 0),
+    from.filter((m) => m.adj > 0 && m.rt > 0).sort((a, b) => a.id.localeCompare(b.id)),
     `hilo-pool:${seed}`,
   );
   const steps: HiloStep[] = [];

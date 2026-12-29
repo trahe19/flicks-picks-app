@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { runDailyJob } from "@/services/jobs.service";
 import { runWeeklyRecap } from "@/services/weekly-recap.service";
-import { loadPastStats } from "@/services/catalog.service";
+import { loadPastStats, loadPopularCredits } from "@/services/catalog.service";
 import { importAllCareers, loadAllCareerStats } from "@/services/talent-career.service";
 import { hitRemixes } from "@/services/clip.service";
 
@@ -31,8 +31,10 @@ export async function GET(request: Request) {
     await Promise.all([hitRemixes("charts"), hitRemixes("classics")]).catch(() => null);
     const careers = await importAllCareers(started + 150_000).catch(() => null);
     const careerStats = await loadAllCareerStats(Math.round(budget * 0.85), started + 230_000).catch(() => null);
-    const past = await loadPastStats(budget - (careerStats?.loaded ?? 0), started + 270_000).catch(() => null);
-    return NextResponse.json({ ...result, recap, careers, careerStats, past });
+    const past = await loadPastStats(budget - (careerStats?.loaded ?? 0), started + 260_000).catch(() => null);
+    // Whatever time is left: cast and directors (TMDB, no daily cap).
+    const credits = await loadPopularCredits(1000, started + 285_000).catch(() => null);
+    return NextResponse.json({ ...result, recap, careers, careerStats, past, credits });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Job failed" }, { status: 500 });
   }
