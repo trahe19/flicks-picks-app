@@ -518,10 +518,8 @@ export default async function UserPage({ params, searchParams }: Props) {
                   <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/90 via-black/60 to-transparent px-2 pb-1.5 pt-8">
                     {kicker && <span className="block text-[9px] font-semibold uppercase tracking-wider text-primary">{kicker}</span>}
                     <span className="block truncate text-[11px] font-semibold text-white">{perf ? r.person!.name : r.movie.title}</span>
-                    {(perf || (s && (s.likes || s.comments))) && (
-                      <span className="block truncate text-[10px] text-white/65">
-                        {perf ? r.movie.title : `${s!.likes} like${s!.likes === 1 ? "" : "s"}${s!.comments ? ` · ${s!.comments} comment${s!.comments === 1 ? "" : "s"}` : ""}`}
-                      </span>
+                    {(perf || (s && engagement(s.likes, s.comments))) && (
+                      <span className="block truncate text-[10px] text-white/65">{perf ? r.movie.title : engagement(s!.likes, s!.comments)}</span>
                     )}
                   </span>
                 </Link>
@@ -590,6 +588,11 @@ const GAME_LABEL: Record<ArcadePost["game"], string> = {
   list: "List",
 };
 
+/** "3 likes · 1 comment", leaving out whatever is zero ("" when both are). */
+function engagement(likes: number, comments: number): string {
+  return [likes > 0 && `${likes} like${likes === 1 ? "" : "s"}`, comments > 0 && `${comments} comment${comments === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+}
+
 /** A Lobby post in the profile's Posts grid: the clip or edit's frame (or its headline), with its label. */
 function LobbyTile({ p, mine }: { p: ArcadePost; mine: boolean }) {
   const yt = (key: string | undefined) => (key && !key.startsWith("upload:") ? `https://i.ytimg.com/vi/${key}/hqdefault.jpg` : null);
@@ -617,7 +620,7 @@ function LobbyTile({ p, mine }: { p: ArcadePost; mine: boolean }) {
         <span className="block truncate text-[11px] font-medium text-white">{title}</span>
       </span>
       <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/85 to-transparent px-2 pb-1.5 pt-6 text-[11px] text-white/85">
-        {p.social.likes || p.social.comments ? `${p.social.likes} like${p.social.likes === 1 ? "" : "s"}${p.social.comments ? ` · ${p.social.comments} comment${p.social.comments === 1 ? "" : "s"}` : ""}` : (p.caption ?? "")}
+        {engagement(p.social.likes, p.social.comments) || (p.caption ?? "")}
       </span>
     </Link>
     {mine && <DeletePost kind="post" id={p.id} compact className="absolute right-1 top-1 z-10" />}
