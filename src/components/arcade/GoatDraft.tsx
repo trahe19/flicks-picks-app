@@ -318,8 +318,10 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
       /* storage blocked — fine */
     }
     // Profile stats (signed-in players only; the server keeps the day's best).
-    recordGoatAction(todayKey(), total, rosters[0]).catch(() => {});
-  }, [mode, done, rosters]);
+    const possible = best[0].reduce((n, x) => n + x, 0);
+    const acc = possible > 0 ? Math.min(100, Math.round((total / possible) * 100)) : null;
+    recordGoatAction(todayKey(), total, rosters[0], acc).catch(() => {});
+  }, [mode, done, rosters, best]);
 
   const reroll = () => {
     if (!pool || rerolls[turn] < 1) return;

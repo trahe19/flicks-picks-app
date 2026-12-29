@@ -359,7 +359,7 @@ export default async function UserPage({ params, searchParams }: Props) {
       </section>
 
       {/* Arcade stats */}
-      {(arcade.monthly.accuracy !== null || arcade.goat.average !== null || arcade.quiz.accuracy !== null || (arcade.boxOffice.accuracy !== null && !!arcade.boxOffice.scored)) && (
+      {(arcade.monthly.accuracy !== null || arcade.goat.accuracy !== null || arcade.quiz.accuracy !== null || (arcade.boxOffice.accuracy !== null && !!arcade.boxOffice.scored)) && (
         <section className="space-y-3">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Arcade stats</h2>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -369,13 +369,13 @@ export default async function UserPage({ params, searchParams }: Props) {
               value={arcade.monthly.accuracy !== null ? `${arcade.monthly.accuracy}%` : "—"}
               sub={arcade.monthly.entries ? `of the best lineup · ${arcade.monthly.entries} month${arcade.monthly.entries === 1 ? "" : "s"}` : "No finished months yet"}
             />}
-            {arcade.goat.average !== null && <Stat
-              label="Daily GOAT Draft"
+            {arcade.goat.accuracy !== null && <Stat
+              label="GOAT Draft accuracy"
               gold={badges.includes("goat")}
-              value={arcade.goat.average !== null ? `${Math.round(arcade.goat.average)}` : "—"}
+              value={`${Math.round(arcade.goat.accuracy)}%`}
               sub={
                 <>
-                  {arcade.goat.days ? `avg over ${arcade.goat.days} day${arcade.goat.days === 1 ? "" : "s"} · ` : ""}
+                  {`over ${arcade.goat.accuracyDays} day${arcade.goat.accuracyDays === 1 ? "" : "s"} · `}
                   <StreakText days={playedDays} own={isMe} />
                 </>
               }

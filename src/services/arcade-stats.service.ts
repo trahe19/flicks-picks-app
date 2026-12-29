@@ -98,8 +98,9 @@ export async function getPlayedDays(userId: string): Promise<string[]> {
   return [...new Set((data ?? []).map((r) => r.round_key as string))];
 }
 
-/** Keep the day's best Daily GOAT Draft score. */
-export async function recordGoatDaily(userId: string, day: string, score: number, roster?: Record<string, string | null>): Promise<void> {
+/** Keep the day's best Daily GOAT Draft score (with its accuracy: your points vs the best pick each spin offered). */
+export async function recordGoatDaily(userId: string, day: string, score: number, roster?: Record<string, string | null>, accuracy?: number | null): Promise<void> {
+  const acc = typeof accuracy === "number" && Number.isFinite(accuracy) && accuracy >= 0 && accuracy <= 100 ? Math.round(accuracy) : null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(score) || score < 0 || score > 5000) return;
   // The team (slot → movie id or person key), for the Lobby post's picture. Small and shape-checked.
   const picks =
@@ -109,8 +110,8 @@ export async function recordGoatDaily(userId: string, day: string, score: number
   const admin = createAdminClient();
   const { data: prev } = await admin.from("arcade_results").select("id, score").eq("user_id", userId).eq("game", "goat_daily").eq("round_key", day).maybeSingle();
   if (prev && Number(prev.score) >= score) return;
-  if (prev) await admin.from("arcade_results").update({ score, picks }).eq("id", prev.id);
-  else await admin.from("arcade_results").insert({ user_id: userId, game: "goat_daily", round_key: day, score, picks });
+  if (prev) await admin.from("arcade_results").update({ score, picks, accuracy: acc }).eq("id", prev.id);
+  else await admin.from("arcade_results").insert({ user_id: userId, game: "goat_daily", round_key: day, score, picks, accuracy: acc });
 }
 
 /** Keep the day's Movie Quiz score (out of 10). */
@@ -132,7 +133,7 @@ export async function getQuizDaily(userId: string, day: string): Promise<number 
 
 export interface ArcadeStats {
   monthly: { accuracy: number | null; entries: number; practiceAccuracy: number | null; practiceRounds: number };
-  goat: { best: number | null; average: number | null; days: number };
+  goat: { best: number | null; average: number | null; days: number; accuracy: number | null; accuracyDays: number };
   quiz: { accuracy: number | null; days: number };
   boxOffice: { accuracy: number | null; calls: number; scored: number; rank: number | null; players: number };
 }
@@ -147,7 +148,9 @@ export async function getArcadeStats(userId: string): Promise<ArcadeStats> {
     getPredictor(userId).catch(() => null),
   ]);
   const practice = (results ?? []).filter((r) => r.game === "monthly_practice");
-  const goat = (results ?? []).filter((r) => r.game === "goat_daily").map((r) => Number(r.score));
+  const goatRows = (results ?? []).filter((r) => r.game === "goat_daily");
+  const goat = goatRows.map((r) => Number(r.score));
+  const goatAcc = goatRows.filter((r) => r.accuracy !== null).map((r) => Number(r.accuracy));
   const quiz = (results ?? []).filter((r) => r.game === "quiz_daily").map((r) => Number(r.accuracy));
 
   // Real Monthly Challenge entries in finished months, as a % of that month's best lineup.
@@ -160,7 +163,7 @@ export async function getArcadeStats(userId: string): Promise<ArcadeStats> {
 
   return {
     monthly: { accuracy: avg(real), entries: real.length, practiceAccuracy: avg(practice.map((r) => Number(r.accuracy))), practiceRounds: practice.length },
-    goat: { best: goat.length ? Math.max(...goat) : null, average: avg(goat), days: goat.length },
+    goat: { best: goat.length ? Math.max(...goat) : null, average: avg(goat), days: goat.length, accuracy: avg(goatAcc), accuracyDays: goatAcc.length },
     quiz: { accuracy: avg(quiz), days: quiz.length },
     boxOffice: calls
       ? { accuracy: calls.stats.average ?? null, calls: calls.stats.calls, scored: calls.stats.scored, rank: calls.rank, players: calls.players }
@@ -218,7 +221,7 @@ export async function getArcadeBadges(userId: string): Promise<BadgeGame[]> {
 
   const boards: Record<BadgeGame, Map<string, number>> = {
     monthly: averages(monthly, MIN_PLAYS.monthly),
-    goat: averages(of("goat_daily", "score"), MIN_PLAYS.goat),
+    goat: averages(of("goat_daily", "accuracy"), MIN_PLAYS.goat),
     quiz: averages(of("quiz_daily", "accuracy"), MIN_PLAYS.quiz),
     boxOffice: box,
   };
