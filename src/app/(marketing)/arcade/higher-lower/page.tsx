@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import { DailyPage } from "@/components/arcade/daily/DailyPage";
 import { HiloGame } from "@/components/arcade/daily/HiloGame";
-import { hiloRunAction } from "@/app/actions/daily-games";
-import { dayKey } from "@/utils/streak";
+import { hiloDaily, hiloRunAction } from "@/app/actions/daily-games";
+import { easternDay } from "@/utils/streak";
 
 export const metadata: Metadata = { title: "Higher or Lower · Arcade" };
 export const dynamic = "force-dynamic";
 
 export default async function HigherLowerPage({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
   const practice = (await searchParams).mode === "practice";
-  const day = dayKey(new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" })));
+  const day = easternDay();
   // eslint-disable-next-line react-hooks/purity -- a fresh practice run on every visit is the point
-  const run = await hiloRunAction(practice ? `p-${Math.random().toString(36).slice(2, 12)}` : day);
+  const run = practice ? await hiloRunAction(`p-${Math.random().toString(36).slice(2, 12)}`) : await hiloDaily(day);
   return (
     <DailyPage
       tab="hilo"

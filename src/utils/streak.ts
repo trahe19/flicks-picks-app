@@ -16,6 +16,12 @@ export function dayKey(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** Today in US Eastern time: every daily game rolls over at midnight Eastern, for everyone. */
+export function easternDay(offsetDays = 0): string {
+  const d = new Date(new Date(Date.now() + offsetDays * 86_400_000).toLocaleString("en-US", { timeZone: "America/New_York" }));
+  return dayKey(d);
+}
+
 function shift(day: string, by: number): string {
   const [y, m, d] = day.split("-").map(Number);
   return dayKey(new Date(y, m - 1, d + by));

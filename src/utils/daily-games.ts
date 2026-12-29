@@ -77,7 +77,7 @@ export interface HiloStep {
 }
 
 /** A chain of comparisons: each round's second movie is the next round's first. */
-export function hiloChain(seed: string, length = 60, from: AllTimeMovie[] = ALL_TIME_MOVIES): HiloStep[] {
+export function hiloChain(seed: string, length = 60, from: GameMovie[] = ALL_TIME_MOVIES): HiloStep[] {
   const rand = seededRandom(`hilo:${seed}`);
   const pool = shuffled(
     from.filter((m) => m.adj > 0 && m.rt > 0).sort((a, b) => a.id.localeCompare(b.id)),
@@ -99,47 +99,64 @@ export function hiloChain(seed: string, length = 60, from: AllTimeMovie[] = ALL_
 
 // ── Movie Grid ──────────────────────────────────────────────────────────────
 
+/** A movie as the games see it: the curated list's fields, plus the top-billed cast when known. */
+export type GameMovie = AllTimeMovie & { stars?: string[] };
+
 export interface GridCriterion {
   key: string;
   label: string;
-  test: (m: AllTimeMovie) => boolean;
+  test: (m: GameMovie) => boolean;
+  /** Needs a number some catalog movies don't have yet (scores, box office, Oscars). */
+  stat?: "rt" | "imdb" | "box" | "oscar";
 }
 
-const stars = (m: AllTimeMovie) => [m.lead, m.colead].filter(Boolean) as string[];
-function countBy(f: (m: AllTimeMovie) => string[]): Map<string, number> {
-  const c = new Map<string, number>();
-  for (const m of ALL_TIME_MOVIES) for (const k of f(m)) c.set(k, (c.get(k) ?? 0) + 1);
-  return c;
-}
-
-/** People and studios with enough movies in the pool to make a fair square. */
-const DIRECTORS = [...countBy((m) => [m.director]).entries()].filter(([, n]) => n >= 4).map(([k]) => k).sort();
-const STARS = [...countBy(stars).entries()].filter(([, n]) => n >= 4).map(([k]) => k).sort();
-const STUDIOS = [...countBy((m) => [m.studio]).entries()].filter(([, n]) => n >= 8).map(([k]) => k).sort();
+const starsOf = (m: GameMovie) => m.stars ?? ([m.lead, m.colead].filter(Boolean) as string[]);
 const DECADES = [1970, 1980, 1990, 2000, 2010, 2020];
+const GENRES = Object.keys(GENRE_LABEL) as GoatGenre[];
 
-/** The "who/where" side of the grid (rows). */
-function rowCriteria(): GridCriterion[] {
-  return [
-    ...DIRECTORS.map((d) => ({ key: `dir:${d}`, label: `Directed by ${d}`, test: (m: AllTimeMovie) => m.director === d })),
-    ...STARS.map((s) => ({ key: `star:${s}`, label: `Starring ${s}`, test: (m: AllTimeMovie) => stars(m).includes(s) })),
-    ...STUDIOS.map((s) => ({ key: `studio:${s}`, label: `From ${s}`, test: (m: AllTimeMovie) => m.studio === s })),
-    ...(Object.keys(GENRE_LABEL) as GoatGenre[]).map((g) => ({ key: `genre:${g}`, label: GENRE_LABEL[g], test: (m: AllTimeMovie) => m.genres.includes(g) })),
-  ];
+/** Any square's rule, rebuilt from its key (so a saved grid always reads the same way). */
+export function criterionFor(key: string): GridCriterion | null {
+  const [kind, ...rest] = key.split(":");
+  const v = rest.join(":");
+  switch (kind) {
+    case "dir":
+      return { key, label: `Directed by ${v}`, test: (m) => m.director === v };
+    case "star":
+      return { key, label: `Starring ${v}`, test: (m) => starsOf(m).includes(v) };
+    case "genre":
+      return GENRES.includes(v as GoatGenre) ? { key, label: GENRE_LABEL[v as GoatGenre], test: (m) => m.genres.includes(v as GoatGenre) } : null;
+    case "dec": {
+      const d = Number(v);
+      return { key, label: `Released in the ${d}s`, test: (m) => m.year >= d && m.year < d + 10 };
+    }
+    case "pre1970":
+      return { key, label: "Released before 1970", test: (m) => m.year < 1970 };
+    case "oscar":
+      return { key, label: "Won an Oscar", test: (m) => m.wins > 0, stat: "oscar" };
+    case "rt90":
+      return { key, label: "90%+ with critics", test: (m) => m.rt >= 90, stat: "rt" };
+    case "box400":
+      return { key, label: "$400M+ at the US box office (today's dollars)", test: (m) => m.adj >= 400, stat: "box" };
+    case "imdb8":
+      return { key, label: "Rated 8+ on IMDb", test: (m) => m.imdb >= 8, stat: "imdb" };
+    default:
+      return null;
+  }
 }
 
-/** The "what/when" side (columns). */
-function colCriteria(): GridCriterion[] {
-  return [
-    ...DECADES.map((d) => ({ key: `dec:${d}`, label: `Released in the ${d}s`, test: (m: AllTimeMovie) => m.year >= d && m.year < d + 10 })),
-    { key: "pre1970", label: "Released before 1970", test: (m) => m.year < 1970 },
-    ...(Object.keys(GENRE_LABEL) as GoatGenre[]).map((g) => ({ key: `genre:${g}`, label: GENRE_LABEL[g], test: (m: AllTimeMovie) => m.genres.includes(g) })),
-    { key: "oscar", label: "Won an Oscar", test: (m) => m.wins > 0 },
-    { key: "bp", label: "Won Best Picture", test: (m) => m.bp },
-    { key: "rt90", label: "90%+ with critics", test: (m) => m.rt >= 90 },
-    { key: "box400", label: "$400M+ at the US box office (today's dollars)", test: (m) => m.adj >= 400 },
-    { key: "imdb8", label: "Rated 8+ on IMDb", test: (m) => m.imdb >= 8 },
-  ];
+/** Does the movie have the number this square needs? (Catalog movies fill in over time; -1 = not yet.) */
+export function hasStat(m: GameMovie, c: GridCriterion): boolean {
+  if (c.stat === "rt") return m.rt >= 0;
+  if (c.stat === "imdb") return m.imdb >= 0;
+  if (c.stat === "box") return m.adj > 0;
+  if (c.stat === "oscar") return m.wins >= 0;
+  return true;
+}
+
+function countBy(pool: GameMovie[], f: (m: GameMovie) => string[]): Map<string, number> {
+  const c = new Map<string, number>();
+  for (const m of pool) for (const k of new Set(f(m))) c.set(k, (c.get(k) ?? 0) + 1);
+  return c;
 }
 
 export interface Grid {
@@ -148,46 +165,59 @@ export interface Grid {
 }
 
 /** The movies that fit a square. */
-export const gridAnswers = (row: GridCriterion, col: GridCriterion) => ALL_TIME_MOVIES.filter((m) => row.test(m) && col.test(m));
+export const gridAnswers = (pool: GameMovie[], row: GridCriterion, col: GridCriterion) => pool.filter((m) => row.test(m) && col.test(m));
 
-/** A grid where every square has at least two answers (built the same way for everyone each day). */
-export function gridFor(seed: string): Grid {
+/**
+ * A grid where every square has at least two answers. Rows are a director, a star or a genre;
+ * columns a decade, a genre or a score. People need 5+ movies in the pool to make it in.
+ */
+export function gridFor(seed: string, pool: GameMovie[] = ALL_TIME_MOVIES): Grid {
   const rand = seededRandom(`grid:${seed}`);
-  const rows = rowCriteria();
-  const cols = colCriteria();
+  const sorted = [...pool].sort((a, b) => a.id.localeCompare(b.id));
+  const directors = [...countBy(sorted, (m) => [m.director]).entries()].filter(([k, n]) => k && n >= 5).map(([k]) => k).sort();
+  const stars = [...countBy(sorted, starsOf).entries()].filter(([k, n]) => k && n >= 5).map(([k]) => k).sort();
+  const rows = [...directors.map((d) => `dir:${d}`), ...stars.map((s) => `star:${s}`), ...GENRES.map((g) => `genre:${g}`)].map((k) => criterionFor(k)!);
+  const cols = [...DECADES.map((d) => `dec:${d}`), "pre1970", ...GENRES.map((g) => `genre:${g}`), "oscar", "rt90", "box400", "imdb8"].map((k) => criterionFor(k)!);
   const pick = <T,>(list: T[]) => list[Math.floor(rand() * list.length)];
-  for (let attempt = 0; attempt < 4000; attempt++) {
+  const kind = (c: GridCriterion) => (c.key === "pre1970" ? "dec" : c.key.split(":")[0]);
+  // Which movies fit each rule, worked out once (thousands of grids get tried).
+  const fits = new Map<string, Set<string>>();
+  const fitsOf = (c: GridCriterion) => {
+    let f = fits.get(c.key);
+    if (!f) fits.set(c.key, (f = new Set(sorted.filter(c.test).map((m) => m.id))));
+    return f;
+  };
+  const enough = (a: GridCriterion, b: GridCriterion) => {
+    const [x, y] = [fitsOf(a), fitsOf(b)].sort((p, q) => p.size - q.size);
+    let n = 0;
+    for (const id of x) if (y.has(id) && ++n >= 2) return true;
+    return false;
+  };
+  for (let attempt = 0; attempt < 6000; attempt++) {
     const r: GridCriterion[] = [];
     while (r.length < 3) {
       const c = pick(rows);
-      // Mix the kinds of rows (not three directors), and never repeat one.
-      if (r.some((x) => x.key === c.key) || r.filter((x) => x.key.split(":")[0] === c.key.split(":")[0]).length >= 2) continue;
+      // Mix the kinds of rows (not three directors), never repeat one, at most one genre.
+      if (r.some((x) => x.key === c.key) || r.filter((x) => kind(x) === kind(c)).length >= (kind(c) === "genre" ? 1 : 2)) continue;
       r.push(c);
     }
     const cs: GridCriterion[] = [];
     let guard = 0;
     while (cs.length < 3 && guard++ < 200) {
       const c = pick(cols);
-      const kind = c.key.split(":")[0];
       if (cs.some((x) => x.key === c.key) || r.some((x) => x.key === c.key)) continue;
-      // At most one decade, one genre column, and a genre row can't meet a genre column of the same genre.
-      if ((kind === "dec" || c.key === "pre1970") && cs.some((x) => x.key.startsWith("dec") || x.key === "pre1970")) continue;
-      if (kind === "genre" && cs.some((x) => x.key.startsWith("genre"))) continue;
+      if ((kind(c) === "dec" || kind(c) === "genre") && cs.some((x) => kind(x) === kind(c))) continue;
       cs.push(c);
     }
     if (cs.length < 3) continue;
-    if (r.every((row) => cs.every((col) => gridAnswers(row, col).length >= 2))) return { rows: r, cols: cs };
+    if (r.every((row) => cs.every((col) => enough(row, col)))) return { rows: r, cols: cs };
   }
-  // Fallback that always works.
-  const g = (k: GoatGenre) => rows.find((x) => x.key === `genre:${k}`)!;
-  return { rows: [g("action"), g("comedy"), g("drama")], cols: cols.filter((c) => ["dec:1990", "dec:2000", "oscar"].includes(c.key)) };
+  return gridFromKeys(["genre:action", "genre:comedy", "genre:drama"], ["dec:1990", "dec:2000", "dec:2010"]);
 }
 
-/** Grid criteria travel to the browser as keys; rebuild them there. */
+/** A saved grid (keys) back into its rules. */
 export function gridFromKeys(rowKeys: string[], colKeys: string[]): Grid {
-  const all = [...rowCriteria(), ...colCriteria()];
-  const find = (k: string) => all.find((c) => c.key === k)!;
-  return { rows: rowKeys.map(find), cols: colKeys.map(find) };
+  return { rows: rowKeys.map((k) => criterionFor(k)!).filter(Boolean), cols: colKeys.map((k) => criterionFor(k)!).filter(Boolean) };
 }
 
 export const GRID_GUESSES = 9;

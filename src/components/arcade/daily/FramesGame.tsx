@@ -14,7 +14,7 @@ type Guess = { id: string | null; correct: boolean };
 type Answer = NonNullable<Awaited<ReturnType<typeof framesRevealAction>>>;
 interface Saved { day: string; guesses: Guess[] }
 
-const KEY = (day: string) => `frames:${day}`;
+const KEY = (day: string) => `frames2:${day}`;
 
 export function FramesGame({ day: serverDay, stills: dailyStills, practice, options }: { day: string; stills: string[]; practice: boolean; options: Array<[string, string]> }) {
   const labels = useMemo(() => new Map(options), [options]);

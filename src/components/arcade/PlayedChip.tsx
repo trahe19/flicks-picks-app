@@ -8,7 +8,6 @@ export type DailyGame = "goat" | "quiz" | "frames" | "grid" | "hilo";
 
 /** Did this device finish today's game? (Each game keeps its own save.) */
 function playedToday(game: DailyGame): boolean {
-  const d = dayKey();
   const nyDay = dayKey(new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" })));
   const read = (k: string) => {
     try {
@@ -19,17 +18,17 @@ function playedToday(game: DailyGame): boolean {
   };
   switch (game) {
     case "goat":
-      return !!localStorage.getItem(`goat-daily-${d}`);
+      return !!localStorage.getItem(`goat-daily-${nyDay}`);
     case "quiz":
-      return !!read(`quiz-daily-${d}`)?.done;
+      return !!read(`quiz-daily-${nyDay}`)?.done;
     case "hilo":
-      return !!read(`hilo:${nyDay}`)?.over;
+      return !!read(`hilo2:${nyDay}`)?.over;
     case "frames": {
-      const g = read(`frames:${nyDay}`)?.guesses as Array<{ correct: boolean }> | undefined;
+      const g = read(`frames2:${nyDay}`)?.guesses as Array<{ correct: boolean }> | undefined;
       return !!g && (g.some((x) => x.correct) || g.length >= 6);
     }
     case "grid": {
-      const s = read(`grid:${nyDay}`);
+      const s = read(`grid2:${nyDay}`);
       return !!s && (s.used >= 9 || Object.keys(s.picks ?? {}).length === 9);
     }
   }

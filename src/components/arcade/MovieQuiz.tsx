@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Check, Clock, RotateCcw, Share2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buildQuiz, quizKindLabel, QUIZ_LENGTH, QUIZ_SECONDS, type QuizQuestion } from "@/utils/quiz";
-import { dayKey, recordDailyPlay } from "@/utils/streak";
+import { easternDay, recordDailyPlay } from "@/utils/streak";
 import { myQuizScoreAction, recordQuizAction } from "@/app/actions/challenge";
 import { ShareToLobby } from "@/components/arcade/ShareToLobby";
 
@@ -28,7 +28,7 @@ function load(day: string): Saved | null {
  * stats and the streak. Practice: a fresh random quiz every time, unlimited, nothing saved.
  */
 export function MovieQuiz({ posters, practice = false }: { posters: Record<string, string>; practice?: boolean }) {
-  const day = useSyncExternalStore(subscribe, () => dayKey(), () => "");
+  const day = useSyncExternalStore(subscribe, () => easternDay(), () => "");
   const [round, setRound] = useState(0);
   if (!day) return <div className="h-96 animate-pulse rounded-2xl bg-card" />;
   if (practice) {

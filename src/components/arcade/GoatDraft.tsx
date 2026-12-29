@@ -1,5 +1,6 @@
 "use client";
 
+import { easternDay } from "@/utils/streak";
 import { recordGoatAction } from "@/app/actions/challenge";
 import { ShareToLobby } from "@/components/arcade/ShareToLobby";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -106,9 +107,9 @@ function loadDraft(m: Mode): SavedDraft | null {
   }
 }
 
+/** The Daily's day: midnight Eastern for everyone. */
 function todayKey(offsetDays = 0): string {
-  const d = new Date(Date.now() + offsetDays * 86_400_000);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return easternDay(offsetDays);
 }
 
 export function GoatDraft({ posters, online }: { posters: Record<string, string>; online?: GoatOnline }) {

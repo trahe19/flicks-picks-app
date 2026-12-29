@@ -11,7 +11,7 @@ import { recordDailyPlay } from "@/utils/streak";
 import { cn } from "@/lib/utils";
 
 interface Saved { day: string; streak: number; over: boolean }
-const KEY = (day: string) => `hilo:${day}`;
+const KEY = (day: string) => `hilo2:${day}`;
 
 const value = (m: HiloMovie, metric: HiloMetric) => (metric === "box" ? m.adj : m.rt);
 const show = (m: HiloMovie, metric: HiloMetric) =>
