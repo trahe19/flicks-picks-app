@@ -34,6 +34,18 @@ type Admin = ReturnType<typeof createAdminClient>;
 
 /** Known awards dates by season; others fall back to typical dates. */
 const AWARDS_DATES: Record<number, { nominations: string; oscars: string }> = {
+  // Season → that awards season's Oscar nominations announcement and ceremony.
+  2015: { nominations: "2016-01-14", oscars: "2016-02-28" },
+  2016: { nominations: "2017-01-24", oscars: "2017-02-26" },
+  2017: { nominations: "2018-01-23", oscars: "2018-03-04" },
+  2018: { nominations: "2019-01-22", oscars: "2019-02-24" },
+  2019: { nominations: "2020-01-13", oscars: "2020-02-09" },
+  2020: { nominations: "2021-03-15", oscars: "2021-04-25" },
+  2021: { nominations: "2022-02-08", oscars: "2022-03-27" },
+  2022: { nominations: "2023-01-24", oscars: "2023-03-12" },
+  2023: { nominations: "2024-01-23", oscars: "2024-03-10" },
+  2024: { nominations: "2025-01-23", oscars: "2025-03-02" },
+  2025: { nominations: "2026-01-22", oscars: "2026-03-15" },
   2026: { nominations: "2027-01-21", oscars: "2027-03-14" },
 };
 
