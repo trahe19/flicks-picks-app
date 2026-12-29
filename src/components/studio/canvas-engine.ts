@@ -5,7 +5,7 @@
  * each frame with the same Compositor the renderer records with, so the preview is exactly what gets
  * posted, and it starts and seeks immediately: every shot is a file already loaded in the page.
  */
-import { decodeTrack, editLength, playMusic, segmentTimes, sharedAudio } from "@/components/studio/engine";
+import { decodeTrack, editLength, playMusic, segmentTimes, sharedAudio, type StopMusic } from "@/components/studio/engine";
 import { Compositor, loadShot, type Shot } from "@/components/studio/compositor";
 import { RENDER_H, RENDER_W } from "@/components/studio/render";
 import type { EditData } from "@/services/studio.service";
@@ -29,7 +29,19 @@ export class CanvasEngine {
   private raf = 0;
   private last = 0;
   private index = -1;
-  private stopMusic: (() => void) | null = null;
+  private stopMusic: StopMusic | null = null;
+  /** Sound off (the player's mute button). */
+  private muted = false;
+  /** Where the music and sound layers play through, so mute can silence them. */
+  private out: GainNode | null = null;
+
+  /** Turn all sound off or back on, right away. */
+  setMuted(muted: boolean) {
+    this.muted = muted;
+    if (this.out) this.out.gain.value = muted ? 0 : 1;
+    if (this.stopMusic?.el) this.stopMusic.el.muted = muted;
+    if (this.voice) this.voice.muted = muted;
+  }
   private layerSrcs: AudioBufferSourceNode[] = [];
   private voice: HTMLAudioElement | null = null;
   private run = 0;
@@ -147,8 +159,13 @@ export class CanvasEngine {
   private async startAudio(t: number) {
     this.stopAudio();
     const ctx = sharedAudio();
+    if (!this.out) {
+      this.out = ctx.createGain();
+      this.out.connect(ctx.destination);
+    }
+    this.out.gain.value = this.muted ? 0 : 1;
     const m = this.data.music;
-    if (m) this.stopMusic = await playMusic(ctx, m, (m.start ?? 0) + t * m.rate).catch(() => null);
+    if (m) this.stopMusic = await playMusic(ctx, m, (m.start ?? 0) + t * m.rate, this.out).catch(() => null);
     for (const l of this.data.layers ?? []) {
       if (t >= l.at + l.length) continue;
       const buf = await decodeTrack(ctx, l.track.audio).catch(() => null);
@@ -157,7 +174,7 @@ export class CanvasEngine {
       src.buffer = buf;
       const gain = ctx.createGain();
       gain.gain.value = l.volume;
-      src.connect(gain).connect(ctx.destination);
+      src.connect(gain).connect(this.out);
       const wait = Math.max(0, l.at - t);
       const into = Math.max(0, t - l.at);
       src.start(ctx.currentTime + wait, l.start + into, Math.max(0.05, Math.min(l.length - into, this.total - Math.max(t, l.at))));
@@ -166,6 +183,7 @@ export class CanvasEngine {
     if (this.data.voice) {
       if (!this.voice || this.voice.src !== this.data.voice.url) this.voice = new Audio(this.data.voice.url);
       this.voice.volume = this.data.voice.volume;
+      this.voice.muted = this.muted;
       try {
         this.voice.currentTime = t;
       } catch {

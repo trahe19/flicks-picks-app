@@ -3,13 +3,15 @@
 import { segThumb } from "@/components/studio/thumb";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { claimSound, useFeedAutoplay, useOffscreenPause } from "@/components/media/bus";
-import { Music2, Pause, Play, VolumeX } from "lucide-react";
+import { Music2, Play, VolumeX } from "lucide-react";
 import { EditEngine, editLength, sharedAudio } from "@/components/studio/engine";
 import { CanvasEngine } from "@/components/studio/canvas-engine";
 import { canCanvas } from "@/components/studio/render";
 import { GiphyMark } from "@/components/studio/GiphyMark";
 import { FullscreenButton, useFullscreen } from "@/components/media/fullscreen";
 import { Scrubber } from "@/components/media/Scrubber";
+import { PlayerControls } from "@/components/media/PlayerControls";
+import { feedMuted, useFeedMuted } from "@/components/media/mute";
 import { cn } from "@/lib/utils";
 import type { EditData } from "@/services/studio.service";
 
@@ -46,6 +48,7 @@ function CanvasEdit({ edit }: { edit: EditData }) {
   const [state, setState] = useState<"idle" | "loading" | "playing" | "paused" | "ended">("idle");
   const [progress, setProgress] = useState(0);
   const [needsTap, setNeedsTap] = useState(false);
+  const [muted, setMuted] = useFeedMuted();
   const total = editLength(edit);
   const fs = useFullscreen(box);
   const userPaused = useRef(false);
@@ -56,6 +59,7 @@ function CanvasEdit({ edit }: { edit: EditData }) {
   const make = useCallback(() => {
     if (!engine.current && host.current) {
       engine.current = new CanvasEngine(host.current, edit, { loop: true, state: setState, progress: (t) => setProgress(t / (total || 1)) });
+      engine.current.setMuted(feedMuted());
     }
     return engine.current;
   }, [edit, total]);
@@ -69,6 +73,7 @@ function CanvasEdit({ edit }: { edit: EditData }) {
     return () => io.disconnect();
   }, [make]);
   useEffect(() => () => engine.current?.destroy(), []);
+  useEffect(() => engine.current?.setMuted(muted), [muted]);
 
   const pause = useCallback(() => engine.current?.pause(), []);
   useOffscreenPause(box, pause);
@@ -141,11 +146,12 @@ function CanvasEdit({ edit }: { edit: EditData }) {
         </span>
       )}
       {edit.music && (
-        <span className="pointer-events-none absolute bottom-3 left-3 right-14 flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-xs text-white backdrop-blur">
+        <span className="pointer-events-none absolute bottom-3 left-[100px] right-14 flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-xs text-white backdrop-blur">
           <Music2 className={playing ? "size-3.5 shrink-0 animate-pulse text-primary" : "size-3.5 shrink-0"} />
           <span className="truncate">{edit.music.track.name} · {edit.music.track.artist}{edit.music.rate < 0.95 ? " (slowed)" : edit.music.rate > 1.05 ? " (sped up)" : ""}</span>
         </span>
       )}
+      <PlayerControls playing={playing} onToggle={toggle} muted={muted} onMute={setMuted} />
       <FullscreenButton full={fs.full} onToggle={fs.toggle} />
       <Scrubber
         progress={progress}
@@ -169,7 +175,11 @@ function RenderedEdit({ edit }: { edit: EditData }) {
   const box = useRef<HTMLDivElement | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
   const [playing, setPlaying] = useState(false);
-  const [muted, setMuted] = useState(false);
+  // Sound off: your choice for the whole feed, or this video only (the browser wouldn't allow
+  // sound before a tap on the page, so it started muted).
+  const [mutedAll, setFeedMuted] = useFeedMuted();
+  const [forced, setForced] = useState(false);
+  const muted = mutedAll || forced;
   const [progress, setProgress] = useState(0);
   const [waiting, setWaiting] = useState(false);
   const [near, setNear] = useState(false);
@@ -189,16 +199,19 @@ function RenderedEdit({ edit }: { edit: EditData }) {
     if (!v) return;
     claimSound(pause, v);
     setPlaying(true);
+    v.muted = feedMuted();
     try {
       await v.play();
-      setMuted(v.muted);
     } catch {
       // Not allowed with sound yet: play muted (tap to unmute).
       v.muted = true;
-      setMuted(true);
+      setForced(true);
       await v.play().catch(() => setPlaying(false));
     }
   }, [pause]);
+  useEffect(() => {
+    if (video.current) video.current.muted = muted;
+  }, [muted]);
 
   // Start loading about a screen before it comes into view.
   useEffect(() => {
@@ -263,7 +276,8 @@ function RenderedEdit({ edit }: { edit: EditData }) {
             const v = video.current;
             if (!v) return;
             v.muted = false;
-            setMuted(false);
+            setForced(false);
+            setFeedMuted(false);
           }}
           className="absolute left-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/20"
         >
@@ -276,11 +290,20 @@ function RenderedEdit({ edit }: { edit: EditData }) {
         </span>
       )}
       {edit.music && (
-        <span className="pointer-events-none absolute bottom-3 left-3 right-14 flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-xs text-white backdrop-blur">
+        <span className="pointer-events-none absolute bottom-3 left-[100px] right-14 flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-xs text-white backdrop-blur">
           <Music2 className={playing ? "size-3.5 shrink-0 animate-pulse text-primary" : "size-3.5 shrink-0"} />
           <span className="truncate">{edit.music.track.name} · {edit.music.track.artist}{edit.music.rate < 0.95 ? " (slowed)" : edit.music.rate > 1.05 ? " (sped up)" : ""}</span>
         </span>
       )}
+      <PlayerControls
+        playing={playing}
+        onToggle={toggle}
+        muted={muted}
+        onMute={(m) => {
+          setForced(false);
+          setFeedMuted(m);
+        }}
+      />
       <FullscreenButton full={fs.full} onToggle={fs.toggle} />
       <Scrubber
         progress={progress}
@@ -307,6 +330,7 @@ function StitchedEdit({ edit }: { edit: EditData }) {
   const [starting, setStarting] = useState(false);
   const total = editLength(edit);
   const box = useRef<HTMLDivElement | null>(null);
+  const [muted, setMuted] = useFeedMuted();
   const groupId = `edit-${edit.segments.map((x) => x.key).join("-").slice(0, 60)}-${total}`;
   const pause = useCallback(() => {
     engine.current?.pause();
@@ -326,6 +350,7 @@ function StitchedEdit({ edit }: { edit: EditData }) {
           if (st === "playing") setStarting(false);
         },
       });
+      engine.current.setMuted(feedMuted());
     }
     return engine.current;
   }, [edit, total]);
@@ -413,6 +438,7 @@ function StitchedEdit({ edit }: { edit: EditData }) {
   }, [make]);
 
   useEffect(() => () => engine.current?.destroy(), []);
+  useEffect(() => engine.current?.setMuted(muted), [muted]);
 
   /** You paused this one yourself: it stays paused until you play it (or scroll away and back). */
   const userPaused = useRef(false);
@@ -473,17 +499,17 @@ function StitchedEdit({ edit }: { edit: EditData }) {
             <Play className="ml-1 size-7 fill-black" />
           </span>
         )}
-        {playing && !fs.full && <Pause className="absolute right-3 top-3 size-5 text-white/70" />}
       </button>
       <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
         Edit · {edit.segments.length} clip{edit.segments.length === 1 ? "" : "s"} · {Math.round(total)}s
       </span>
       {edit.music && (
-        <span className="pointer-events-none absolute bottom-3 left-3 right-14 flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-xs text-white backdrop-blur">
+        <span className="pointer-events-none absolute bottom-3 left-[100px] right-14 flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-xs text-white backdrop-blur">
           <Music2 className={playing ? "size-3.5 shrink-0 animate-pulse text-primary" : "size-3.5 shrink-0"} />
           <span className="truncate">{edit.music.track.name} · {edit.music.track.artist}{edit.music.rate < 0.95 ? " (slowed)" : edit.music.rate > 1.05 ? " (sped up)" : ""}</span>
         </span>
       )}
+      <PlayerControls playing={playing} onToggle={() => void toggle()} muted={muted} onMute={setMuted} />
       <FullscreenButton full={fs.full} onToggle={fs.toggle} />
       <Scrubber
         progress={progress}

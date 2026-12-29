@@ -66,7 +66,10 @@ export function warmTrack(ctx: BaseAudioContext, url: string): void {
  * Plays a song through the effects (speed/pitch, bass, reverb, volume). Returns a stop function.
  * Used by the Studio's previews and by edits in the feed.
  */
-export async function playMusic(ctx: AudioContext, music: EditMusic, offset = 0, out?: AudioNode): Promise<() => void> {
+/** Stops the song; for a plainly played song (no effects), `el` is its audio element (for mute). */
+export type StopMusic = (() => void) & { el?: HTMLAudioElement };
+
+export async function playMusic(ctx: AudioContext, music: EditMusic, offset = 0, out?: AudioNode): Promise<StopMusic> {
   const buffer = await decodeTrack(ctx, music.track.audio).catch(() => null);
   if (!buffer) {
     // The song's server doesn't allow effects processing: play it plainly. Changing the rate with
@@ -79,12 +82,16 @@ export async function playMusic(ctx: AudioContext, music: EditMusic, offset = 0,
     (el as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = false;
     el.volume = Math.min(1, Math.max(0, music.volume));
     el.currentTime = offset;
+    el.muted = out instanceof GainNode && out.gain.value === 0;
     await el.play().catch(() => {});
-    return () => {
+    const stop: StopMusic = () => {
       el.pause();
+      el.muted = false;
       // Keep it buffered for next time.
       plain.set(music.track.audio, el);
     };
+    stop.el = el;
+    return stop;
   }
   const src = ctx.createBufferSource();
   src.buffer = buffer;
@@ -249,7 +256,11 @@ export class EditEngine {
   /** Which kind of player is on screen. */
   private showing: "yt" | "vid" = "yt";
   private ctx: AudioContext | null = null;
-  private stopMusic: (() => void) | null = null;
+  private stopMusic: StopMusic | null = null;
+  /** Sound off (the player's mute button): music, voiceover, sound layers and the clips' audio. */
+  private muted = false;
+  /** Where the music plays through, so mute can silence it. */
+  private out: GainNode | null = null;
   private voice: HTMLAudioElement | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private t = 0;
@@ -549,6 +560,7 @@ export class EditEngine {
         }
       }
       el.volume = Math.min(1, Math.max(0, l.volume));
+      el.muted = this.muted;
       if (el.paused) el.play().catch(() => {});
     });
     for (const [k, el] of this.layerEls) if (k >= layers.length) {
@@ -734,8 +746,18 @@ export class EditEngine {
   }
 
   /** Clip and voiceover volume, on whatever is playing right now. */
+  /** Turn all sound off or back on, right away (the player's mute button). */
+  setMuted(muted: boolean) {
+    this.muted = muted;
+    if (this.out) this.out.gain.value = muted ? 0 : 1;
+    if (this.stopMusic?.el) this.stopMusic.el.muted = muted;
+    if (this.voice) this.voice.muted = muted;
+    for (const el of this.layerEls.values()) el.muted = muted;
+    this.applyVolumes();
+  }
+
   private applyVolumes() {
-    const v = Math.min(1, Math.max(0, this.data.clipVolume));
+    const v = this.muted ? 0 : Math.min(1, Math.max(0, this.data.clipVolume));
     if (this.showing === "yt") {
       const p = this.slots[this.active]?.player;
       if (p && this.slots[this.active].phase === "shown") p.setVolume?.(Math.round(v * 100));
@@ -1028,7 +1050,7 @@ export class EditEngine {
     const s = this.data.segments[i];
     v.el.playbackRate = s.speed;
     v.el.volume = Math.min(1, Math.max(0, this.data.clipVolume));
-    v.el.muted = this.data.clipVolume <= 0;
+    v.el.muted = this.muted || this.data.clipVolume <= 0;
     v.wrap.style.zIndex = "3";
     v.wrap.style.opacity = "1";
     v.phase = "shown";
@@ -1069,7 +1091,7 @@ export class EditEngine {
     // (Unmuting without a tap on the player makes phones stop it: muted-only browsers stay muted.)
     if (!mutedOnly) {
       p.unMute?.();
-      p.setVolume?.(Math.round(Math.max(0, this.data.clipVolume) * 100));
+      p.setVolume?.(this.muted ? 0 : Math.round(Math.max(0, this.data.clipVolume) * 100));
     }
     noCaptions(p);
     slot.wrap.style.zIndex = "2";
@@ -1422,7 +1444,12 @@ export class EditEngine {
     this.stopMusic = null;
     if (this.data.music && this.ctx) {
       const m = this.data.music;
-      this.stopMusic = await playMusic(this.ctx, m, (m.start ?? 0) + at * m.rate).catch(() => null);
+      if (!this.out) {
+        this.out = this.ctx.createGain();
+        this.out.connect(this.ctx.destination);
+      }
+      this.out.gain.value = this.muted ? 0 : 1;
+      this.stopMusic = await playMusic(this.ctx, m, (m.start ?? 0) + at * m.rate, this.out).catch(() => null);
     }
     if (this.data.voice) {
       if (!this.voice || this.voice.src !== this.data.voice.url) {
@@ -1430,6 +1457,7 @@ export class EditEngine {
         this.voice = new Audio(this.data.voice.url);
       }
       this.voice.volume = this.data.voice.volume;
+      this.voice.muted = this.muted;
       try {
         this.voice.currentTime = Math.min(at, this.voice.duration || at);
       } catch {
