@@ -8,6 +8,10 @@ import { after } from "next/server";
 import { getAllTimeLookup } from "@/services/all-time.service";
 import { createClient } from "@/lib/supabase/server";
 import { getLobbyFeed, LOBBY_PAGE } from "@/services/lobby.service";
+import { applyHides, getFeedHides, getTopLobbyFeed, isLongRead } from "@/services/feed-rank.service";
+import { LessLikeThis } from "@/components/lobby/LessLikeThis";
+import { track } from "@/services/events.service";
+import { variantFor } from "@/utils/experiments";
 import { findPeople } from "@/services/ratings.service";
 import { PostCard } from "@/components/lobby/PostCard";
 import { PromoSlot } from "@/components/lobby/PromoSlot";
@@ -19,8 +23,8 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = { title: "The Lobby" };
 
 /** The Lobby: what your friends are watching and saying, Instagram/Twitter style. */
-export default async function LobbyPage({ searchParams }: { searchParams: Promise<{ tab?: string; before?: string; q?: string }> }) {
-  const { tab, before, q } = await searchParams;
+export default async function LobbyPage({ searchParams }: { searchParams: Promise<{ tab?: string; before?: string; q?: string; sort?: string; page?: string }> }) {
+  const { tab, before, q, sort: sortParam, page: pageParam } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login?next=/lobby");
@@ -28,10 +32,21 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
   // The Arcade cards' poster table takes several seconds to build, longer than the cards wait for
   // it, so it's finished (and saved) after the page is sent rather than cut off with the request.
   after(() => getAllTimeLookup().then(() => undefined, () => undefined));
-  const [posts, people] = await Promise.all([getLobbyFeed(user.id, mode, before), findPeople(user.id, q)]);
+  // Everyone tab: "Top" (quality-ranked) or "Newest". Default depends on the lobby_rank A/B test.
+  const variant = variantFor(user.id, "lobby_rank");
+  const sort = mode === "everyone" ? (sortParam === "top" || sortParam === "newest" ? sortParam : variant) : "newest";
+  const page = Math.max(0, Math.min(20, Number(pageParam) || 0));
+  const [feed, people, hides] = await Promise.all([
+    sort === "top" ? getTopLobbyFeed(user.id, page) : getLobbyFeed(user.id, mode, before),
+    findPeople(user.id, q),
+    getFeedHides(user.id),
+  ]);
+  const posts = sort === "top" ? feed : applyHides(feed, hides);
+  after(() => track(user.id, "lobby_view", { path: "/lobby", variant: `lobby_rank:${variant}`, props: { tab: mode, sort, page } }));
   // Suggestions are people you don't follow yet (search them all from the header search).
   const suggestions = q ? people : people.filter((p) => !p.viewerFollows);
-  const older = posts.length >= LOBBY_PAGE ? posts[posts.length - 1].at : null;
+  const older = sort !== "top" && feed.length >= LOBBY_PAGE ? feed[feed.length - 1].at : null;
+  const nextTopPage = sort === "top" && feed.length >= LOBBY_PAGE ? page + 1 : null;
   const tabHref = (t: string) => (t === "following" ? "/lobby" : `/lobby?tab=${t}`);
 
   return (
@@ -61,6 +76,21 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
           ))}
         </nav>
 
+        {mode === "everyone" && (
+          <div className="flex items-center gap-1 text-sm">
+            {(["top", "newest"] as const).map((sv) => (
+              <Link
+                key={sv}
+                href={`/lobby?tab=everyone&sort=${sv}`}
+                aria-current={sort === sv ? "page" : undefined}
+                className={cn("rounded-full px-3 py-1", sort === sv ? "bg-white/10 font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}
+              >
+                {sv === "top" ? "Top" : "Newest"}
+              </Link>
+            ))}
+          </div>
+        )}
+
         {posts.length === 0 ? (
           <div className="rounded-2xl bg-card p-8 text-center ring-1 ring-white/8">
             <p className="font-medium">{mode === "following" ? "Nothing here yet." : "No posts yet."}</p>
@@ -75,15 +105,23 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
           <div className="space-y-5">
             {posts.map((p, i) => (
               <Fragment key={p.id}>
-                {p.kind === "arcade" ? <ArcadeCard post={p} signedIn viewerId={user.id} /> : <PostCard post={p} signedIn viewerId={user.id} />}
+                <div>
+                  {p.user.id !== user.id && <LessLikeThis authorId={p.user.id} authorName={p.user.name} kind={p.kind === "arcade" ? p.game : "rating"} />}
+                  {p.kind === "arcade" ? <ArcadeCard post={p} signedIn viewerId={user.id} /> : <PostCard post={p} signedIn viewerId={user.id} longRead={isLongRead(p)} />}
+                </div>
                 {i % 6 === 5 && <PromoSlot index={Math.floor(i / 6) + 1} />}
               </Fragment>
             ))}
           </div>
         )}
+        {nextTopPage !== null && (
+          <Link href={`/lobby?tab=everyone&sort=top&page=${nextTopPage}`} className="mx-auto block w-fit rounded-full border border-white/15 px-6 py-2.5 text-sm font-medium hover:border-primary/60">
+            More posts
+          </Link>
+        )}
         {older && (
           <Link
-            href={`/lobby?${new URLSearchParams({ ...(mode === "everyone" ? { tab: "everyone" } : {}), before: older })}`}
+            href={`/lobby?${new URLSearchParams({ ...(mode === "everyone" ? { tab: "everyone", sort: "newest" } : {}), before: older })}`}
             className="mx-auto block w-fit rounded-full border border-white/15 px-6 py-2.5 text-sm font-medium hover:border-primary/60"
           >
             Older posts

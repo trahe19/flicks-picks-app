@@ -20,7 +20,7 @@ export function ago(iso: string): string {
 }
 
 /** A rating as a social post: who, the movie's art with the score on it, the review, reactions. */
-export function PostCard({ post, signedIn, defaultOpen, comments, viewerId }: { post: Post; signedIn: boolean; defaultOpen?: boolean; comments?: RatingComment[] | null; viewerId?: string | null }) {
+export function PostCard({ post, signedIn, defaultOpen, comments, viewerId, longRead = false }: { post: Post; signedIn: boolean; defaultOpen?: boolean; comments?: RatingComment[] | null; viewerId?: string | null; longRead?: boolean }) {
   const art = post.movie.backdrop_url ?? post.movie.poster_url;
   const initials = post.user.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
   return (
@@ -44,7 +44,14 @@ export function PostCard({ post, signedIn, defaultOpen, comments, viewerId }: { 
         {!!viewerId && viewerId === post.user.id && <DeletePost kind="rating" id={post.id} afterHref={defaultOpen ? "/lobby" : undefined} />}
       </header>
 
-      <Link href={`/movies/${post.movie.id}`} className="relative block aspect-[16/9] bg-muted">
+      {longRead && (
+        // Substack-style: a real review leads with the words, the art follows smaller.
+        <div className="px-0.5 pb-3 font-[family-name:var(--font-display)] text-[17px] leading-relaxed [&_p]:text-[17px] [&_p]:leading-relaxed">
+          <p className="mb-1 font-sans text-[11px] font-semibold uppercase tracking-wider text-primary">Review</p>
+          <Caption kind="rating" id={post.id} initial={post.review} mine={!!viewerId && viewerId === post.user.id} />
+        </div>
+      )}
+      <Link href={`/movies/${post.movie.id}`} className={cn("relative block bg-muted", longRead ? "aspect-[21/9] overflow-hidden rounded-xl" : "aspect-[16/9]")}>
         {art && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={art} alt="" loading="lazy" className="size-full object-cover" />
@@ -88,7 +95,7 @@ export function PostCard({ post, signedIn, defaultOpen, comments, viewerId }: { 
       </Link>
 
       <div className="px-0.5 pb-2 pt-2">
-        <Caption kind="rating" id={post.id} initial={post.review} mine={!!viewerId && viewerId === post.user.id} />
+        {!longRead && <Caption kind="rating" id={post.id} initial={post.review} mine={!!viewerId && viewerId === post.user.id} />}
         <RatingSocial ratingId={post.id} initial={post.social} signedIn={signedIn} defaultOpen={defaultOpen} initialComments={comments ?? null} />
       </div>
     </article>

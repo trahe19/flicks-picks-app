@@ -3,6 +3,34 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
+
+
+## 2026-12-29 · Grant's Claude · `grant/feed-and-data` (builds on #13)
+
+**⚠️ Migration: `supabase/migrations/20261229120000_audience_events_feed.sql`** (3 new server-only tables, RLS on with no policies; nothing changed or dropped). Until it's applied everything still works: answers/events/hides just don't save.
+
+- **Lobby quality** (`feed-rank.service.ts`): Everyone tab has **Top / Newest**. Top ranks the last ~3 pages by effort (long reviews, made edits/lists > auto-posted quiz scores), real reactions (likes + 2×comments − dislikes), friends first, 2-day half-life, max 2 posts per person per page. **"⋯ → Fewer X / Hide posts from Y"** on every post (`feed_hides`). Reviews of 280+ characters get a Substack-style long-read card (words first, art smaller).
+- **A/B test** (`utils/experiments.ts`): `lobby_rank` splits players 50/50 into Top vs Newest as the default; results on Admin → Insights.
+- **Events** (`events.service.ts`, `PageViewTracker` in the root layout): one `page_view` per page (ids collapsed, no query strings), plus `lobby_view` (with variant), `less_like_this`, `about_you_saved/skipped`. Admin pages aren't tracked.
+- **Welcome flow** is now: About you (optional chips: genres, theater habits, streaming, age range, gender, how you heard; stored in `profile_private`, never public) → Top Four → follow people → **Get in a league** (start / join / practice; quiz is secondary). Sign-up itself is unchanged (Google one tap or 3 fields).
+- **Admin → Insights**: welcome answers (age, gender, habits, streaming, source, stated genres), most-visited pages, the A/B table.
+
+## 2026-12-28 · Grant's Claude · `grant/admin-insights`
+
+New **Admin → Insights** tab (`/admin/insights`, first tab). Top: **FlicksPicks Pulse**, one 0–100 health score = League health 35% (active leagues / 70%) + Coming back 25% (monthly active vs 60%, weekly-of-monthly vs 50%) + Growth 15% (+20%/mo signups, 8 per league) + Social 15% (40% of actives post/comment/react/follow) + Hype 10% (not tracked yet; weight shared by the rest). Targets are guesses to tune after a season. Below that: real players only (no bots, no sim leagues), all from our own DB via `src/services/insights.service.ts` (service role, admin-gated by the admin layout).
+- North star: **active leagues** (≥ half the members did something in 30 days), plus players, active players, leagues drafted.
+- Funnel: signed up → joined a league → drafted → active in 30 days, with % kept per step.
+- Signups by week (8 weeks), feature usage over 30 days (players, % of players, actions; under 5% shown red), latest Help chat messages, data health (last stats refresh, released movies missing box office).
+- Lists what still needs outside tools (Vercel Analytics, PostHog, Sentry, uptime).
+
+**Follow-up fixes (same branch):**
+- Insights: members come from `guild_critics` (was `rosters`, so it showed 1 player per league); funnel's last step is now "drafted and still active" (was showing 900%); Pulse blends rates with beta volume goals (`GOALS` in the service) so 10 friends don't score 100; missing-box-office count uses the draft pool only (English, popularity ≥ 3).
+- `/admin` redirects to Insights (was a 404); admins get an **Admin dashboard** link at the top of the avatar menu.
+- Help chat: matcher weights rare words and refuses low-confidence answers (was answering "how do I trade" with the negative-points article); 8 new articles (trades, starting a league, roster limits, box office not reported, notifications, Lobby/Studio, Arcade, contact); unanswered questions go to the feedback inbox automatically; the Send button no longer disappears for the rest of the session after one send.
+- Search: movies from our DB, our fuzzy index and TMDB are all ranked together by title match (60%), popularity (25%) and recency (15%), so "dune" puts the recent Dunes first and the 1984 one after. People fuzzy threshold 0.6 → 0.5.
+
+No migrations. Fine into the thousands of users; move the counts to SQL views after that.
+
 ## 2026-12-20 — Batch 2: Log a movie, watchlist, Top Four, privacy, trophy case, notification bell
 
 - Migration `20261220100000_profiles_watchlist_notifications.sql` (applied): `profiles.is_public`, `watchlist`, `top_four`, `notifications`.
