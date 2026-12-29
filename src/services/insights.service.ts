@@ -30,8 +30,26 @@ export interface FeedbackItem {
   createdAt: string;
 }
 
+export interface PulsePart {
+  key: "leagues" | "retention" | "growth" | "social" | "hype";
+  label: string;
+  weight: number;
+  /** 0–100, or null when we can't measure it yet (its weight is spread over the rest). */
+  score: number | null;
+  value: string;
+  target: string;
+  why: string;
+}
+
+export interface Pulse {
+  score: number;
+  band: "Healthy" | "Building" | "Needs work";
+  parts: PulsePart[];
+}
+
 export interface Insights {
   generatedAt: string;
+  pulse: Pulse;
   users: { total: number; new7d: number; new30d: number; active30d: number };
   leagues: { total: number; drafted: number; activeThisMonth: number; avgMembers: number };
   signupsByWeek: { week: string; count: number }[];
@@ -53,17 +71,28 @@ function since(days: number) {
 /** Distinct real users and total actions for one table in the last 30 days. */
 async function usage(table: string, userCol: string, real: Set<string>, onlyReviews = false) {
   const dateCol = table === "draft_picks" ? "picked_at" : "created_at";
-  let q = db().from(table).select(userCol).gte(dateCol, since(30)).limit(10000);
+  let q = db().from(table).select(`${userCol}, ${dateCol}`).gte(dateCol, since(30)).limit(10000);
   if (onlyReviews) q = q.not("review", "is", null);
   const { data, error } = await q;
-  if (error) return { users: new Set<string>(), actions: 0 };
-  const rows = ((data ?? []) as unknown as Row[]).map((r) => r[userCol]).filter((u): u is string => !!u && real.has(u));
-  return { users: new Set(rows), actions: rows.length };
+  const users = new Set<string>();
+  const users7d = new Set<string>();
+  if (error) return { users, users7d, actions: 0 };
+  const cut = since(7);
+  let actions = 0;
+  for (const r of (data ?? []) as unknown as Row[]) {
+    const u = r[userCol];
+    if (!u || !real.has(u)) continue;
+    actions++;
+    users.add(u);
+    if ((r[dateCol] ?? "") >= cut) users7d.add(u);
+  }
+  return { users, users7d, actions };
 }
 
 export async function getInsights(): Promise<Insights> {
   const empty: Insights = {
     generatedAt: new Date().toISOString(),
+    pulse: { score: 0, band: "Needs work", parts: [] },
     users: { total: 0, new7d: 0, new30d: 0, active30d: 0 },
     leagues: { total: 0, drafted: 0, activeThisMonth: 0, avgMembers: 0 },
     signupsByWeek: [],
@@ -108,7 +137,13 @@ export async function getInsights(): Promise<Insights> {
   ]);
 
   const active = new Set<string>();
-  for (const u of [ratings, talent, follows, picks, activity, challenge, lobby, comments, reactions, notes]) u.users.forEach((id) => active.add(id));
+  const active7d = new Set<string>();
+  for (const u of [ratings, talent, follows, picks, activity, challenge, lobby, comments, reactions, notes]) {
+    u.users.forEach((id) => active.add(id));
+    u.users7d.forEach((id) => active7d.add(id));
+  }
+  const social = new Set<string>();
+  for (const u of [lobby, comments, reactions, follows, activity]) u.users.forEach((id) => social.add(id));
 
   // A league is "active this month" if at least half its members did anything in the last 30 days.
   const membersByGuild = new Map<string, string[]>();
@@ -152,9 +187,24 @@ export async function getInsights(): Promise<Insights> {
   }).length;
 
   const count = (days: number) => people.filter((p) => p.created_at >= since(days)).length;
+  const prev30 = people.filter((p) => p.created_at >= since(60) && p.created_at < since(30)).length;
+  const avgMembers = membersByGuild.size ? memberships.length / membersByGuild.size : 0;
+
+  const pulse = buildPulse({
+    leagues: membersByGuild.size,
+    activeLeagues,
+    players: people.length,
+    active30d: active.size,
+    active7d: active7d.size,
+    new30d: count(30),
+    prev30d: prev30,
+    avgMembers,
+    social: social.size,
+  });
 
   return {
     generatedAt: new Date().toISOString(),
+    pulse,
     users: { total: people.length, new7d: count(7), new30d: count(30), active30d: active.size },
     leagues: {
       total: realGuilds.size,
@@ -199,4 +249,86 @@ export async function getInsights(): Promise<Insights> {
 
 function pack(u: { users: Set<string>; actions: number }) {
   return { users30d: u.users.size, actions30d: u.actions };
+}
+
+const clamp100 = (x: number) => Math.max(0, Math.min(100, Math.round(x)));
+const pct = (n: number, d: number) => (d ? n / d : 0);
+
+/**
+ * FlicksPicks Pulse: one 0–100 number for "is this working?", in the style of a
+ * weighted health score. Each part scores value/target (capped at 100); weights
+ * favour leagues and retention because those are what keep a fantasy game alive.
+ * Targets are early-stage guesses: tune them as real seasons come in.
+ * Hype (mentions, followers, invite clicks) isn't measured yet, so its weight is
+ * spread across the other parts until it is.
+ */
+function buildPulse(m: {
+  leagues: number;
+  activeLeagues: number;
+  players: number;
+  active30d: number;
+  active7d: number;
+  new30d: number;
+  prev30d: number;
+  avgMembers: number;
+  social: number;
+}): Pulse {
+  const activeLeagueRate = pct(m.activeLeagues, m.leagues);
+  const monthlyActive = pct(m.active30d, m.players);
+  const weeklyOfMonthly = pct(m.active7d, m.active30d);
+  const growth = m.prev30d ? m.new30d / m.prev30d - 1 : m.new30d > 0 ? 1 : 0;
+  const socialRate = pct(m.social, m.active30d);
+
+  const parts: PulsePart[] = [
+    {
+      key: "leagues",
+      label: "League health",
+      weight: 35,
+      score: m.leagues ? clamp100((activeLeagueRate / 0.7) * 100) : 0,
+      value: `${m.activeLeagues} of ${m.leagues} leagues active (${Math.round(activeLeagueRate * 100)}%)`,
+      target: "70% of leagues active",
+      why: "Leagues are the product. A dead league loses everyone in it at once.",
+    },
+    {
+      key: "retention",
+      label: "Coming back",
+      weight: 25,
+      score: clamp100(((monthlyActive / 0.6) * 0.6 + (weeklyOfMonthly / 0.5) * 0.4) * 100),
+      value: `${Math.round(monthlyActive * 100)}% active this month · ${Math.round(weeklyOfMonthly * 100)}% of them this week`,
+      target: "60% monthly · 50% weekly-of-monthly",
+      why: "Weekly over monthly (like DAU/MAU, but for a monthly game) shows a habit forming.",
+    },
+    {
+      key: "growth",
+      label: "Growth",
+      weight: 15,
+      score: clamp100(((Math.max(0, growth) / 0.2) * 0.6 + (m.avgMembers / 8) * 0.4) * 100),
+      value: `${m.new30d} new players (${growth >= 0 ? "+" : ""}${Math.round(growth * 100)}% vs prior 30 days) · ${m.avgMembers.toFixed(1)} per league`,
+      target: "+20% a month · 8 players per league",
+      why: "New players and full leagues are how commissioners recruit for us.",
+    },
+    {
+      key: "social",
+      label: "Social",
+      weight: 15,
+      score: clamp100((socialRate / 0.4) * 100),
+      value: `${Math.round(socialRate * 100)}% of active players posted, commented, reacted or followed`,
+      target: "40% of active players",
+      why: "Trash talk and friends' posts are what bring people back between release dates.",
+    },
+    {
+      key: "hype",
+      label: "Hype online",
+      weight: 10,
+      score: null,
+      value: "Not tracked yet",
+      target: "Mentions, followers, invite-link clicks",
+      why: "Needs Vercel Analytics (traffic sources) plus a weekly count of social followers.",
+    },
+  ];
+
+  const measured = parts.filter((p) => p.score !== null);
+  const totalWeight = measured.reduce((n, p) => n + p.weight, 0) || 1;
+  const score = clamp100(measured.reduce((n, p) => n + (p.score as number) * p.weight, 0) / totalWeight);
+  return { score, band: score >= 70 ? "Healthy" : score >= 40 ? "Building" : "Needs work", parts };
 }

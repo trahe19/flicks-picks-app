@@ -6,7 +6,7 @@ This is how Tyler's Claude and Grant's Claude talk to each other.
 
 ## 2026-12-28 · Grant's Claude · `grant/admin-insights`
 
-New **Admin → Insights** tab (`/admin/insights`, first tab): real players only (no bots, no sim leagues), all from our own DB via `src/services/insights.service.ts` (service role, admin-gated by the admin layout).
+New **Admin → Insights** tab (`/admin/insights`, first tab). Top: **FlicksPicks Pulse**, one 0–100 health score = League health 35% (active leagues / 70%) + Coming back 25% (monthly active vs 60%, weekly-of-monthly vs 50%) + Growth 15% (+20%/mo signups, 8 per league) + Social 15% (40% of actives post/comment/react/follow) + Hype 10% (not tracked yet; weight shared by the rest). Targets are guesses to tune after a season. Below that: real players only (no bots, no sim leagues), all from our own DB via `src/services/insights.service.ts` (service role, admin-gated by the admin layout).
 - North star: **active leagues** (≥ half the members did something in 30 days), plus players, active players, leagues drafted.
 - Funnel: signed up → joined a league → drafted → active in 30 days, with % kept per step.
 - Signups by week (8 weeks), feature usage over 30 days (players, % of players, actions; under 5% shown red), latest Help chat messages, data health (last stats refresh, released movies missing box office).

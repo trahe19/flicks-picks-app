@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { getInsights } from "@/services/insights.service";
+import { getInsights, type Pulse } from "@/services/insights.service";
 
 export const metadata: Metadata = { title: "Admin — Insights" };
 export const dynamic = "force-dynamic";
@@ -18,6 +18,8 @@ export default async function AdminInsightsPage() {
   return (
     <div className="space-y-10">
       <PageHeader title="Insights" description={`Real players only (no bots, no sim leagues). Updated ${fmt(i.generatedAt)} ET.`} />
+
+      <PulseCard pulse={i.pulse} />
 
       {/* North star first */}
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -151,5 +153,51 @@ function Stat({ label, value, sub, star, small }: { label: string; value: number
       <p className={`${small ? "text-xl" : "text-3xl"} mt-1 font-semibold tabular-nums`}>{value}</p>
       <p className="mt-1 text-xs text-muted-foreground">{sub}</p>
     </div>
+  );
+}
+
+/** One number for "is it working?", with the parts that make it up underneath. */
+function PulseCard({ pulse }: { pulse: Pulse }) {
+  const tone = pulse.band === "Healthy" ? "text-emerald-400" : pulse.band === "Building" ? "text-primary" : "text-destructive";
+  const ring = pulse.band === "Healthy" ? "stroke-emerald-400" : pulse.band === "Building" ? "stroke-primary" : "stroke-destructive";
+  const r = 52;
+  const c = 2 * Math.PI * r;
+  return (
+    <section className="grid gap-6 rounded-2xl border p-5 md:grid-cols-[180px_1fr]">
+      <div className="flex flex-col items-center justify-center text-center">
+        <svg viewBox="0 0 120 120" className="size-40 -rotate-90">
+          <circle cx="60" cy="60" r={r} className="fill-none stroke-muted" strokeWidth="10" />
+          <circle cx="60" cy="60" r={r} className={`fill-none ${ring}`} strokeWidth="10" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pulse.score / 100)} />
+        </svg>
+        <div className="-mt-[6.5rem] mb-12">
+          <p className="text-4xl font-semibold tabular-nums">{pulse.score}</p>
+          <p className="text-xs text-muted-foreground">out of 100</p>
+        </div>
+        <p className={`text-sm font-semibold ${tone}`}>{pulse.band}</p>
+        <p className="text-xs text-muted-foreground">FlicksPicks Pulse</p>
+      </div>
+      <div className="space-y-3">
+        {pulse.parts.map((p) => (
+          <div key={p.key} className="space-y-1">
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <p className="font-medium">
+                {p.label} <span className="text-xs font-normal text-muted-foreground">· {p.weight}%</span>
+              </p>
+              <p className="tabular-nums text-muted-foreground">{p.score === null ? "—" : p.score}</p>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-muted/50">
+              {p.score !== null && <div className="h-full rounded-full bg-primary/80" style={{ width: `${p.score}%` }} />}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {p.value} · target {p.target}
+            </p>
+          </div>
+        ))}
+        <p className="pt-1 text-xs text-muted-foreground">
+          Each part scores how close we are to its target (capped at 100), then they&apos;re averaged by weight. Hype isn&apos;t measured yet, so its weight is shared by the
+          rest. Targets are early guesses: tune them after the first real season.
+        </p>
+      </div>
+    </section>
   );
 }
