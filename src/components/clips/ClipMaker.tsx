@@ -19,7 +19,7 @@ export function ClipMaker({ movieId, movieTitle, videos, signedIn }: { movieId: 
   if (!videos.length) return null;
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)} className="gap-1.5">
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)} className="gap-1.5">
         <Clapperboard className="size-4" /> Make a clip
       </Button>
       {open && <Composer movieId={movieId} movieTitle={movieTitle} videos={videos} signedIn={signedIn} onClose={() => setOpen(false)} />}

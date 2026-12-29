@@ -22,7 +22,7 @@ export async function WhereToWatch({ tmdbId, title }: { tmdbId: number | null; t
       <h2 className="flex items-center gap-2 text-xl font-bold">
         <Tv className="size-5 text-primary" /> Where to watch
       </h2>
-      <div className="space-y-4 rounded-2xl bg-card p-5 ring-1 ring-white/8">
+      <div className="space-y-4">
         {p.stream.length > 0 ? <Row label="Streaming" items={p.stream} link={p.link} title={title} /> : <p className="text-sm text-muted-foreground">Not streaming on a subscription right now.</p>}
         {p.rent.length > 0 && <Row label="Rent" items={p.rent.slice(0, 6)} link={p.link} title={title} />}
         {buyOnly.length > 0 && <Row label="Buy" items={buyOnly.slice(0, 6)} link={p.link} title={title} />}

@@ -90,7 +90,7 @@ export function RecastButton({ movieId, movieTitle, cast, signedIn }: { movieId:
 
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)} className="gap-1.5">
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)} className="gap-1.5">
         <Shuffle className="size-4" /> Recast it
       </Button>
       {open && (

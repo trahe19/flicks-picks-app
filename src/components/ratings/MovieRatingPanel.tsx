@@ -53,9 +53,9 @@ export function MovieRatingPanel({
       {panel.credits.length > 0 && panel.canRate && (
         <div className="space-y-2">
           <p className="text-sm font-medium">Rate the performances</p>
-          <ul className="divide-y rounded-xl border">
+          <ul className="divide-y divide-white/8 border-y border-white/8">
             {panel.credits.map((c) => (
-              <li key={`${c.role}:${c.person_id}`} className="flex flex-wrap items-center gap-3 p-3">
+              <li key={`${c.role}:${c.person_id}`} className="flex flex-wrap items-center gap-3 py-3">
                 <Face src={c.profile_url} name={c.name} />
                 <div className="min-w-0 flex-1">
                   <Link href={`/talent/${c.person_id}`} className="block truncate text-sm font-medium hover:underline">{c.name}</Link>
@@ -79,7 +79,7 @@ export function MovieRatingPanel({
       {panel.canRate && (
         <div className="space-y-2">
           <p className="text-sm font-medium">Soundtrack &amp; score</p>
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border p-3">
+          <div className="flex flex-wrap items-center gap-3 border-y border-white/8 py-3">
             {soundtrack?.artwork_url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={soundtrack.artwork_url} alt="" className="size-12 shrink-0 rounded-md object-cover" />

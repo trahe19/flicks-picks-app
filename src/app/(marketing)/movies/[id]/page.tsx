@@ -73,40 +73,23 @@ export default async function MoviePage({ params }: Props) {
 
       <div className="mx-auto grid max-w-5xl gap-10 px-4 md:grid-cols-[1fr_280px]">
         <div className="min-w-0 space-y-10">
-          <WatchlistButton movieId={movie.id} initial={onWatchlist} initialWatched={watched} rated={!!panel.mine} signedIn={!!user} />
+          {movie.overview && <p className="max-w-prose leading-relaxed text-muted-foreground">{movie.overview}</p>}
+
+          {/* Every action on one line: watched, watchlist, clip a moment, recast it. */}
+          <div className="flex flex-wrap items-center gap-2">
+            <WatchlistButton movieId={movie.id} initial={onWatchlist} initialWatched={watched} rated={!!panel.mine} signedIn={!!user} />
+            {videos.length > 0 && <ClipMaker movieId={movie.id} movieTitle={movie.title} videos={videos} signedIn={!!user} />}
+            {credits.cast.length > 0 && <RecastButton movieId={movie.id} movieTitle={movie.title} cast={credits.cast} signedIn={!!user} />}
+          </div>
 
           {/* Rating comes first: it's the main thing people do on a movie page. */}
           <MovieRatingPanel soundtrack={soundtrack} soundtrackAvg={soundtrackAvg} movieId={movie.id} panel={panel} signedIn={!!user} distribution={distribution} />
 
           <MovieTrailer url={trailerUrl} urls={trailerUrls} title={movie.title} poster={movie.backdrop_url ?? movie.poster_url} />
-          {videos.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-white/15 p-4">
-              <p className="text-sm">
-                <span className="font-semibold">Got a favorite moment?</span>{" "}
-                <span className="text-muted-foreground">Clip it, set it to music, post it to the Lobby.</span>
-              </p>
-              <ClipMaker movieId={movie.id} movieTitle={movie.title} videos={videos} signedIn={!!user} />
-            </div>
-          )}
 
           <WhereToWatch tmdbId={movie.tmdb_id ?? null} title={movie.title} />
 
-          {movie.overview && (
-            <section className="space-y-3">
-              <h2 className="text-xl font-bold">Summary</h2>
-              <p className="leading-relaxed text-muted-foreground">{movie.overview}</p>
-            </section>
-          )}
 
-          {credits.cast.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-white/15 p-4">
-              <p className="text-sm">
-                <span className="font-semibold">Think you could cast it better?</span>{" "}
-                <span className="text-muted-foreground">Swap the stars and see what the Lobby says.</span>
-              </p>
-              <RecastButton movieId={movie.id} movieTitle={movie.title} cast={credits.cast} signedIn={!!user} />
-            </div>
-          )}
 
           <MovieCastGrid cast={credits.cast} cameos={cameosFor(movie.title, movie.release_year ?? (movie.release_date ? Number(movie.release_date.slice(0, 4)) : null))} />
         </div>
