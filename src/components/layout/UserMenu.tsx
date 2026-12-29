@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
-import { UserRound, Sparkles, BellRing, Info, LogOut, Bookmark, Settings, Crown, ListOrdered, Clapperboard } from "lucide-react";
+import { UserRound, Sparkles, BellRing, Info, LogOut, Bookmark, Settings, Crown, ListOrdered, Clapperboard, ShieldCheck } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { createClient } from "@/lib/supabase/client";
 
@@ -20,7 +20,7 @@ const ITEMS = [
 ];
 
 /** Avatar menu: everything personal lives here so the main nav stays short. */
-export function UserMenu({ name, avatar, initials, premium = false }: { name: string; avatar: string | null; initials: string; premium?: boolean }) {
+export function UserMenu({ name, avatar, initials, premium = false, admin = false }: { name: string; avatar: string | null; initials: string; premium?: boolean; admin?: boolean }) {
   const router = useRouter();
   return (
     <DropdownMenu.Root>
@@ -39,6 +39,16 @@ export function UserMenu({ name, avatar, initials, premium = false }: { name: st
             {premium && <Crown className="size-3.5 shrink-0 text-amber-400" aria-label="Premium" />}
           </p>
           <DropdownMenu.Separator className="my-1 h-px bg-white/10" />
+          {admin && (
+            <>
+              <DropdownMenu.Item asChild>
+                <Link href="/admin" className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-primary outline-none data-[highlighted]:bg-white/8">
+                  <ShieldCheck className="size-4" /> Admin dashboard
+                </Link>
+              </DropdownMenu.Item>
+              <DropdownMenu.Separator className="my-1 h-px bg-white/10" />
+            </>
+          )}
           {ITEMS.map(({ href, label, icon: Icon }) => (
             <DropdownMenu.Item key={href} asChild>
               <Link href={href} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none data-[highlighted]:bg-white/8">

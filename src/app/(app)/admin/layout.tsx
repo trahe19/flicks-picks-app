@@ -15,6 +15,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <GuildTabs
         basePath="/admin"
         tabs={[
+          { href: "/insights", label: "Insights" },
           { href: "/movies", label: "Movies and scores" },
           { href: "/awards", label: "Awards" },
           { href: "/openings", label: "Openings" },

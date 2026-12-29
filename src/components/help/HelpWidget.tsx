@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MessageCircleQuestion, X, Send, ArrowUpRight, Check } from "lucide-react";
+import { MessageCircleQuestion, X, Send, ArrowUpRight } from "lucide-react";
 import { HELP_ARTICLES, SUGGESTED_HELP_IDS, type HelpArticle } from "@/content/help";
 import { searchHelp } from "@/utils/help-search";
 import { sendFeedbackAction } from "@/app/actions/feedback";
@@ -29,7 +29,7 @@ export function HelpWidget() {
   const [msgs, setMsgs] = useState<Msg[]>([GREETING]);
   const [text, setText] = useState("");
   const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<Set<string>>(new Set());
   const [pending, startTransition] = useTransition();
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -46,15 +46,15 @@ export function HelpWidget() {
     setText("");
     const isReport = /\b(bug|broken|error|crash|doesn'?t work|not working|idea|suggest|feature|wish)\b/i.test(q);
     const hits = isReport ? [] : searchHelp(q, 2);
+    if (!hits.length && !isReport) {
+      // Unanswered questions are exactly what the team needs to see: send them automatically.
+      setMsgs((m) => [...m, { from: "me", text: q }, { from: "bot", text: "I don't have an answer for that one yet, so I sent it to the team. Add your email below if you'd like a reply." }]);
+      void sendFeedbackAction({ kind: "question", message: q, email: email || undefined, page: pathname ?? undefined });
+      return;
+    }
     const reply: Msg = hits.length
       ? { from: "bot", text: hits[0].answer, link: hits[0].href, articles: hits.slice(1), offerSend: q }
-      : {
-          from: "bot",
-          text: isReport
-            ? "Thanks! Want me to send this to the team? They read every one."
-            : "I don't have an answer for that yet. Want me to send it to the team?",
-          offerSend: q,
-        };
+      : { from: "bot", text: "Thanks! Want me to send this to the team? They read every one.", offerSend: q };
     setMsgs((m) => [...m, { from: "me", text: q }, reply]);
   }
 
@@ -76,7 +76,7 @@ export function HelpWidget() {
         ...m,
         { from: "bot", text: res.error ? res.error : "Sent! Thanks — the team will take a look." + (email ? " We'll reply by email." : "") },
       ]);
-      if (!res.error) setSent(true);
+      if (!res.error) setSent((prev) => new Set(prev).add(message));
     });
   }
 
@@ -113,22 +113,17 @@ export function HelpWidget() {
                       {a.question}
                     </button>
                   ))}
-                  {m.offerSend && !sent && (
+                  {m.offerSend && !sent.has(m.offerSend) && (
                     <button
                       disabled={pending}
                       onClick={() => send(m.offerSend!)}
                       className="rounded-full border border-primary/50 px-3 py-1 text-xs text-primary hover:bg-primary/10 disabled:opacity-50"
                     >
-                      {m.articles?.length ? "Still stuck? Send to the team" : "Send to the team"}
+                      {m.articles?.length ? "Not what you asked? Send it to the team" : "Send this to the team"}
                     </button>
                   )}
                 </div>
               ),
-            )}
-            {sent && (
-              <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                <Check className="size-3" /> Message sent
-              </p>
             )}
             <div ref={endRef} />
           </div>
@@ -143,10 +138,7 @@ export function HelpWidget() {
             >
               <input
                 value={text}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  setSent(false);
-                }}
+                onChange={(e) => setText(e.target.value)}
                 placeholder="Ask a question or report a bug…"
                 maxLength={2000}
                 className="h-9 flex-1 rounded-full border bg-transparent px-3 text-sm outline-none focus:border-primary/60"
