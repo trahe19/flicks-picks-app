@@ -5,6 +5,7 @@
  */
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CERTIFIED_RULES } from "@/utils/certified";
+import { reviewFingerprint, reviewProblem } from "@/utils/review-quality";
 
 export interface CertCheck {
   key: string;
@@ -33,10 +34,16 @@ export async function getCertification(userId: string): Promise<Certification> {
     a.from("top_four").select("slot", { count: "exact", head: true }).eq("user_id", userId),
   ]);
   if (!p || p.is_bot) return { certified: false, checks: [] };
-  const written = ((reviews ?? []) as Array<{ review: string | null }>).filter((r) => (r.review ?? "").trim().length >= R.reviewMinChars).length;
+  // Only solid reviews count (real writing, 100+ characters), and the same review pasted on several
+  // movies counts once.
+  const solid = new Set<string>();
+  for (const r of (reviews ?? []) as Array<{ review: string | null }>) {
+    if (!reviewProblem(r.review)) solid.add(reviewFingerprint(r.review!));
+  }
+  const written = solid.size;
   const days = p.created_at ? Math.floor((Date.now() - new Date(p.created_at).getTime()) / 86_400_000) : 0;
   const checks: CertCheck[] = [
-    { key: "reviews", label: `Write ${R.reviews} reviews (${R.reviewMinChars}+ characters each)`, done: written >= R.reviews, progress: `${Math.min(written, R.reviews)} of ${R.reviews}`, href: "/top" },
+    { key: "reviews", label: `Write ${R.reviews} real reviews (${R.reviewMinChars}+ characters each)`, done: written >= R.reviews, progress: `${Math.min(written, R.reviews)} of ${R.reviews}`, href: "/top" },
     { key: "ratings", label: `Rate ${R.ratings} movies or performances`, done: (rated ?? 0) >= R.ratings, progress: `${Math.min(rated ?? 0, R.ratings)} of ${R.ratings}`, href: "/top" },
     { key: "photo", label: "Add a profile photo", done: !!p.avatar_url, href: "/profile#edit-profile" },
     { key: "username", label: "Pick a username", done: !!p.username, href: "/profile#edit-profile" },

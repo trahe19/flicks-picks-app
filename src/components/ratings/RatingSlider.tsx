@@ -1,5 +1,6 @@
 "use client";
 
+import { ReviewHint } from "@/components/ratings/ReviewHint";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -130,6 +131,7 @@ export function RatingSlider({ movieId, role, personId, initial, initialReview, 
           className="w-full rounded-md border bg-background px-3 py-2 text-sm"
         />
       )}
+      {withReview && <ReviewHint text={review} />}
       <div className="flex items-center gap-2">
         <button
           type="button"

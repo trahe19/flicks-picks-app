@@ -1,5 +1,6 @@
 "use client";
 
+import { ReviewHint } from "@/components/ratings/ReviewHint";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -137,6 +138,7 @@ export function LogMovieButton({ compact }: { compact?: boolean }) {
                   </div>
                   <input type="range" min={1} max={10} step={0.1} value={score} onChange={(e) => setScore(Number(e.target.value))} className="w-full accent-[var(--primary)]" aria-label="Your rating" />
                   <textarea {...ownWords} value={review} onChange={(e) => setReview(e.target.value.slice(0, 500))} placeholder="A few words (optional)" rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+                  <ReviewHint text={review} />
                   <label className="flex cursor-pointer items-center gap-2 text-sm">
                     <input type="checkbox" checked={thisYear} onChange={(e) => setThisYear(e.target.checked)} className="size-4 accent-[var(--primary)]" />
                     <span>Watched this year</span>
