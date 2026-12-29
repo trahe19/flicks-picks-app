@@ -64,6 +64,26 @@ export function stopAllSound(): void {
   if (typeof document !== "undefined") document.querySelectorAll("audio,video").forEach((el) => (el as HTMLMediaElement).pause());
 }
 
+// Lock the phone, switch apps or tabs: everything stops (music, voiceovers, clips, YouTube players).
+// Nothing restarts by itself when you come back; tap play to pick up where you were.
+if (typeof document !== "undefined") {
+  const w = window as unknown as { __fpHiddenStop?: boolean };
+  if (!w.__fpHiddenStop) {
+    w.__fpHiddenStop = true;
+    const stopHidden = () => {
+      if (document.visibilityState !== "hidden") return;
+      stopAllSound();
+      document.querySelectorAll("iframe").forEach((f) => {
+        if (/youtube(-nocookie)?\.com/.test(f.src)) f.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "pauseVideo", args: [] }), "*");
+      });
+    };
+    document.addEventListener("visibilitychange", stopHidden);
+    window.addEventListener("pagehide", () => {
+      stopAllSound();
+    });
+  }
+}
+
 /** Pause something when it scrolls (mostly) out of view. */
 export function useOffscreenPause(ref: RefObject<HTMLElement | null>, pause: () => void, enabled = true) {
   useEffect(() => {
