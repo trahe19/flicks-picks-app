@@ -47,8 +47,20 @@ export interface Pulse {
   parts: PulsePart[];
 }
 
+export interface Audience {
+  /** Genres people lean toward (from ratings 7+, Top Four, watched). */
+  genres: { name: string; players: number }[];
+  /** Most-followed actors and directors. */
+  talent: { name: string; followers: number; role: string }[];
+  /** Most-watchlisted movies (demand signal). */
+  watchlist: { title: string; players: number }[];
+  /** Most common Top Four picks. */
+  favorites: { title: string; players: number }[];
+}
+
 export interface Insights {
   generatedAt: string;
+  audience: Audience;
   pulse: Pulse;
   users: { total: number; new7d: number; new30d: number; active30d: number };
   leagues: { total: number; drafted: number; activeThisMonth: number; avgMembers: number };
@@ -93,6 +105,7 @@ export async function getInsights(): Promise<Insights> {
   const empty: Insights = {
     generatedAt: new Date().toISOString(),
     pulse: { score: 0, band: "Needs work", parts: [] },
+    audience: { genres: [], talent: [], watchlist: [], favorites: [] },
     users: { total: 0, new7d: 0, new30d: 0, active30d: 0 },
     leagues: { total: 0, drafted: 0, activeThisMonth: 0, avgMembers: 0 },
     signupsByWeek: [],
@@ -204,9 +217,12 @@ export async function getInsights(): Promise<Insights> {
     social: social.size,
   });
 
+  const audience = await getAudience(real).catch(() => empty.audience);
+
   return {
     generatedAt: new Date().toISOString(),
     pulse,
+    audience,
     users: { total: people.length, new7d: count(7), new30d: count(30), active30d: active.size },
     leagues: {
       total: realGuilds.size,
@@ -336,4 +352,46 @@ function buildPulse(m: {
   const totalWeight = measured.reduce((n, p) => n + p.weight, 0) || 1;
   const score = clamp100(measured.reduce((n, p) => n + (p.score as number) * p.weight, 0) / totalWeight);
   return { score, band: score >= 70 ? "Healthy" : score >= 40 ? "Building" : "Needs work", parts };
+}
+
+/** Who our players are by taste. Counts distinct real players, never shows who. */
+async function getAudience(real: Set<string>): Promise<Audience> {
+  type MovieRef = { title: string; genres: string[] | null } | null;
+  const [rated, top, watched, wl, follows] = await Promise.all([
+    db().from("ratings").select("user_id, score, movie:movies(title, genres)").eq("role", "movie").gte("score", 7).limit(10000),
+    db().from("top_four").select("user_id, movie:movies(title, genres)").limit(10000),
+    db().from("watched").select("user_id, movie:movies(title, genres)").limit(10000),
+    db().from("watchlist").select("user_id, movie:movies(title)").limit(10000),
+    db().from("talent_follows").select("user_id, name, role").limit(10000),
+  ]);
+  const genreFans = new Map<string, Set<string>>();
+  const addGenres = (rows: unknown) => {
+    for (const r of (rows ?? []) as { user_id: string; movie: MovieRef }[]) {
+      if (!real.has(r.user_id)) continue;
+      for (const g of r.movie?.genres ?? []) genreFans.set(g, (genreFans.get(g) ?? new Set()).add(r.user_id));
+    }
+  };
+  addGenres(rated.data);
+  addGenres(top.data);
+  addGenres(watched.data);
+
+  const tally = (rows: unknown, key: (r: Record<string, unknown>) => string | null) => {
+    const m = new Map<string, Set<string>>();
+    for (const r of (rows ?? []) as Record<string, unknown>[]) {
+      const k = key(r);
+      const u = r.user_id as string;
+      if (!k || !real.has(u)) continue;
+      m.set(k, (m.get(k) ?? new Set()).add(u));
+    }
+    return [...m.entries()].map(([k, v]) => ({ k, n: v.size })).sort((a, b) => b.n - a.n).slice(0, 8);
+  };
+  const roleOf = new Map<string, string>();
+  for (const f of (follows.data ?? []) as { name: string; role: string }[]) roleOf.set(f.name, f.role);
+
+  return {
+    genres: [...genreFans.entries()].map(([name, set]) => ({ name, players: set.size })).sort((a, b) => b.players - a.players).slice(0, 10),
+    talent: tally(follows.data, (r) => r.name as string).map(({ k, n }) => ({ name: k, followers: n, role: roleOf.get(k) ?? "actor" })),
+    watchlist: tally(wl.data, (r) => (r.movie as { title: string } | null)?.title ?? null).map(({ k, n }) => ({ title: k, players: n })),
+    favorites: tally(top.data, (r) => (r.movie as { title: string } | null)?.title ?? null).map(({ k, n }) => ({ title: k, players: n })),
+  };
 }

@@ -98,6 +98,18 @@ export default async function AdminInsightsPage() {
       </section>
 
       <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Audience</h2>
+        <p className="text-sm text-muted-foreground">What our players like, counted by player (never who). This is the data studios and advertisers would pay for at scale.</p>
+        <div className="grid gap-3 md:grid-cols-2">
+          <TopList title="Genres they love" rows={i.audience.genres.map((g) => [g.name, g.players])} />
+          <TopList title="Most-followed actors & directors" rows={i.audience.talent.map((t) => [`${t.name}${t.role === "director" ? " (dir.)" : ""}`, t.followers])} />
+          <TopList title="Most on watchlists" rows={i.audience.watchlist.map((w) => [w.title, w.players])} />
+          <TopList title="Most common Top Four picks" rows={i.audience.favorites.map((f) => [f.title, f.players])} />
+        </div>
+        <p className="text-xs text-muted-foreground">Age range and gender aren&apos;t collected yet (planned as optional sign-up questions).</p>
+      </section>
+
+      <section className="space-y-3">
         <h2 className="text-lg font-semibold">What players are telling us</h2>
         {i.feedback.length === 0 ? (
           <p className="rounded-xl border p-4 text-sm text-muted-foreground">
@@ -199,5 +211,29 @@ function PulseCard({ pulse }: { pulse: Pulse }) {
         </p>
       </div>
     </section>
+  );
+}
+
+function TopList({ title, rows }: { title: string; rows: [string, number][] }) {
+  const max = Math.max(1, ...rows.map((r) => r[1]));
+  return (
+    <div className="rounded-xl border p-4">
+      <p className="mb-2 text-sm font-medium">{title}</p>
+      {rows.length === 0 ? (
+        <p className="text-xs text-muted-foreground">No data yet.</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {rows.map(([label, n]) => (
+            <li key={label} className="grid grid-cols-[1fr_auto] items-center gap-2 text-xs">
+              <div className="relative overflow-hidden rounded bg-muted/30 px-2 py-1">
+                <div className="absolute inset-y-0 left-0 bg-primary/25" style={{ width: `${(n / max) * 100}%` }} />
+                <span className="relative">{label}</span>
+              </div>
+              <span className="tabular-nums text-muted-foreground">{n}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
