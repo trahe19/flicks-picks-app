@@ -8,25 +8,29 @@ export function CertifiedChecklist({ cert }: { cert: Certification }) {
   const done = cert.checks.filter((c) => c.done).length;
   if (cert.certified) {
     return (
-      <section className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3">
+      <section className="flex items-center gap-3 border-y border-white/8 py-3">
         <BadgeCheck className="size-5 shrink-0 text-primary" />
         <p className="text-sm">You&apos;re a <span className="font-semibold text-primary">Certified Critic</span>. Keep reviewing to hold onto it.</p>
       </section>
     );
   }
+  // Folded into one line by default so it doesn't push your Top Four down; open it for the steps.
   return (
-    <section className="rounded-2xl border p-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="flex items-center gap-2 font-[family-name:var(--font-display)] text-lg font-semibold">
-          <BadgeCheck className="size-5 text-primary" /> Become a Certified Critic
-        </h2>
-        <span className="text-xs tabular-nums text-muted-foreground">{done} of {cert.checks.length}</span>
-      </div>
-      <p className="mt-1 text-xs text-muted-foreground">The badge shows next to your name once you meet every step.</p>
-      <div className="mt-3 h-1 overflow-hidden rounded-full bg-muted">
-        <div className="h-full bg-primary" style={{ width: `${(done / cert.checks.length) * 100}%` }} />
-      </div>
-      <ul className="mt-3 space-y-1.5">
+    <details className="group border-y border-white/8 py-3">
+      <summary className="flex cursor-pointer list-none items-center gap-3 text-sm [&::-webkit-details-marker]:hidden">
+        <BadgeCheck className="size-5 shrink-0 text-primary" />
+        <span className="flex-1">
+          <span className="font-semibold">Certified Critic</span>
+          <span className="text-muted-foreground"> · {done} of {cert.checks.length} steps</span>
+        </span>
+        <span className="h-1 w-24 overflow-hidden rounded-full bg-muted">
+          <span className="block h-full bg-primary" style={{ width: `${(done / cert.checks.length) * 100}%` }} />
+        </span>
+        <span className="text-xs text-primary group-open:hidden">See steps</span>
+        <span className="hidden text-xs text-muted-foreground group-open:inline">Hide</span>
+      </summary>
+      <p className="mt-2 text-xs text-muted-foreground">The badge shows next to your name once you meet every step.</p>
+      <ul className="mt-2 space-y-1">
         {cert.checks.map((c) => (
           <li key={c.key}>
             <Link href={c.href} className="flex items-center gap-2.5 rounded-lg px-1 py-1 text-sm hover:bg-white/[0.03]">
@@ -37,6 +41,6 @@ export function CertifiedChecklist({ cert }: { cert: Certification }) {
           </li>
         ))}
       </ul>
-    </section>
+    </details>
   );
 }

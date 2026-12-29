@@ -18,7 +18,7 @@ export function StreakText({ days, own }: { days: string[]; own: boolean }) {
   );
   return (
     <span className="inline-flex items-center gap-0.5">
-      <Flame className={count > 0 ? "size-3 fill-orange-500 text-orange-500" : "size-3"} />
+      <Flame className={count > 0 ? "size-3 fill-primary text-primary" : "size-3"} />
       {count}-day streak
     </span>
   );

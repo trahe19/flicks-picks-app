@@ -23,7 +23,7 @@ export function StreakReminder() {
         playedToday ? "bg-card ring-1 ring-white/8 hover:ring-primary/50" : "bg-primary text-primary-foreground hover:opacity-95",
       )}
     >
-      <Flame className={cn("size-5 shrink-0", streak.count > 0 && "fill-orange-500 text-orange-600")} />
+      <Flame className={cn("size-5 shrink-0", streak.count > 0 && "fill-primary text-primary")} />
       <span className="min-w-0 flex-1">
         <span className="font-bold">{streak.count}-day streak</span>
         <span className={cn(playedToday ? "text-muted-foreground" : "opacity-85")}>

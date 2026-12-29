@@ -68,13 +68,14 @@ function Poster({ m, className }: { m: LibraryMovie | UserRating["movie"] | null
 
 function Stat({ label, value, sub, gold }: { label: string; value: string; sub?: ReactNode; gold?: boolean }) {
   return (
-    <div className={gold ? "rounded-xl bg-gradient-to-br from-amber-300/15 to-card p-3 ring-1 ring-amber-300/60" : "rounded-xl bg-card p-3 ring-1 ring-white/8"}>
+    // Open numbers with a hairline on the left, no boxes.
+    <div className="border-l border-white/10 pl-3">
       {gold && (
-        <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-200 to-amber-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-950 shadow">
+        <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground">
           <Trophy className="size-3" /> Top 10%
         </span>
       )}
-      <p className={gold ? "text-xl font-bold tabular-nums text-amber-200" : "text-xl font-bold tabular-nums"}>{value}</p>
+      <p className={gold ? "text-xl font-bold tabular-nums text-primary" : "text-xl font-bold tabular-nums"}>{value}</p>
       <p className="text-xs text-muted-foreground">{label}</p>
       {sub && <p className="truncate text-[11px] text-muted-foreground">{sub}</p>}
     </div>
@@ -321,7 +322,7 @@ export default async function UserPage({ params, searchParams }: Props) {
             </span>
           ))}
           {career.razzies.map((r, i) => (
-            <span key={`r${i}`} className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/15 px-3 py-1 text-sm font-medium text-rose-300" title={`${r.guild}, ${r.season}`}>
+            <span key={`r${i}`} className="inline-flex items-center gap-1.5 rounded-full bg-white/8 px-3 py-1 text-sm font-medium" title={`${r.guild}, ${r.season}`}>
               Razzie · {r.guild} {r.season}
             </span>
           ))}
@@ -337,15 +338,18 @@ export default async function UserPage({ params, searchParams }: Props) {
             <p className="text-sm text-muted-foreground">No hardware yet. Win your guild to earn the Flicks Cup.</p>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {/* Only once there's something to show; until then the line above says how to earn it. */}
+        {(career.cups.length > 0 || career.bestMonth || career.bestPick) && (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           <Stat
             label="Flicks Cups"
             value={String(career.cups.length)}
             sub={[`${career.guilds} guild${career.guilds === 1 ? "" : "s"}`, career.razzies.length ? `${career.razzies.length} Razzie${career.razzies.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ")}
           />
-          <Stat label="Best month" value={career.bestMonth ? career.bestMonth.points.toFixed(1) : "—"} sub={career.bestMonth ? `${monthShort(career.bestMonth.month)} ${career.bestMonth.season} · ${career.bestMonth.guild}` : undefined} />
-          <Stat label="Best pick ever" value={career.bestPick ? career.bestPick.points.toFixed(1) : "—"} sub={career.bestPick?.title} />
+          {career.bestMonth && <Stat label="Best month" value={career.bestMonth.points.toFixed(1)} sub={`${monthShort(career.bestMonth.month)} ${career.bestMonth.season} · ${career.bestMonth.guild}`} />}
+          {career.bestPick && <Stat label="Best pick ever" value={career.bestPick.points.toFixed(1)} sub={career.bestPick.title} />}
         </div>
+        )}
 
         {career.bestSteal && (
           <p className="text-sm text-muted-foreground">
@@ -355,17 +359,17 @@ export default async function UserPage({ params, searchParams }: Props) {
       </section>
 
       {/* Arcade stats */}
-      {(arcade.monthly.entries > 0 || arcade.goat.days > 0 || arcade.quiz.days > 0 || arcade.boxOffice.calls > 0) && (
+      {(arcade.monthly.accuracy !== null || arcade.goat.average !== null || arcade.quiz.accuracy !== null || (arcade.boxOffice.accuracy !== null && !!arcade.boxOffice.scored)) && (
         <section className="space-y-3">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Arcade stats</h2>
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-            <Stat
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {arcade.monthly.accuracy !== null && <Stat
               label="Monthly Challenge accuracy"
               gold={badges.includes("monthly")}
               value={arcade.monthly.accuracy !== null ? `${arcade.monthly.accuracy}%` : "—"}
               sub={arcade.monthly.entries ? `of the best lineup · ${arcade.monthly.entries} month${arcade.monthly.entries === 1 ? "" : "s"}` : "No finished months yet"}
-            />
-            <Stat
+            />}
+            {arcade.goat.average !== null && <Stat
               label="Daily GOAT Draft"
               gold={badges.includes("goat")}
               value={arcade.goat.average !== null ? `${Math.round(arcade.goat.average)}` : "—"}
@@ -375,19 +379,19 @@ export default async function UserPage({ params, searchParams }: Props) {
                   <StreakText days={playedDays} own={isMe} />
                 </>
               }
-            />
-            <Stat
+            />}
+            {arcade.quiz.accuracy !== null && <Stat
               label="Movie Quiz accuracy"
               gold={badges.includes("quiz")}
               value={arcade.quiz.accuracy !== null ? `${arcade.quiz.accuracy}%` : "—"}
               sub={arcade.quiz.days ? `over ${arcade.quiz.days} day${arcade.quiz.days === 1 ? "" : "s"}` : "Not played yet"}
-            />
-            <Stat
+            />}
+            {arcade.boxOffice.accuracy !== null && !!arcade.boxOffice.scored && <Stat
               label="Box Office Call accuracy"
               gold={badges.includes("boxOffice")}
               value={arcade.boxOffice.accuracy !== null && arcade.boxOffice.scored ? `${arcade.boxOffice.accuracy.toFixed(1)}%` : "—"}
               sub={arcade.boxOffice.scored ? `${arcade.boxOffice.scored} scored call${arcade.boxOffice.scored === 1 ? "" : "s"}${arcade.boxOffice.rank ? ` · #${arcade.boxOffice.rank} of ${arcade.boxOffice.players}` : ""}` : arcade.boxOffice.calls ? `${arcade.boxOffice.calls} waiting on openings` : "No calls yet"}
-            />
+            />}
           </div>
         </section>
       )}
