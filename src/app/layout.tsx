@@ -34,7 +34,7 @@ export const metadata: Metadata = {
     "Draft this year's movies, start your best each month, and score FlicksPoints from box office and reviews.",
   keywords: ["movies", "fantasy", "draft", "film", "box office"],
   // Add to Home Screen: full-screen app with its own icon (needed for iPhone notifications).
-  appleWebApp: { capable: true, title: "FlicksPicks", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "FlicksPicks", statusBarStyle: "black" },
   icons: { apple: "/icons/apple-touch-icon.png?v=2" },
 };
 
