@@ -10,9 +10,15 @@ import type { Nudge } from "@/services/nudges.service";
 export const NUDGES_OFF_KEY = "fp-nudges-off";
 const SNOOZE_KEY = "fp-nudges-snoozed";
 const SHOWN_KEY = "fp-nudge-shown-at";
-const SNOOZE_DAYS = 3;
-/** At most one suggestion every few hours, so it never nags. */
-const GAP_MS = 4 * 3600_000;
+/** "Not now" hides that suggestion for two weeks; one you just saw stays away at least a week. */
+const SNOOZE_DAYS = 14;
+const SEEN_DAYS = 7;
+/** At most one suggestion a day, so it never nags. */
+const GAP_MS = 24 * 3600_000;
+/** Only after you've been on a page a while (not the moment you arrive)… */
+const DELAY_MS = 20_000;
+/** …and it slips away by itself if you leave it be. */
+const SHOW_MS = 12_000;
 
 const read = <T,>(k: string, d: T): T => {
   try {
@@ -54,10 +60,17 @@ export function Nudges() {
       const pick = list.find((n) => (snoozed[n.key] ?? 0) < Date.now() && !path.startsWith(n.href.split("#")[0] === "/" ? "/~" : n.href.split("#")[0]));
       if (!pick) return;
       write(SHOWN_KEY, Date.now());
+      write(SNOOZE_KEY, { ...snoozed, [pick.key]: Date.now() + SEEN_DAYS * 86_400_000 });
       setNudge(pick);
-    }, 6000);
+    }, DELAY_MS);
     return () => clearTimeout(t);
   }, [path]);
+
+  useEffect(() => {
+    if (!nudge) return;
+    const t = setTimeout(() => setNudge(null), SHOW_MS);
+    return () => clearTimeout(t);
+  }, [nudge]);
 
   if (!nudge) return null;
   const snooze = () => {

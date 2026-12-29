@@ -1,4 +1,4 @@
-import { Trophy, Film, Newspaper, Info, Gamepad2, Popcorn, type LucideIcon } from "lucide-react";
+import { Trophy, Film, Newspaper, Info, Gamepad2, MessagesSquare, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -19,7 +19,7 @@ export interface NavItem {
  */
 export const SIGNED_IN_NAV: NavItem[] = [
   { href: "/dashboard", label: "Fantasy", icon: Trophy, match: ["/guilds", "/matchups", "/simulate", "/projections", "/mock-draft", "/indie"] },
-  { href: "/lobby", label: "Lobby", icon: Popcorn, match: ["/r/"] },
+  { href: "/lobby", label: "Lobby", icon: MessagesSquare, match: ["/r/"] },
   { href: "/top", label: "Movies", icon: Film, match: ["/movies", "/film", "/talent", "/greats"] },
   { href: "/arcade", label: "Arcade", icon: Gamepad2 },
   { href: "/news", label: "News", icon: Newspaper },

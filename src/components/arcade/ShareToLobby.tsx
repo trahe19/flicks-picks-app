@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Popcorn } from "lucide-react";
+import { MessagesSquare } from "lucide-react";
 import { shareArcadeAction } from "@/app/actions/challenge";
 
 /** "Share to the Lobby" for a finished Arcade round. */
@@ -14,7 +14,7 @@ export function ShareToLobby({ game, roundKey, detail }: { game: "quiz_daily" | 
   if (postId)
     return (
       <Link href={`/r/${postId}`} className="inline-flex items-center gap-2 rounded-full border border-primary/50 px-4 py-2 text-sm font-semibold text-primary">
-        <Popcorn className="size-4" /> Shared to the Lobby
+        <MessagesSquare className="size-4" /> Shared to the Lobby
       </Link>
     );
   return (
@@ -41,7 +41,7 @@ export function ShareToLobby({ game, roundKey, detail }: { game: "quiz_daily" | 
         }
         className="inline-flex items-center gap-2 rounded-full border border-white/20 px-4 py-2 text-sm font-semibold hover:border-primary/60"
       >
-        <Popcorn className="size-4" /> {pending ? "Sharing…" : "Share to the Lobby"}
+        <MessagesSquare className="size-4" /> {pending ? "Sharing…" : "Share to the Lobby"}
       </button>
       {error && <span className="text-xs text-destructive">{error}</span>}
     </span>

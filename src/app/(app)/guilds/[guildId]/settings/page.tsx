@@ -88,7 +88,7 @@ export default async function GuildSettingsPage({ params }: Props) {
       />
 
       {/* Jump to a section */}
-      <nav className="sticky top-14 z-20 -mx-4 flex gap-1.5 overflow-x-auto bg-background/90 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-full sm:px-2">
+      <nav className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 flex gap-1.5 overflow-x-auto bg-background/90 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-full sm:px-2">
         {[...SECTIONS, ...(isOwner ? [{ id: "invite", label: "Invite" }] : [])].map((x) => (
           <a key={x.id} href={`#${x.id}`} className="shrink-0 rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-muted-foreground hover:border-primary/60 hover:text-foreground">
             {x.label}

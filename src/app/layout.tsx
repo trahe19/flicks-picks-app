@@ -51,7 +51,10 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col bg-background text-foreground">
+      {/* Pages start below an iPhone's status bar (clock, battery), and a solid strip sits behind it
+          so nothing scrolls under it blurred. Zero everywhere else. */}
+      <body className="min-h-full flex flex-col bg-background pt-[env(safe-area-inset-top)] text-foreground">
+        <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[env(safe-area-inset-top)] bg-background" />
         <ThemeProvider>
           <QueryProvider>
             <AuthProvider>

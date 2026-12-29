@@ -157,7 +157,7 @@ export function TemplateEditor({ signedIn, initial, initialTitle }: { signedIn: 
 
         {/* 3. Search, then the rows */}
         <div className="space-y-2">
-          <div className="sticky top-16 z-20 rounded-xl border bg-card/95 p-2 shadow-xl backdrop-blur">
+          <div className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 rounded-xl border bg-card/95 p-2 shadow-xl backdrop-blur">
             <p className="mb-1.5 px-1 text-[11px] text-muted-foreground">
               Adding to <span className="font-bold" style={{ color: def.rows[active].color }}>{def.rows[active].label}</span>. Tap a row to switch. Tap a poster to move or remove it.
             </p>

@@ -101,7 +101,7 @@ export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, on
         </span>
       </div>
 
-      <nav className="sticky top-14 z-20 -mx-4 flex border-b bg-background/90 px-4 backdrop-blur" aria-label="Draft">
+      <nav className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 flex border-b bg-background/90 px-4 backdrop-blur" aria-label="Draft">
         {(
           [
             ["players", "Players"],

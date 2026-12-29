@@ -83,7 +83,7 @@ export function PullToRefresh() {
   if (!pull && !busy) return null;
   const ready = pull >= READY;
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-[100] flex justify-center" style={{ transform: `translateY(${Math.max(0, pull - 28)}px)`, transition: busy ? "transform 200ms" : "none" }}>
+    <div className="pointer-events-none fixed inset-x-0 top-[env(safe-area-inset-top)] z-[100] flex justify-center" style={{ transform: `translateY(${Math.max(0, pull - 28)}px)`, transition: busy ? "transform 200ms" : "none" }}>
       <span className="mt-2 flex size-9 items-center justify-center rounded-full bg-card shadow-lg ring-1 ring-white/10">
         <RefreshCw className={cn("size-4 text-primary transition", busy && "animate-spin")} style={{ transform: busy ? undefined : `rotate(${pull * 3}deg)`, opacity: ready || busy ? 1 : 0.6 }} />
       </span>
