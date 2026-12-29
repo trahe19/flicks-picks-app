@@ -9,6 +9,7 @@ import { CanvasEngine } from "@/components/studio/canvas-engine";
 import { canCanvas } from "@/components/studio/render";
 import { GiphyMark } from "@/components/studio/GiphyMark";
 import { FullscreenButton, useFullscreen } from "@/components/media/fullscreen";
+import { Scrubber } from "@/components/media/Scrubber";
 import { cn } from "@/lib/utils";
 import type { EditData } from "@/services/studio.service";
 
@@ -100,7 +101,7 @@ function CanvasEdit({ edit }: { edit: EditData }) {
   const cover = edit.cover ?? (edit.segments[0] ? segThumb(edit.segments[0]) : undefined);
 
   return (
-    <div ref={box} data-autoplay className={cn("relative aspect-video overflow-hidden bg-black", fs.boxClass)}>
+    <div ref={box} data-autoplay className={cn("relative aspect-video overflow-hidden bg-black", fs.boxClass)} style={fs.boxStyle}>
       <div ref={host} className="absolute inset-0" />
       {state === "idle" && cover && (
         // eslint-disable-next-line @next/next/no-img-element
@@ -146,9 +147,14 @@ function CanvasEdit({ edit }: { edit: EditData }) {
         </span>
       )}
       <FullscreenButton full={fs.full} onToggle={fs.toggle} />
-      <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-white/10">
-        <span className="block h-full bg-primary" style={{ width: `${Math.min(100, progress * 100)}%` }} />
-      </span>
+      <Scrubber
+        progress={progress}
+        total={total}
+        onSeek={(f) => {
+          setProgress(f);
+          void make()?.seek(f * total);
+        }}
+      />
     </div>
   );
 }
@@ -227,7 +233,7 @@ function RenderedEdit({ edit }: { edit: EditData }) {
   };
 
   return (
-    <div ref={box} data-autoplay className={cn("relative aspect-video overflow-hidden bg-black", fs.boxClass)}>
+    <div ref={box} data-autoplay className={cn("relative aspect-video overflow-hidden bg-black", fs.boxClass)} style={fs.boxStyle}>
       <video
         ref={video}
         src={r.url}
@@ -276,9 +282,16 @@ function RenderedEdit({ edit }: { edit: EditData }) {
         </span>
       )}
       <FullscreenButton full={fs.full} onToggle={fs.toggle} />
-      <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-white/10">
-        <span className="block h-full bg-primary" style={{ width: `${Math.min(100, progress * 100)}%` }} />
-      </span>
+      <Scrubber
+        progress={progress}
+        total={total}
+        onSeek={(f) => {
+          const v = video.current;
+          if (!v) return;
+          v.currentTime = f * (v.duration || total);
+          setProgress(f);
+        }}
+      />
     </div>
   );
 }
@@ -437,7 +450,7 @@ function StitchedEdit({ edit }: { edit: EditData }) {
   };
 
   return (
-    <div ref={box} data-autoplay data-sound-group={groupId} className={cn("relative aspect-video overflow-hidden bg-black [&_iframe]:pointer-events-none [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full", fs.boxClass)}>
+    <div ref={box} data-autoplay data-sound-group={groupId} className={cn("relative aspect-video overflow-hidden bg-black [&_iframe]:pointer-events-none [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full", fs.boxClass)} style={fs.boxStyle}>
       <div ref={host} className="absolute inset-0 isolate" />
       {(!started || loading || starting) && edit.segments[0] && (
         <div className="absolute inset-0">
@@ -472,9 +485,16 @@ function StitchedEdit({ edit }: { edit: EditData }) {
         </span>
       )}
       <FullscreenButton full={fs.full} onToggle={fs.toggle} />
-      <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-white/10">
-        <span className="block h-full bg-primary" style={{ width: `${Math.min(100, progress * 100)}%` }} />
-      </span>
+      <Scrubber
+        progress={progress}
+        total={total}
+        onSeek={(f) => {
+          const e = make();
+          if (!e) return;
+          setProgress(f);
+          void e.seek(f * total);
+        }}
+      />
     </div>
   );
 }

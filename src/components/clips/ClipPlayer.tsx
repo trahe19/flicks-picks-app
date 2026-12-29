@@ -168,7 +168,7 @@ export function ClipPlayer({ clip }: { clip: ClipData }) {
   };
 
   return (
-    <div ref={box} data-autoplay className={cn("relative aspect-video overflow-hidden bg-black", fs.boxClass)}>
+    <div ref={box} data-autoplay className={cn("relative aspect-video overflow-hidden bg-black", fs.boxClass)} style={fs.boxStyle}>
       <div className="absolute inset-0 isolate [&>iframe]:pointer-events-none [&>iframe]:size-full">
         <div ref={host} />
       </div>

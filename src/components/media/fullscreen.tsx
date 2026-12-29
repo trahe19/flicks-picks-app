@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type RefObject } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type RefObject } from "react";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +14,15 @@ type FsDoc = Document & { webkitFullscreenElement?: Element | null; webkitExitFu
 export function useFullscreen(ref: RefObject<HTMLElement | null>) {
   const [native, setNative] = useState(false);
   const [faux, setFaux] = useState(false);
+  // Held upright, the fill-the-screen mode turns the video sideways so it fills the phone.
+  const [upright, setUpright] = useState(false);
+  useEffect(() => {
+    if (!faux) return;
+    const check = () => setUpright(window.innerHeight > window.innerWidth);
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, [faux]);
 
   useEffect(() => {
     const onChange = () => {
@@ -64,11 +73,31 @@ export function useFullscreen(ref: RefObject<HTMLElement | null>) {
   }, [ref, native, faux]);
 
   const full = native || faux;
+  const sideways = faux && upright;
   return {
     full,
     toggle,
     /** Classes for the player box: fills the screen in either mode. */
-    boxClass: full ? (faux ? "!fixed !inset-0 !z-[200] !aspect-auto !rounded-none !h-[100dvh] !w-screen" : "!aspect-auto !rounded-none !h-full !w-full") : "",
+    boxClass: full
+      ? sideways
+        ? "!aspect-auto !rounded-none"
+        : faux
+          ? "!fixed !inset-0 !z-[200] !aspect-auto !rounded-none !h-[100dvh] !w-screen"
+          : "!aspect-auto !rounded-none !h-full !w-full"
+      : "",
+    /** Inline style for the player box: on an upright phone, the video turned sideways to fill it. */
+    boxStyle: sideways
+      ? ({
+          position: "fixed",
+          top: 0,
+          left: "100vw",
+          width: "100dvh",
+          height: "100vw",
+          transform: "rotate(90deg)",
+          transformOrigin: "top left",
+          zIndex: 200,
+        } satisfies CSSProperties)
+      : undefined,
   };
 }
 

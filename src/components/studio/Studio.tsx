@@ -720,6 +720,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
           ref={stageBox}
           data-sound-group="studio-edit"
           className={cn("relative aspect-video cursor-pointer overflow-hidden rounded-2xl bg-black ring-1 ring-white/10 [&_iframe]:pointer-events-none [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full", stageFs.boxClass)}
+          style={stageFs.boxStyle}
           onClick={togglePlay}
         >
           {segments.length > 0 && <FullscreenButton full={stageFs.full} onToggle={stageFs.toggle} className={stageFs.full ? undefined : "bottom-auto top-3"} />}

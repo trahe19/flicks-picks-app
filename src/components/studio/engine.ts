@@ -271,6 +271,8 @@ export class EditEngine {
   private stillEl: HTMLDivElement | null = null;
   /** Playing on the still: the clock and music run while this player catches up out of sight. */
   private stillOn = false;
+  /** Feed: on the clip's picture with the clock and music held until its video is on screen. */
+  private holding = 0;
   private stillSlot = -1;
   private stillSince = 0;
   // Paused frame preview (scrubbing): the clip plays silently in slow motion under the cover until
@@ -1121,6 +1123,7 @@ export class EditEngine {
   }
 
   private hideStill() {
+    this.holding = 0;
     this.stillOn = false;
     this.stillSlot = -1;
     if (this.stillEl) this.stillEl.style.opacity = "0";
@@ -1152,7 +1155,7 @@ export class EditEngine {
     const slot = this.slots[k];
     const p = slot.player!;
     // Where the clip will be when the overlay has faded, minus that time in slow motion.
-    const landAt = s.start + (this.t - this.times[i].from + PREROLL) * s.speed;
+    const landAt = s.start + (this.t - this.times[i].from + (this.holding ? 0 : PREROLL)) * s.speed;
     const from = Math.max(0, landAt - PREROLL * SLOW);
     silence(p);
     if (slot.key !== s.key) {
@@ -1186,7 +1189,7 @@ export class EditEngine {
         // Where it should be now to land on the frame once the overlay has faded. A player that
         // started late (YouTube can sit on "unstarted" for seconds) is behind and, crawling in slow
         // motion while the edit runs at full speed, would never catch up: jump it there.
-        const want = s.start + (this.t - this.times[i].from + PREROLL) * s.speed - PREROLL * SLOW;
+        const want = s.start + (this.t - this.times[i].from + (this.holding ? 0 : PREROLL)) * s.speed - PREROLL * SLOW;
         if (now - (seekedAt.get(pl) ?? 0) < 1500) return; // a jump is still landing
         if (Math.abs(pl.getCurrentTime() - want) > 1) {
           seekedAt.set(pl, now);
@@ -1202,9 +1205,19 @@ export class EditEngine {
     const off = pl.getCurrentTime() - expected;
     // Close enough to the frame (it may be a touch behind if the clip starts near 0:00): show it.
     if (off > -1.5 && off < 3) {
+      const held = !!this.holding;
       this.reveal(k, i, expected);
       this.hideStill();
+      if (held) this.release();
     }
+  }
+
+  /** The held start is over (video on screen): the clock, music and voiceover all go now. */
+  private release() {
+    this.holding = 0;
+    this.last = performance.now();
+    this.setState("playing");
+    void this.startAudio(this.t);
   }
 
   private async startFresh(): Promise<void> {
@@ -1260,6 +1273,17 @@ export class EditEngine {
   /** Start on the clip's picture (music and playhead running); its video takes over in a few seconds. */
   private async startOnStill(run: number): Promise<void> {
     if (run !== this.run) return;
+    // Feed: hold the clock and music on the picture (spinner) until the video is on screen, so
+    // picture and sound start together.
+    if (this.on.smooth) {
+      this.holding = performance.now();
+      this.startStill(this.segAt(this.t));
+      this.prepare(this.stillSlot);
+      this.setState("loading");
+      this.last = performance.now();
+      this.timer ??= setInterval(this.tick, 40);
+      return;
+    }
     this.startStill(this.segAt(this.t));
     this.prepare(this.stillSlot);
     this.setState("playing");
@@ -1399,6 +1423,16 @@ export class EditEngine {
 
   private tick = () => {
     const now = performance.now();
+    if (this.holding) {
+      this.last = now;
+      if (this.stillOn) this.checkStill(now);
+      // Never stuck for good: after a long wait, start anyway on what's there.
+      if (this.holding && now - this.holding > 20000) {
+        this.hideStill();
+        this.release();
+      }
+      return;
+    }
     const dt = (now - this.last) / 1000;
     this.last = now;
     if (this.state !== "playing") return;
