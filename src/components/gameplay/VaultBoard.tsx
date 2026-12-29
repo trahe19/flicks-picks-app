@@ -147,11 +147,11 @@ export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = 
       {shown.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">No movies match.</p>
       ) : (
-        <ul className="grid gap-2 md:grid-cols-2">
+        <ul className="grid gap-x-8 md:grid-cols-2">
           {shown.map((vm) => (
             <li
               key={vm.movie.id}
-              className={cn("flex items-center gap-3 rounded-lg border p-2", vm.fillsEmptyMonth && "border-amber-500/50")}
+              className="flex items-center gap-3 border-b border-white/8 py-2"
             >
               <MiniPoster src={vm.movie.poster_url} title={vm.movie.title} />
               <div className="min-w-0 flex-1">

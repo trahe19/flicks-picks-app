@@ -38,11 +38,11 @@ export async function BoxScore({ matchup, today }: { matchup: MatchupWithScores;
   const winner = matchup.is_final ? matchup.winner_id : null;
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid gap-8 md:grid-cols-2">
       {sides.map((side, i) => {
         const id = i === 0 ? matchup.critic_a_id : matchup.critic_b_id;
         return (
-          <div key={id} className={cn("rounded-xl border p-4", winner === id && "border-primary/60 bg-primary/5")}>
+          <div key={id} className={cn("min-w-0 border-t-2 border-white/10 pt-3", winner === id && "border-primary")}>
             <div className="mb-3 flex items-end justify-between gap-2">
               <div className="min-w-0">
                 <ProfileLink id={side.id} className="block">
@@ -55,11 +55,11 @@ export async function BoxScore({ matchup, today }: { matchup: MatchupWithScores;
             {side.rows.length === 0 ? (
               <p className="py-4 text-center text-sm text-muted-foreground">No starters this month.</p>
             ) : (
-              <ul className="space-y-2">
+              <ul className="divide-y divide-white/8">
                 {side.rows.map((r) => {
                   if (r.kind === "talent") {
                     return (
-                      <li key={r.movie_id} className="rounded-lg bg-muted/20 p-2">
+                      <li key={r.movie_id} className="py-2.5">
                         <div className="flex items-center gap-3">
                           <MiniPoster src={r.profile_url ?? null} title={r.person_name ?? r.title} className="rounded-full" />
                           <div className="min-w-0 flex-1">
@@ -87,7 +87,7 @@ export async function BoxScore({ matchup, today }: { matchup: MatchupWithScores;
                       ? Math.round(([s.rt_score, s.meta_score].filter((x) => x !== null) as number[]).reduce((a, b) => a + b, 0) / [s.rt_score, s.meta_score].filter((x) => x !== null).length)
                       : null;
                   return (
-                    <li key={r.movie_id} className="rounded-lg bg-muted/30 p-2">
+                    <li key={r.movie_id} className="py-2.5">
                       <div className="flex items-center gap-3">
                         <MiniPoster src={m?.poster_url ?? null} title={r.title} />
                         <div className="min-w-0 flex-1">

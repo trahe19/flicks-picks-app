@@ -12,10 +12,13 @@ interface RosterCardProps {
   isMine?: boolean;
   seasonPoints?: number;
   action?: React.ReactNode; // e.g. "Trade" on another team's roster
+  /** "YYYY-MM-DD" to count releases against (a practice guild's date). */
+  today?: string;
 }
 
-export function RosterCard({ movies, talent = [], criticName, isMine = false, seasonPoints, action }: RosterCardProps) {
-  const today = new Date().toISOString().slice(0, 10);
+export function RosterCard({ movies, talent = [], criticName, isMine = false, seasonPoints, action, today: todayIso }: RosterCardProps) {
+  // A practice guild passes its own calendar date, so "released" matches the season being replayed.
+  const today = todayIso ?? new Date().toISOString().slice(0, 10);
   const released = movies.filter((m) => m.release_date && m.release_date <= today).length;
   return (
     <Card className={cn(isMine && "ring-1 ring-primary/60")}>
@@ -89,7 +92,7 @@ function RosterMovieRow({ movie }: { movie: MovieWithStats }) {
       <div className="flex items-center gap-2 shrink-0">
         {stats?.rt_score !== null && stats?.rt_score !== undefined && (
           <span className="flex items-center gap-0.5 text-xs text-muted-foreground">
-            <TrendingUp className="size-3 text-green-500" />
+            <TrendingUp className="size-3 text-primary" />
             {stats.rt_score}%
           </span>
         )}

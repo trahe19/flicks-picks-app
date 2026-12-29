@@ -12,6 +12,7 @@ import { RosterCard } from "@/components/roster/RosterCard";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { Film } from "lucide-react";
 import { getGuildWithCritics } from "@/services/guild.service";
+import { clockFor } from "@/utils/clock";
 import { getMovieWithStats, getRosterMovies } from "@/services/movie.service";
 import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK } from "@/lib/flags";
@@ -160,6 +161,7 @@ export default async function RosterPage({ params }: Props) {
               key={roster.id}
               criticName={roster.critic_id === user?.id ? "Your" : roster.profiles?.display_name ?? "Critic"}
               isMine={roster.critic_id === user?.id}
+              today={clockFor(guild.sim_date).toISOString().slice(0, 10)}
               seasonPoints={seasonPoints.get(roster.critic_id) ?? 0}
               action={
                 drafted && user && roster.critic_id !== user.id ? (
