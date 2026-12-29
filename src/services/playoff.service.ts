@@ -42,7 +42,7 @@ export function awardsDates(season: number) {
 }
 
 /** Days after each announcement before results lock (lets data and admin fixes catch up). */
-const RESULT_GRACE_DAYS = 2;
+export const RESULT_GRACE_DAYS = 2;
 
 function plusDays(date: string, days: number): string {
   return new Date(new Date(`${date}T00:00:00Z`).getTime() + days * 86_400_000).toISOString().slice(0, 10);

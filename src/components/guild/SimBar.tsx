@@ -58,7 +58,7 @@ export function SimBar({ guildId, simDate, drafted, isOwner }: Props) {
               <>
                 <Button size="sm" variant="outline" disabled={pending} onClick={() => go("week")}>+1 week</Button>
                 <Button size="sm" variant="outline" disabled={pending} onClick={() => go("month")}>Next month</Button>
-                <Button size="sm" variant="outline" disabled={pending} onClick={() => go("end")}>Jump to today</Button>
+                <Button size="sm" variant="outline" disabled={pending} onClick={() => go("end")}>Jump ahead</Button>
               </>
             )}
             <Button size="sm" variant="ghost" disabled={pending} onClick={remove}>Delete sim</Button>

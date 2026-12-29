@@ -16,7 +16,7 @@ import { generateMatchupSchedule } from "@/services/matchup.service";
 import { refreshMovieStats } from "@/services/catalog.service";
 import { captureWindowStats, freezeReleasedLineups } from "@/services/lineup.service";
 import { scoreMonth } from "@/services/scoring.service";
-import { runPlayoffs } from "@/services/playoff.service";
+import { runPlayoffs, awardsDates, RESULT_GRACE_DAYS } from "@/services/playoff.service";
 import { getTalentPool } from "@/services/draft/talent-pool.service";
 import { loadRosterTalent, creditsInMonth, freezeTalentStarts, bankFinishedRoster, talentStarters } from "@/services/talent.service";
 import { processBidsForGuild, BID_DAY_UTC, BID_RUN_HOUR_UTC } from "@/services/vault.service";
@@ -48,9 +48,12 @@ function startDate(season: number, startMonth: number): string {
 }
 
 /** Last day a simulation can reach: today (no data from the future), and never past the season. */
+/** How far a practice season's calendar can go: today, or the end of that season's playoffs
+ * (awards season, after the Oscars). Stopping at Dec 31 left November and December unfinished
+ * and the playoffs never started. */
 export function simLimit(season: number): string {
   const today = isoDay(new Date());
-  const end = seasonWindow(season).to;
+  const end = addDays(awardsDates(season).oscars, RESULT_GRACE_DAYS + 1);
   return today < end ? today : end;
 }
 
@@ -303,7 +306,7 @@ export async function advanceSimulation(guildId: string, userId: string, step: A
   const season = guild.season_year;
   const from = guild.sim_date.slice(0, 10);
   const max = simLimit(season);
-  if (from >= max) throw new Error(max === seasonWindow(season).to ? "The regular season is over." : "You've caught up to today. Real results only go this far.");
+  if (from >= max) throw new Error(max === isoDay(new Date()) ? "You've caught up to today. Real results only go this far." : "This season is complete, playoffs included.");
   let to: string;
   if (step === "week") to = addDays(from, 7);
   else if (step === "month") {
