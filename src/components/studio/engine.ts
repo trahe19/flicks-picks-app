@@ -1677,8 +1677,9 @@ export class EditEngine {
     this.hideStill();
     this.setState("paused");
     this.pauseAll();
-    // Keep the clip at the playhead warm so resuming is instant.
-    void this.preview();
+    // Keep the clip at the playhead warm so resuming is instant (not with the phone locked or the
+    // app in the background: nobody's resuming, and it would only use data and battery).
+    if (document.visibilityState !== "hidden") void this.preview();
   }
 
   /** Jump to `t` seconds into the edit. Keeps playing if it was playing. */
