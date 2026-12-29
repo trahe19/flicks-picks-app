@@ -1156,7 +1156,8 @@ export class EditEngine {
     const p = slot.player!;
     // Where the clip will be when the overlay has faded, minus that time in slow motion.
     const landAt = s.start + (this.t - this.times[i].from + (this.holding ? 0 : PREROLL)) * s.speed;
-    const from = Math.max(0, landAt - PREROLL * SLOW);
+    // Held start (feed): straight to the frame at normal speed; it goes on screen the moment it's rolling.
+    const from = this.holding ? Math.max(0, landAt) : Math.max(0, landAt - PREROLL * SLOW);
     silence(p);
     if (slot.key !== s.key) {
       p.loadVideoById?.({ videoId: s.key, startSeconds: from });
@@ -1165,7 +1166,7 @@ export class EditEngine {
       p.seekTo(from, true);
       p.playVideo();
     }
-    p.setPlaybackRate?.(SLOW);
+    p.setPlaybackRate?.(this.holding ? s.speed : SLOW);
     slot.seg = i;
     slot.phase = "loading";
     this.showing = "yt";
@@ -1184,16 +1185,33 @@ export class EditEngine {
     const i = this.index;
     const s = this.data.segments[i];
     if (!pl || !s || s.kind === "upload") return;
+    // Held start (feed): nothing moves until the video is rolling on the right frame, then picture,
+    // music and voiceover all start together.
+    if (this.holding) {
+      const expected = s.start + (this.t - this.times[i].from) * s.speed;
+      if (pl.getPlayerState?.() !== YT_PLAYING) return keepGoing(pl);
+      const off = pl.getCurrentTime() - expected;
+      if (off > -1 && off < 2) {
+        this.reveal(k, i, expected);
+        this.hideStill();
+        this.release();
+      } else if (now - (seekedAt.get(pl) ?? 0) > 1500) {
+        seekedAt.set(pl, now);
+        pl.seekTo(Math.max(0, expected), true);
+      }
+      return;
+    }
     if (pl.getPlayerState?.() === YT_PLAYING) {
       if (!this.stillSince) {
         // Where it should be now to land on the frame once the overlay has faded. A player that
         // started late (YouTube can sit on "unstarted" for seconds) is behind and, crawling in slow
         // motion while the edit runs at full speed, would never catch up: jump it there.
-        const want = s.start + (this.t - this.times[i].from + (this.holding ? 0 : PREROLL)) * s.speed - PREROLL * SLOW;
+        // (Clamped at 0:00: a clip that starts at the very top can't roll in from before it.)
+        const want = Math.max(0, s.start + (this.t - this.times[i].from + PREROLL) * s.speed - PREROLL * SLOW);
         if (now - (seekedAt.get(pl) ?? 0) < 1500) return; // a jump is still landing
         if (Math.abs(pl.getCurrentTime() - want) > 1) {
           seekedAt.set(pl, now);
-          pl.seekTo(Math.max(0, want), true);
+          pl.seekTo(want, true);
           return;
         }
         this.stillSince = now;
