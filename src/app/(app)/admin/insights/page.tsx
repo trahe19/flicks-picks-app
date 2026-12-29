@@ -106,7 +106,59 @@ export default async function AdminInsightsPage() {
           <TopList title="Most on watchlists" rows={i.audience.watchlist.map((w) => [w.title, w.players])} />
           <TopList title="Most common Top Four picks" rows={i.audience.favorites.map((f) => [f.title, f.players])} />
         </div>
-        <p className="text-xs text-muted-foreground">Age range and gender aren&apos;t collected yet (planned as optional sign-up questions).</p>
+        <h3 className="pt-2 text-sm font-semibold">
+          From the welcome questions <span className="font-normal text-muted-foreground">· {i.audience.answered} answered (all optional)</span>
+        </h3>
+        <div className="grid gap-3 md:grid-cols-3">
+          <TopList title="Age" rows={i.audience.age} />
+          <TopList title="Gender" rows={i.audience.gender} />
+          <TopList title="Goes to the movies" rows={i.audience.theater} />
+          <TopList title="Streams on" rows={i.audience.streaming} />
+          <TopList title="Heard about us from" rows={i.audience.heard} />
+          <TopList title="Says they love" rows={i.audience.statedGenres} />
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Where people spend time (30 days)</h2>
+        {!i.usage.tracked ? (
+          <p className="rounded-xl border p-4 text-sm text-muted-foreground">Page tracking starts once the events table is set up (migration 20261229120000).</p>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            <TopList title="Most-visited pages (views)" rows={i.usage.pages.map((p) => [p.path, p.views])} />
+            <TopList title="Most-visited pages (players)" rows={[...i.usage.pages].sort((a, b) => b.players - a.players).map((p) => [p.path, p.players])} />
+          </div>
+        )}
+        <div className="rounded-xl border p-4 text-sm">
+          <p className="font-medium">A/B test: Lobby &quot;Everyone&quot; feed</p>
+          <p className="mb-2 text-xs text-muted-foreground">Half of players get quality-ranked (&quot;top&quot;), half newest first. The one with more views per player and fewer &quot;less like this&quot; taps wins.</p>
+          {i.usage.experiment.length === 0 ? (
+            <p className="text-xs text-muted-foreground">No data yet.</p>
+          ) : (
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-left text-muted-foreground">
+                  <th className="py-1 font-medium">Group</th>
+                  <th className="py-1 text-right font-medium">Players</th>
+                  <th className="py-1 text-right font-medium">Lobby views</th>
+                  <th className="py-1 text-right font-medium">Views / player</th>
+                  <th className="py-1 text-right font-medium">Less like this</th>
+                </tr>
+              </thead>
+              <tbody>
+                {i.usage.experiment.map((e) => (
+                  <tr key={e.variant} className="border-t border-white/8">
+                    <td className="py-1.5">{e.variant === "top" ? "Top (quality)" : "Newest"}</td>
+                    <td className="py-1.5 text-right tabular-nums">{e.players}</td>
+                    <td className="py-1.5 text-right tabular-nums">{e.views}</td>
+                    <td className="py-1.5 text-right tabular-nums">{e.viewsPerPlayer}</td>
+                    <td className="py-1.5 text-right tabular-nums">{e.lessLikeThis}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
       </section>
 
       <section className="space-y-3">

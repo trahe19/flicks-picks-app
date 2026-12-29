@@ -56,11 +56,28 @@ export interface Audience {
   watchlist: { title: string; players: number }[];
   /** Most common Top Four picks. */
   favorites: { title: string; players: number }[];
+  /** From the optional welcome questions (counts of players per answer). */
+  answered: number;
+  age: [string, number][];
+  gender: [string, number][];
+  theater: [string, number][];
+  streaming: [string, number][];
+  heard: [string, number][];
+  statedGenres: [string, number][];
+}
+
+export interface Usage {
+  /** Most-visited pages over 30 days: views and distinct players. */
+  pages: { path: string; views: number; players: number }[];
+  /** Lobby A/B test: views and reactions per player in each group. */
+  experiment: { variant: string; players: number; views: number; viewsPerPlayer: number; lessLikeThis: number }[];
+  tracked: boolean;
 }
 
 export interface Insights {
   generatedAt: string;
   audience: Audience;
+  usage: Usage;
   pulse: Pulse;
   users: { total: number; new7d: number; new30d: number; active30d: number };
   leagues: { total: number; drafted: number; activeThisMonth: number; avgMembers: number };
@@ -105,7 +122,8 @@ export async function getInsights(): Promise<Insights> {
   const empty: Insights = {
     generatedAt: new Date().toISOString(),
     pulse: { score: 0, band: "Needs work", parts: [] },
-    audience: { genres: [], talent: [], watchlist: [], favorites: [] },
+    audience: { genres: [], talent: [], watchlist: [], favorites: [], answered: 0, age: [], gender: [], theater: [], streaming: [], heard: [], statedGenres: [] },
+    usage: { pages: [], experiment: [], tracked: false },
     users: { total: 0, new7d: 0, new30d: 0, active30d: 0 },
     leagues: { total: 0, drafted: 0, activeThisMonth: 0, avgMembers: 0 },
     signupsByWeek: [],
@@ -217,12 +235,13 @@ export async function getInsights(): Promise<Insights> {
     social: social.size,
   });
 
-  const audience = await getAudience(real).catch(() => empty.audience);
+  const [audience, usageData] = await Promise.all([getAudience(real).catch(() => empty.audience), getUsage(real).catch(() => empty.usage)]);
 
   return {
     generatedAt: new Date().toISOString(),
     pulse,
     audience,
+    usage: usageData,
     users: { total: people.length, new7d: count(7), new30d: count(30), active30d: active.size },
     leagues: {
       total: realGuilds.size,
@@ -388,10 +407,63 @@ async function getAudience(real: Set<string>): Promise<Audience> {
   const roleOf = new Map<string, string>();
   for (const f of (follows.data ?? []) as { name: string; role: string }[]) roleOf.set(f.name, f.role);
 
+  // Optional welcome answers (table may not exist yet).
+  const priv = await db().from("profile_private").select("user_id, age_range, gender, theater_freq, streaming, how_heard, fav_genres").limit(20000);
+  const answers = ((priv.error ? [] : priv.data) ?? []) as { user_id: string; age_range: string | null; gender: string | null; theater_freq: string | null; streaming: string[] | null; how_heard: string | null; fav_genres: string[] | null }[];
+  const mine = answers.filter((a) => real.has(a.user_id));
+  const count = (vals: (string | null | undefined)[]) => {
+    const m = new Map<string, number>();
+    for (const v of vals) if (v) m.set(v, (m.get(v) ?? 0) + 1);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  };
+
   return {
+    answered: mine.length,
+    age: count(mine.map((a) => a.age_range)),
+    gender: count(mine.map((a) => a.gender)),
+    theater: count(mine.map((a) => a.theater_freq)),
+    streaming: count(mine.flatMap((a) => a.streaming ?? [])),
+    heard: count(mine.map((a) => a.how_heard)),
+    statedGenres: count(mine.flatMap((a) => a.fav_genres ?? [])),
     genres: [...genreFans.entries()].map(([name, set]) => ({ name, players: set.size })).sort((a, b) => b.players - a.players).slice(0, 10),
     talent: tally(follows.data, (r) => r.name as string).map(({ k, n }) => ({ name: k, followers: n, role: roleOf.get(k) ?? "actor" })),
     watchlist: tally(wl.data, (r) => (r.movie as { title: string } | null)?.title ?? null).map(({ k, n }) => ({ title: k, players: n })),
     favorites: tally(top.data, (r) => (r.movie as { title: string } | null)?.title ?? null).map(({ k, n }) => ({ title: k, players: n })),
+  };
+}
+
+/** Page views and the Lobby A/B test, from our own events table (empty until it's migrated). */
+async function getUsage(real: Set<string>): Promise<Usage> {
+  const { data, error } = await db().from("events").select("user_id, name, path, variant").gte("created_at", since(30)).in("name", ["page_view", "lobby_view", "less_like_this"]).limit(50000);
+  if (error) return { pages: [], experiment: [], tracked: false };
+  const rows = ((data ?? []) as { user_id: string | null; name: string; path: string | null; variant: string | null }[]).filter((r) => !r.user_id || real.has(r.user_id));
+
+  const pages = new Map<string, { views: number; players: Set<string> }>();
+  for (const r of rows.filter((r) => r.name === "page_view" && r.path)) {
+    const p = pages.get(r.path!) ?? { views: 0, players: new Set<string>() };
+    p.views++;
+    if (r.user_id) p.players.add(r.user_id);
+    pages.set(r.path!, p);
+  }
+
+  const groupOf = new Map<string, string>();
+  const exp = new Map<string, { players: Set<string>; views: number; less: number }>();
+  for (const r of rows.filter((r) => r.name === "lobby_view" && r.variant?.startsWith("lobby_rank:") && r.user_id)) {
+    const v = r.variant!.split(":")[1];
+    groupOf.set(r.user_id!, v);
+    const e = exp.get(v) ?? { players: new Set<string>(), views: 0, less: 0 };
+    e.players.add(r.user_id!);
+    e.views++;
+    exp.set(v, e);
+  }
+  for (const r of rows.filter((r) => r.name === "less_like_this" && r.user_id)) {
+    const v = groupOf.get(r.user_id!);
+    if (v && exp.has(v)) exp.get(v)!.less++;
+  }
+
+  return {
+    tracked: true,
+    pages: [...pages.entries()].map(([path, p]) => ({ path, views: p.views, players: p.players.size })).sort((a, b) => b.views - a.views).slice(0, 15),
+    experiment: [...exp.entries()].map(([variant, e]) => ({ variant, players: e.players.size, views: e.views, viewsPerPlayer: Math.round((e.views / Math.max(1, e.players.size)) * 10) / 10, lessLikeThis: e.less })),
   };
 }
