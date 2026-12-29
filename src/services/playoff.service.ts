@@ -232,7 +232,9 @@ async function roundScores(
 
   for (const r of counted) {
     const v = awardValue(r.show as AwardShow, r.tier as AwardTier, r.won, round);
-    const label = `${r.show === "oscars" ? "Oscar" : "Globe"} ${r.won ? "win" : "nom"}: ${r.category}`;
+    // The Globes round comes before Oscar night, so Oscars only show (and count) as nominations there.
+    const showWin = r.won && !(round === "semifinal" && r.show === "oscars");
+    const label = `${r.show === "oscars" ? "Oscar" : "Globe"} ${showWin ? "win" : "nom"}: ${r.category}`;
     const m = movie(r.movie_id);
     const mTitle = m?.title ?? "Movie";
     if (r.person_id) {
