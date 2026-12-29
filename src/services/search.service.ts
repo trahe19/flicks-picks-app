@@ -99,8 +99,14 @@ export async function searchEverything(query: string): Promise<SearchResults> {
     intent ? Promise.resolve([] as SearchUserHit[]) : findUsers(raw).catch(() => []),
   ]);
   const help = intent ? [] : searchHelp(raw, 3);
-  const top = movies.fuzzy ? movies.hits[0]?.title : people.fuzzy ? people.hits[0]?.name : undefined;
-  return { movies: movies.hits, users, people: people.hits, studios, help, didYouMean: top };
+  // Only say "showing results for…" when nothing matched what was typed. A clean movie
+  // match ("dune") shouldn't be second-guessed by a close-ish person ("Dane DeHaan").
+  const movieMatched = movies.hits.length > 0 && !movies.fuzzy;
+  const personMatched = people.hits.length > 0 && !people.fuzzy;
+  const top = movieMatched || personMatched ? undefined : movies.fuzzy ? movies.hits[0]?.title : people.fuzzy ? people.hits[0]?.name : undefined;
+  // "dune" is a movie: don't pad results with look-alike names (Dane DeHaan, Kirsten Dunst).
+  const peopleHits = movieMatched && people.fuzzy ? [] : people.hits;
+  return { movies: movies.hits, users, people: peopleHits, studios, help, didYouMean: top };
 }
 
 // ── Indexes (cached 10 min) ─────────────────────────────────────────────────
@@ -212,9 +218,9 @@ async function findMovies(q: string): Promise<{ hits: SearchMovieHit[]; fuzzy: b
         addOurs(mine, Math.max(mine.popularity, t.popularity ?? 0));
         continue;
       }
-      // Skip obscure no-vote entries unless the title is an exact match.
+      // Skip obscure entries (no poster or almost no votes): shorts, featurettes, placeholders.
       const text = fuzzyScore(q, t.title);
-      if (text < 0.45 || ((t.vote_count ?? 0) < 5 && text < 1)) continue;
+      if (text < 0.45 || !t.poster_path || (t.vote_count ?? 0) < 20) continue;
       add({
         hit: {
           id: `tmdb-${t.id}`,
