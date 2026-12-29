@@ -170,13 +170,33 @@ function keepGoing(p: YTPlayer) {
       nudgedAt.set(p, now);
       return;
     }
+    // Still not started after a nudge: this browser won't start it with sound (phones).
+    if (last && (st === -1 || st === 5)) needsMute();
     nudgedAt.set(p, now);
-    p.playVideo();
+    start(p);
   }
+}
+
+/**
+ * Phones (and any browser before a tap) won't start a YouTube player with sound unless you tap the
+ * player itself, and ours sit under the page. They do allow it muted. Once a player refuses, every
+ * player on the page plays muted from then on (the edit's music and voiceover carry the sound).
+ */
+// iPhones and iPads always refuse, so they start muted straight away.
+let mutedOnly =
+  typeof navigator !== "undefined" &&
+  (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+function needsMute() {
+  mutedOnly = true;
+}
+function start(p: YTPlayer) {
+  if (mutedOnly) p.mute?.();
+  p.playVideo();
 }
 
 /** Silent but not "muted": YouTube treats muted playback as muted autoplay and keeps its controls up. */
 function silence(p: YTPlayer) {
+  if (mutedOnly) return p.mute?.();
   if (typeof p.unMute !== "function") return;
   p.unMute();
   p.setVolume?.(0);
@@ -394,9 +414,11 @@ export class EditEngine {
           continue;
         } else if (w.pending && ((st === 5 && now - (w.nudged ?? 0) > 1500) || (st === -1 && now - (w.nudged ?? 0) > 3000))) {
           // Cued but not started: nudge it. Still loading (-1): leave it be much longer, since each
-          // nudge restarts the load and on a slow connection it would never get going.
+          // nudge restarts the load and on a slow connection it would never get going. Still stuck
+          // after a nudge: the browser won't start it with sound, so go muted.
+          if (w.nudged) needsMute();
           w.nudged = now;
-          pl.playVideo();
+          start(pl);
         }
         if (!w.since) continue;
         const pos = pl.getCurrentTime();
@@ -1048,8 +1070,11 @@ export class EditEngine {
     this.shift.set(i, off > -4 && off < 3 ? off : 0);
     this.catching = 0;
     p.setPlaybackRate?.(s.speed);
-    p.unMute?.();
-    p.setVolume?.(Math.round(Math.max(0, this.data.clipVolume) * 100));
+    // (Unmuting without a tap on the player makes phones stop it: muted-only browsers stay muted.)
+    if (!mutedOnly) {
+      p.unMute?.();
+      p.setVolume?.(Math.round(Math.max(0, this.data.clipVolume) * 100));
+    }
     noCaptions(p);
     slot.wrap.style.zIndex = "2";
     slot.wrap.style.opacity = "1";
