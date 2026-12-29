@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
-import { UserRound, Sparkles, BellRing, Info, LogOut, Bookmark, Settings, Crown, ListOrdered, Clapperboard } from "lucide-react";
+import { UserRound, Sparkles, BellRing, Info, LogOut, Bookmark, Settings, Crown, ListOrdered, Clapperboard, Check } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { createClient } from "@/lib/supabase/client";
 
 const ITEMS = [
   { href: "/u/me", label: "My profile", icon: UserRound },
+  { href: "/log", label: "Log what you've seen", icon: Check },
   { href: "/u/me?tab=watchlist", label: "Watchlist", icon: Bookmark },
   { href: "/u/me?tab=lists", label: "My lists", icon: ListOrdered },
   { href: "/following", label: "Followed actors & directors", icon: BellRing },

@@ -108,6 +108,12 @@ export function LogMovieButton({ compact }: { compact?: boolean }) {
                 <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Movie title" className="w-full rounded-md border bg-background py-2 pl-9 pr-3 text-sm" />
               </div>
+              {!q.trim() && (
+                <a href="/log" className="block rounded-lg border border-dashed px-3 py-2.5 text-sm hover:border-primary/60">
+                  <span className="font-medium">Logging a bunch?</span>{" "}
+                  <span className="text-muted-foreground">Tap through movies you&apos;ve probably seen instead.</span>
+                </a>
+              )}
               <ul className="max-h-80 space-y-1 overflow-y-auto">
                 {hits.map((h) => (
                   <li key={h.href}>

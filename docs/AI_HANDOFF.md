@@ -3,6 +3,17 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
+
+## 2026-12-28 · Grant's Claude · `grant/for-you`
+
+Personalization, round 1 (no migrations, all computed on read):
+- **`src/services/taste.service.ts`**: one taste profile per user from Top Four > ratings (vs. their own average) > watched > watchlist > followed actors/directors > friends' watched/rated. Genres, people, decades, friends, "liked" list.
+- **`/log` "What have you seen?"**: poster grid of movies you've *probably* watched (popular for their decade, so classics compete with new hits), tilted by your taste. Tap = watched (saved instantly), then one tap for Loved / Liked / Ok / Didn't like (9 / 7.5 / 6 / 3.5, `watched_earlier`, not posted to the Lobby). × = not seen. Every 8 taps it refetches with what it just learned. Max ~6 per decade per batch.
+- **For you** (`recommend.service.ts`, Tyler's): unchanged when there are 7+ ratings; otherwise falls back to `tastePicks` (recent catalog movies nudged by genres + friends) so the row isn't empty. Empty state and a "Sharpen your picks" link point to `/log`.
+- Entry points: avatar menu "Log what you've seen", the Log dialog ("Logging a bunch?"), For you.
+
+Next ideas: a "Not interested" signal table, Letterboxd CSV import, people-similarity ("critics like you").
+
 ## 2026-12-20 — Batch 2: Log a movie, watchlist, Top Four, privacy, trophy case, notification bell
 
 - Migration `20261220100000_profiles_watchlist_notifications.sql` (applied): `profiles.is_public`, `watchlist`, `top_four`, `notifications`.
