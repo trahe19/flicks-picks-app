@@ -11,6 +11,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { Json, MovieStatsRow, MovieWindowStatsRow } from "@/types/database";
 import { effectiveStarters, DEFAULT_MAX_STARTERS, isReleased, isWindowClosed } from "@/utils/lineup";
 import { clockFor } from "@/utils/clock";
+import { fourWeekShare, fourWeekProgress, isRealSnapshot, daysSince } from "@/utils/sim-box-office";
 import { moviePoints, parseRules } from "@/utils/scoring-rules";
 import { loadRosterTalent, creditsInMonth, talentStarters } from "@/services/talent.service";
 import { talentShare } from "@/utils/talent";
@@ -125,10 +126,13 @@ export async function scoreMonth(
   const talentMovieIds = [...talentMap.values()].flat().flatMap((t) => creditsInMonth(t, month, seasonYear).map((c) => c.movie_id));
 
   const movieIds = [...new Set([...rosterRows.flatMap((r) => r.roster_movies.map((rm) => rm.movie_id)), ...talentMovieIds])];
-  const [current, windowStats] = await Promise.all([
+  const anySim = (guilds ?? []).some((g) => g.is_simulation);
+  const [current, windowStats, genreRows] = await Promise.all([
     fetchCurrentStats(admin, movieIds),
     fetchWindowStats(admin, movieIds),
+    anySim && movieIds.length ? admin.from("movies").select("id, genres").in("id", movieIds) : Promise.resolve({ data: [] as Array<{ id: string; genres: string[] | null }> }),
   ]);
+  const genresOf = new Map(((genreRows.data ?? []) as Array<{ id: string; genres: string[] | null }>).map((r) => [r.id, r.genres ?? []]));
 
   let scored = 0;
   const failed: Array<{ matchupId: string; error: string }> = [];
@@ -148,9 +152,18 @@ export async function scoreMonth(
       const statsFor = (movieId: string, release: string | null) => {
         const frozen = windowStats.get(movieId);
         if (simNow) {
-          if (!isReleased(release, simNow)) return { stats: null, frozen: false };
-          if (frozen && isWindowClosed(release, simNow)) return { stats: frozen, frozen: true };
-          return { stats: current.get(movieId) ?? frozen ?? null, frozen: false };
+          if (!isReleased(release, simNow) || !release) return { stats: null, frozen: false };
+          const closed = isWindowClosed(release, simNow);
+          const real = frozen && isRealSnapshot(release, (frozen as MovieWindowStatsRow).captured_at) ? frozen : null;
+          if (real && closed) return { stats: real, frozen: true };
+          // No real day-28 number for a replayed season: estimate the first 4 weeks from the final
+          // total, and how far into those weeks the practice calendar is (see utils/sim-box-office).
+          const base = real ?? current.get(movieId) ?? frozen ?? null;
+          if (!base) return { stats: null, frozen: false };
+          const total = base.box_office_usd;
+          const fourWeeks = total == null ? null : real ? total : Math.round(total * fourWeekShare(release, genresOf.get(movieId)));
+          const box = fourWeeks == null ? null : closed ? fourWeeks : Math.round(fourWeeks * fourWeekProgress(daysSince(release, simNow)));
+          return { stats: { ...base, box_office_usd: box }, frozen: closed };
         }
         return { stats: frozen ?? current.get(movieId) ?? null, frozen: !!frozen };
       };
@@ -178,6 +191,7 @@ export async function scoreMonth(
               movie_id: movie.id,
               title: movie.title,
               box_office_points: p.boxOffice,
+              ...(simNow ? { box_office_usd: st.stats?.box_office_usd ?? null } : {}),
               awards_points: p.bonus, // regular season: bonus points live in the awards column
               ratings_points: p.reviews,
               total_points: p.total,

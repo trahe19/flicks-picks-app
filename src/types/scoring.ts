@@ -6,6 +6,8 @@ export interface MovieScoreBreakdown {
   movie_id: string;
   title: string;
   box_office_points: number;
+  /** The box office the points were figured from (practice seasons: the estimated first 4 weeks). */
+  box_office_usd?: number | null;
   /** Regular season: bonus points (the matchup_scores.awards_score column holds bonuses). */
   awards_points: number;
   ratings_points: number;

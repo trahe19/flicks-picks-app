@@ -95,7 +95,7 @@ export async function BoxScore({ matchup, today }: { matchup: MatchupWithScores;
                           <p className="text-xs text-muted-foreground">
                             {opened ? (
                               <>
-                                {formatRelease(m?.release_date ?? null)} · {money(s?.box_office_usd)}
+                                {formatRelease(m?.release_date ?? null)} · {money(r.box_office_usd !== undefined ? r.box_office_usd : s?.box_office_usd)}
                                 {s?.budget_usd ? ` on ${money(s.budget_usd)}` : ""} · Critics {critic ?? "—"} · IMDb {s?.imdb_rating ?? "—"}
                               </>
                             ) : (

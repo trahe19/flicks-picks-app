@@ -69,7 +69,7 @@ export function SimBar({ guildId, simDate, drafted, isOwner }: Props) {
       {msg && <p className={`mt-2 text-xs ${msg.error ? "text-destructive" : "text-muted-foreground"}`}>{msg.text}</p>}
       {isOwner && drafted && (
         <p className="mt-2 hidden text-xs text-muted-foreground sm:block">
-          Between jumps, set your lineup, bid in the Vault and make trades like a real season. Bids settle on each Wednesday you pass, and a movie&apos;s lineup locks when it opens.
+          Between jumps, set your lineup, bid in the Vault and make trades like a real season. Bids settle on each Wednesday you pass, and a movie&apos;s lineup locks when it opens. Box office counts each movie&apos;s first 4 weeks, estimated from its final total since day-by-day numbers for past years aren&apos;t available.
         </p>
       )}
     </div>
