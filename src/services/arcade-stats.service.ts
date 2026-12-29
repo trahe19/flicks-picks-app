@@ -92,7 +92,7 @@ export async function getPlayedDays(userId: string): Promise<string[]> {
     .from("arcade_results")
     .select("round_key")
     .eq("user_id", userId)
-    .in("game", ["goat_daily", "quiz_daily"])
+    .in("game", ["goat_daily", "quiz_daily", "frames_daily", "grid_daily", "hilo_daily"] as never)
     .order("round_key", { ascending: false })
     .limit(400);
   return [...new Set((data ?? []).map((r) => r.round_key as string))];
@@ -136,6 +136,9 @@ export interface ArcadeStats {
   goat: { best: number | null; average: number | null; days: number; accuracy: number | null; accuracyDays: number };
   quiz: { accuracy: number | null; days: number };
   boxOffice: { accuracy: number | null; calls: number; scored: number; rank: number | null; players: number };
+  frames: { played: number; winPct: number | null; avgGuesses: number | null };
+  grid: { played: number; avgSquares: number | null };
+  hilo: { played: number; best: number | null; avg: number | null };
 }
 
 const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
@@ -152,6 +155,11 @@ export async function getArcadeStats(userId: string): Promise<ArcadeStats> {
   const goat = goatRows.map((r) => Number(r.score));
   const goatAcc = goatRows.filter((r) => r.accuracy !== null).map((r) => Number(r.accuracy));
   const quiz = (results ?? []).filter((r) => r.game === "quiz_daily").map((r) => Number(r.accuracy));
+  const of = (g: string) => (results ?? []).filter((r) => (r.game as string) === g).map((r) => Number(r.score));
+  const frames = of("frames_daily");
+  const framesWon = frames.filter((x) => x > 0);
+  const grid = of("grid_daily");
+  const hilo = of("hilo_daily");
 
   // Real Monthly Challenge entries in finished months, as a % of that month's best lineup.
   const real: number[] = [];
@@ -168,6 +176,9 @@ export async function getArcadeStats(userId: string): Promise<ArcadeStats> {
     boxOffice: calls
       ? { accuracy: calls.stats.average ?? null, calls: calls.stats.calls, scored: calls.stats.scored, rank: calls.rank, players: calls.players }
       : { accuracy: null, calls: 0, scored: 0, rank: null, players: 0 },
+    frames: { played: frames.length, winPct: frames.length ? Math.round((framesWon.length / frames.length) * 100) : null, avgGuesses: avg(framesWon) },
+    grid: { played: grid.length, avgSquares: avg(grid) },
+    hilo: { played: hilo.length, best: hilo.length ? Math.max(...hilo) : null, avg: avg(hilo) },
   };
 }
 
@@ -267,4 +278,31 @@ export async function shareArcade(userId: string, game: ShareGame, roundKey: str
 function monthLabelOf(m: string): string {
   const [y, mo] = m.split("-").map(Number);
   return new Date(Date.UTC(y, mo - 1, 1, 12)).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+/**
+ * The three quick dailies (Frame by Frame, Movie Grid, Higher or Lower): the day's first finish
+ * counts. Frame by Frame scores the guesses it took (0 = missed); Movie Grid, squares filled;
+ * Higher or Lower, the streak.
+ */
+export async function recordDailyGame(userId: string, game: "frames_daily" | "grid_daily" | "hilo_daily", day: string, score: number, picks?: unknown): Promise<void> {
+  const admin = createAdminClient();
+  const { data: prev } = await admin.from("arcade_results").select("id").eq("user_id", userId).eq("game", game as never).eq("round_key", day).maybeSingle();
+  if (prev) return;
+  const accuracy = game === "frames_daily" ? (score > 0 ? Math.round(((7 - score) / 6) * 100) : 0) : game === "grid_daily" ? Math.round((score / 9) * 100) : null;
+  const safePicks = picks && JSON.stringify(picks).length < 2000 ? picks : null;
+  await admin.from("arcade_results").insert({ user_id: userId, game: game as never, round_key: day, score, accuracy, picks: safePicks as never });
+}
+
+/** Movie Grid: for each square, the share of the day's players who picked the same movie (lower = rarer). */
+export async function gridRarity(day: string, mine: Record<string, string>): Promise<{ players: number; pct: Record<string, number> }> {
+  const { data } = await createAdminClient().from("arcade_results").select("picks").eq("game", "grid_daily" as never).eq("round_key", day).limit(5000);
+  const rows = (data ?? []).map((r) => (r.picks ?? {}) as Record<string, string>);
+  const players = Math.max(1, rows.length);
+  const pct: Record<string, number> = {};
+  for (const [cell, movie] of Object.entries(mine)) {
+    const same = rows.filter((p) => p[cell] === movie).length;
+    pct[cell] = Math.round((Math.max(1, same) / players) * 100);
+  }
+  return { players: rows.length, pct };
 }

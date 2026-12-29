@@ -1,5 +1,5 @@
 /**
- * Daily Arcade streak: consecutive days with a Daily GOAT Draft or Movie Quiz played.
+ * Daily Arcade streak: consecutive days with any daily game played (GOAT Draft, Quiz, Frame by Frame, Movie Grid, Higher or Lower).
  * Days come from the account (server, any device) merged with this device's own list,
  * so plays before signing in still count. No penalties, no nagging.
  */

@@ -1,169 +1,75 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarRange, Dices, HelpCircle, Target, Trophy } from "lucide-react";
+import type { ReactNode } from "react";
+import { ArrowDownUp, CalendarRange, Dices, Film, Grid3x3, HelpCircle, Target, Trophy } from "lucide-react";
+import { PlayedChip, type DailyGame } from "@/components/arcade/PlayedChip";
 import { monthLabel, openMonth } from "@/utils/challenge";
 import { ballotSeason } from "@/services/ballots.service";
-import { cn } from "@/lib/utils";
+import { awardsDates } from "@/services/playoff.service";
+import { nominationsOut, oscarNightLive } from "@/services/oscars-sync.service";
 
 export const metadata: Metadata = { title: "Arcade" };
-export const revalidate = 3600;
+export const revalidate = 300;
 
-type Cabinet = {
-  href: string;
-  icon: typeof Dices;
-  title: string;
-  tag: string;
-  /** One line that sells it. */
-  hook: string;
-  /** How it works, in a sentence or two. */
-  body: () => string;
-  /** Ways to play. Practice modes are unlimited and don't affect stats. */
-  modes: Array<{ label: string; note: string }>;
-  /** Neon color for the cabinet's glow. */
-  color: string;
-  /** Not playable yet: shows "Coming soon" and doesn't link. */
-  soon?: boolean;
-};
+type Game = { href: string; icon: typeof Dices; title: string; line: string; daily?: DailyGame; status?: ReactNode };
 
-const CABINETS: Cabinet[] = [
-  {
-    href: "/arcade/goat",
-    icon: Dices,
-    title: "GOAT Draft",
-    tag: "Daily",
-    hook: "Build the greatest movie team of all time.",
-    body: () => "Spin each slot, then draft from the all-time greats: genre picks, a star, a director and more. Ten picks, and the scores stay hidden until you choose.",
-    modes: [
-      { label: "Daily", note: "Same spins for everyone. Keeps your streak alive." },
-      { label: "vs Bot", note: "Unlimited practice." },
-      { label: "Versus", note: "Pass the phone and draft against a friend." },
-    ],
-    color: "#f5b942",
-  },
-  {
-    href: "/arcade/quiz",
-    icon: HelpCircle,
-    title: "Movie Quiz",
-    tag: "Daily",
-    hook: "How well do you really know movies?",
-    body: () => "Ten questions, 15 seconds each. Name the year, the blurred poster, the director, the star and the bigger box office hit.",
-    modes: [
-      { label: "Daily", note: "One shot a day, same quiz for everyone." },
-      { label: "Practice", note: "A fresh quiz every time, unlimited." },
-    ],
-    color: "#f5b942",
-  },
-  {
-    href: "/arcade/monthly",
-    icon: CalendarRange,
-    title: "Monthly Challenge",
-    tag: "Monthly",
-    hook: "Run a studio on $100,000.",
-    body: () => `Sign 3 movies, 2 actors and a director releasing in ${monthLabel(openMonth())}, all under the cap. Most FlicksPoints when the month ends wins.`,
-    modes: [
-      { label: "This month", note: "One lineup. It locks when the month starts." },
-      { label: "Practice", note: "Replay past months, graded against the best lineup. Premium." },
-    ],
-    color: "#f5b942",
-  },
-  {
-    href: "/arcade/box-office",
-    icon: Target,
-    title: "Box Office Call",
-    tag: "Weekly",
-    hook: "Think you can call a hit?",
-    body: () => "Guess each new release's opening weekend before it opens. The closer your number, the higher you climb the leaderboard.",
-    modes: [{ label: "Every weekend", note: "Call as many openings as you like." }],
-    color: "#f5b942",
-  },
-  {
-    href: "/arcade/oscars",
-    icon: Trophy,
-    title: "Oscar Ballot",
-    tag: "Yearly",
-    hook: "Beat your friends on Oscar night.",
-    body: () => "Pick the winner in every category before the show. Opens when the nominees are announced.",
-    modes: [{ label: "Once a year", note: "Picks lock when the show starts." }],
-    color: "#f5b942",
-  },
+const DAILIES: Game[] = [
+  { href: "/arcade/goat", icon: Dices, title: "GOAT Draft", line: "Draft the greatest team of all time.", daily: "goat" },
+  { href: "/arcade/quiz", icon: HelpCircle, title: "Movie Quiz", line: "Ten questions, 15 seconds each.", daily: "quiz" },
+  { href: "/arcade/frames", icon: Film, title: "Frame by Frame", line: "Name the movie from one still.", daily: "frames" },
+  { href: "/arcade/grid", icon: Grid3x3, title: "Movie Grid", line: "Nine squares, nine guesses.", daily: "grid" },
+  { href: "/arcade/higher-lower", icon: ArrowDownUp, title: "Higher or Lower", line: "Box office or critics: which beat which?", daily: "hilo" },
 ];
 
-/** Every game as an arcade cabinet: marquee, screen, start button. */
-export default async function ArcadeHub() {
-  // The Oscar Ballot opens once this season's nominees are on file.
-  const oscarsOpen = (await ballotSeason().catch(() => null)) !== null;
-  const cabinets = CABINETS.map((c) => (c.href === "/arcade/oscars" && !oscarsOpen ? { ...c, soon: true } : c));
+const fmt = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+export default function ArcadeHub() {
+  const season = ballotSeason();
+  const dates = awardsDates(season);
+  const oscarStatus = oscarNightLive(season) ? (
+    <span className="font-semibold text-primary">Live now</span>
+  ) : nominationsOut(season) ? (
+    `Picks lock ${fmt(dates.oscars)}`
+  ) : (
+    `Nominees ${fmt(dates.nominations)}`
+  );
+
+  const SEASONAL: Game[] = [
+    { href: "/arcade/monthly", icon: CalendarRange, title: "Monthly Challenge", line: "Run a studio on $100,000.", status: monthLabel(openMonth()) },
+    { href: "/arcade/box-office", icon: Target, title: "Box Office Call", line: "Call each opening weekend.", status: "Every weekend" },
+    { href: "/arcade/oscars", icon: Trophy, title: "Oscar Ballot", line: "Pick the winners, score live on Oscar night.", status: oscarStatus },
+  ];
 
   return (
-    <main className="mx-auto max-w-6xl space-y-10 px-4 py-10">
-      <header className="space-y-2">
-        <h1 className="text-4xl font-semibold sm:text-5xl">Arcade</h1>
-        <p className="max-w-xl text-sm text-muted-foreground">
-          Quick movie games between matchups. Play the dailies to keep your streak going, then practice as much as you want.
-        </p>
+    <main className="mx-auto max-w-4xl space-y-8 px-4 py-8">
+      <header className="space-y-1">
+        <h1 className="font-[family-name:var(--font-display)] text-4xl font-semibold">Arcade</h1>
+        <p className="text-sm text-muted-foreground">Quick movie games between matchups. Dailies keep your streak going.</p>
       </header>
-
-      {/* One row of cabinets: scrolls sideways, so it stays even as games come and go. */}
-      <div className="-mx-4 flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-6 pt-2">
-        {cabinets.map(({ href, icon: Icon, title, tag, hook, body, modes, color, soon }) => {
-          const Tag = soon ? "div" : Link;
-          return (
-          <Tag
-            key={href}
-            href={soon ? undefined! : href}
-            aria-disabled={soon || undefined}
-            className={cn(
-              "group relative flex w-64 shrink-0 snap-start flex-col overflow-hidden rounded-t-[1.75rem] rounded-b-lg border-2 bg-neutral-950 transition duration-200 sm:w-72",
-              soon ? "opacity-60 grayscale-[40%]" : "hover:-translate-y-1",
-            )}
-            style={{ borderColor: color, boxShadow: `0 0 0 1px ${color}33, 0 0 24px ${color}40` }}
-          >
-            {/* Marquee */}
-            <div className="relative px-4 py-3 text-center" style={{ background: `linear-gradient(180deg, ${color}55, ${color}14)` }}>
-              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.3em] opacity-80" style={{ color }}>{tag}</p>
-              <p className="font-mono text-lg font-black uppercase tracking-wider text-white" style={{ textShadow: `0 0 10px ${color}` }}>{title}</p>
-            </div>
-
-            {/* Screen */}
-            <div className="mx-4 mt-3 flex-1 rounded-md border border-white/10 bg-black p-4">
-              <div className="relative flex h-full flex-col gap-3">
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0 opacity-30"
-                  style={{ backgroundImage: "repeating-linear-gradient(0deg, rgba(255,255,255,0.07) 0 1px, transparent 1px 3px)" }}
-                />
-                <Icon className="mx-auto size-9 transition group-hover:scale-110" style={{ color, filter: `drop-shadow(0 0 8px ${color})` }} />
-                <p className="relative text-center text-base font-semibold leading-snug text-white">{hook}</p>
-                <p className="relative text-center text-sm text-white/70">{body()}</p>
-                <ul className="relative mt-auto space-y-1.5 border-t border-white/10 pt-3 text-xs">
-                  {modes.map((m) => (
-                    <li key={m.label} className="flex gap-2">
-                      <span className="shrink-0 font-mono font-bold uppercase tracking-wider" style={{ color }}>{m.label}</span>
-                      <span className="text-white/65">{m.note}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-
-            {/* Control panel */}
-            <div className="flex items-center justify-between px-4 py-4">
-              <span className="flex gap-1.5" aria-hidden>
-                <span className="size-3 rounded-full" style={{ background: color }} />
-                <span className="size-3 rounded-full bg-white/25" />
-                <span className="size-3 rounded-full bg-white/25" />
-              </span>
-              <span
-                className={cn("rounded-full px-3 py-1 font-mono text-xs font-bold uppercase tracking-widest text-black transition", !soon && "group-hover:animate-pulse")}
-                style={{ background: color }}
-              >
-                {soon ? "Coming soon" : "Press start"}
-              </span>
-            </div>
-          </Tag>
-          );
-        })}
-      </div>
+      <Section title="Daily" games={DAILIES} />
+      <Section title="Seasonal" games={SEASONAL} />
     </main>
+  );
+}
+
+function Section({ title, games }: { title: string; games: Game[] }) {
+  return (
+    <section className="space-y-3">
+      <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">{title}</h2>
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        {games.map(({ href, icon: Icon, title: name, line, daily, status }) => (
+          <Link key={href} href={href} className="group flex flex-col gap-2 rounded-2xl border bg-card p-3.5 transition hover:border-primary/60">
+            <Icon className="size-5 text-primary" aria-hidden />
+            <div className="space-y-0.5">
+              <p className="font-semibold leading-tight">{name}</p>
+              <p className="text-xs leading-snug text-muted-foreground">{line}</p>
+            </div>
+            <p className="mt-auto pt-1 text-[11px] font-medium text-muted-foreground">
+              {daily ? <PlayedChip game={daily} fallback="Play today's" /> : status}
+            </p>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }

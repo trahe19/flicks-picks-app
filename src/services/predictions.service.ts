@@ -174,3 +174,59 @@ export async function setOpeningWeekend(movieId: string, actualUsd: number): Pro
   const { error } = await createAdminClient().from("opening_weekends").upsert({ movie_id: movieId, actual_usd: usd, entered_at: new Date().toISOString() }, { onConflict: "movie_id" });
   if (error) throw new Error(error.message);
 }
+
+/**
+ * Fills in opening weekends for movies people made calls on, once their opening weekend is over:
+ * finds the movie's Wikipedia article through its TMDB id (via Wikidata) and reads the reported
+ * opening. Never overwrites a number an admin entered. Run by the daily and evening jobs.
+ */
+export async function syncOpeningWeekends(now: Date = new Date()): Promise<{ filled: number; waiting: string[] }> {
+  const { parseOpeningWeekend } = await import("@/utils/opening-wiki");
+  const admin = createAdminClient();
+  const out = { filled: 0, waiting: [] as string[] };
+  const { data: calls } = await admin.from("box_office_predictions").select("movie_id");
+  const ids = [...new Set((calls ?? []).map((c) => c.movie_id))];
+  if (!ids.length) return out;
+  // Opening weekend over: released at least 3 days ago (a Friday release → Monday), within ~2 months.
+  const until = day(new Date(now.getTime() - 3 * 86_400_000));
+  const from = day(new Date(now.getTime() - 60 * 86_400_000));
+  const [{ data: movies }, { data: have }] = await Promise.all([
+    admin.from("movies").select("id, title, tmdb_id, release_date").in("id", ids).gte("release_date", from).lte("release_date", until),
+    admin.from("opening_weekends").select("movie_id").in("movie_id", ids),
+  ]);
+  const done = new Set((have ?? []).map((h) => h.movie_id));
+  const UA = { "User-Agent": "FlicksPicks/1.0 (fantasy movie league; flicks-picks-app.vercel.app)" };
+  for (const m of (movies ?? []).filter((x) => !done.has(x.id) && x.tmdb_id)) {
+    try {
+      // TMDB id → Wikidata item → English Wikipedia article.
+      const q = await (
+        await fetch(`https://www.wikidata.org/w/api.php?action=query&list=search&srsearch=haswbstatement:P4947=${m.tmdb_id}&format=json`, { headers: UA, cache: "no-store" })
+      ).json();
+      const qid: string | undefined = q?.query?.search?.[0]?.title;
+      if (!qid) {
+        out.waiting.push(m.title);
+        continue;
+      }
+      const e = await (await fetch(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${qid}&props=sitelinks&sitefilter=enwiki&format=json`, { headers: UA, cache: "no-store" })).json();
+      const page: string | undefined = e?.entities?.[qid]?.sitelinks?.enwiki?.title;
+      if (!page) {
+        out.waiting.push(m.title);
+        continue;
+      }
+      const p = await (
+        await fetch(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(page)}&prop=wikitext&format=json&formatversion=2&redirects=1`, { headers: UA, cache: "no-store" })
+      ).json();
+      const usd = parseOpeningWeekend(p?.parse?.wikitext ?? "");
+      if (!usd) {
+        out.waiting.push(m.title);
+        continue;
+      }
+      // Insert only: an admin's number (entered or corrected) always stands.
+      const { error } = await admin.from("opening_weekends").insert({ movie_id: m.id, actual_usd: usd, entered_at: new Date().toISOString() });
+      if (!error) out.filled++;
+    } catch {
+      out.waiting.push(m.title);
+    }
+  }
+  return out;
+}

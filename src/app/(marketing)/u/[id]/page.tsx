@@ -359,7 +359,7 @@ export default async function UserPage({ params, searchParams }: Props) {
       </section>
 
       {/* Arcade stats */}
-      {(arcade.monthly.accuracy !== null || arcade.goat.accuracy !== null || arcade.quiz.accuracy !== null || (arcade.boxOffice.accuracy !== null && !!arcade.boxOffice.scored)) && (
+      {(arcade.monthly.accuracy !== null || arcade.goat.accuracy !== null || arcade.quiz.accuracy !== null || (arcade.boxOffice.accuracy !== null && !!arcade.boxOffice.scored) || arcade.frames.played + arcade.grid.played + arcade.hilo.played > 0) && (
         <section className="space-y-3">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Arcade stats</h2>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -391,6 +391,21 @@ export default async function UserPage({ params, searchParams }: Props) {
               gold={badges.includes("boxOffice")}
               value={arcade.boxOffice.accuracy !== null && arcade.boxOffice.scored ? `${arcade.boxOffice.accuracy.toFixed(1)}%` : "—"}
               sub={arcade.boxOffice.scored ? `${arcade.boxOffice.scored} scored call${arcade.boxOffice.scored === 1 ? "" : "s"}${arcade.boxOffice.rank ? ` · #${arcade.boxOffice.rank} of ${arcade.boxOffice.players}` : ""}` : arcade.boxOffice.calls ? `${arcade.boxOffice.calls} waiting on openings` : "No calls yet"}
+            />}
+            {arcade.frames.winPct !== null && <Stat
+              label="Frame by Frame solved"
+              value={`${arcade.frames.winPct}%`}
+              sub={`${arcade.frames.played} day${arcade.frames.played === 1 ? "" : "s"}${arcade.frames.avgGuesses !== null ? ` · ${arcade.frames.avgGuesses} guesses on average` : ""}`}
+            />}
+            {arcade.grid.avgSquares !== null && <Stat
+              label="Movie Grid average"
+              value={`${arcade.grid.avgSquares} of 9`}
+              sub={`over ${arcade.grid.played} day${arcade.grid.played === 1 ? "" : "s"}`}
+            />}
+            {arcade.hilo.best !== null && <Stat
+              label="Higher or Lower best"
+              value={String(arcade.hilo.best)}
+              sub={`${arcade.hilo.avg} on average · ${arcade.hilo.played} day${arcade.hilo.played === 1 ? "" : "s"}`}
             />}
           </div>
         </section>

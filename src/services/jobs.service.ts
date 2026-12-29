@@ -151,6 +151,32 @@ export async function runDailyJob(opts: { forceCatalog?: boolean; forceBids?: bo
     result.errors.push(`scoring: ${msg(e)}`);
   }
 
+  // 5a. Box Office Calls: opening weekends from Wikipedia (admins can still enter or correct one).
+  try {
+    const { syncOpeningWeekends } = await import("@/services/predictions.service");
+    await syncOpeningWeekends(now);
+  } catch (e) {
+    result.errors.push(`openings: ${msg(e)}`);
+  }
+
+  // 5b. Oscars: nominees from announcement day, the full winner list the days after the show
+  // (the ballot page also refreshes them live on the night).
+  try {
+    const { ballotSeason } = await import("@/services/ballots.service");
+    const { nominationsOut, syncOscars } = await import("@/services/oscars-sync.service");
+    const { awardsDates } = await import("@/services/playoff.service");
+    const season = ballotSeason(now);
+    const show = new Date(`${awardsDates(season).oscars}T00:00:00Z`).getTime();
+    const { count } = await (await import("@/lib/supabase/admin")).createAdminClient()
+      .from("award_results").select("id", { count: "exact", head: true }).eq("season_year", season).eq("show", "oscars");
+    if (nominationsOut(season, now) && (!count || (now.getTime() > show && now.getTime() < show + 4 * 86_400_000))) {
+      const r = await syncOscars(season);
+      if (r.unmatched.length) result.errors.push(`oscars unmatched: ${r.unmatched.slice(0, 5).join("; ")}`);
+    }
+  } catch (e) {
+    result.errors.push(`oscars: ${msg(e)}`);
+  }
+
   // 6. Playoffs (awards season): create brackets, score Globes/Oscars, advance winners
   try {
     result.playoffs = await runPlayoffs(now);

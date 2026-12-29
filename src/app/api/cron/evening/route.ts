@@ -11,7 +11,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
-    return NextResponse.json(await runEveningNudges());
+    // Box Office Calls: Monday's opening-weekend numbers, so calls score the same day.
+    const { syncOpeningWeekends } = await import("@/services/predictions.service");
+    const openings = await syncOpeningWeekends().catch((e) => ({ error: String(e) }));
+    return NextResponse.json({ ...(await runEveningNudges()), openings });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Job failed" }, { status: 500 });
   }

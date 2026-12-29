@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-export type ArcadeTab = "all" | "goat" | "quiz" | "monthly" | "boxoffice" | "oscars";
+export type ArcadeTab = "all" | "goat" | "quiz" | "frames" | "grid" | "hilo" | "monthly" | "boxoffice" | "oscars";
 
 const TABS: Array<{ key: ArcadeTab; href: string; label: string; short: string }> = [
   { key: "all", href: "/arcade", label: "All games", short: "All" },
   { key: "goat", href: "/arcade/goat", label: "GOAT Draft", short: "GOAT" },
   { key: "quiz", href: "/arcade/quiz", label: "Movie Quiz", short: "Quiz" },
+  { key: "frames", href: "/arcade/frames", label: "Frame by Frame", short: "Frames" },
+  { key: "grid", href: "/arcade/grid", label: "Movie Grid", short: "Grid" },
+  { key: "hilo", href: "/arcade/higher-lower", label: "Higher or Lower", short: "Hi-Lo" },
   { key: "monthly", href: "/arcade/monthly", label: "Monthly Challenge", short: "Monthly" },
   { key: "boxoffice", href: "/arcade/box-office", label: "Box Office Call", short: "Box Office" },
   { key: "oscars", href: "/arcade/oscars", label: "Oscar Ballot", short: "Oscars" },

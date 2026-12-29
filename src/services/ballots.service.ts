@@ -22,10 +22,14 @@ export interface BallotCategory {
   decided: boolean;
 }
 
-/** The season whose Oscars are next (or just happened): the newest season with Oscar nominees on file. */
-export async function ballotSeason(): Promise<number | null> {
-  const { data } = await createAdminClient().from("award_results").select("season_year").eq("show", "oscars").order("season_year", { ascending: false }).limit(1);
-  return data?.[0]?.season_year ?? null;
+/**
+ * The season whose Oscars are coming up (or happened in the last few days): the 2026 season's
+ * Oscars are in March 2027, so from late March 2026 the ballot looks ahead to those.
+ */
+export function ballotSeason(now = new Date()): number {
+  const year = now.getUTCFullYear();
+  const lastShow = new Date(`${awardsDates(year - 1).oscars}T00:00:00Z`).getTime() + 7 * 86_400_000;
+  return now.getTime() <= lastShow ? year - 1 : year;
 }
 
 export async function getBallot(season: number, userId: string | null): Promise<BallotCategory[]> {

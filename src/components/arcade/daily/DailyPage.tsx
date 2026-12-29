@@ -1,0 +1,36 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { ArcadeTabs, type ArcadeTab } from "@/components/arcade/ArcadeTabs";
+import { cn } from "@/lib/utils";
+
+/** The frame every quick daily shares: tabs, title, one line of how-to, Daily / Practice. */
+export function DailyPage({ tab, href, title, how, practiceHow, practice, children }: {
+  tab: ArcadeTab;
+  href: string;
+  title: string;
+  how: string;
+  practiceHow: string;
+  practice: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <main className="mx-auto max-w-2xl space-y-5 px-4 py-8">
+      <ArcadeTabs active={tab} />
+      <header className="space-y-1 text-center">
+        <h1 className="font-[family-name:var(--font-display)] text-4xl font-semibold">{title}</h1>
+        <p className="text-sm text-muted-foreground">{practice ? practiceHow : how}</p>
+      </header>
+      <nav className="mx-auto flex w-fit gap-1 rounded-full border p-1 text-sm font-medium">
+        {[
+          { href, label: "Daily", on: !practice },
+          { href: `${href}?mode=practice`, label: "Practice", on: practice },
+        ].map((t) => (
+          <Link key={t.label} href={t.href} className={cn("rounded-full px-4 py-1.5", t.on ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>
+            {t.label}
+          </Link>
+        ))}
+      </nav>
+      {children}
+    </main>
+  );
+}

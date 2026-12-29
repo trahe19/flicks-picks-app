@@ -24,7 +24,6 @@ const CATEGORY_MAP: Record<string, string> = {
   "best original screenplay": "Original Screenplay",
   "best adapted screenplay": "Adapted Screenplay",
   "best animated feature": "Animated Feature",
-  "best animated feature film": "Animated Feature",
   "best cinematography": "Cinematography",
   "best film editing": "Film Editing",
   "best production design": "Production Design",
@@ -35,6 +34,18 @@ const CATEGORY_MAP: Record<string, string> = {
   "best sound": "Sound",
   "best visual effects": "Visual Effects",
   "best casting": "Casting",
+  // The official names some pages use (or link to).
+  "best directing": "Director",
+  "best actor in a leading role": "Actor",
+  "best actress in a leading role": "Actress",
+  "best actor in a supporting role": "Supporting Actor",
+  "best actress in a supporting role": "Supporting Actress",
+  "best writing (original screenplay)": "Original Screenplay",
+  "best writing (adapted screenplay)": "Adapted Screenplay",
+  "best animated feature film": "Animated Feature",
+  "best music (original score)": "Original Score",
+  "best music (original song)": "Original Song",
+  "best achievement in casting": "Casting",
 };
 const PERSON_CATEGORIES = new Set(["Director", "Actor", "Actress", "Supporting Actor", "Supporting Actress"]);
 
@@ -60,9 +71,11 @@ function categoryOf(header: string): string | null {
 function parseNominee(line: string, category: string): WikiNominee | null {
   const won = /'''/.test(line) || /double[- ]dagger|‡/i.test(line);
   // The film: the first italic link (''[[...]]''), which also catches '''''[[...]]''''' for a winner.
-  const film = line.match(/''\s*\[\[[^\]]+\]\]/);
+  // (Exactly two apostrophes, or five for bold italic: three alone is a bold name, not a film.)
+  // A film named again without a link is plain italics: ''One Battle After Another''.
+  const film = line.match(/(?<!')(?:'{5}|'{2})(?!')\s*(?:\[\[[^\]]+\]\]|[^'\[\]]+?'')/);
   if (!film) return null;
-  const filmTitle = linkText(film[0].replace(/^''\s*/, ""));
+  const filmTitle = film[0].includes("[[") ? linkText(film[0].replace(/^'+\s*/, "")) : film[0].replace(/'/g, "").trim();
   let person: string | null = null;
   if (PERSON_CATEGORIES.has(category)) {
     const before = line.slice(0, line.indexOf(film[0]));
