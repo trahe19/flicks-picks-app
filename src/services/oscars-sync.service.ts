@@ -14,12 +14,33 @@ import { oscarPageTitle, parseOscarWikitext } from "@/utils/oscar-wiki";
 type Admin = ReturnType<typeof createAdminClient>;
 const PROFILE_BASE = "https://image.tmdb.org/t/p/w185";
 
+/** Why the last fetch came back empty (shown by the admin route). */
+let lastFetchNote = "";
+
 async function fetchWikitext(season: number): Promise<string | null> {
-  const url = `https://en.wikipedia.org/w/api.php?action=parse&page=${oscarPageTitle(season)}&prop=wikitext&format=json&formatversion=2&redirects=1`;
-  const res = await fetch(url, { headers: { "User-Agent": "FlicksPicks/1.0 (fantasy movie league; flicks-picks-app.vercel.app)" }, cache: "no-store" });
-  if (!res.ok) return null;
-  const j = (await res.json()) as { parse?: { wikitext?: string } };
-  return j.parse?.wikitext ?? null;
+  const page = oscarPageTitle(season);
+  const headers = { "User-Agent": "FlicksPicks/1.0 (https://flicks-picks-app.vercel.app; trahe2000@gmail.com)", "Api-User-Agent": "FlicksPicks/1.0 (https://flicks-picks-app.vercel.app)" };
+  const notes: string[] = [];
+  // The API first, then the plain page source as a fallback.
+  try {
+    const res = await fetch(`https://en.wikipedia.org/w/api.php?action=parse&page=${page}&prop=wikitext&format=json&formatversion=2&redirects=1`, { headers, cache: "no-store" });
+    if (res.ok) {
+      const j = (await res.json()) as { parse?: { wikitext?: string }; error?: { info?: string } };
+      if (j.parse?.wikitext) return j.parse.wikitext;
+      notes.push(`api: ${j.error?.info ?? "no wikitext"}`);
+    } else notes.push(`api: HTTP ${res.status}`);
+  } catch (e) {
+    notes.push(`api: ${(e as Error).message}`);
+  }
+  try {
+    const res = await fetch(`https://en.wikipedia.org/w/index.php?title=${page}&action=raw`, { headers, cache: "no-store" });
+    if (res.ok) return await res.text();
+    notes.push(`raw: HTTP ${res.status}`);
+  } catch (e) {
+    notes.push(`raw: ${(e as Error).message}`);
+  }
+  lastFetchNote = notes.join("; ");
+  return null;
 }
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
@@ -82,6 +103,8 @@ export interface OscarSyncResult {
   unmatched: string[];
   /** Dry run: what would be added or changed. */
   changes?: string[];
+  /** Why nothing was found, when nothing was. */
+  note?: string;
 }
 
 /** Brings a season's Oscar nominees and winners in line with Wikipedia. */
@@ -89,9 +112,9 @@ export async function syncOscars(season: number, opts: { dryRun?: boolean } = {}
   const dry = !!opts.dryRun;
   const result: OscarSyncResult = { categories: 0, nominees: 0, added: 0, winners: 0, unmatched: [], changes: dry ? [] : undefined };
   const text = await fetchWikitext(season);
-  if (!text) return result;
+  if (!text) return { ...result, note: `Couldn't read Wikipedia (${lastFetchNote})` };
   const parsed = parseOscarWikitext(text);
-  if (!parsed.size) return result;
+  if (!parsed.size) return { ...result, note: `Read ${text.length} characters from Wikipedia but found no categories` };
   const admin = createAdminClient();
   const { data: existing } = await admin.from("award_results").select("id, category, movie_id, person_id, won").eq("season_year", season).eq("show", "oscars");
   const rows = new Map((existing ?? []).map((r) => [`${r.category}|${r.movie_id}|${r.person_id ?? ""}`, r]));

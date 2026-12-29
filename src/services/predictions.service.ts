@@ -180,6 +180,33 @@ export async function setOpeningWeekend(movieId: string, actualUsd: number): Pro
  * finds the movie's Wikipedia article through its TMDB id (via Wikidata) and reads the reported
  * opening. Never overwrites a number an admin entered. Run by the daily and evening jobs.
  */
+const plain = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * The movie's English Wikipedia article: through its Wikidata item (matched by TMDB id) when it has
+ * one, else a Wikipedia search for "<title> <year> film", taking only an article named for the movie.
+ */
+async function wikiPageFor(title: string, tmdbId: number, year: string, headers: Record<string, string>): Promise<string | null> {
+  const q = await (await fetch(`https://www.wikidata.org/w/api.php?action=query&list=search&srsearch=haswbstatement:P4947=${tmdbId}&format=json`, { headers, cache: "no-store" })).json();
+  const qid: string | undefined = q?.query?.search?.[0]?.title;
+  if (qid) {
+    const e = await (await fetch(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${qid}&props=sitelinks&sitefilter=enwiki&format=json`, { headers, cache: "no-store" })).json();
+    const page: string | undefined = e?.entities?.[qid]?.sitelinks?.enwiki?.title;
+    if (page) return page;
+  }
+  const s = await (
+    await fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(`${title} ${year} film`)}&srlimit=5&format=json`, { headers, cache: "no-store" })
+  ).json();
+  const want = plain(title);
+  const hits: Array<{ title: string; snippet: string }> = s?.query?.search ?? [];
+  // "Werwulf", "Werwulf (film)" or "Werwulf (2026 film)", and the article mentions the year.
+  const hit = hits.find((h) => {
+    const name = plain(h.title.replace(/\s*\((\d{4} )?(american )?film\)$/i, ""));
+    return name === want && (h.snippet.includes(year) || /\(.*film\)$/i.test(h.title));
+  });
+  return hit?.title ?? null;
+}
+
 export async function syncOpeningWeekends(now: Date = new Date()): Promise<{ filled: number; waiting: string[] }> {
   const { parseOpeningWeekend } = await import("@/utils/opening-wiki");
   const admin = createAdminClient();
@@ -198,17 +225,7 @@ export async function syncOpeningWeekends(now: Date = new Date()): Promise<{ fil
   const UA = { "User-Agent": "FlicksPicks/1.0 (fantasy movie league; flicks-picks-app.vercel.app)" };
   for (const m of (movies ?? []).filter((x) => !done.has(x.id) && x.tmdb_id)) {
     try {
-      // TMDB id → Wikidata item → English Wikipedia article.
-      const q = await (
-        await fetch(`https://www.wikidata.org/w/api.php?action=query&list=search&srsearch=haswbstatement:P4947=${m.tmdb_id}&format=json`, { headers: UA, cache: "no-store" })
-      ).json();
-      const qid: string | undefined = q?.query?.search?.[0]?.title;
-      if (!qid) {
-        out.waiting.push(m.title);
-        continue;
-      }
-      const e = await (await fetch(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${qid}&props=sitelinks&sitefilter=enwiki&format=json`, { headers: UA, cache: "no-store" })).json();
-      const page: string | undefined = e?.entities?.[qid]?.sitelinks?.enwiki?.title;
+      const page = await wikiPageFor(m.title, m.tmdb_id!, (m.release_date ?? "").slice(0, 4), UA);
       if (!page) {
         out.waiting.push(m.title);
         continue;
