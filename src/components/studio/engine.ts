@@ -160,35 +160,31 @@ const YT_BUFFERING = 3;
  * nudge restarts a load that's still under way, so not too often).
  */
 const nudgedAt = new WeakMap<object, number>();
+/** When the still's player was last jumped ahead (so a jump still landing isn't redone). */
+const seekedAt = new WeakMap<object, number>();
 function keepGoing(p: YTPlayer) {
   const st = p.getPlayerState?.();
   const now = performance.now();
   const last = nudgedAt.get(p) ?? 0;
-  if (st === 2 || st === 0 || st === 5 ? now - last > 800 : st === -1 && now - last > 3000) {
+  if (st === 2 || st === 0 || st === 5 ? now - last > 800 : st === -1 && now - last > 1500) {
     if (!last && st === -1) {
-      // First sighting: give the load its few seconds before the first nudge.
+      // First sighting: give the load a moment before the first nudge.
       nudgedAt.set(p, now);
       return;
     }
-    // Still not started after a nudge: this browser won't start it with sound (phones).
-    if (last && (st === -1 || st === 5)) needsMute();
     nudgedAt.set(p, now);
     start(p);
   }
 }
 
 /**
- * Phones (and any browser before a tap) won't start a YouTube player with sound unless you tap the
- * player itself, and ours sit under the page. They do allow it muted. Once a player refuses, every
- * player on the page plays muted from then on (the edit's music and voiceover carry the sound).
+ * iPhones and iPads won't start a YouTube player with sound unless you tap the player itself, and
+ * ours sit under the page. They do allow it muted, so there the clips play muted (the edit's music
+ * and voiceover carry the sound). Other browsers allow sound once the page has had a tap.
  */
-// iPhones and iPads always refuse, so they start muted straight away.
-let mutedOnly =
+const mutedOnly =
   typeof navigator !== "undefined" &&
   (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
-function needsMute() {
-  mutedOnly = true;
-}
 function start(p: YTPlayer) {
   if (mutedOnly) p.mute?.();
   p.playVideo();
@@ -414,9 +410,7 @@ export class EditEngine {
           continue;
         } else if (w.pending && ((st === 5 && now - (w.nudged ?? 0) > 1500) || (st === -1 && now - (w.nudged ?? 0) > 3000))) {
           // Cued but not started: nudge it. Still loading (-1): leave it be much longer, since each
-          // nudge restarts the load and on a slow connection it would never get going. Still stuck
-          // after a nudge: the browser won't start it with sound, so go muted.
-          if (w.nudged) needsMute();
+          // nudge restarts the load and on a slow connection it would never get going.
           w.nudged = now;
           start(pl);
         }
@@ -1189,6 +1183,16 @@ export class EditEngine {
     if (!pl || !s || s.kind === "upload") return;
     if (pl.getPlayerState?.() === YT_PLAYING) {
       if (!this.stillSince) {
+        // Where it should be now to land on the frame once the overlay has faded. A player that
+        // started late (YouTube can sit on "unstarted" for seconds) is behind and, crawling in slow
+        // motion while the edit runs at full speed, would never catch up: jump it there.
+        const want = s.start + (this.t - this.times[i].from + PREROLL) * s.speed - PREROLL * SLOW;
+        if (now - (seekedAt.get(pl) ?? 0) < 1500) return; // a jump is still landing
+        if (Math.abs(pl.getCurrentTime() - want) > 1) {
+          seekedAt.set(pl, now);
+          pl.seekTo(Math.max(0, want), true);
+          return;
+        }
         this.stillSince = now;
         pl.setPlaybackRate?.(SLOW);
       }
