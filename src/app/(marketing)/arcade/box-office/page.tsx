@@ -7,6 +7,8 @@ import { ScoringGuide } from "@/components/arcade/ScoringGuide";
 import { BoxOfficeCall } from "@/components/arcade/BoxOfficeCall";
 import { MiniPoster, formatRelease } from "@/components/gameplay/MiniPoster";
 import { getLeaderboard, getPredictor, getUpcomingOpenings } from "@/services/predictions.service";
+import { ShareToLobby } from "@/components/arcade/ShareToLobby";
+import { easternDay } from "@/utils/streak";
 import { formatMoney } from "@/utils/predictions";
 import { cn } from "@/lib/utils";
 
@@ -44,6 +46,11 @@ export default async function BoxOfficeCallPage() {
           <Stat label="Average accuracy" value={me.stats.average !== null ? `${me.stats.average.toFixed(1)}%` : "—"} />
           <Stat label="Calls" value={String(me.stats.calls)} sub={`${me.stats.scored} scored`} />
           <Stat label="Best call" value={me.stats.best !== null ? `${me.stats.best.toFixed(1)}%` : "—"} />
+          {me.stats.scored > 0 && (
+            <div className="flex justify-center sm:col-span-4">
+              <ShareToLobby game="box_office" roundKey={easternDay()} />
+            </div>
+          )}
           {me.badges.length > 0 && (
             <div className="flex flex-wrap gap-2 sm:col-span-4">
               {me.badges.map((b) => (

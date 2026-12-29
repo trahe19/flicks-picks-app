@@ -6,6 +6,7 @@ import { Loader2, RotateCcw, Share2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { MovieGuessBox, shareResult } from "./MovieGuessBox";
+import { ShareToLobby } from "@/components/arcade/ShareToLobby";
 import { gridAnswersAction, gridGuessAction, gridPracticeAction, gridRarityAction, recordDailyGameAction, type GridKeys } from "@/app/actions/daily-games";
 import { GRID_GUESSES, gridFromKeys } from "@/utils/daily-games";
 import { recordDailyPlay } from "@/utils/streak";
@@ -172,6 +173,11 @@ export function GridGame({ day, daily, options, practice }: { day: string; daily
               </Button>
             )}
           </div>
+          {!practice && (
+            <div className="flex justify-center">
+              <ShareToLobby game="grid_daily" roundKey={day} />
+            </div>
+          )}
           {showAnswers && (
             <div className="space-y-2 text-left text-xs text-muted-foreground">
               {!answers && <Loader2 className="mx-auto size-4 animate-spin" />}

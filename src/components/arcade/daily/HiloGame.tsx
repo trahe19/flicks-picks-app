@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, RotateCcw, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { shareResult } from "./MovieGuessBox";
+import { ShareToLobby } from "@/components/arcade/ShareToLobby";
 import { hiloRunAction, recordDailyGameAction, type HiloMovie } from "@/app/actions/daily-games";
 import { HILO_LABEL, type HiloMetric, type HiloStep } from "@/utils/daily-games";
 import { recordDailyPlay } from "@/utils/streak";
@@ -99,6 +100,11 @@ export function HiloGame({ day, run, practice }: { day: string; run: { steps: Hi
             </Button>
           )}
         </div>
+        {!practice && (
+          <div className="flex justify-center">
+            <ShareToLobby game="hilo_daily" roundKey={day} />
+          </div>
+        )}
       </div>
     );
   }

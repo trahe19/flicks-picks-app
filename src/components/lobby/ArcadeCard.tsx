@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDown, Clapperboard, ListOrdered, CalendarRange, Check, Dices, DollarSign, HelpCircle, Shuffle } from "lucide-react";
+import { ArrowDown, ArrowDownUp, Clapperboard, Film, Grid3x3, ListOrdered, CalendarRange, Check, Dices, DollarSign, HelpCircle, Shuffle, Target, Trophy } from "lucide-react";
 import { Caption } from "@/components/lobby/Caption";
 import { DeletePost } from "@/components/lobby/DeletePost";
 import type { RecastData } from "@/services/recast.service";
@@ -23,6 +23,11 @@ const GAME = {
   clip: { label: "a clip", href: "/movies", icon: Clapperboard, color: "#f5b942" },
   edit: { label: "the Studio", href: "/studio", icon: Clapperboard, color: "#f5b942" },
   list: { label: "a list", href: "/make", icon: ListOrdered, color: "#f5b942" },
+  frames_daily: { label: "Frame by Frame", href: "/arcade/frames", icon: Film, color: "#f5b942" },
+  grid_daily: { label: "Movie Grid", href: "/arcade/grid", icon: Grid3x3, color: "#f5b942" },
+  hilo_daily: { label: "Higher or Lower", href: "/arcade/higher-lower", icon: ArrowDownUp, color: "#f5b942" },
+  box_office: { label: "Box Office Call", href: "/arcade/box-office", icon: Target, color: "#f5b942" },
+  oscar_ballot: { label: "the Oscar Ballot", href: "/arcade/oscars", icon: Trophy, color: "#f5b942" },
 } as const;
 
 /** A shared Arcade result in the Lobby: neon cabinet-style card, reactions underneath. */
@@ -115,7 +120,7 @@ export function ArcadeCard({ post, signedIn, defaultOpen, comments, viewerId }: 
           <Icon className="size-10 shrink-0" style={{ color: g.color, filter: `drop-shadow(0 0 8px ${g.color})` }} />
           <div className="min-w-0">
             <p className="font-[family-name:var(--font-display)] text-xl font-semibold leading-snug text-white">{post.headline}</p>
-            {post.detail && <p className="mt-1 text-lg tracking-widest">{post.detail}</p>}
+            {post.detail && (/[a-z]/i.test(post.detail) ? <p className="mt-1 text-sm text-white/65">{post.detail}</p> : <p className="mt-1 text-lg tracking-widest text-primary">{post.detail}</p>)}
           </div>
         </Link>
       )}

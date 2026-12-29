@@ -586,6 +586,11 @@ const GAME_LABEL: Record<ArcadePost["game"], string> = {
   goat_daily: "GOAT Draft",
   monthly_practice: "Arcade",
   list: "List",
+  frames_daily: "Frame by Frame",
+  grid_daily: "Movie Grid",
+  hilo_daily: "Higher or Lower",
+  box_office: "Box Office Call",
+  oscar_ballot: "Oscar Ballot",
 };
 
 /** "3 likes · 1 comment", leaving out whatever is zero ("" when both are). */

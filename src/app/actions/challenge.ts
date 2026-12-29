@@ -5,7 +5,7 @@ import { setCaption } from "@/services/recast.service";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { saveEntry } from "@/services/challenge.service";
-import { submitPractice, recordGoatDaily, recordQuizDaily, getQuizDaily, shareArcade, type PracticeResult } from "@/services/arcade-stats.service";
+import { submitPractice, recordGoatDaily, recordQuizDaily, getQuizDaily, shareArcade, type PracticeResult, type ShareGame } from "@/services/arcade-stats.service";
 import { isPremium } from "@/services/premium.service";
 import type { PickInput } from "@/utils/challenge";
 import { friendPosted } from "@/services/notifications.service";
@@ -59,14 +59,26 @@ export async function myQuizScoreAction(day: string): Promise<number | null> {
 }
 
 /** Share a finished Arcade round to the Lobby. */
-export async function shareArcadeAction(game: "quiz_daily" | "goat_daily" | "monthly_practice", roundKey: string, detail?: string, caption?: string): Promise<{ id?: string; error?: string }> {
+const SHARED: Record<ShareGame, string> = {
+  quiz_daily: "shared their Movie Quiz score",
+  goat_daily: "shared their GOAT Draft team",
+  monthly_practice: "shared a monthly challenge result",
+  frames_daily: "shared their Frame by Frame result",
+  grid_daily: "shared their Movie Grid",
+  hilo_daily: "shared their Higher or Lower streak",
+  box_office: "shared their Box Office Call record",
+  oscar_ballot: "shared their Oscar Ballot",
+};
+
+export async function shareArcadeAction(game: ShareGame, roundKey: string, detail?: string, caption?: string): Promise<{ id?: string; error?: string }> {
+  if (!(game in SHARED) || !/^[\w-]{4,10}$/.test(roundKey)) return { error: "Couldn't share that." };
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Sign in to share to the Lobby." };
   try {
     const id = await shareArcade(user.id, game, roundKey, detail);
     if (caption?.trim()) await setCaption(user.id, "post", id, caption).catch(() => {});
-    after(() => friendPosted(user.id, id, game === "quiz_daily" ? "shared their Movie Quiz score" : game === "goat_daily" ? "shared their GOAT Draft team" : "shared a monthly challenge result"));
+    after(() => friendPosted(user.id, id, SHARED[game]));
     revalidatePath("/lobby");
     return { id };
   } catch (e) {

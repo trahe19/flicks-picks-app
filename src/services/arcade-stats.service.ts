@@ -239,36 +239,89 @@ export async function getArcadeBadges(userId: string): Promise<BadgeGame[]> {
   return (Object.keys(boards) as BadgeGame[]).filter((g) => topTenth(boards[g]).has(userId));
 }
 
-type ShareGame = "quiz_daily" | "goat_daily" | "monthly_practice";
+export type ShareGame = "quiz_daily" | "goat_daily" | "monthly_practice" | "frames_daily" | "grid_daily" | "hilo_daily" | "box_office" | "oscar_ballot";
 
 /**
  * Share a finished Arcade round to the Lobby. The score comes from the saved result (not the
  * browser), so posts can't be faked. One post per round.
  */
-export async function shareArcade(userId: string, game: ShareGame, roundKey: string, detail?: string | null): Promise<string> {
+/** The headline, detail and score a share shows, from what the server saved (never the browser). */
+async function shareContent(userId: string, game: ShareGame, roundKey: string, detail?: string | null): Promise<{ headline: string; detail: string | null; score: number | null }> {
   const admin = createAdminClient();
+  const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+  if (game === "box_office") {
+    const p = await getPredictor(userId);
+    if (!p.stats.scored) throw new Error("Your calls haven't been scored yet. Share once an opening weekend is in.");
+    const acc = (p.stats.average ?? 0).toFixed(1);
+    return {
+      headline: `Calling box office openings at ${acc}% accuracy`,
+      detail: [plural(p.stats.scored, "scored call"), p.rank ? `#${p.rank} of ${p.players}` : ""].filter(Boolean).join(" · "),
+      score: p.stats.average ?? null,
+    };
+  }
+  if (game === "oscar_ballot") {
+    const season = Number(roundKey);
+    const { ballotLeaderboard } = await import("@/services/ballots.service");
+    const [{ count: picked }, { count: decided }, board] = await Promise.all([
+      admin.from("oscar_ballots").select("category", { count: "exact", head: true }).eq("user_id", userId).eq("season_year", season),
+      admin.from("award_results").select("id", { count: "exact", head: true }).eq("season_year", season).eq("show", "oscars").eq("won", true),
+      ballotLeaderboard(season, userId),
+    ]);
+    if (!picked) throw new Error("Make your Oscar picks first.");
+    const me = board.find((b) => b.isMe);
+    if (!decided) return { headline: `Made my Oscar picks in ${plural(picked, "category")}`, detail: `${season + 1} Oscars`, score: null };
+    return {
+      headline: `Called ${me?.correct ?? 0} of ${decided} Oscar winners`,
+      detail: [`${me?.points ?? 0} points`, me ? `#${me.rank} of ${board.length}` : ""].filter(Boolean).join(" · "),
+      score: me?.points ?? 0,
+    };
+  }
+
   const { data: res } = await admin
     .from("arcade_results")
-    .select("score, accuracy, round_key")
+    .select("score, accuracy, round_key, picks")
     .eq("user_id", userId)
-    .eq("game", game)
+    .eq("game", game as never)
     .eq("round_key", roundKey)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
   if (!res) throw new Error("Finish the round first (and be signed in) to share it.");
-  const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-  const headline =
-    game === "quiz_daily"
-      ? `Scored ${Number(res.score)}/10 on the Movie Quiz (${day(roundKey)})`
-      : game === "goat_daily"
-        ? `Drafted a ${Math.round(Number(res.score))}-point GOAT team (${day(roundKey)})`
-        : `Hit ${Number(res.accuracy)}% of the best lineup in ${monthLabelOf(roundKey)} practice`;
+  const score = Number(res.score);
+  switch (game) {
+    case "quiz_daily":
+      return { headline: `Scored ${score}/10 on the Movie Quiz (${day(roundKey)})`, detail: detail ?? null, score };
+    case "goat_daily":
+      return { headline: `Drafted a ${Math.round(score)}-point GOAT team (${day(roundKey)})`, detail: detail ?? null, score };
+    case "monthly_practice":
+      return { headline: `Hit ${Number(res.accuracy)}% of the best lineup in ${monthLabelOf(roundKey)} practice`, detail: detail ?? null, score };
+    case "frames_daily":
+      // Squares for the guesses it took, no title (friends may not have played yet).
+      return {
+        headline: score > 0 ? `Named the Frame by Frame movie in ${plural(score, "guess")} (${day(roundKey)})` : `Stumped by Frame by Frame (${day(roundKey)})`,
+        detail: score > 0 ? `${"○".repeat(score - 1)}●${"·".repeat(6 - score)}` : "○○○○○○",
+        score,
+      };
+    case "grid_daily": {
+      // Which squares got filled, row by row, no answers.
+      const picks = (res.picks ?? {}) as Record<string, string>;
+      const rows = [0, 1, 2].map((r) => [0, 1, 2].map((c) => (picks[`${r}${c}`] ? "●" : "○")).join("")).join("  ");
+      return { headline: `Filled ${score} of 9 on the Movie Grid (${day(roundKey)})`, detail: rows, score };
+    }
+    case "hilo_daily":
+      return { headline: `Ran a streak of ${score} on Higher or Lower (${day(roundKey)})`, detail: null, score };
+  }
+}
+
+export async function shareArcade(userId: string, game: ShareGame, roundKey: string, detail?: string | null): Promise<string> {
+  const c = await shareContent(userId, game, roundKey, detail);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const db = admin as unknown as { from: (t: string) => any };
+  const db = createAdminClient() as unknown as { from: (t: string) => any };
   const { data, error } = await db
     .from("lobby_posts")
-    .upsert({ user_id: userId, game, round_key: roundKey, headline, detail: detail?.slice(0, 120) || null, score: res.score }, { onConflict: "user_id,game,round_key" })
+    .upsert({ user_id: userId, game, round_key: roundKey, headline: c.headline, detail: c.detail?.slice(0, 120) || null, score: c.score }, { onConflict: "user_id,game,round_key" })
     .select("id")
     .single();
   if (error) throw new Error(error.message);

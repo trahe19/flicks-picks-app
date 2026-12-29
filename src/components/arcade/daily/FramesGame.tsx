@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { Check, Loader2, RotateCcw, Share2, SkipForward, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MovieGuessBox, shareResult } from "./MovieGuessBox";
+import { ShareToLobby } from "@/components/arcade/ShareToLobby";
 import { framesGuessAction, framesPracticeAction, framesRevealAction, recordDailyGameAction } from "@/app/actions/daily-games";
 import { FRAMES_TRIES } from "@/utils/daily-games";
 import { recordDailyPlay } from "@/utils/streak";
@@ -158,6 +159,12 @@ export function FramesGame({ day: serverDay, stills: dailyStills, practice, opti
               <Share2 className="size-4" /> {shared === "copied" ? "Copied" : "Share"}
             </Button>
           )}
+        </div>
+      )}
+
+      {done && !practice && (
+        <div className="flex justify-center">
+          <ShareToLobby game="frames_daily" roundKey={day} />
         </div>
       )}
 

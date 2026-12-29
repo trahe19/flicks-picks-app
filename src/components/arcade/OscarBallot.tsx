@@ -1,5 +1,6 @@
 "use client";
 
+import { ShareToLobby } from "@/components/arcade/ShareToLobby";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -32,6 +33,11 @@ export function OscarBallot({ season, categories, locked, signedIn }: { season: 
         {signedIn ? `${done} of ${categories.length} picked${pending ? " · saving…" : ""}` : <Link href="/login" className="text-primary hover:underline">Sign in to fill out a ballot</Link>}
       </p>
       {error && <p className="text-sm text-destructive">{error}</p>}
+      {signedIn && done > 0 && (
+        <div className="flex justify-center">
+          <ShareToLobby game="oscar_ballot" roundKey={String(season)} />
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         {categories.map((c) => (
           <section key={c.name} className="rounded-xl border p-3">

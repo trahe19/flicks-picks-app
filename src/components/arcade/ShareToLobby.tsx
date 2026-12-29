@@ -4,9 +4,10 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { MessagesSquare } from "lucide-react";
 import { shareArcadeAction } from "@/app/actions/challenge";
+import type { ShareGame } from "@/services/arcade-stats.service";
 
 /** "Share to the Lobby" for a finished Arcade round. */
-export function ShareToLobby({ game, roundKey, detail }: { game: "quiz_daily" | "goat_daily" | "monthly_practice"; roundKey: string; detail?: string }) {
+export function ShareToLobby({ game, roundKey, detail }: { game: ShareGame; roundKey: string; detail?: string }) {
   const [postId, setPostId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();

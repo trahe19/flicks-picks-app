@@ -97,7 +97,7 @@ export interface ArcadePost {
   kind: "arcade";
   id: string;
   user: { id: string; name: string; avatar_url: string | null };
-  game: "quiz_daily" | "goat_daily" | "monthly_practice" | "recast" | "clip" | "edit" | "list";
+  game: "quiz_daily" | "goat_daily" | "monthly_practice" | "recast" | "clip" | "edit" | "list" | "frames_daily" | "grid_daily" | "hilo_daily" | "box_office" | "oscar_ballot";
   headline: string;
   detail: string | null;
   at: string;
