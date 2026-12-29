@@ -5,6 +5,7 @@ import { ThemeProvider } from "@/providers/ThemeProvider";
 import { QueryProvider } from "@/providers/QueryProvider";
 import { AuthProvider } from "@/providers/AuthProvider";
 import { HelpWidget } from "@/components/help/HelpWidget";
+import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 import { PullToRefresh } from "@/components/layout/PullToRefresh";
 import { Nudges } from "@/components/layout/Nudges";
 
@@ -56,6 +57,7 @@ export default function RootLayout({
               <PullToRefresh />
               {children}
               <HelpWidget />
+              <PageViewTracker />
               <Nudges />
             </AuthProvider>
           </QueryProvider>
