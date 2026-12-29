@@ -23,15 +23,17 @@ export async function SiteHeader() {
   let name = "";
   let avatar: string | null = null;
   let premium = false;
+  let admin = false;
   // Both at once (they don't depend on each other).
   const [unread, prof] = user
-    ? await Promise.all([unreadCount(user.id).catch(() => 0), supabase.from("profiles").select("display_name, avatar_url, is_premium").eq("id", user.id).maybeSingle()])
+    ? await Promise.all([unreadCount(user.id).catch(() => 0), supabase.from("profiles").select("display_name, avatar_url, is_premium, is_admin").eq("id", user.id).maybeSingle()])
     : [0, null];
   if (user) {
     const data = prof?.data;
     name = data?.display_name ?? user.email ?? "";
     avatar = data?.avatar_url ?? null;
     premium = !!data?.is_premium;
+    admin = !!data?.is_admin;
   }
   const initials = name.split(" ").map((n) => n[0] ?? "").join("").slice(0, 2).toUpperCase() || "?";
 
@@ -53,7 +55,7 @@ export async function SiteHeader() {
                 </Link>
                 <LogMovieButton />
                 <NotificationBell initialUnread={unread} />
-                <UserMenu name={name} avatar={avatar} initials={initials} premium={premium} />
+                <UserMenu name={name} avatar={avatar} initials={initials} premium={premium} admin={admin} />
               </>
             ) : (
               <>

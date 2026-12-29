@@ -33,6 +33,8 @@ export interface TmdbSearchResult {
   poster_path: string | null;
   overview: string;
   genre_ids: number[];
+  popularity?: number;
+  vote_count?: number;
 }
 
 export interface OmdbResult {
