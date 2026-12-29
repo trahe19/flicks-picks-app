@@ -99,7 +99,7 @@ export function NewsFeed({
       {filter === "All" && <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">{trailers}</div>}
 
       {/* ── Tabs ─────────────────────────────────────────────────────────── */}
-      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 -mx-4 overflow-x-auto border-y border-white/10 bg-background/85 px-4 backdrop-blur sm:-mx-6 sm:px-6">
+      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 -mx-4 overflow-x-auto border-y border-white/10 bg-background px-4  sm:-mx-6 sm:px-6">
         <div className="flex gap-2 py-2.5">
           {visibleFilters.map((f) => (
             <button

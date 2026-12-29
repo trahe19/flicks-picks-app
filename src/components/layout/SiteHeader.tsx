@@ -37,7 +37,7 @@ export async function SiteHeader() {
 
   return (
     <>
-      <header className="sticky top-[env(safe-area-inset-top)] z-40 w-full border-b border-white/8 bg-background/75 backdrop-blur-xl">
+      <header className="sticky top-[env(safe-area-inset-top)] z-40 w-full border-b border-white/8 bg-background">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 sm:gap-4 sm:px-6">
           <Link href={user ? "/dashboard" : "/"} className="mr-1 flex shrink-0 items-center sm:mr-4" aria-label="FlicksPicks home">
             <Logo width={120} priority />
