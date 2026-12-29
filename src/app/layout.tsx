@@ -27,15 +27,15 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Flicks Picks",
-    template: "%s | Flicks Picks",
+    default: "FlicksPicks",
+    template: "%s | FlicksPicks",
   },
   description:
     "Draft this year's movies, start your best each month, and score FlicksPoints from box office and reviews.",
   keywords: ["movies", "fantasy", "draft", "film", "box office"],
   // Add to Home Screen: full-screen app with its own icon (needed for iPhone notifications).
   appleWebApp: { capable: true, title: "FlicksPicks", statusBarStyle: "black-translucent" },
-  icons: { apple: "/icons/apple-touch-icon.png" },
+  icons: { apple: "/icons/apple-touch-icon.png?v=2" },
 };
 
 // "cover" lets iPhones report the notch and home-bar areas, so the header and the bottom tab bar

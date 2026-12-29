@@ -21,7 +21,7 @@ export function buildInviteEmail({ guildName, invitedName, inviteUrl }: InviteEm
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>You're invited to Flicks Picks</title>
+  <title>You're invited to FlicksPicks</title>
 </head>
 <body style="margin:0;padding:0;background:#09090b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
   <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="padding:48px 16px;">
@@ -34,7 +34,7 @@ export function buildInviteEmail({ guildName, invitedName, inviteUrl }: InviteEm
           <tr>
             <td style="background:linear-gradient(135deg,#7c3aed 0%,#4f46e5 100%);padding:36px 40px 32px;">
               <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:rgba(255,255,255,0.55);">
-                Flicks Picks
+                FlicksPicks
               </p>
               <h1 style="margin:0;font-size:22px;font-weight:700;color:#ffffff;line-height:1.35;">
                 You've been invited to join<br />
@@ -90,7 +90,7 @@ export function buildInviteEmail({ guildName, invitedName, inviteUrl }: InviteEm
               <p style="margin:0 0 4px;font-size:12px;color:#3f3f46;line-height:1.6;">
                 This invitation expires in 14 days. If you weren't expecting this email, you can safely ignore it.
               </p>
-              <p style="margin:0;font-size:12px;color:#3f3f46;">&copy; ${year} Flicks Picks</p>
+              <p style="margin:0;font-size:12px;color:#3f3f46;">&copy; ${year} FlicksPicks</p>
             </td>
           </tr>
 

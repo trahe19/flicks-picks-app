@@ -41,9 +41,9 @@ export async function POST(request: Request) {
         body: JSON.stringify({
           from: process.env.RESEND_FROM_EMAIL ?? "noreply@flickspicks.com",
           to: invitation.invited_email,
-          subject: "You've been invited to a Flicks Picks guild!",
+          subject: "You've been invited to a FlicksPicks guild!",
           html: `
-            <h2>You've been invited to join a guild on Flicks Picks!</h2>
+            <h2>You've been invited to join a guild on FlicksPicks!</h2>
             <p>Click the link below to accept your invitation:</p>
             <a href="${inviteUrl}">${inviteUrl}</a>
             <p>This invitation expires in 14 days.</p>

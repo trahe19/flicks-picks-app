@@ -11,7 +11,7 @@ export function SiteFooter() {
         <Link href="/terms" className="hover:text-foreground">Terms</Link>
         <Link href="/copyright" className="hover:text-foreground">Copyright</Link>
       </p>
-      <p>© {new Date().getFullYear()} Flicks Picks. For entertainment purposes only.</p>
+      <p>© {new Date().getFullYear()} FlicksPicks. For entertainment purposes only.</p>
       <p><TmdbAttribution /></p>
     </footer>
   );

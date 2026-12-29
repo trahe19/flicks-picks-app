@@ -10,7 +10,7 @@ export default function PrivacyPage() {
   return (
     <main className="mx-auto max-w-2xl px-4 py-16 space-y-6 text-sm leading-relaxed text-muted-foreground">
       <h1 className="text-2xl font-semibold text-foreground">Privacy Policy</h1>
-      <p>Flicks Picks is a fantasy movie league game. This page explains what we collect and why.</p>
+      <p>FlicksPicks is a fantasy movie league game. This page explains what we collect and why.</p>
       <h2 className="text-base font-semibold text-foreground">What we collect</h2>
       <ul className="list-disc pl-5 space-y-1">
         <li>When you sign in with Google: your name, email address, and profile picture.</li>

@@ -16,7 +16,7 @@ export async function sendEmail({ to, subject, html }: SendEmailParams): Promise
     return { ok: false, error: "Email not configured" };
   }
 
-  const from = process.env.RESEND_FROM_EMAIL ?? "Flicks Picks <noreply@flickspicks.com>";
+  const from = process.env.RESEND_FROM_EMAIL ?? "FlicksPicks <noreply@flickspicks.com>";
 
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",

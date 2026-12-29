@@ -148,7 +148,7 @@ export async function inviteCriticAction(raw: unknown): Promise<InviteResult> {
 
     const { ok, error: emailError } = await sendEmail({
       to: invited_email,
-      subject: `You've been invited to join ${guild.name} on Flicks Picks`,
+      subject: `You've been invited to join ${guild.name} on FlicksPicks`,
       html: buildInviteEmail({
         guildName: guild.name,
         invitedName: invited_name,

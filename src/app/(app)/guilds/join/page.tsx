@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
 import { joinGuildByInviteCode } from "@/services/guild.service";
 
-export const metadata: Metadata = { title: "Join Guild — Flicks Picks" };
+export const metadata: Metadata = { title: "Join Guild | FlicksPicks" };
 
 interface Props {
   searchParams: Promise<{ code?: string }>;
@@ -31,7 +31,7 @@ function StatusCard({
       <div className="flex flex-col items-center gap-4">
         <div className="flex items-center gap-2 text-muted-foreground">
           <Film className="size-4" />
-          <span className="text-xs font-semibold tracking-widest uppercase">Flicks Picks</span>
+          <span className="text-xs font-semibold tracking-widest uppercase">FlicksPicks</span>
         </div>
         <div className={`size-12 rounded-full flex items-center justify-center ${iconClass}`}>
           <Icon className="size-6" />

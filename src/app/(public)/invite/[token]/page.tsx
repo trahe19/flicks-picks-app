@@ -12,7 +12,7 @@ interface Props {
   params: Promise<{ token: string }>;
 }
 
-export const metadata: Metadata = { title: "Accept Invitation — Flicks Picks" };
+export const metadata: Metadata = { title: "Accept Invitation | FlicksPicks" };
 
 // ── Shared status card ────────────────────────────────────────────────────────
 
@@ -34,7 +34,7 @@ function StatusCard({
       <div className="flex flex-col items-center gap-4">
         <div className="flex items-center gap-2 text-muted-foreground">
           <Film className="size-4" />
-          <span className="text-xs font-semibold tracking-widest uppercase">Flicks Picks</span>
+          <span className="text-xs font-semibold tracking-widest uppercase">FlicksPicks</span>
         </div>
         <div className={`size-12 rounded-full flex items-center justify-center ${iconClass}`}>
           <Icon className="size-6" />
