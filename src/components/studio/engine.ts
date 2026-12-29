@@ -154,6 +154,27 @@ const SLOW = 0.25;
 const YT_PLAYING = 1;
 const YT_BUFFERING = 3;
 
+/**
+ * YouTube sometimes leaves a player "unstarted" after a load or seek, and it stays there for good.
+ * Keep such a player going: paused, ended or cued right away, unstarted after a few seconds (each
+ * nudge restarts a load that's still under way, so not too often).
+ */
+const nudgedAt = new WeakMap<object, number>();
+function keepGoing(p: YTPlayer) {
+  const st = p.getPlayerState?.();
+  const now = performance.now();
+  const last = nudgedAt.get(p) ?? 0;
+  if (st === 2 || st === 0 || st === 5 ? now - last > 800 : st === -1 && now - last > 3000) {
+    if (!last && st === -1) {
+      // First sighting: give the load its few seconds before the first nudge.
+      nudgedAt.set(p, now);
+      return;
+    }
+    nudgedAt.set(p, now);
+    p.playVideo();
+  }
+}
+
 /** Silent but not "muted": YouTube treats muted playback as muted autoplay and keeps its controls up. */
 function silence(p: YTPlayer) {
   if (typeof p.unMute !== "function") return;
@@ -371,7 +392,7 @@ export class EditEngine {
         } else if (st === 2 || st === 0) {
           roll(k); // paused or ended: start again
           continue;
-        } else if (w.pending && ((st === 5 && now - (w.nudged ?? 0) > 1500) || (st === -1 && now - (w.nudged ?? 0) > 5000))) {
+        } else if (w.pending && ((st === 5 && now - (w.nudged ?? 0) > 1500) || (st === -1 && now - (w.nudged ?? 0) > 3000))) {
           // Cued but not started: nudge it. Still loading (-1): leave it be much longer, since each
           // nudge restarts the load and on a slow connection it would never get going.
           w.nudged = now;
@@ -951,9 +972,9 @@ export class EditEngine {
           p.seekTo(want, true);
           slot.since = performance.now();
         }
-      } else if (st === 2 || st === 5 || st === 0) {
-        // Paused, cued or ended: keep it going (a pause would bring the overlay back later).
-        p.playVideo();
+      } else {
+        // Paused, cued, ended or stuck unstarted: keep it going (a pause would bring the overlay back later).
+        keepGoing(p);
       }
     }
   }
@@ -1146,7 +1167,7 @@ export class EditEngine {
         this.stillSince = now;
         pl.setPlaybackRate?.(SLOW);
       }
-    } else if (pl.getPlayerState?.() === 2 || pl.getPlayerState?.() === 0) pl.playVideo();
+    } else keepGoing(pl);
     if (!this.stillSince || now - this.stillSince < PREROLL * 1000 - 100) return;
     const expected = s.start + (this.t - this.times[i].from) * s.speed;
     const off = pl.getCurrentTime() - expected;
