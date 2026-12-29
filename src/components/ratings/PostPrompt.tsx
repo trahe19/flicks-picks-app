@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Check, Popcorn } from "lucide-react";
 import { postRatingAction } from "@/app/actions/ratings";
+import { StillPicker } from "@/components/ratings/StillPicker";
 import { SongList } from "@/components/ratings/SongList";
 import type { SoundtrackSong } from "@/services/soundtrack.service";
 import type { RatingRole } from "@/types/database";
@@ -31,6 +32,8 @@ export function PostPrompt({
 }) {
   const [caption, setCaption] = useState(initialCaption ?? "");
   const [song, setSong] = useState<SoundtrackSong | null>(null);
+  const [still, setStill] = useState<string | null>(null);
+  const withStill = role === "movie" || role === "actor" || role === "director";
   const [posted, setPosted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -55,6 +58,7 @@ export function PostPrompt({
         rows={compact ? 2 : 3}
         className="w-full rounded-md border bg-background px-3 py-2 text-sm"
       />
+      {withStill && <StillPicker movieId={movieId} personId={role === "movie" ? null : personId} value={still} onChange={setStill} />}
       {role === "soundtrack" && (
         <div className="space-y-1">
           <p className="text-xs font-medium text-muted-foreground">Song that plays with your post</p>
@@ -67,7 +71,7 @@ export function PostPrompt({
           disabled={pending}
           onClick={() =>
             start(async () => {
-              const r = await postRatingAction({ movieId, role, personId, posted: true, caption, ...(role === "soundtrack" ? { track: song } : {}) });
+              const r = await postRatingAction({ movieId, role, personId, posted: true, caption, ...(role === "soundtrack" ? { track: song } : {}), ...(withStill ? { still } : {}) });
               if (r.error) setError(r.error);
               else setPosted(true);
             })
@@ -81,7 +85,8 @@ export function PostPrompt({
           disabled={pending}
           onClick={() => {
             // Keep the caption as your review even if you don't post.
-            if (caption.trim() !== (initialCaption ?? "").trim()) postRatingAction({ movieId, role, personId, posted: false, caption }).catch(() => {});
+            if (caption.trim() !== (initialCaption ?? "").trim() || still)
+              postRatingAction({ movieId, role, personId, posted: false, caption, ...(still ? { still } : {}) }).catch(() => {});
             onClose();
           }}
           className="text-xs text-muted-foreground hover:text-foreground"

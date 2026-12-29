@@ -146,6 +146,18 @@ export async function getMovieImages(tmdbId: number): Promise<{ backdrops: TmdbI
   const d = (await res.json()) as { backdrops?: TmdbImage[]; posters?: TmdbImage[] };
   return { backdrops: d.backdrops ?? [], posters: d.posters ?? [] };
 }
+/** Images a person is tagged in (stills and backdrops from their movies), most popular first. Cached for a day. */
+export async function getPersonTaggedImages(personTmdbId: number): Promise<Array<TmdbImage & { media?: { id?: number }; image_type?: string }>> {
+  const out: Array<TmdbImage & { media?: { id?: number }; image_type?: string }> = [];
+  for (let page = 1; page <= 3; page++) {
+    const res = await fetch(`${BASE_URL}/person/${personTmdbId}/tagged_images?page=${page}`, { headers: getHeaders(), next: { revalidate: 86400 } });
+    if (!res.ok) break;
+    const d = (await res.json()) as { results?: Array<TmdbImage & { media?: { id?: number }; image_type?: string }>; total_pages?: number };
+    out.push(...(d.results ?? []));
+    if (!d.total_pages || page >= d.total_pages) break;
+  }
+  return out;
+}
 export const tmdbImageUrl = (path: string, size: "w300" | "w780" | "w1280" | "original" = "w1280") => `${IMAGE_BASE}/${size}${path}`;
 
 export async function getMovieVideos(tmdbId: number): Promise<TmdbVideoResult[]> {

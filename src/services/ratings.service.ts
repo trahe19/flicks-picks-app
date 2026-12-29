@@ -109,13 +109,18 @@ export async function saveRating(userId: string, input: RatingInput): Promise<{ 
 /** Post one of your ratings to the Lobby (with an optional caption), or take it back down. */
 export async function setRatingPosted(
   userId: string,
-  input: { movieId: string; role: RatingRole; personId?: string | null; posted: boolean; caption?: string | null; track?: unknown }
+  input: { movieId: string; role: RatingRole; personId?: string | null; posted: boolean; caption?: string | null; track?: unknown; still?: string | null }
 ): Promise<string | null> {
   const admin = createAdminClient();
   const personId = input.role === "movie" || input.role === "soundtrack" ? null : input.personId ?? null;
   const patch: Record<string, unknown> = { in_feed: input.posted };
   if (input.posted) patch.updated_at = new Date().toISOString(); // shows up fresh in the feed
   if (input.caption !== undefined) patch.review = input.caption?.trim().slice(0, 500) || null;
+  // The still picked to show with the post (TMDB images only).
+  if (input.still !== undefined) {
+    const { isStillUrl } = await import("@/services/stills.service");
+    patch.still_url = input.still && isStillUrl(input.still) ? input.still : null;
+  }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let q = (admin as unknown as { from: (t: string) => any }).from("ratings").update(patch).eq("user_id", userId).eq("movie_id", input.movieId).eq("role", input.role);
   q = personId ? q.eq("person_id", personId) : q.is("person_id", null);
@@ -261,6 +266,8 @@ export interface UserRating {
   watched_earlier: boolean;
   /** Posted to the Lobby (shows in your Posts grid). */
   in_feed?: boolean;
+  /** The still picked to show with the post, if any. */
+  still_url?: string | null;
   movie: { id: string; title: string; poster_url: string | null; release_date: string | null; genres: string[]; runtime_minutes: number | null };
   person: { id: string; name: string; profile_url: string | null } | null;
 }

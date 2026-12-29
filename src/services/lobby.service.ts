@@ -21,6 +21,8 @@ export interface Post {
   role: RatingRole;
   person_name: string | null;
   person_photo: string | null;
+  /** The still picked to show with the post, if any. */
+  still: string | null;
   score: number;
   review: string | null;
   at: string;
@@ -31,10 +33,10 @@ export interface Post {
 }
 
 const SELECT =
-  "id, user_id, role, score, review, updated_at, profiles!ratings_user_id_fkey(display_name, avatar_url, is_bot), movies(id, title, poster_url, backdrop_url, release_date), people(name, profile_url)";
+  "id, user_id, role, score, review, updated_at, still_url, profiles!ratings_user_id_fkey(display_name, avatar_url, is_bot), movies(id, title, poster_url, backdrop_url, release_date), people(name, profile_url)";
 
 type Row = {
-  id: string; user_id: string; role: RatingRole; score: number; review: string | null; updated_at: string;
+  id: string; user_id: string; role: RatingRole; score: number; review: string | null; updated_at: string; still_url?: string | null;
   profiles: { display_name: string; avatar_url: string | null; is_bot: boolean | null } | null;
   movies: { id: string; title: string; poster_url: string | null; backdrop_url: string | null; release_date: string | null } | null;
   people: { name: string; profile_url: string | null } | null;
@@ -67,6 +69,7 @@ async function toPosts(rows: Row[], viewerId: string | null): Promise<Post[]> {
     role: r.role,
     person_name: r.people?.name ?? null,
     person_photo: r.people?.profile_url ?? null,
+    still: r.still_url ?? null,
     score: Number(r.score),
     review: r.review,
     at: r.updated_at,

@@ -21,7 +21,7 @@ export function ago(iso: string): string {
 
 /** A rating as a social post: who, the movie's art with the score on it, the review, reactions. */
 export function PostCard({ post, signedIn, defaultOpen, comments, viewerId }: { post: Post; signedIn: boolean; defaultOpen?: boolean; comments?: RatingComment[] | null; viewerId?: string | null }) {
-  const art = post.movie.backdrop_url ?? post.movie.poster_url;
+  const art = post.still ?? post.movie.backdrop_url ?? post.movie.poster_url;
   const initials = post.user.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
   return (
     <article data-post className="border-b border-white/8 pb-2">

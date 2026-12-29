@@ -79,7 +79,14 @@ export async function rateTmdbAction(input: { tmdbId: number; score: number; rev
   }
 }
 
-export async function postRatingAction(input: { movieId: string; role: RatingRole; personId?: string | null; posted: boolean; caption?: string | null; track?: unknown }): Promise<{ error?: string }> {
+/** Stills to pick from for a rating post (the movie's, or that person in that movie). */
+export async function getStillsAction(movieId: string, personId?: string | null): Promise<string[]> {
+  if (!/^[0-9a-f-]{36}$/.test(movieId) || (personId && !/^[0-9a-f-]{36}$/.test(personId))) return [];
+  const { getStills } = await import("@/services/stills.service");
+  return getStills(movieId, personId).catch(() => []);
+}
+
+export async function postRatingAction(input: { movieId: string; role: RatingRole; personId?: string | null; posted: boolean; caption?: string | null; track?: unknown; still?: string | null }): Promise<{ error?: string }> {
   try {
     const userId = await me();
     const postedId = await setRatingPosted(userId, input);

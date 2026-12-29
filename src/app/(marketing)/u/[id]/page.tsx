@@ -483,36 +483,31 @@ export default async function UserPage({ params, searchParams }: Props) {
               if (post) return <LobbyTile key={post.id} p={post} mine={isMe} />;
               const r = rating!;
               const s = social.get(r.id);
-              // A performance rating shows the person; a movie rating shows the poster.
-              const perf = r.role !== "movie" && r.person;
-              const img = perf ? (r.person!.profile_url ?? r.movie.poster_url) : r.movie.poster_url;
+              // The still picked for the post fills the tile; otherwise a performance shows the
+              // person and a movie its poster.
+              const perf = r.role !== "movie" && r.role !== "soundtrack" && r.person;
+              const img = r.still_url ?? (perf ? (r.person!.profile_url ?? r.movie.poster_url) : r.movie.poster_url);
               const label = perf ? `${r.person!.name} in ${r.movie.title}` : r.role === "soundtrack" ? `Soundtrack of ${r.movie.title}` : r.movie.title;
+              const kicker = r.role === "director" ? "Director" : perf ? "Performance" : r.role === "soundtrack" ? "Soundtrack" : null;
               return (
                 <div key={r.id} data-post className="relative">
-                <Link href={`/r/${r.id}`} className="group relative block overflow-hidden rounded-lg bg-muted ring-1 ring-white/8" title={label}>
+                <Link href={`/r/${r.id}`} className="group relative block overflow-hidden rounded-lg bg-muted" title={label}>
                   {img ? (
-                    <Image src={img} alt={label} width={240} height={360} className="aspect-[2/3] w-full object-cover transition group-hover:scale-105" unoptimized />
+                    <Image src={img} alt={label} width={240} height={360} className={cn("aspect-[2/3] w-full object-cover transition duration-300 group-hover:scale-105", r.still_url && "object-[center_35%]")} unoptimized />
                   ) : (
                     <div className="flex aspect-[2/3] items-center justify-center p-2 text-center text-xs">{label}</div>
                   )}
-                  {r.role === "soundtrack" && (
-                    <span className="absolute inset-x-0 top-0 bg-linear-to-b from-black/85 to-transparent px-2 pb-5 pt-1.5">
-                      <span className="block text-[10px] font-semibold uppercase tracking-wider text-primary">♪ Soundtrack</span>
-                      <span className="block truncate text-[11px] font-medium text-white">{r.movie.title}</span>
-                    </span>
-                  )}
-                  {perf && (
-                    <span className="absolute inset-x-0 top-0 bg-linear-to-b from-black/85 to-transparent px-2 pb-5 pt-1.5">
-                      <span className="block text-[10px] font-semibold uppercase tracking-wider text-primary">{r.role === "director" ? "Director" : "Performance"}</span>
-                      <span className="block truncate text-[11px] font-medium text-white">{r.person!.name}</span>
-                      <span className="block truncate text-[10px] text-white/70">{r.movie.title}</span>
-                    </span>
-                  )}
-                  <span className="absolute inset-x-0 bottom-0 flex items-end justify-between bg-linear-to-t from-black/85 to-transparent px-2 pb-1.5 pt-6">
-                    <span className="text-[11px] text-white/85">
-                      {s && (s.likes || s.comments) ? `${s.likes} like${s.likes === 1 ? "" : "s"}${s.comments ? ` · ${s.comments} comment${s.comments === 1 ? "" : "s"}` : ""}` : r.review ? "Review" : ""}
-                    </span>
-                    <span className={cn("text-base font-black tabular-nums drop-shadow", scoreTone(r.score))}>{formatScore(r.score)}</span>
+                  <span className="absolute left-1.5 top-1.5 rounded-md bg-black/70 px-1.5 py-0.5 backdrop-blur-sm">
+                    <span className={cn("text-sm font-black tabular-nums", scoreTone(r.score))}>{formatScore(r.score)}</span>
+                  </span>
+                  <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/90 via-black/60 to-transparent px-2 pb-1.5 pt-8">
+                    {kicker && <span className="block text-[9px] font-semibold uppercase tracking-wider text-primary">{kicker}</span>}
+                    <span className="block truncate text-[11px] font-semibold text-white">{perf ? r.person!.name : r.movie.title}</span>
+                    {(perf || (s && (s.likes || s.comments))) && (
+                      <span className="block truncate text-[10px] text-white/65">
+                        {perf ? r.movie.title : `${s!.likes} like${s!.likes === 1 ? "" : "s"}${s!.comments ? ` · ${s!.comments} comment${s!.comments === 1 ? "" : "s"}` : ""}`}
+                      </span>
+                    )}
                   </span>
                 </Link>
                 {isMe && <DeletePost kind="rating" id={r.id} compact className="absolute right-1 top-1 z-10" />}

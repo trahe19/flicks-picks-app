@@ -16,7 +16,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const what = post.role === "movie" ? post.movie.title : post.person_name ? `${post.person_name} in ${post.movie.title}` : post.movie.title;
   const review = post.review ? (post.review.length > 140 ? `${post.review.slice(0, 137)}…` : post.review) : null;
   return new ImageResponse(
-    <Frame backdrop={img(post.movie.backdrop_url, "w1280")}>
+    <Frame backdrop={post.still ? post.still.replace("/w780/", "/w1280/") : img(post.movie.backdrop_url, "w1280")}>
       <Poster src={img(post.movie.poster_url)} w={310} />
       <div style={{ display: "flex", flexDirection: "column", marginLeft: 56, flex: 1, paddingTop: 10 }}>
         <div style={{ display: "flex", fontSize: 30, color: "rgba(244,239,230,0.7)" }}>{post.user.name} rated</div>
