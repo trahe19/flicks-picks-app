@@ -844,3 +844,15 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Future spot: Vault shows next season's movies for dynasty guilds (`VaultView.futures/hasFuture`); a winning bid lands with `future=true` (one per team; swap by dropping the current one). It takes a roster spot, never scores this season (outside the season window), shows under "Future spot" on My Team.
 - Pending: rookie-draft size and talent limit (asked Tyler 12-28); rookie eligibility filter in the talent pool.
 - Lobby PromoSlot hides "Go Premium" for members and "start a guild" for people in one.
+
+## 2026-12-29 — Lobby player, Certified, dynasty rookie draft, bots, ratings filter, onboarding, share cards
+- Lobby YouTube edits (engine.ts, smooth path): Play holds on the clip's picture (spinner, clock + music held: `holding`) until the player is rolling on the frame, then video + music start together (`release()`); 20s safety. `keepGoing()` nudges players YouTube leaves "unstarted". iPhone/iPad (`mutedOnly`) play YouTube clips muted (no programmatic unmute there); music/voice still play. Old 15s timeout→startFresh loop removed (FEED_GRACE → startOnStill).
+- Player controls: `media/Scrubber.tsx` (tap/drag, seeks on release), `media/PlayerControls.tsx` (play/pause, mute), `media/mute.ts` feed-wide mute (localStorage). Engines have `setMuted()`; `playMusic` returns `StopMusic` (`.el` for plain playback) and takes an `out` gain.
+- Full screen: on an upright phone in the fallback mode the box is rotated 90° to fill the screen (`fs.boxStyle`).
+- Certified Critic: reviews need 100+ chars and pass `utils/review-quality.ts` (`reviewProblem`); duplicates count once. `ReviewHint` under review boxes.
+- Draft room: confirm closes instantly (optimistic `pending`); `pickMovie` returns after your pick, bot picks run in `after()` and arrive via realtime.
+- Dynasty (Tyler 12-29): continuing seasons draft 1 actor + 1 director + all movie rounds (`draftTalentPicks`); kept talent excluded from pool/bots/recordPick (`keptTalentKeys`); over-limit notice in Talent Vault.
+- Bots: draft by popularity weighted toward months they lack; in sims they bid in the Vault each bid run (`startBotBids`).
+- Ratings: `counted_ratings` view (migration 20261229100000, applied) feeds movie/person/performance stats; excludes accounts <1 day old, 15+ ratings/min bursts, flat 10+ same-score accounts. Impact at launch: 0 of 93.
+- Welcome flow step 3 is now "Get in a guild" (code / start / practice season); GetStarted links practice too.
+- Share images: opengraph-image.tsx for /r/[id], /lists/[id], /movies/[id] (`components/og/frame.tsx`).

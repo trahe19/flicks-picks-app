@@ -115,3 +115,28 @@ export async function startNextSeason(guildId: string, userId: string): Promise<
   await logActivity(guildId, userId, "note", parts.join(" "));
   return { season: next, carriedTalent, futures };
 }
+
+type TalentGuild = { id: string; dynasty?: boolean | null; talent_enabled?: boolean | null; actor_picks?: number | null; director_picks?: number | null };
+
+/**
+ * How many actors and directors each team drafts this season. A dynasty guild's first season uses
+ * the guild's setting; every season after is a rookie draft: one actor and one director (the rest
+ * of the talent carries over), then the movie rounds.
+ */
+export async function draftTalentPicks(admin: Admin, g: TalentGuild, season: number): Promise<{ actor: number; director: number }> {
+  if (g.talent_enabled === false) return { actor: 0, director: 0 };
+  const normal = { actor: g.actor_picks ?? 3, director: g.director_picks ?? 3 };
+  if (!g.dynasty) return normal;
+  const { data: prev } = await admin.from("drafts").select("id").eq("guild_id", g.id).lt("season_year", season).eq("status", "completed").limit(1);
+  return (prev ?? []).length ? { actor: 1, director: 1 } : normal;
+}
+
+/** Actors and directors already on a team in this guild this season ("actor:<id>" keys): kept players aren't draftable. */
+export async function keptTalentKeys(admin: Admin, guildId: string, season: number): Promise<Set<string>> {
+  const { data } = await admin.from("rosters").select("roster_people(person_id, role)").eq("guild_id", guildId).eq("season_year", season);
+  const keys = new Set<string>();
+  for (const r of (data ?? []) as unknown as Array<{ roster_people: Array<{ person_id: string; role: string }> | null }>) {
+    for (const p of r.roster_people ?? []) keys.add(`${p.role}:${p.person_id}`);
+  }
+  return keys;
+}

@@ -37,6 +37,9 @@ export function GetStarted() {
         <Button asChild>
           <Link href="/guilds/new">Start a guild</Link>
         </Button>
+        <Button asChild variant="outline">
+          <Link href="/simulate">Try a practice season</Link>
+        </Button>
         <Link href="/how-to-play" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <Check className="size-4" /> How it works
         </Link>

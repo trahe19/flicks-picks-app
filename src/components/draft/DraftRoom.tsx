@@ -60,6 +60,8 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
   const [confirmOpen,   setConfirmOpen]     = useState(false);
   const [submitting,    setSubmitting]      = useState(false);
   const [pickError,     setPickError]       = useState<string | null>(null);
+  /** Your pick, shown as taken the moment you confirm (before the server answers). */
+  const [pending,       setPending]         = useState<string | null>(null);
   // Queue is saved per draft + user, so it survives page reloads.
   const { queue, toggle: handleToggleQueue, remove: removeFromQueue } = useDraftQueue({
     draftId: draft.id,
@@ -80,11 +82,12 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
   // Anticipation rank among what's still available (1 = most anticipated left).
   const { availableSorted, rankById } = useMemo(() => {
     const drafted = new Set(picks.map((p) => p.movie?.id ?? p.movie_id ?? ""));
+    if (pending) drafted.add(pending);
     const sorted = availableMovies
       .filter((m) => !drafted.has(m.id))
       .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
     return { availableSorted: sorted, rankById: new Map(sorted.map((m, i) => [m.id, i + 1])) };
-  }, [availableMovies, picks]);
+  }, [availableMovies, picks, pending]);
 
   // A movie can be opened from the pool or from a drafted slot on the board.
   const openMovie = useMemo(() => {
@@ -126,22 +129,24 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
 
   const handleConfirmPick = useCallback(async () => {
     if (!selectedMovie || !isMyTurn || submitting) return;
+    const id = selectedMovie.id;
     setSubmitting(true);
     setPickError(null);
+    // Close right away and show it as taken; put it back if the server says no.
+    setPending(id);
+    setConfirmOpen(false);
+    setSelectedMovie(null);
     try {
-      const result = await onPick(selectedMovie.id);
+      const result = await onPick(id);
       if (result?.error) {
         setPickError(result.error);
-        setSubmitting(false);
         return;
       }
-      // Remove drafted movie from queue
-      removeFromQueue(selectedMovie.id);
-      setConfirmOpen(false);
-      setSelectedMovie(null);
+      removeFromQueue(id);
     } catch (err) {
       setPickError(err instanceof Error ? err.message : "Failed to submit pick");
     } finally {
+      setPending(null);
       setSubmitting(false);
     }
   }, [selectedMovie, isMyTurn, submitting, onPick, removeFromQueue]);

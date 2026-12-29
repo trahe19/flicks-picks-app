@@ -60,6 +60,11 @@ export function TalentVault({ guildId, view, bucksLeft }: { guildId: string; vie
         Only talent with a movie still to open this season is listed. Your {role}s: {activeCount} of {view.limits[role]}
         {mineOfRole.some((m) => m.banked) ? " (finished ones don't take a spot)" : ""}.
       </p>
+      {activeCount > view.limits[role] && (
+        <p className="border-l-2 border-primary pl-3 text-sm">
+          You have {activeCount} {role}s and the limit is {view.limits[role]} (your rookie put you over). Drop {activeCount - view.limits[role]} below to make room.
+        </p>
+      )}
       {error && <p className="rounded-md bg-destructive/10 p-2 text-sm text-destructive">{error}</p>}
       {notice && <p className="rounded-md bg-primary/10 p-2 text-sm">{notice}</p>}
 

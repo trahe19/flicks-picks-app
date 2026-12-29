@@ -19,7 +19,8 @@ import { scoreMonth } from "@/services/scoring.service";
 import { runPlayoffs, awardsDates, RESULT_GRACE_DAYS } from "@/services/playoff.service";
 import { getTalentPool } from "@/services/draft/talent-pool.service";
 import { loadRosterTalent, creditsInMonth, freezeTalentStarts, bankFinishedRoster, talentStarters } from "@/services/talent.service";
-import { processBidsForGuild, BID_DAY_UTC, BID_RUN_HOUR_UTC } from "@/services/vault.service";
+import { getVault, placeBid, processBidsForGuild, BID_DAY_UTC, BID_RUN_HOUR_UTC } from "@/services/vault.service";
+import { loadRoster } from "@/services/lineup.service";
 import { processDueTrades } from "@/services/trade.service";
 import { logActivity } from "@/services/activity.service";
 import { POOL_LANGUAGE_FILTER, POOL_MIN_POPULARITY } from "@/services/movie.service";
@@ -325,7 +326,10 @@ export async function advanceSimulation(guildId: string, userId: string, step: A
   // 1. Vault bids settle on the first Wednesday along the way.
   const bidRun = bidRunBetween(from, to);
   let awarded = 0;
-  if (bidRun) awarded = await processBidsForGuild(guildId, season, bidRun);
+  if (bidRun) {
+    await startBotBids(guildId, season, now).catch(() => {});
+    awarded = await processBidsForGuild(guildId, season, bidRun);
+  }
   // 2. Accepted trades go through (no 24-hour wait on a simulated calendar).
   const traded = await processDueTrades(guildId, now, { skipReview: true });
   // 3. Real numbers for everything that has opened, then lock lineups for what's in theaters.
@@ -423,4 +427,50 @@ async function startBotLineups(guildId: string, season: number): Promise<void> {
     }
   }
   if (rows.length) await admin.from("talent_starts").insert(rows);
+}
+
+/**
+ * Bots work the Vault like a player: a bid on the most anticipated movie for a month they have
+ * nothing in (sometimes just the best movie left), sized to how much they need it, dropping their
+ * weakest movie still to open (from a month they have extra) when the roster is full.
+ */
+async function startBotBids(guildId: string, season: number, now: Date): Promise<number> {
+  const admin = createAdminClient();
+  const { data: bots } = await admin
+    .from("guild_critics")
+    .select("critic_id, profiles!inner(is_bot)")
+    .eq("guild_id", guildId)
+    .eq("profiles.is_bot", true);
+  const today = isoDay(now);
+  let placed = 0;
+  for (const b of bots ?? []) {
+    try {
+      const v = await getVault(guildId, b.critic_id);
+      if (v.myBids.length) continue;
+      const target = v.movies.find((m) => m.fillsEmptyMonth) ?? (Math.random() < 0.3 ? v.movies[0] : undefined);
+      if (!target) continue;
+      const left = v.budget - v.spent - v.pendingTotal;
+      if (left <= 0) continue;
+      const amount = Math.max(1, Math.min(left, Math.round((target.fillsEmptyMonth ? 0.15 : 0.05) * v.budget + Math.random() * 4)));
+      let drop: string | null = null;
+      if (v.rosterCount >= v.rosterLimit) {
+        const { movies } = await loadRoster(admin, guildId, b.critic_id, season);
+        const open = movies.filter((rm) => !rm.future && !rm.banked_at && (rm.movies?.release_date ?? "") > today);
+        const byMonth = new Map<string, number>();
+        for (const rm of open) byMonth.set((rm.movies!.release_date ?? "").slice(5, 7), (byMonth.get((rm.movies!.release_date ?? "").slice(5, 7)) ?? 0) + 1);
+        const weakest = [...open].sort(
+          (a, c) =>
+            (byMonth.get((c.movies!.release_date ?? "").slice(5, 7))! > 1 ? 1 : 0) - (byMonth.get((a.movies!.release_date ?? "").slice(5, 7))! > 1 ? 1 : 0) ||
+            (a.movies!.popularity ?? 0) - (c.movies!.popularity ?? 0),
+        )[0];
+        if (!weakest) continue;
+        drop = weakest.movie_id;
+      }
+      await placeBid(guildId, b.critic_id, target.movie.id, amount, drop);
+      placed++;
+    } catch {
+      /* a bid the Vault won't take (budget, timing): skip this bot this week */
+    }
+  }
+  return placed;
 }

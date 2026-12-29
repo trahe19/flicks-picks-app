@@ -358,7 +358,9 @@ export class EditEngine {
     // Two players roll the clip silently in slow motion, from just before the frame to just past it,
     // half a cycle apart. Starting or jumping back brings YouTube's overlay up for a few seconds, so
     // at any moment at least one of them is past that and on the frame: Play shows it right away.
-    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; // muted video keeps YouTube's controls up
+    // Before the first tap, a player with sound can't start. iPhones play muted anyway, and a muted
+    // player may start, so there the clip at the playhead rolls in while you scroll.
+    if (!mutedOnly && navigator.userActivation && !navigator.userActivation.hasBeenActive) return; // muted video keeps YouTube's controls up
     if (!this.slots[0]?.player || !this.slots[1]?.player) return;
     const from = Math.max(0, target - PREROLL * SLOW);
     // Nothing rolling yet (first time, or an earlier try didn't get going) counts as moved too.

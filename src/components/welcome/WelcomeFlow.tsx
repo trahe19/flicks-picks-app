@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { FollowButton } from "@/components/ratings/FollowButton";
+import { JoinCodeForm } from "@/components/hero/JoinCodeForm";
 import { welcomeTopFourAction } from "@/app/actions/library";
 import type { PersonCard } from "@/services/ratings.service";
 import { cn } from "@/lib/utils";
@@ -19,7 +20,7 @@ const target = (h: Hit): { movieId?: string; tmdbId?: number } => {
   return t ? { tmdbId: Number(t[1]) } : {};
 };
 
-const STEPS = ["Your four favorites", "Follow a few people", "Today's quiz"];
+const STEPS = ["Your four favorites", "Follow a few people", "Get in a guild"];
 
 export function WelcomeFlow({ next, people }: { next: string; people: PersonCard[] }) {
   const router = useRouter();
@@ -171,12 +172,34 @@ export function WelcomeFlow({ next, people }: { next: string; people: PersonCard
       {step === 2 && (
         <section className="space-y-8">
           <header className="space-y-2">
-            <h1 className="text-4xl font-semibold sm:text-5xl">Today&apos;s quiz</h1>
-            <p className="text-muted-foreground">Ten movie questions, fifteen seconds each. Play daily to build a streak.</p>
+            <h1 className="text-4xl font-semibold sm:text-5xl">Get in a guild</h1>
+            <p className="text-muted-foreground">
+              A guild is your fantasy movie league: draft this season&apos;s movies with friends, start your best each month, and take on one of them head to head.
+            </p>
           </header>
+          <div className="divide-y divide-white/8">
+            <div className="space-y-2 py-5">
+              <p className="font-medium">Have an invite code?</p>
+              <JoinCodeForm />
+            </div>
+            <div className="flex items-center justify-between gap-4 py-5">
+              <div>
+                <p className="font-medium">Start your own</p>
+                <p className="text-sm text-muted-foreground">Name it, invite friends, pick a draft time.</p>
+              </div>
+              <Link href="/guilds/new" className="shrink-0 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground">Start a guild</Link>
+            </div>
+            <div className="flex items-center justify-between gap-4 py-5">
+              <div>
+                <p className="font-medium">Just want to see how it works?</p>
+                <p className="text-sm text-muted-foreground">Play a past season against bots. Draft in a minute, then fast-forward month by month.</p>
+              </div>
+              <Link href="/simulate" className="shrink-0 rounded-full border border-white/20 px-5 py-2 text-sm font-semibold hover:bg-white/5">Practice season</Link>
+            </div>
+          </div>
           <div className="flex items-center justify-between">
+            <Link href="/arcade/quiz" className="text-sm text-muted-foreground hover:text-foreground">Or play today&apos;s movie quiz</Link>
             <button onClick={finish} className="text-sm text-muted-foreground hover:text-foreground">Maybe later</button>
-            <Link href="/arcade/quiz" className="rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground">Play now</Link>
           </div>
         </section>
       )}

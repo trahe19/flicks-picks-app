@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { recordPick, autoPickIfExpired, runBotPicks } from "@/services/draft/draft.service";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isTalentId } from "@/utils/talent";
@@ -29,7 +30,8 @@ export async function pickMovie(
     }
 
     await recordPick(draftId, userId, movieId);
-    await runBotPicks(draftId, await draftSeason(draftId)); // bots answer instantly
+    // Your pick comes back right away; the bots' answers stream in through the live sync after.
+    after(async () => runBotPicks(draftId, await draftSeason(draftId)));
     revalidatePath(`/guilds/${guildId}/draft`);
     return {};
   } catch (err) {

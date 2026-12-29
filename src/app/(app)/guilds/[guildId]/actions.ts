@@ -14,7 +14,6 @@ import {
 import { createDraft, getDraftByGuild, runBotPicks } from "@/services/draft/draft.service";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logActivity } from "@/services/activity.service";
-import { talentRounds } from "@/utils/talent";
 import { getTalentPool } from "@/services/draft/talent-pool.service";
 import { draftRoundsFor } from "@/services/lineup.service";
 import { DEFAULT_BENCH_SIZE } from "@/utils/lineup";
@@ -129,7 +128,9 @@ export async function createDraftAction(
 
   const movieRounds = draftRoundsFor(seasonYear, guild.bench_size ?? DEFAULT_BENCH_SIZE, await guildNow(guildId));
   if (movieRounds === 0) return { error: `The ${seasonYear} regular season is over. Start a new guild for the next season.` };
-  const rounds = movieRounds + talentRounds(guild);
+  const { draftTalentPicks } = await import("@/services/dynasty.service");
+  const tp = await draftTalentPicks(createAdminClient(), { ...guild, id: guildId }, seasonYear);
+  const rounds = movieRounds + tp.actor + tp.director;
   const draft = await createDraft({
     guild_id: guildId,
     season_year: seasonYear,
@@ -198,7 +199,9 @@ async function startDraftNow(guildId: string, draftId: string): Promise<{ error?
   const now = await guildNow(guildId, admin);
   const movieRounds = draftRoundsFor(guildRow.season_year, guildRow.bench_size ?? DEFAULT_BENCH_SIZE, now);
   if (movieRounds === 0) return { error: "This season's regular season is over." };
-  const rounds = movieRounds + talentRounds(guildRow);
+  const { draftTalentPicks, keptTalentKeys } = await import("@/services/dynasty.service");
+  const tp = await draftTalentPicks(admin, { ...guildRow, id: guildId }, guildRow.season_year);
+  const rounds = movieRounds + tp.actor + tp.director;
 
   const pool = await getDraftPool(draftId, guildRow.season_year, now);
   const picksNeeded = movieRounds * syncedOrder.length;
@@ -207,12 +210,13 @@ async function startDraftNow(guildId: string, draftId: string): Promise<{ error?
       error: `Only ${pool.length} draftable movies are loaded but this draft needs ${picksNeeded}. The movie list refreshes nightly, or ask an admin to load it now.`,
     };
   }
-  if (talentRounds(guildRow) > 0) {
-    const talent = await getTalentPool(guildRow.season_year, now);
+  if (tp.actor + tp.director > 0) {
+    const kept = guildRow.dynasty ? await keptTalentKeys(admin, guildId, guildRow.season_year) : new Set<string>();
+    const talent = (await getTalentPool(guildRow.season_year, now)).filter((t) => !kept.has(t.id));
     const actors = talent.filter((t) => t.talent.role === "actor").length;
     const directors = talent.filter((t) => t.talent.role === "director").length;
-    const needA = (guildRow.actor_picks ?? 3) * syncedOrder.length;
-    const needD = (guildRow.director_picks ?? 3) * syncedOrder.length;
+    const needA = tp.actor * syncedOrder.length;
+    const needD = tp.director * syncedOrder.length;
     if (actors < needA || directors < needD) {
       return {
         error: `Only ${actors} actors and ${directors} directors are loaded, but this draft needs ${needA} and ${needD}. Ask an admin to load the movie catalog, or lower the talent picks in Settings.`,

@@ -166,6 +166,11 @@ export async function recordPick(
     if (!(await isTalentInPool(draft.season_year, talent.role, talent.personId, now))) {
       throw new Error("That person doesn't have a qualifying movie in this draft's pool.");
     }
+    // Dynasty: someone already on a team (kept from last season) isn't draftable.
+    const { keptTalentKeys } = await import("@/services/dynasty.service");
+    if ((await keptTalentKeys(admin, draft.guild_id, draft.season_year)).has(movieId)) {
+      throw new Error("That person is already on a team in this guild.");
+    }
   } else {
     if (needs.movie <= 0) throw new Error("Your movie spots are full. Pick an actor or director.");
     // The movie must be in this draft's pool (this season, not yet opened when the pool starts).
@@ -297,11 +302,15 @@ export async function runBotPicks(draftId: string, seasonYear: number): Promise<
 export async function remainingNeeds(draft: Draft, criticId: string): Promise<{ movie: number; actor: number; director: number }> {
   const admin = createAdminClient();
   const [{ data: guild }, { data: mine }] = await Promise.all([
-    admin.from("guilds").select("talent_enabled, actor_picks, director_picks").eq("id", draft.guild_id).single(),
+    admin.from("guilds").select("id, dynasty, talent_enabled, actor_picks, director_picks").eq("id", draft.guild_id).single(),
     admin.from("draft_picks").select("movie_id, talent_role").eq("draft_id", draft.id).eq("critic_id", criticId),
   ]);
-  const actorPicks = guild?.talent_enabled === false ? 0 : guild?.actor_picks ?? DEFAULT_TALENT.actorPicks;
-  const directorPicks = guild?.talent_enabled === false ? 0 : guild?.director_picks ?? DEFAULT_TALENT.directorPicks;
+  const { draftTalentPicks } = await import("@/services/dynasty.service");
+  const t = guild
+    ? await draftTalentPicks(admin, guild, draft.season_year)
+    : { actor: DEFAULT_TALENT.actorPicks, director: DEFAULT_TALENT.directorPicks };
+  const actorPicks = t.actor;
+  const directorPicks = t.director;
   const movieRounds = Math.max(0, draft.rounds - actorPicks - directorPicks);
   const picks = mine ?? [];
   return {
@@ -338,6 +347,10 @@ async function chooseAutoPick(draft: Draft, criticId: string, seasonYear: number
   const taken = new Set(
     (picked ?? []).map((p) => (p.person_id ? talentKey(p.talent_role as TalentRole, p.person_id) : (p.movie_id as string)))
   );
+  if (needs.actor > 0 || needs.director > 0) {
+    const { keptTalentKeys } = await import("@/services/dynasty.service");
+    for (const k of await keptTalentKeys(admin, draft.guild_id, draft.season_year)) taken.add(k);
+  }
   const pick = <T extends { id: string }>(list: T[]) => {
     const open = list.filter((x) => !taken.has(x.id)).slice(0, randomTop);
     return open.length ? open[Math.floor(Math.random() * open.length)].id : null;
@@ -347,15 +360,35 @@ async function chooseAutoPick(draft: Draft, criticId: string, seasonYear: number
   if (needs.movie > 0 && !talentFirst) {
     const { data: movies } = await admin
       .from("movies")
-      .select("id")
+      .select("id, release_date, popularity")
       .gte("release_date", draftPoolStart(seasonYear, now))
       .lte("release_date", seasonWindow(seasonYear).to)
       // Same filters as the draft pool so auto-picks never take a hidden movie
       .gte("popularity", POOL_MIN_POPULARITY)
       .or(POOL_LANGUAGE_FILTER)
       .order("popularity", { ascending: false })
-      .limit(taken.size + 10);
-    const id = pick(movies ?? []);
+      .limit(taken.size + 40);
+    // Draft like a player: the most anticipated movies, leaning toward months this team doesn't
+    // have yet (every month needs a starter), and away from piling up three in one month.
+    const { data: myPicks } = await admin
+      .from("draft_picks")
+      .select("movies(release_date)")
+      .eq("draft_id", draft.id)
+      .eq("critic_id", criticId)
+      .not("movie_id", "is", null);
+    const perMonth = new Map<string, number>();
+    for (const p of (myPicks ?? []) as unknown as Array<{ movies: { release_date: string | null } | null }>) {
+      const mo = (p.movies?.release_date ?? "").slice(5, 7);
+      if (mo) perMonth.set(mo, (perMonth.get(mo) ?? 0) + 1);
+    }
+    const ranked = (movies ?? [])
+      .filter((m) => !taken.has(m.id))
+      .map((m) => {
+        const n = perMonth.get((m.release_date ?? "").slice(5, 7)) ?? 0;
+        return { id: m.id, score: (m.popularity ?? 0) * (n === 0 ? 1.5 : n === 1 ? 1 : 0.6) };
+      })
+      .sort((a, b) => b.score - a.score);
+    const id = pick(ranked);
     if (id) return id;
   }
   if (needs.actor > 0 || needs.director > 0) {

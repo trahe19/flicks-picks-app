@@ -1,3 +1,4 @@
+import { createAdminClient } from "@/lib/supabase/admin";
 import Link from "next/link";
 import { clockFor } from "@/utils/clock";
 import type { Metadata } from "next";
@@ -91,10 +92,18 @@ export default async function DraftPage({ params }: Props) {
   // Draft only shows on things you can still take.
   const mine = picks.filter((p) => p.critic_id === userId);
   const fullRole = (role: "actor" | "director", limit: number) => mine.filter((p) => p.movie?.id?.startsWith(`${role}:`)).length >= limit;
-  const actorFull = fullRole("actor", guild.actor_picks ?? DEFAULT_TALENT.actorPicks);
-  const directorFull = fullRole("director", guild.director_picks ?? DEFAULT_TALENT.directorPicks);
-  const actorPicks = talentOn ? guild.actor_picks ?? DEFAULT_TALENT.actorPicks : 0;
-  const directorPicks = talentOn ? guild.director_picks ?? DEFAULT_TALENT.directorPicks : 0;
+  // (Dynasty seasons after the first: one actor and one director; kept players aren't in the pool.)
+  const { draftTalentPicks, keptTalentKeys } = await import("@/services/dynasty.service");
+  const admin = createAdminClient();
+  const [tp, kept] = await Promise.all([
+    draftTalentPicks(admin, guild, seasonYear),
+    guild.dynasty ? keptTalentKeys(admin, guildId, seasonYear) : Promise.resolve(new Set<string>()),
+  ]);
+  for (const k of kept) draftedKeys.add(k);
+  const actorFull = fullRole("actor", tp.actor);
+  const directorFull = fullRole("director", tp.director);
+  const actorPicks = talentOn ? tp.actor : 0;
+  const directorPicks = talentOn ? tp.director : 0;
   const movieFull = mine.filter((p) => p.movie?.id && !p.movie.id.includes(":")).length >= Math.max(0, draft.rounds - actorPicks - directorPicks);
   const availableMovies = [
     ...(movieFull ? [] : moviePool),
