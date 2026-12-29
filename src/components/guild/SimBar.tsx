@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { advanceSimAction, deleteSimAction } from "@/app/(app)/guilds/[guildId]/sim-actions";
 
@@ -21,6 +22,7 @@ function pretty(day: string | null): string {
 /** Practice-season controls: the simulated date, and buttons to move it forward. */
 export function SimBar({ guildId, simDate, drafted, isOwner }: Props) {
   const [pending, start] = useTransition();
+  const router = useRouter();
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
 
   const go = (step: "week" | "month" | "end") =>
@@ -28,6 +30,8 @@ export function SimBar({ guildId, simDate, drafted, isOwner }: Props) {
       setMsg(null);
       const r = await advanceSimAction(guildId, step);
       setMsg(r.error ? { text: r.error, error: true } : { text: r.note ?? "Done." });
+      // Show the new date, scores and standings right away.
+      if (!r.error) router.refresh();
     });
 
   const remove = () => {

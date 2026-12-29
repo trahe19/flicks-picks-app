@@ -316,6 +316,9 @@ export async function advanceSimulation(guildId: string, userId: string, step: A
   // 0. Bots set their lineups like a player would (their best movie and talent each month), so
   // they score in leagues where empty spots don't fill themselves.
   await startBotLineups(guildId, season).catch(() => {});
+  // Move the guild's clock first: scoring reads it to decide which movies have opened. (Updating it
+  // last scored every month past the old date as zero, and "Jump to today" then locked those in.)
+  await admin.from("guilds").update({ sim_date: to }).eq("id", guildId);
   // 1. Vault bids settle on the first Wednesday along the way.
   const bidRun = bidRunBetween(from, to);
   let awarded = 0;
@@ -339,7 +342,6 @@ export async function advanceSimulation(guildId: string, userId: string, step: A
   // 5. Playoffs, once the whole regular season is final.
   await runPlayoffs(now, guildId);
 
-  await admin.from("guilds").update({ sim_date: to }).eq("id", guildId);
   const parts = [`Moved to ${new Date(`${to}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}.`];
   if (awarded) parts.push(`${awarded} Vault bid${awarded === 1 ? "" : "s"} won.`);
   if (traded) parts.push(`${traded} trade${traded === 1 ? "" : "s"} went through.`);
