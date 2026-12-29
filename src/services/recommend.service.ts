@@ -6,6 +6,7 @@
  */
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getGenreMap, getMovieRecommendations, tmdbPosterUrl } from "@/lib/tmdb/client";
+import { getTasteProfile } from "@/services/taste.service";
 
 export interface Recommendation {
   tmdbId: number;
@@ -52,7 +53,7 @@ export async function getRecommendations(userId: string, limit = 18): Promise<{ 
   const seen = new Set(ratings.map((r) => r.movie!.tmdb_id).filter((x): x is number => !!x));
   for (const w of (watchedRows ?? []) as unknown as Array<{ movie: { tmdb_id: number | null } | null }>) if (w.movie?.tmdb_id) seen.add(w.movie.tmdb_id);
   const seeds = [...weight.values()].filter((s) => s.m.tmdb_id).sort((a, b) => b.w - a.w).slice(0, MAX_SEEDS);
-  if (!seeds.length) return { picks: [], rated: ratings.length };
+  if (!seeds.length) return { picks: await tastePicks(userId, limit), rated: ratings.length };
 
   const [genreMap, lists] = await Promise.all([
     getGenreMap().catch(() => new Map<number, string>()),
@@ -95,4 +96,47 @@ export async function getRecommendations(userId: string, limit = 18): Promise<{ 
       because: c.best.title,
     })),
   };
+}
+
+/**
+ * Picks before someone has rated favorites: from what they watched, saved, follow
+ * (actors/directors, friends) and their genres. Recent, well-liked catalog movies they
+ * haven't seen, nudged toward their taste. With no signals at all it's simply the
+ * biggest recent movies, so the row is never empty.
+ */
+async function tastePicks(userId: string, limit: number): Promise<Recommendation[]> {
+  const admin = createAdminClient();
+  const taste = await getTasteProfile(userId).catch(() => null);
+  const since = new Date().getFullYear() - 8;
+  const { data } = await admin
+    .from("movies")
+    .select("id, tmdb_id, title, release_year, poster_url, genres, popularity")
+    .eq("original_language", "en")
+    .not("poster_url", "is", null)
+    .gte("release_year", since)
+    .lte("release_date", new Date().toISOString().slice(0, 10))
+    .order("popularity", { ascending: false })
+    .limit(600);
+  type Row = { id: string; tmdb_id: number | null; title: string; release_year: number | null; poster_url: string | null; genres: string[] | null; popularity: number | null };
+  const rows = ((data ?? []) as Row[]).filter((m) => m.tmdb_id && !taste?.seen.has(m.id));
+  const maxPop = Math.max(1, ...rows.map((m) => Math.log10(1 + Number(m.popularity ?? 0))));
+  const friendTop = Math.max(1, ...(taste ? [...taste.friends.values()] : [1]));
+  const scored = rows
+    .map((m) => {
+      const pop = Math.log10(1 + Number(m.popularity ?? 0)) / maxPop;
+      const g = taste && m.genres?.length ? m.genres.reduce((n, x) => n + (taste.genres.get(x) ?? 0), 0) / m.genres.length : 0;
+      const f = taste ? (taste.friends.get(m.id) ?? 0) / friendTop : 0;
+      return { m, total: 0.5 * pop + 0.35 * g + 0.15 * f, friend: (taste?.friends.get(m.id) ?? 0) > 0 };
+    })
+    .sort((a, b) => b.total - a.total)
+    .slice(0, limit);
+  return scored.map(({ m, friend }) => ({
+    tmdbId: m.tmdb_id!,
+    movieId: m.id,
+    title: m.title,
+    year: m.release_year ? String(m.release_year) : null,
+    poster: m.poster_url,
+    genres: (m.genres ?? []).slice(0, 2),
+    because: friend ? "your friends" : null,
+  }));
 }
