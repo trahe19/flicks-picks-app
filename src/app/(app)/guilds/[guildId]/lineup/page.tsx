@@ -140,13 +140,13 @@ export default async function LineupPage({ params }: Props) {
       ) : (
         <>
           {talentLineup.roster.length > 0 && (
-            <div className="rounded-xl border p-4">
+            <div className="border-b border-white/8 pb-4">
               <p className="mb-2 text-sm font-semibold">My actors &amp; directors</p>
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {talentLineup.roster.map((t) => {
                   const upcoming = t.credits.filter((c) => releaseMonth(c.release_date, guild.season_year) !== null);
                   return (
-                    <div key={t.person_id} className="flex items-center gap-3 rounded-lg bg-muted/30 p-2">
+                    <div key={t.person_id} className="flex items-center gap-3 py-1.5">
                       <MiniPoster src={t.profile_url} title={t.name} className="h-12 w-9 rounded-full" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">

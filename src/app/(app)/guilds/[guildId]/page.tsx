@@ -9,7 +9,6 @@ import { ShareInvite } from "@/components/guild/ShareInvite";
 import { OwnerNote } from "@/components/guild/OwnerNote";
 import { ActivityFeed } from "@/components/guild/ActivityFeed";
 import { MiniPoster, formatRelease } from "@/components/gameplay/MiniPoster";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StandingsTable } from "@/components/matchup/StandingsTable";
 import { getGuildWithCritics } from "@/services/guild.service";
 import { getDraftByGuild } from "@/services/draft/draft.service";
@@ -117,14 +116,14 @@ export default async function GuildPage({ params }: Props) {
           <OwnerNote guildId={guildId} note={guild.owner_note ?? null} isOwner={isOwner} />
 
           {scoreboard.length > 0 && (
-            <Card>
-              <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm">{MONTH_NAMES[boardMonth! - 1]} scoreboard</CardTitle>
+            <section>
+              <div className="flex items-center justify-between pb-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{MONTH_NAMES[boardMonth! - 1]} scoreboard</p>
                 <Link href={`/guilds/${guildId}/matchups`} className="text-xs text-primary hover:underline">
                   Full matchups
                 </Link>
-              </CardHeader>
-              <CardContent className="divide-y pt-0">
+              </div>
+              <div className="divide-y divide-white/8 border-y border-white/8">
                 {scoreboard.map((m) => {
                   const a = Number(m.score_a?.total_score ?? 0);
                   const b = Number(m.score_b?.total_score ?? 0);
@@ -142,8 +141,8 @@ export default async function GuildPage({ params }: Props) {
                     </Link>
                   );
                 })}
-              </CardContent>
-            </Card>
+              </div>
+            </section>
           )}
 
           <div className="space-y-2">
@@ -152,10 +151,9 @@ export default async function GuildPage({ params }: Props) {
           </div>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-6">
           {me && drafted && (
-            <Card>
-              <CardContent className="space-y-3 p-4">
+            <section className="space-y-3">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">My team</p>
                   <p className="text-lg font-bold">{me.team_name?.trim() || me.display_name}</p>
@@ -183,32 +181,23 @@ export default async function GuildPage({ params }: Props) {
                 <Link href={`/guilds/${guildId}/lineup`} className="flex items-center text-sm text-primary hover:underline">
                   Set lineup <ArrowRight className="ml-1 size-3.5" />
                 </Link>
-              </CardContent>
-            </Card>
+            </section>
           )}
 
           {!draftStarted && isOwner && (
             <PracticeBotsCard guildId={guildId} botCount={botCount} criticCount={guild.critics.length} />
           )}
           {!draftStarted && guild.critics.length >= 2 && (
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm">Invite more critics</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ShareInvite invite={invite} />
-              </CardContent>
-            </Card>
+            <section className="space-y-3 border-t border-white/8 pt-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Invite more critics</p>
+              <ShareInvite invite={invite} />
+            </section>
           )}
 
-          <Card>
-            <CardHeader className="pb-1">
-              <CardTitle className="text-sm">Recent activity</CardTitle>
-            </CardHeader>
-            <CardContent className="pt-0">
-              <ActivityFeed items={activity} />
-            </CardContent>
-          </Card>
+          <section className="space-y-2 border-t border-white/8 pt-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Recent activity</p>
+            <ActivityFeed items={activity} />
+          </section>
         </div>
       </div>
     </div>

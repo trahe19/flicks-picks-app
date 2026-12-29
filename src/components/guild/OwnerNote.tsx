@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 import { Megaphone, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { setOwnerNoteAction } from "@/app/(app)/guilds/[guildId]/gameplay-actions";
 
 /** The commissioner's message to the guild (like ESPN's "League Manager's Note"). */
@@ -16,8 +15,7 @@ export function OwnerNote({ guildId, note, isOwner }: { guildId: string; note: s
   if (!note && !isOwner) return null;
 
   return (
-    <Card>
-      <CardContent className="space-y-2 p-4">
+    <section className="space-y-2 border-l-2 border-primary/40 pl-4">
         <div className="flex items-center justify-between">
           <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             <Megaphone className="size-3.5" /> Commissioner&apos;s note
@@ -63,7 +61,6 @@ export function OwnerNote({ guildId, note, isOwner }: { guildId: string; note: s
         ) : (
           <p className="text-sm text-muted-foreground">Post a message everyone sees here: draft night plans, house rules, trash talk.</p>
         )}
-      </CardContent>
-    </Card>
+    </section>
   );
 }

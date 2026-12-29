@@ -18,10 +18,10 @@ export function StandingsTable({ standings }: StandingsTableProps) {
     );
   }
   return (
-    <div className="overflow-hidden rounded-xl border">
+    <div className="overflow-hidden border-y border-white/8">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b bg-muted/30">
+          <tr className="border-b border-white/8">
             <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground w-8">#</th>
             <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Critic</th>
             <th className="px-4 py-2.5 text-center text-xs font-medium text-muted-foreground">W</th>
@@ -38,7 +38,7 @@ export function StandingsTable({ standings }: StandingsTableProps) {
             const isFirst = i === 0 && played;
 
             return (
-              <tr key={row.critic_id} className={cn("border-b last:border-0 transition-colors hover:bg-accent/30", isFirst && "bg-primary/5")}>
+              <tr key={row.critic_id} className={cn("border-b border-white/8 last:border-0 transition-colors hover:bg-accent/30", isFirst && "bg-primary/5")}>
                 <td className="px-4 py-3 text-muted-foreground">
                   {isFirst ? <Trophy className="size-3.5 text-primary" /> : i + 1}
                 </td>

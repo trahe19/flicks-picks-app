@@ -24,7 +24,7 @@ export function TalentSlots({ guildId, views }: { guildId: string; views: Talent
               const current = v.starters[i];
               const others = v.candidates.filter((c) => !v.starters.some((s, j) => j !== i && s.person_id === c.person_id));
               return (
-                <div key={i} className={cn("flex items-center gap-2 rounded-lg p-2 text-sm", current ? "bg-primary/10" : "bg-muted/30")}>
+                <div key={i} className={cn("flex items-center gap-2 py-1.5 text-sm", !current && "text-muted-foreground")}>
                   <Icon className="size-4 shrink-0 text-primary" />
                   <span className="w-16 shrink-0 text-xs uppercase tracking-wider text-muted-foreground">{v.role === "actor" ? "Actor" : "Director"}</span>
                   {v.candidates.length === 0 ? (

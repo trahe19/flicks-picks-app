@@ -83,7 +83,7 @@ export function LineupBoard({ guildId, view, talent = [], currentMonth, pastMont
             {m.entries.length === 0 ? (
               <p className="py-3 text-sm text-muted-foreground">No movies releasing this month.</p>
             ) : (
-              <ul className="space-y-2">
+              <ul className="divide-y divide-white/8">
                 {m.entries.map((e) => (
                   <EntryRow today={today}
                     key={e.movie.id}
@@ -153,7 +153,7 @@ function EntryRow({
   const { movie, starting, locked, is_starter } = entry;
   const released = !!movie.release_date && movie.release_date <= (today ?? new Date().toISOString().slice(0, 10));
   return (
-    <li className={cn("flex items-center gap-3 rounded-lg p-2", starting ? "bg-primary/10" : "bg-muted/30")}>
+    <li className={cn("flex items-center gap-3 py-2", !starting && "opacity-70")}>
       <MiniPoster src={movie.poster_url} title={movie.title} />
       <div className="min-w-0 flex-1">
         <Link href={`/movies/${movie.id}`} className="block truncate text-sm font-medium hover:underline">
