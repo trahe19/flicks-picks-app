@@ -329,6 +329,7 @@ export type GuildRow = {
   owner_note?: string | null;       // the owner's message on guild Home
   talent_enabled?: boolean;         // draft actors + directors
   auto_fill?: boolean;              // fill empty starting spots by buzz (off by default for new leagues)
+  dynasty?: boolean;               // actors and directors carry over season to season; rookie draft
   razzie_enabled?: boolean;         // last place gets the Razzie
   trade_bucks?: boolean;            // Vault Bucks can be part of trades
   is_simulation?: boolean;          // admin season-simulator sandbox
@@ -394,6 +395,7 @@ export type RosterMovieRow = {
   acquired_via: "draft" | "waiver" | "trade";
   added_at: string;
   is_starter?: boolean | null;   // null = not chosen (auto-fill leagues pick by buzz); frozen at release
+  future?: boolean;              // dynasty: a next-season movie held in a bench spot (scores only in its own season)
   banked_at?: string | null;     // done scoring: kept for history/playoffs, no longer takes a roster spot
   post_production?: boolean;     // delayed out of the season: kept, but doesn't take a roster spot
 };

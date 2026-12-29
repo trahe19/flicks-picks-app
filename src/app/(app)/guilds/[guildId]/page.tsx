@@ -4,6 +4,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { NextStepCard } from "@/components/guild/NextStepCard";
+import { NextSeason } from "@/components/guild/NextSeason";
+import { seasonComplete } from "@/services/dynasty.service";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { PracticeBotsCard } from "@/components/guild/PracticeBotsCard";
 import { ShareInvite } from "@/components/guild/ShareInvite";
 import { OwnerNote } from "@/components/guild/OwnerNote";
@@ -64,6 +67,8 @@ export default async function GuildPage({ params }: Props) {
   const isOwner = guild.owner_id === currentUserId;
   const drafted = draft?.status === "completed";
   const draftStarted = draft?.status === "active" || drafted;
+  // Once the playoffs are final, the commissioner can open the next season.
+  const complete = drafted ? await seasonComplete(createAdminClient(), guildId, guild.season_year) : false;
   const criticProfiles = await getProfilesByIds(guild.critics.map((c) => c.critic_id));
   const botCount = criticProfiles.filter((p) => p.is_bot).length;
   const invite = {
@@ -112,6 +117,8 @@ export default async function GuildPage({ params }: Props) {
               talentPicks={talentRounds(guild)}
             />
           )}
+
+          {complete && <NextSeason guildId={guildId} season={guild.season_year} dynasty={!!guild.dynasty} isOwner={isOwner} />}
 
           <OwnerNote guildId={guildId} note={guild.owner_note ?? null} isOwner={isOwner} />
 

@@ -837,3 +837,10 @@ live DB. Tyler's account is app admin. Catalog loaded (~320 movies).
 - Draft page: the viewer's pool drops movies/actors/directors once that role's picks are full. Phone draft room: role chips, compact clock, desktop header/status hidden under lg; no Nudges pop-ups on /draft.
 - Practice box office: free data only has final domestic totals, so sims estimate the first 4 weeks (`utils/sim-box-office.ts`: share of final by release month and genre, then a typical day-by-day build curve while the window is open). A real day-28 snapshot (`movie_window_stats.captured_at` 27–40 days after release) is used when present. Breakdown rows carry `box_office_usd` in sims so the box score shows the number the points used. Box Office Mojo forbids scraping (and blocks Anthropic's crawlers); The Numbers needs an OpusData license; Tyler chose free + estimate (12-28).
 - Awards dates: `AWARDS_DATES` now has real Oscar nominations/ceremony dates for 2015–2026.
+
+## 2026-12-28 — Next season + dynasty (stage 1)
+- Guilds were single-season. `services/dynasty.service.ts`: `seasonComplete` (playoffs final, or all matchups final with no playoffs), `startNextSeason` (owner only): new rosters for season+1, bumps `guilds.season_year` (sims also reset `sim_date` to next-04-01), logs it. The normal draft flow then runs for the new season (drafts are unique per guild+season).
+- Dynasty (`guilds.dynasty`, Settings → Seasons switch): rollover copies `roster_people` (acquired_via 'keeper') and any `roster_movies.future` whose release lands in the new season; createDraftAction orders dynasty drafts worst record first (`worstFirstOrder`).
+- Future spot: Vault shows next season's movies for dynasty guilds (`VaultView.futures/hasFuture`); a winning bid lands with `future=true` (one per team; swap by dropping the current one). It takes a roster spot, never scores this season (outside the season window), shows under "Future spot" on My Team.
+- Pending: rookie-draft size and talent limit (asked Tyler 12-28); rookie eligibility filter in the talent pool.
+- Lobby PromoSlot hides "Go Premium" for members and "start a guild" for people in one.

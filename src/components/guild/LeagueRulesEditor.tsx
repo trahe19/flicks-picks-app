@@ -242,7 +242,7 @@ export function TalentRulesEditor({
   );
 }
 
-type SwitchKey = "auto_fill" | "razzie_enabled" | "trade_bucks";
+type SwitchKey = "auto_fill" | "razzie_enabled" | "trade_bucks" | "dynasty";
 
 /** A single league on/off setting the commissioner can flip any time (saves right away). */
 export function LeagueSwitch({

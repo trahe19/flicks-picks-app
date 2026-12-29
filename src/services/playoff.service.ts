@@ -67,7 +67,7 @@ interface Standing {
   points: number;
 }
 
-async function regularStandings(admin: Admin, guildId: string, season: number) {
+export async function regularStandings(admin: Admin, guildId: string, season: number) {
   const [{ data: members }, { data: matchups }] = await Promise.all([
     admin.from("guild_critics").select("critic_id").eq("guild_id", guildId),
     admin

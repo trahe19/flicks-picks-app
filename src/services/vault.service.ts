@@ -46,6 +46,10 @@ export interface VaultView {
   rosterLimit: number;
   nextBidRun: string;
   emptyMonths: number[]; // months still to play where you have no movie
+  /** Dynasty: next season's movies you can bid on for your one future spot (empty otherwise). */
+  futures: VaultMovie[];
+  /** Dynasty: you already hold a future movie. */
+  hasFuture: boolean;
 }
 
 async function rosteredInGuild(admin: Admin, guildId: string, seasonYear: number): Promise<Set<string>> {
@@ -126,7 +130,25 @@ export async function getVault(guildId: string, criticId: string, search?: strin
     .limit(search ? 60 : 150);
   if (search?.trim()) query = query.ilike("title", `%${search.trim()}%`);
 
-  const [{ data: movies }, rostered, roster, { data: bids }, spent, { data: won }] = await Promise.all([
+  // Dynasty: next season's movies, for the one future spot.
+  const nextWin = seasonWindow(season + 1);
+  const futureQuery = guild.dynasty
+    ? (() => {
+        let q = admin
+          .from("movies")
+          .select("*, movie_stats(*)")
+          .gte("release_date", nextWin.from)
+          .lte("release_date", nextWin.to)
+          .gte("popularity", POOL_MIN_POPULARITY)
+          .or(POOL_LANGUAGE_FILTER)
+          .order("popularity", { ascending: false })
+          .limit(search ? 30 : 40);
+        if (search?.trim()) q = q.ilike("title", `%${search.trim()}%`);
+        return q;
+      })()
+    : Promise.resolve({ data: [] as unknown[] });
+
+  const [{ data: movies }, rostered, roster, { data: bids }, spent, { data: won }, { data: futureMovies }] = await Promise.all([
     query,
     rosteredInGuild(admin, guildId, season),
     loadRoster(admin, guildId, criticId, season),
@@ -146,6 +168,7 @@ export async function getVault(guildId: string, criticId: string, search?: strin
       .eq("status", "won")
       .order("processed_at", { ascending: false })
       .limit(10),
+    futureQuery,
   ]);
 
   const bidBy = new Map((bids ?? []).map((b) => [b.add_movie_id, b.amount]));
@@ -168,7 +191,10 @@ export async function getVault(guildId: string, criticId: string, search?: strin
     .filter((mo) => start.slice(0, 4) === String(season) ? mo >= startMonth : true)
     .filter((mo) => !covered.has(mo));
 
+  const futureList = ((futureMovies ?? []) as unknown as MovieJoin[]).filter((m) => !rostered.has(m.id)).map(withStats);
   return {
+    futures: futureList.map((m) => ({ movie: m, month: Number((m.release_date ?? "").slice(5, 7)) || 0, fillsEmptyMonth: false, myBid: bidBy.get(m.id) ?? null })),
+    hasFuture: roster.movies.some((rm) => rm.future),
     emptyMonths,
     movies: list.map((m) => {
       const month = releaseMonth(m.release_date, season) ?? 0;
@@ -225,8 +251,10 @@ export async function placeBid(
 
   const { data: movie } = await admin.from("movies").select("id, release_date").eq("id", addId).single();
   const { from, to } = seasonWindow(season);
-  if (!movie?.release_date || movie.release_date < from || movie.release_date > to) throw new Error("That movie isn't part of this season.");
-  if (movie.release_date < firstWinnableRelease(await guildNow(guildId, admin))) {
+  const next = seasonWindow(season + 1);
+  const isFuture = !!guild.dynasty && !!movie?.release_date && movie.release_date >= next.from && movie.release_date <= next.to;
+  if (!movie?.release_date || (!isFuture && (movie.release_date < from || movie.release_date > to))) throw new Error("That movie isn't part of this season.");
+  if (!isFuture && movie.release_date < firstWinnableRelease(await guildNow(guildId, admin))) {
     throw new Error("That movie opens before bids settle, so it couldn't score for you. Pick one opening later.");
   }
 
@@ -237,6 +265,7 @@ export async function placeBid(
   ]);
   if (rostered.has(addId)) throw new Error("Someone already has that movie.");
   if (!roster.rosterId) throw new Error("You don't have a roster yet.");
+  if (isFuture && roster.movies.some((rm) => rm.future && rm.movie_id !== dropId)) throw new Error("You already have a future movie. Drop it in the same bid to swap.");
   checkDrop(roster, dropId, await guildNow(guildId, admin));
   if (!dropId && activeMovies(roster.movies).length >= guild.max_roster_size) throw new Error("Your roster is full. Pick a movie to drop if you win.");
   if (bid > guild.vault_budget - spent) throw new Error(`You only have $${guild.vault_budget - spent} Vault Bucks left.`);
@@ -366,7 +395,11 @@ async function processGuildBids(admin: Admin, guildId: string, season: number, n
       spentBy(admin, guildId, season, bid.critic_id),
     ]);
     const { data: movie } = await admin.from("movies").select("release_date").eq("id", bid.add_movie_id).single();
+    const nextWin = seasonWindow(season + 1);
+    const isFuture = !!guild.dynasty && !!movie?.release_date && movie.release_date >= nextWin.from && movie.release_date <= nextWin.to;
     let ok = !rostered.has(bid.add_movie_id) && !!roster.rosterId && bid.amount <= guild.vault_budget - spent;
+    // One future movie per team.
+    if (isFuture && roster.movies.some((rm) => rm.future && rm.movie_id !== bid.drop_movie_id)) ok = false;
     // A movie that opened before the bids settled can't score for a new owner.
     ok = ok && !isReleased(movie?.release_date ?? null, now);
     try {
@@ -385,6 +418,7 @@ async function processGuildBids(admin: Admin, guildId: string, season: number, n
         movie_id: bid.add_movie_id,
         acquired_via: "waiver",
         is_starter: null,
+        future: isFuture,
       });
       ok = !error;
     }

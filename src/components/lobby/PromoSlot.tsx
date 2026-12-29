@@ -7,13 +7,17 @@ import { ArrowUpRight } from "lucide-react";
  * like a friend's post.
  */
 const HOUSE = [
-  { title: "Draft this season with friends", body: "Start a free guild. Every release date becomes a game day.", href: "/guilds/new", cta: "Start a guild" },
-  { title: "Go Premium", body: "More guilds, the season simulator and early features.", href: "/premium", cta: "See Premium" },
-  { title: "Call this weekend's box office", body: "Closest to the real opening number climbs the board.", href: "/arcade/box-office", cta: "Make a call" },
-];
+  { key: "guild", title: "Draft this season with friends", body: "Start a free guild. Every release date becomes a game day.", href: "/guilds/new", cta: "Start a guild" },
+  { key: "premium", title: "Go Premium", body: "More guilds, the season simulator and early features.", href: "/premium", cta: "See Premium" },
+  { key: "box", title: "Call this weekend's box office", body: "Closest to the real opening number climbs the board.", href: "/arcade/box-office", cta: "Make a call" },
+  { key: "quiz", title: "Today's Movie Quiz", body: "Ten questions, one shot a day. See where you land.", href: "/arcade/quiz", cta: "Play today" },
+] as const;
 
-export function PromoSlot({ index = 0 }: { index?: number }) {
-  const p = HOUSE[index % HOUSE.length];
+/** Only promos that fit the viewer: no "Go Premium" for Premium members, no "start a guild" for
+ * people already in one. */
+export function PromoSlot({ index = 0, premium = false, inGuild = false }: { index?: number; premium?: boolean; inGuild?: boolean }) {
+  const fits = HOUSE.filter((h) => !(h.key === "premium" && premium) && !(h.key === "guild" && inGuild));
+  const p = fits[index % fits.length];
   return (
     <aside className="border-t border-white/8 px-1 pt-4">
       <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">From FlicksPicks</p>

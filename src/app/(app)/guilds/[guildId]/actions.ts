@@ -115,9 +115,17 @@ export async function createDraftAction(
   // Build draft order — use guild.critics order, randomised if requested
   const criticIds = guild.critics.map((c) => c.critic_id);
   if (criticIds.length < 2) return { error: "You need at least 2 critics in the guild to draft. Share your invite code first." };
-  const draftOrder = parsed.data.randomize_order
+  let draftOrder = parsed.data.randomize_order
     ? [...criticIds].sort(() => Math.random() - 0.5)
     : criticIds;
+  // Dynasty seasons after the first draft worst record first (anyone new joins at the end).
+  if (guild.dynasty) {
+    const { worstFirstOrder } = await import("@/services/dynasty.service");
+    const prev = await worstFirstOrder(createAdminClient(), guildId, seasonYear - 1);
+    if (prev.some((id) => criticIds.includes(id))) {
+      draftOrder = [...prev.filter((id) => criticIds.includes(id)), ...criticIds.filter((id) => !prev.includes(id))];
+    }
+  }
 
   const movieRounds = draftRoundsFor(seasonYear, guild.bench_size ?? DEFAULT_BENCH_SIZE, await guildNow(guildId));
   if (movieRounds === 0) return { error: `The ${seasonYear} regular season is over. Start a new guild for the next season.` };
@@ -310,4 +318,18 @@ export async function removeBotsAction(guildId: string): Promise<{ error?: strin
   const res = await removeBotsFromGuild(guildId);
   revalidatePath(`/guilds/${guildId}`);
   return res.error ? { error: res.error } : { removed: res.removed };
+}
+
+/** Commissioner: open the next season (same members; dynasty guilds keep their talent). */
+export async function startNextSeasonAction(guildId: string): Promise<{ error?: string; season?: number }> {
+  const userId = await getCurrentUserId();
+  if (!userId) return { error: "Not authenticated" };
+  try {
+    const { startNextSeason } = await import("@/services/dynasty.service");
+    const r = await startNextSeason(guildId, userId);
+    revalidatePath(`/guilds/${guildId}`, "layout");
+    return { season: r.season };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Couldn't start the next season." };
+  }
 }

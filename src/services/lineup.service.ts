@@ -49,12 +49,14 @@ export interface LineupView {
   rosterCount: number;
   months: LineupMonth[];
   undated: LineupEntry[];
+  /** Dynasty: the next-season movie in your future spot (takes a spot, scores next season). */
+  futures: LineupEntry[];
 }
 
 export async function getGuildSettings(admin: Admin, guildId: string) {
   const { data } = await admin
     .from("guilds")
-    .select("id, owner_id, season_year, max_roster_size, bench_size, max_starters_per_month, vault_budget, auto_fill")
+    .select("id, owner_id, season_year, max_roster_size, bench_size, max_starters_per_month, vault_budget, auto_fill, dynasty")
     .eq("id", guildId)
     .single();
   if (!data) throw new Error("Guild not found");
@@ -64,6 +66,7 @@ export async function getGuildSettings(admin: Admin, guildId: string) {
     max_starters_per_month: data.max_starters_per_month ?? DEFAULT_MAX_STARTERS,
     vault_budget: data.vault_budget ?? 100,
     auto_fill: data.auto_fill ?? true,
+    dynasty: data.dynasty ?? false,
   };
 }
 
@@ -83,6 +86,8 @@ type RosterMovieJoin = {
   acquired_via: string;
   banked_at?: string | null;
   post_production?: boolean;
+  /** Dynasty: a next-season movie held in a bench spot. */
+  future?: boolean;
   movies: (Movie & { movie_stats?: MovieStats | MovieStats[] | null }) | null;
 };
 
@@ -94,7 +99,7 @@ export function activeMovies<T extends { banked_at?: string | null; post_product
 export async function loadRoster(admin: Admin, guildId: string, criticId: string, seasonYear: number) {
   const { data } = await admin
     .from("rosters")
-    .select("id, roster_movies(movie_id, is_starter, acquired_via, banked_at, post_production, movies(*, movie_stats(*)))")
+    .select("id, roster_movies(movie_id, is_starter, acquired_via, banked_at, post_production, future, movies(*, movie_stats(*)))")
     .eq("guild_id", guildId)
     .eq("critic_id", criticId)
     .eq("season_year", seasonYear)
@@ -150,7 +155,8 @@ export async function getLineup(guildId: string, criticId: string): Promise<Line
     rosterCount: activeMovies(movies).length,
     months,
     // No date, or the release moved out of this season: these can't score (drop them in the Vault).
-    undated: movies.filter((rm) => releaseMonth(rm.movies!.release_date, guild.season_year) === null).map((rm) => toEntry(rm, false)),
+    undated: movies.filter((rm) => !rm.future && releaseMonth(rm.movies!.release_date, guild.season_year) === null).map((rm) => toEntry(rm, false)),
+    futures: movies.filter((rm) => rm.future).map((rm) => toEntry(rm, false)),
   };
 }
 

@@ -138,6 +138,8 @@ type EngineState = "idle" | "loading" | "playing" | "paused" | "ended";
  * rolled this long, they've faded and the frame on screen is clean.
  */
 const PREROLL = 5;
+/** Feed: how long Play waits for a clean player before starting on the clip's picture instead. */
+const FEED_GRACE = 1200;
 /** A warm player may roll this far (video seconds) past the frame before jumping back. */
 const WARM_AFTER = 1;
 /** One warm player's loop in real seconds: roll in under the overlay, then the usable stretch. */
@@ -1202,7 +1204,13 @@ export class EditEngine {
       this.setState("loading");
     }
     // Start right away on the clip's picture; the video takes over in a few seconds.
-    this.startStill(i);
+    return this.startOnStill(run);
+  }
+
+  /** Start on the clip's picture (music and playhead running); its video takes over in a few seconds. */
+  private async startOnStill(run: number): Promise<void> {
+    if (run !== this.run) return;
+    this.startStill(this.segAt(this.t));
     this.prepare(this.stillSlot);
     this.setState("playing");
     this.last = performance.now();
@@ -1284,7 +1292,7 @@ export class EditEngine {
             k = c;
             clearInterval(iv);
             resolve(true);
-          } else if (performance.now() - startedAt > (this.warm.some((w) => w.since) ? 40000 : 15000)) {
+          } else if (performance.now() - startedAt > (this.on.smooth ? FEED_GRACE : this.warm.some((w) => w.since) ? 40000 : 15000)) {
             // (Once a player is rolling it's only a matter of seconds: don't throw that away.)
             clearInterval(iv);
             resolve(false);
@@ -1294,6 +1302,9 @@ export class EditEngine {
       if (!ok) {
         if (run !== this.run) return;
         this.endPreview(true);
+        // Feed: don't sit on a spinner (or warm up all over again): start now on the clip's
+        // picture with the music running, and cut to the video once it's past YouTube's overlay.
+        if (this.on.smooth) return this.startOnStill(run);
         return this.startFresh();
       }
     }

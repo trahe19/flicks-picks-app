@@ -104,6 +104,18 @@ export function LineupBoard({ guildId, view, talent = [], currentMonth, pastMont
         ))}
       </div>
 
+      {view.futures.length > 0 && (
+        <section className="rounded-xl border border-primary/40 p-4">
+          <h3 className="mb-1 font-semibold">Future spot</h3>
+          <p className="mb-2 text-xs text-muted-foreground">Next season&apos;s movie, held on your bench. It takes a spot now and joins your roster when the next season starts. If the studio moves it out of next season, it&apos;s gone.</p>
+          <ul className="divide-y divide-white/8">
+            {view.futures.map((e) => (
+              <EntryRow today={today} key={e.movie.id} entry={e} busy={false} onDrop={() => act(e.movie.id, () => dropMovieAction(guildId, e.movie.id))} />
+            ))}
+          </ul>
+        </section>
+      )}
+
       {view.undated.length > 0 && (
         <section className="rounded-xl border p-4">
           <h3 className="mb-1 font-semibold">Not playing this season</h3>

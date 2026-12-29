@@ -11,6 +11,8 @@ import { getLobbyFeed, LOBBY_PAGE } from "@/services/lobby.service";
 import { findPeople } from "@/services/ratings.service";
 import { PostCard } from "@/components/lobby/PostCard";
 import { PromoSlot } from "@/components/lobby/PromoSlot";
+import { isPremium } from "@/services/premium.service";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { ArcadeCard } from "@/components/lobby/ArcadeCard";
 import { FollowButton } from "@/components/ratings/FollowButton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -28,7 +30,12 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
   // The Arcade cards' poster table takes several seconds to build, longer than the cards wait for
   // it, so it's finished (and saved) after the page is sent rather than cut off with the request.
   after(() => getAllTimeLookup().then(() => undefined, () => undefined));
-  const [posts, people] = await Promise.all([getLobbyFeed(user.id, mode, before), findPeople(user.id, q)]);
+  const [posts, people, premium, inGuild] = await Promise.all([
+    getLobbyFeed(user.id, mode, before),
+    findPeople(user.id, q),
+    isPremium(user.id),
+    createAdminClient().from("guild_critics").select("guild_id", { count: "exact", head: true }).eq("critic_id", user.id).then((r) => (r.count ?? 0) > 0),
+  ]);
   // Suggestions are people you don't follow yet (search them all from the header search).
   const suggestions = q ? people : people.filter((p) => !p.viewerFollows);
   const older = posts.length >= LOBBY_PAGE ? posts[posts.length - 1].at : null;
@@ -76,7 +83,7 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
             {posts.map((p, i) => (
               <Fragment key={p.id}>
                 {p.kind === "arcade" ? <ArcadeCard post={p} signedIn viewerId={user.id} /> : <PostCard post={p} signedIn viewerId={user.id} />}
-                {i % 6 === 5 && <PromoSlot index={Math.floor(i / 6) + 1} />}
+                {i % 6 === 5 && <PromoSlot index={Math.floor(i / 6) + 1} premium={premium} inGuild={inGuild} />}
               </Fragment>
             ))}
           </div>
@@ -118,7 +125,7 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
             </ul>
           )}
         </div>
-        <PromoSlot />
+        <PromoSlot premium={premium} inGuild={inGuild} />
       </aside>
     </div>
   );

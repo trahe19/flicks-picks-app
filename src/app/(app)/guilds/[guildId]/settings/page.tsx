@@ -156,6 +156,17 @@ export default async function GuildSettingsPage({ params }: Props) {
         />
       </Section>
 
+      <Section id="seasons" title="Seasons">
+        <LeagueSwitch
+          guildId={guildId}
+          setting="dynasty"
+          label="Dynasty"
+          description="On: when a season ends, every actor and director stays on their team, movies are drafted fresh, each team can hold one future movie in a bench spot, and the new season opens with a rookie draft (worst record picks first). Off: every season starts from scratch."
+          initial={guild.dynasty ?? false}
+          canEdit={isOwner}
+        />
+      </Section>
+
       <Section id="talent" title="Actors & directors">
         <TalentRulesEditor
           guildId={guildId}

@@ -171,6 +171,33 @@ export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = 
         </ul>
       )}
 
+      {view.futures.length > 0 && (
+        <section className="space-y-2 pt-4">
+          <h3 className="font-semibold">Future spot: next season</h3>
+          <p className="text-xs text-muted-foreground">
+            {view.hasFuture
+              ? "You already hold a future movie. To swap, bid here and pick your current one as the drop."
+              : "Dynasty: one bench spot can hold a movie from next season. It takes the spot now, scores nothing this season, and joins your roster when next season starts. A release delay is your risk."}
+          </p>
+          <ul className="grid gap-x-8 md:grid-cols-2">
+            {view.futures.map((vm) => (
+              <li key={vm.movie.id} className="flex items-center gap-3 border-b border-white/8 py-2">
+                <MiniPoster src={vm.movie.poster_url} title={vm.movie.title} />
+                <div className="min-w-0 flex-1">
+                  <Link href={`/movies/${vm.movie.id}`} className="block truncate text-sm font-medium hover:underline">
+                    {vm.movie.title}
+                  </Link>
+                  <p className="text-xs text-muted-foreground">Opens {formatRelease(vm.movie.release_date)}</p>
+                </div>
+                <Button size="sm" variant={vm.myBid !== null ? "outline" : "default"} disabled={!draftDone || pending} onClick={() => open(vm)}>
+                  <Gavel className="mr-1 size-3.5" /> {vm.myBid !== null ? `Bid $${vm.myBid}` : "Bid"}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {view.recent.length > 0 && (
         <details className="rounded-xl border p-4">
           <summary className="cursor-pointer font-semibold">Recent Vault wins</summary>
