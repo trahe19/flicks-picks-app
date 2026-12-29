@@ -38,7 +38,9 @@ export const metadata: Metadata = {
   icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
-export const viewport = { themeColor: "#000000" };
+// "cover" lets iPhones report the notch and home-bar areas, so the header and the bottom tab bar
+// can make room for them (from the Home Screen the app runs edge to edge).
+export const viewport = { themeColor: "#000000", viewportFit: "cover" as const };
 
 export default function RootLayout({
   children,

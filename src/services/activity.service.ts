@@ -66,7 +66,7 @@ async function titles(ids: string[]): Promise<Map<string, string>> {
 export async function logVaultWin(guildId: string, criticId: string, addId: string, dropId: string | null, amount: number) {
   const [names, t] = await Promise.all([guildNames(guildId), titles([addId, ...(dropId ? [dropId] : [])])]);
   const who = names.get(criticId) ?? "A critic";
-  const msg = `${who} won ${t.get(addId) ?? "a movie"} from the Vault for $${amount}${dropId ? ` and dropped ${t.get(dropId) ?? "a movie"}` : ""}.`;
+  const msg = `${who} claimed ${t.get(addId) ?? "a movie"} from the Vault for $${amount}${dropId ? ` and dropped ${t.get(dropId) ?? "a movie"}` : ""}.`;
   await logActivity(guildId, criticId, "vault_win", msg);
 }
 

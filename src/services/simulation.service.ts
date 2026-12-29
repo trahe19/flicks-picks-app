@@ -350,7 +350,7 @@ export async function advanceSimulation(guildId: string, userId: string, step: A
   await runPlayoffs(now, guildId);
 
   const parts = [`Moved to ${new Date(`${to}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}.`];
-  if (awarded) parts.push(`${awarded} Vault bid${awarded === 1 ? "" : "s"} won.`);
+  if (awarded) parts.push(`${awarded} Vault claim${awarded === 1 ? "" : "s"} went through.`);
   if (traded) parts.push(`${traded} trade${traded === 1 ? "" : "s"} went through.`);
   if (finals) parts.push(`${finals} month${finals === 1 ? "" : "s"} locked in.`);
   const note = parts.join(" ");

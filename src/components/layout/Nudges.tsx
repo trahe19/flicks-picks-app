@@ -65,7 +65,7 @@ export function Nudges() {
     setNudge(null);
   };
   return (
-    <div role="dialog" aria-label="Suggestion" className="fixed bottom-20 left-3 right-3 z-[90] mx-auto max-w-sm animate-in fade-in slide-in-from-bottom-4 rounded-2xl border bg-card/95 p-4 shadow-2xl backdrop-blur sm:bottom-5 sm:left-5 sm:right-auto sm:mx-0">
+    <div role="dialog" aria-label="Suggestion" className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-3 right-3 z-[90] mx-auto max-w-sm animate-in fade-in slide-in-from-bottom-4 rounded-2xl border bg-card/95 p-4 shadow-2xl backdrop-blur sm:bottom-5 sm:left-5 sm:right-auto sm:mx-0">
       <button onClick={snooze} aria-label="Close" className="absolute right-2.5 top-2.5 rounded-full p-1 text-muted-foreground hover:text-foreground">
         <X className="size-4" />
       </button>

@@ -23,6 +23,7 @@ import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
 import { MONTH_NAMES } from "@/utils/season";
 import { talentRounds } from "@/utils/talent";
+import { draftTalentPicks } from "@/services/dynasty.service";
 import type { MatchupWithScores } from "@/types";
 
 interface Props {
@@ -114,7 +115,8 @@ export default async function GuildPage({ params }: Props) {
               draft={draft}
               seasonYear={guild.season_year}
               benchSize={guild.bench_size ?? undefined}
-              talentPicks={talentRounds(guild)}
+              talentPicks={guild.dynasty ? (await draftTalentPicks(createAdminClient(), guild, guild.season_year).then((t) => t.actor + t.director)) : talentRounds(guild)}
+              today={clock.toISOString()}
             />
           )}
 

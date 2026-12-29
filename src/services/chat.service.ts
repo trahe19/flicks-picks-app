@@ -1,5 +1,5 @@
 /**
- * Guild chat: trash talk for the whole season, plus moments the app drops in (trades, Vault wins,
+ * Guild chat: trash talk for the whole season, plus moments the app drops in (trades, Vault claims,
  * weekly recaps). SERVER-ONLY.
  */
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -67,7 +67,7 @@ export async function postMessage(guildId: string, userId: string, body: string)
   await tellGuild(guildId, userId, `${p?.display_name ?? "Someone"} said`, text).catch(() => {});
 }
 
-/** A moment from the app ("Tyler won Dune from the Vault"). Best-effort: never breaks the action. */
+/** A moment from the app ("Tyler claimed Dune from the Vault"). Best-effort: never breaks the action. */
 export async function postEvent(guildId: string, actorId: string | null, body: string, opts: { alert?: boolean } = {}): Promise<void> {
   try {
     await db().from("guild_messages").insert({ guild_id: guildId, user_id: actorId, body: body.slice(0, 500), kind: "event" });

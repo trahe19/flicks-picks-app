@@ -22,7 +22,7 @@ function when(iso: string) {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-/** "Recent Activity" — drafts, Vault wins, drops, trades, joins. */
+/** "Recent Activity" — drafts, Vault claims, drops, trades, joins. */
 export function ActivityFeed({ items }: { items: ActivityItem[] }) {
   if (!items.length) return <p className="py-4 text-center text-sm text-muted-foreground">Nothing yet. Moves show up here.</p>;
   return (

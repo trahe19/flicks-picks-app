@@ -66,7 +66,7 @@ export function ThemeMusic({ src: one, title: oneTitle, artwork: oneArt, tracks,
     setAt((n) => (n + 1) % list.length);
   };
   return (
-    <div ref={box} className="fixed bottom-20 left-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full bg-black/85 py-1.5 pl-1.5 pr-2 text-white shadow-2xl ring-1 ring-white/15 backdrop-blur md:bottom-5">
+    <div ref={box} className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full bg-black/85 py-1.5 pl-1.5 pr-2 text-white shadow-2xl ring-1 ring-white/15 backdrop-blur md:bottom-5">
       {artwork ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={artwork} alt="" className={playing ? "size-8 animate-[spin_6s_linear_infinite] rounded-full object-cover" : "size-8 rounded-full object-cover"} />

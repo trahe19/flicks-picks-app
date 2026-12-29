@@ -200,11 +200,11 @@ export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = 
 
       {view.recent.length > 0 && (
         <details className="rounded-xl border p-4">
-          <summary className="cursor-pointer font-semibold">Recent Vault wins</summary>
+          <summary className="cursor-pointer font-semibold">Recent Vault claims</summary>
           <ul className="mt-2 space-y-1 text-sm">
             {view.recent.map((r, i) => (
               <li key={i}>
-                <strong>{r.critic}</strong> won {r.title} for ${r.amount}
+                <strong>{r.critic}</strong> claimed {r.title} for ${r.amount}
               </li>
             ))}
           </ul>

@@ -25,10 +25,12 @@ interface CreateDraftDialogProps {
   seasonYear: number;
   benchSize?: number;
   talentPicks?: number;
+  /** The guild's date (a practice guild has its own calendar). */
+  today?: string;
 }
 
-export function CreateDraftDialog({ guildId, seasonYear, benchSize = DEFAULT_BENCH_SIZE, talentPicks = 0 }: CreateDraftDialogProps) {
-  const rounds = rosterSizeFor(seasonYear, new Date(), benchSize);
+export function CreateDraftDialog({ guildId, seasonYear, benchSize = DEFAULT_BENCH_SIZE, talentPicks = 0, today }: CreateDraftDialogProps) {
+  const rounds = rosterSizeFor(seasonYear, today ? new Date(today) : new Date(), benchSize);
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
