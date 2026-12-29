@@ -106,7 +106,7 @@ export async function getInsights(): Promise<Insights> {
   const [{ data: profiles }, { data: guilds }, { data: rosters }, { data: drafts }] = await Promise.all([
     db().from("profiles").select("id, created_at").eq("is_bot", false).limit(10000),
     db().from("guilds").select("id, created_at").or("is_simulation.is.null,is_simulation.eq.false").limit(10000),
-    db().from("rosters").select("guild_id, critic_id").limit(20000),
+    db().from("guild_critics").select("guild_id, critic_id").limit(20000),
     db().from("drafts").select("guild_id, status, completed_at").limit(10000),
   ]);
 
@@ -176,6 +176,8 @@ export async function getInsights(): Promise<Insights> {
     db()
       .from("movies")
       .select("id, movie_stats(box_office_usd)")
+      .eq("original_language", "en")
+      .gte("popularity", 3)
       .gte("release_date", `${currentSeasonYear()}-04-01`)
       .lte("release_date", new Date().toISOString().slice(0, 10))
       .limit(5000),
@@ -217,7 +219,7 @@ export async function getInsights(): Promise<Insights> {
       { label: "Signed up", hint: "Real accounts", count: people.length },
       { label: "Joined a league", hint: "On at least one real league", count: inLeague.size },
       { label: "Drafted", hint: "In a league whose draft finished", count: inDrafted.size },
-      { label: "Active (30 days)", hint: "Rated, picked, posted, followed or more", count: active.size },
+      { label: "Still playing", hint: "Drafted and active in the last 30 days", count: [...inDrafted].filter((id) => active.has(id)).length },
     ],
     features: [
       { feature: "Draft picks", ...pack(picks) },
@@ -262,6 +264,9 @@ const pct = (n: number, d: number) => (d ? n / d : 0);
  * Hype (mentions, followers, invite clicks) isn't measured yet, so its weight is
  * spread across the other parts until it is.
  */
+/** Beta-stage goals. Rates alone look perfect with 10 friends, so each part also needs volume. Raise these as we grow. */
+const GOALS = { activeLeagues: 25, monthlyActive: 200, newPerMonth: 100, socialPlayers: 80 };
+
 function buildPulse(m: {
   leagues: number;
   activeLeagues: number;
@@ -284,36 +289,36 @@ function buildPulse(m: {
       key: "leagues",
       label: "League health",
       weight: 35,
-      score: m.leagues ? clamp100((activeLeagueRate / 0.7) * 100) : 0,
+      score: clamp100((Math.min(1, activeLeagueRate / 0.7) * 0.5 + Math.min(1, m.activeLeagues / GOALS.activeLeagues) * 0.5) * 100),
       value: `${m.activeLeagues} of ${m.leagues} leagues active (${Math.round(activeLeagueRate * 100)}%)`,
-      target: "70% of leagues active",
+      target: `70% of leagues active · ${GOALS.activeLeagues} active leagues`,
       why: "Leagues are the product. A dead league loses everyone in it at once.",
     },
     {
       key: "retention",
       label: "Coming back",
       weight: 25,
-      score: clamp100(((monthlyActive / 0.6) * 0.6 + (weeklyOfMonthly / 0.5) * 0.4) * 100),
-      value: `${Math.round(monthlyActive * 100)}% active this month · ${Math.round(weeklyOfMonthly * 100)}% of them this week`,
-      target: "60% monthly · 50% weekly-of-monthly",
+      score: clamp100((Math.min(1, monthlyActive / 0.6) * 0.3 + Math.min(1, weeklyOfMonthly / 0.5) * 0.2 + Math.min(1, m.active30d / GOALS.monthlyActive) * 0.5) * 100),
+      value: `${m.active30d} active this month (${Math.round(monthlyActive * 100)}%) · ${Math.round(weeklyOfMonthly * 100)}% of them this week`,
+      target: `60% monthly · 50% weekly-of-monthly · ${GOALS.monthlyActive} active players`,
       why: "Weekly over monthly (like DAU/MAU, but for a monthly game) shows a habit forming.",
     },
     {
       key: "growth",
       label: "Growth",
       weight: 15,
-      score: clamp100(((Math.max(0, growth) / 0.2) * 0.6 + (m.avgMembers / 8) * 0.4) * 100),
+      score: clamp100((Math.min(1, m.new30d / GOALS.newPerMonth) * 0.4 + Math.min(1, Math.max(0, growth) / 0.2) * 0.2 + Math.min(1, m.avgMembers / 8) * 0.4) * 100),
       value: `${m.new30d} new players (${growth >= 0 ? "+" : ""}${Math.round(growth * 100)}% vs prior 30 days) · ${m.avgMembers.toFixed(1)} per league`,
-      target: "+20% a month · 8 players per league",
+      target: `${GOALS.newPerMonth} new a month · +20% a month · 8 players per league`,
       why: "New players and full leagues are how commissioners recruit for us.",
     },
     {
       key: "social",
       label: "Social",
       weight: 15,
-      score: clamp100((socialRate / 0.4) * 100),
-      value: `${Math.round(socialRate * 100)}% of active players posted, commented, reacted or followed`,
-      target: "40% of active players",
+      score: clamp100((Math.min(1, socialRate / 0.4) * 0.5 + Math.min(1, m.social / GOALS.socialPlayers) * 0.5) * 100),
+      value: `${m.social} players (${Math.round(socialRate * 100)}% of active) posted, commented, reacted or followed`,
+      target: `40% of active players · ${GOALS.socialPlayers} social players`,
       why: "Trash talk and friends' posts are what bring people back between release dates.",
     },
     {

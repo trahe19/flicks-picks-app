@@ -47,7 +47,7 @@ export default async function AdminInsightsPage() {
                     {s.count}
                   </div>
                 </div>
-                <p className="text-right text-xs tabular-nums text-muted-foreground">{idx ? `${kept}% kept` : ""}</p>
+                <p className="text-right text-xs tabular-nums text-muted-foreground">{idx ? `${Math.min(100, kept)}% kept` : ""}</p>
               </div>
             );
           })}
@@ -194,7 +194,7 @@ function PulseCard({ pulse }: { pulse: Pulse }) {
           </div>
         ))}
         <p className="pt-1 text-xs text-muted-foreground">
-          Each part scores how close we are to its target (capped at 100), then they&apos;re averaged by weight. Hype isn&apos;t measured yet, so its weight is shared by the
+          Each part blends a rate (how well the people we have are doing) with a volume goal for the beta (how many people), capped at 100, then they&apos;re averaged by weight. Hype isn&apos;t measured yet, so its weight is shared by the
           rest. Targets are early guesses: tune them after the first real season.
         </p>
       </div>
