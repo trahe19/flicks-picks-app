@@ -53,7 +53,7 @@ export async function SiteHeader() {
                 </Link>
                 <LogMovieButton />
                 <NotificationBell initialUnread={unread} />
-                <UserMenu name={name} avatar={avatar} initials={initials} premium={premium} />
+                <UserMenu name={name} avatar={avatar} initials={initials} premium={premium} userId={user.id} />
               </>
             ) : (
               <>
