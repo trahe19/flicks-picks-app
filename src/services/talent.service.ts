@@ -11,6 +11,7 @@ import { guildNow, simGuildIds } from "@/services/clock.service";
  *    candidates opens; the daily job then freezes the automatic choices.
  */
 import { createAdminClient } from "@/lib/supabase/admin";
+import { seasonWindow } from "@/utils/season";
 import { assertMember, getGuildSettings } from "@/services/lineup.service";
 import { isMonthFinal, isReleased, releaseMonth } from "@/utils/lineup";
 import { SCORING_BILLING_MAX, DEFAULT_TALENT, type TalentRole } from "@/utils/talent";
@@ -232,11 +233,17 @@ export async function getTalentMovieIds(seasonYear: number): Promise<string[]> {
   const { data } = await admin.from("roster_people").select("person_id, rosters!inner(season_year)").eq("rosters.season_year", seasonYear);
   const ids = [...new Set((data ?? []).map((r) => r.person_id))];
   if (!ids.length) return [];
+  // Only this season's movies score for talent. Since full filmographies were imported, a
+  // drafted actor's whole career (680 movies vs 43 this season) was being refreshed every
+  // night, which used up the daily OMDb lookups before drafted movies got theirs.
+  const { from, to } = seasonWindow(seasonYear);
   const { data: credits } = await admin
     .from("movie_credits")
-    .select("movie_id")
+    .select("movie_id, movies!inner(release_date)")
     .in("person_id", ids)
-    .lte("billing", SCORING_BILLING_MAX);
+    .lte("billing", SCORING_BILLING_MAX)
+    .gte("movies.release_date", from)
+    .lte("movies.release_date", to);
   return [...new Set((credits ?? []).map((c) => c.movie_id))];
 }
 
