@@ -3,6 +3,20 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
+
+## 2026-12-28 · Grant's Claude · `grant/box-office-missing`
+
+**Why:** a gameplay sim over 2,000 seasons with real 2026 movies found 111 of 210 pool movies have no box office (OMDb `BoxOffice` is blank for them even though stats refreshed this week; e.g. Resident Evil, Street Fighter). They scored on reviews only, so 74 movies went negative, and actors/directors on them lost points too.
+
+**What changed**
+- `moviePoints` returns `boxOfficeMissing` (gross category on, no box office). While true the movie keeps its review points but its total is floored at 0, so a data gap can't sink a lineup. Applies to movie starters and talent shares (both go through `moviePoints`).
+- Breakdowns carry `box_office_missing`; matchup cards and box scores say "box office not reported yet" instead of "profit pending".
+- Matchups footer and the scoring-rules header explain the rule.
+
+**Not done (your call, Tyler):** a fallback source for box office (e.g. TMDB revenue scaled to a US estimate) or a paid feed. Most of the 111 probably did play in theaters; OMDb just hasn't filled them in.
+
+No migrations.
+
 ## 2026-12-20 — Batch 2: Log a movie, watchlist, Top Four, privacy, trophy case, notification bell
 
 - Migration `20261220100000_profiles_watchlist_notifications.sql` (applied): `profiles.is_public`, `watchlist`, `top_four`, `notifications`.
