@@ -1,3 +1,4 @@
+import { FilmOfTheDay } from "@/components/daily/FilmOfTheDay";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Users } from "lucide-react";
@@ -98,6 +99,8 @@ export default async function DashboardPage() {
           </div>
         )}
       </div>
+
+      {!USE_MOCK && <FilmOfTheDay userId={userId} />}
 
       {showWrapped && (
         <Link

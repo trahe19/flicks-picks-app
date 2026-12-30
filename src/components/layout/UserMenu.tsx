@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
 import { useState } from "react";
-import { UserRound, Sparkles, BellRing, Info, LogOut, Bookmark, Settings, Crown, ListOrdered, Clapperboard, Share, Check, ShieldCheck } from "lucide-react";
+import { UserRound, Sparkles, BellRing, Info, LogOut, Bookmark, Settings, Crown, ListOrdered, Clapperboard, Share, Check, ShieldCheck, Film } from "lucide-react";
+import { streakTitle } from "@/utils/visit-streak";
 import { shareApp } from "@/lib/share-app";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { createClient } from "@/lib/supabase/client";
@@ -23,7 +24,7 @@ const ITEMS = [
 ];
 
 /** Avatar menu: everything personal lives here so the main nav stays short. */
-export function UserMenu({ name, avatar, initials, premium = false, userId, admin = false }: { name: string; avatar: string | null; initials: string; premium?: boolean; userId?: string; admin?: boolean }) {
+export function UserMenu({ name, avatar, initials, premium = false, userId, admin = false, streak = 0 }: { name: string; avatar: string | null; initials: string; premium?: boolean; userId?: string; admin?: boolean; streak?: number }) {
   const router = useRouter();
   const [copied, setCopied] = useState(false);
   return (
@@ -42,6 +43,11 @@ export function UserMenu({ name, avatar, initials, premium = false, userId, admi
             <span className="truncate">{name}</span>
             {premium && <Crown className="size-3.5 shrink-0 text-amber-400" aria-label="Premium" />}
           </p>
+          {streak > 0 && (
+            <p className="flex items-center gap-1.5 px-2.5 pb-2 text-xs text-muted-foreground">
+              <Film className="size-3.5 text-primary" /> {streak}-day streak{streakTitle(streak) ? ` · ${streakTitle(streak)}` : ""}
+            </p>
+          )}
           <DropdownMenu.Separator className="my-1 h-px bg-white/10" />
           <DropdownMenu.Item
             onSelect={async (e) => {

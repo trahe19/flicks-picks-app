@@ -1,3 +1,4 @@
+import { FilmOfTheDay } from "@/components/daily/FilmOfTheDay";
 import { PostBar } from "@/components/templates/PostBar";
 import { WeeklyPrompt } from "@/components/templates/WeeklyPrompt";
 import type { Metadata } from "next";
@@ -62,6 +63,7 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
             <p className="text-sm text-muted-foreground">What everyone&apos;s watching, rating and arguing about.</p>
           </div>
         </header>
+        <FilmOfTheDay userId={user.id} compact />
         <PostBar />
         <WeeklyPrompt compact />
         <nav className="flex border-b">

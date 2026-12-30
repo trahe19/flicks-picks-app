@@ -10,6 +10,9 @@ import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { LogMovieButton } from "@/components/ratings/LogMovieButton";
 import { unreadCount } from "@/services/notifications.service";
+import { after } from "next/server";
+import { getVisitStreak, recordVisit } from "@/services/visit-streak.service";
+import { StreakCelebration } from "@/components/daily/StreakCelebration";
 
 /**
  * One header for the whole site: logo, 4 destinations, search, and an avatar
@@ -25,9 +28,15 @@ export async function SiteHeader() {
   let premium = false;
   let admin = false;
   // Both at once (they don't depend on each other).
-  const [unread, prof] = user
-    ? await Promise.all([unreadCount(user.id).catch(() => 0), supabase.from("profiles").select("display_name, avatar_url, is_premium, is_admin").eq("id", user.id).maybeSingle()])
-    : [0, null];
+  const [unread, prof, streak] = user
+    ? await Promise.all([
+        unreadCount(user.id).catch(() => 0),
+        supabase.from("profiles").select("display_name, avatar_url, is_premium, is_admin").eq("id", user.id).maybeSingle(),
+        getVisitStreak(user.id),
+      ])
+    : [0, null, null];
+  // Cinematic streak: today counts as soon as you open any page.
+  if (user) after(() => recordVisit(user.id).catch(() => {}));
   if (user) {
     const data = prof?.data;
     name = data?.display_name ?? user.email ?? "";
@@ -55,7 +64,8 @@ export async function SiteHeader() {
                 </Link>
                 <LogMovieButton />
                 <NotificationBell initialUnread={unread} />
-                <UserMenu name={name} avatar={avatar} initials={initials} premium={premium} userId={user.id} admin={admin} />
+                <UserMenu name={name} avatar={avatar} initials={initials} premium={premium} userId={user.id} admin={admin} streak={streak?.current ?? 0} />
+                {streak && <StreakCelebration days={streak.current} />}
               </>
             ) : (
               <>
