@@ -19,7 +19,7 @@ import {
   postMatchMessage,
   type MatchMessage,
 } from "@/services/duel.service";
-import type { DuelGame, DuelMatch, DuelPlayer, GoatDuelState } from "@/utils/duel";
+import type { ChallengePerson, DuelGame, DuelMatch, GoatDuelState } from "@/utils/duel";
 
 async function me(): Promise<string> {
   const supabase = await createClient();
@@ -30,7 +30,7 @@ async function me(): Promise<string> {
 const fail = (e: unknown, fallback: string) => ({ error: e instanceof Error ? e.message : fallback });
 
 /** Who you can challenge (Premium players you follow), and whether you have Premium yourself. */
-export async function challengeListAction(): Promise<{ signedIn: boolean; premium: boolean; friends: DuelPlayer[] }> {
+export async function challengeListAction(): Promise<{ signedIn: boolean; premium: boolean; friends: ChallengePerson[] }> {
   try {
     const userId = await me();
     // Both lookups at once: the list is only shown if you have Premium, but fetching it in parallel

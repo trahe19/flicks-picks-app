@@ -3,18 +3,17 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Swords, Loader2, Check } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Swords, Loader2 } from "lucide-react";
+import { PeoplePicker } from "@/components/people/PeoplePicker";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { challengeAction, challengeListAction } from "@/app/actions/duel";
-import { DUEL_GAME_LABEL, MAX_PLAYERS, type DuelGame, type DuelPlayer } from "@/utils/duel";
+import { DUEL_GAME_LABEL, MAX_PLAYERS, type ChallengePerson, type DuelGame } from "@/utils/duel";
 
-/** "Challenge friends": pick up to three Premium players you follow; you host and start when they're in. */
+/** "Challenge friends": search the people you follow and pick up to three Premium players; you host and start when they're in. */
 export function ChallengeButton({ game }: { game: DuelGame }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [info, setInfo] = useState<{ signedIn: boolean; premium: boolean; friends: DuelPlayer[] } | null>(null);
-  const [q, setQ] = useState("");
+  const [info, setInfo] = useState<{ signedIn: boolean; premium: boolean; friends: ChallengePerson[] } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
@@ -80,7 +79,7 @@ export function ChallengeButton({ game }: { game: DuelGame }) {
       else setMsg(r.error ?? "Couldn't send the invites.");
     });
 
-  const list = (info?.friends ?? []).filter((f) => f.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const people = (info?.friends ?? []).map((f) => ({ ...f, disabledReason: f.premium ? null : "Needs Premium to play live" }));
 
   return (
     <>
@@ -91,7 +90,7 @@ export function ChallengeButton({ game }: { game: DuelGame }) {
         <DialogContent className="sm:max-w-md">
           <DialogTitle>{DUEL_GAME_LABEL[game]}</DialogTitle>
           <DialogDescription>
-            Pick up to {room} people you follow. Each gets a notification, joins your lobby, and you press Start once everyone you want is in.
+            Search the people you follow and pick up to {room}. Each gets a notification, joins your lobby, and you press Start once everyone&apos;s in.
           </DialogDescription>
           {failed ? (
             <div className="space-y-2 text-sm">
@@ -111,39 +110,25 @@ export function ChallengeButton({ game }: { game: DuelGame }) {
               <Link href="/premium" className="font-medium text-primary hover:underline">See Premium</Link>
             </p>
           ) : !info.friends.length ? (
-            <p className="text-sm text-muted-foreground">Follow other Premium players and they&apos;ll show up here.</p>
+            <p className="text-sm text-muted-foreground">Follow people and they&apos;ll show up here. Live challenges are with Premium players.</p>
           ) : (
             <div className="space-y-2">
-              {info.friends.length > 6 && (
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people you follow" className="h-9 w-full rounded-md border bg-transparent px-3 text-sm outline-none focus:border-primary/60" />
-              )}
-              <ul className="max-h-72 space-y-1 overflow-y-auto">
-                {list.map((p) => {
-                  const on = chosen.includes(p.id);
-                  const full = !on && chosen.length >= room;
-                  return (
-                    <li key={p.id}>
-                      <button
-                        disabled={sending || full}
-                        onClick={() => toggle(p.id)}
-                        aria-pressed={on}
-                        className={cn("flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition hover:bg-white/5 disabled:opacity-40", on && "bg-primary/10")}
-                      >
-                        {p.avatar ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={p.avatar} alt="" className="size-9 rounded-full object-cover" />
-                        ) : (
-                          <span className="flex size-9 items-center justify-center rounded-full bg-muted font-bold">{p.name.slice(0, 1).toUpperCase()}</span>
-                        )}
-                        <span className="min-w-0 flex-1 truncate text-sm font-medium">{p.name}</span>
-                        <span className={cn("flex size-5 items-center justify-center rounded-full border", on ? "border-primary bg-primary text-primary-foreground" : "border-white/25")}>
-                          {on && <Check className="size-3.5" />}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+              <PeoplePicker
+                people={people}
+                chosen={chosen}
+                onToggle={toggle}
+                max={room}
+                disabled={sending}
+                placeholder="Search people you follow"
+                recentLabel="Played recently"
+                restLabel="People you follow"
+                emptyHint={(q) => (
+                  <>
+                    No one you follow matches &ldquo;{q}&rdquo;.{" "}
+                    <Link href={`/lobby?q=${encodeURIComponent(q)}`} className="font-medium text-primary hover:underline">Find and follow them</Link> first.
+                  </>
+                )}
+              />
               <button
                 disabled={!chosen.length || sending}
                 onClick={send}

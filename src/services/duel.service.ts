@@ -23,7 +23,7 @@ import {
   winnersOf,
   type DuelGame,
   type DuelMatch,
-  type DuelPlayer,
+  type DuelPlayer, type ChallengePerson,
   type DuelState,
   type DuelStatus,
   type GoatDuelState,
@@ -135,21 +135,42 @@ export async function getMatch(id: string, userId: string): Promise<DuelMatch> {
   };
 }
 
-/** Premium players you follow: who you can challenge. */
-export async function challengeable(userId: string): Promise<DuelPlayer[]> {
+/**
+ * Everyone you follow, for the challenge picker: people you've played lately first, then Premium
+ * players A to Z, then the rest (shown, but they need Premium to be invited).
+ */
+export async function challengeable(userId: string): Promise<ChallengePerson[]> {
   const admin = createAdminClient();
-  // One query: the people you follow, joined to their profiles (was two round trips).
-  const { data: f } = await admin
-    .from("follows")
-    .select("followee:profiles!follows_followee_id_fkey(id, display_name, avatar_url, is_premium, is_admin)")
-    .eq("follower_id", userId)
-    .limit(1000);
-  type P = { id: string; display_name: string | null; avatar_url: string | null; is_premium: boolean | null; is_admin: boolean | null };
-  const data = (f ?? []).map((x) => (Array.isArray(x.followee) ? x.followee[0] : x.followee) as P | null).filter((p): p is P => !!p);
-  return data
-    .filter((p) => p.is_premium || p.is_admin)
-    .map((p) => ({ id: p.id, name: p.display_name ?? "Critic", avatar: p.avatar_url ?? null }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const [{ data: f }, { data: matches }] = await Promise.all([
+    admin
+      .from("follows")
+      .select("followee:profiles!follows_followee_id_fkey(id, display_name, username, avatar_url, is_premium, is_admin)")
+      .eq("follower_id", userId)
+      .limit(2000),
+    raw(admin).from("arcade_matches").select("player_ids, invited_ids, created_at").contains("player_ids", [userId]).order("created_at", { ascending: false }).limit(40),
+  ]);
+  type P = { id: string; display_name: string | null; username: string | null; avatar_url: string | null; is_premium: boolean | null; is_admin: boolean | null };
+  const people = (f ?? []).map((x) => (Array.isArray(x.followee) ? x.followee[0] : x.followee) as P | null).filter((p): p is P => !!p);
+  // Most recent opponent first.
+  const recentOrder = new Map<string, number>();
+  for (const m of (matches ?? []) as Array<{ player_ids: string[] | null; invited_ids: string[] | null }>)
+    for (const pid of [...(m.player_ids ?? []), ...(m.invited_ids ?? [])]) if (pid !== userId && !recentOrder.has(pid)) recentOrder.set(pid, recentOrder.size);
+  return people
+    .map((p) => ({
+      id: p.id,
+      name: p.display_name ?? "Critic",
+      username: p.username,
+      avatar: p.avatar_url ?? null,
+      premium: !!(p.is_premium || p.is_admin),
+      recent: recentOrder.has(p.id),
+    }))
+    .sort(
+      (a, b) =>
+        Number(b.recent) - Number(a.recent) ||
+        (recentOrder.get(a.id) ?? 0) - (recentOrder.get(b.id) ?? 0) ||
+        Number(b.premium) - Number(a.premium) ||
+        a.name.localeCompare(b.name),
+    );
 }
 
 /** Invite up to three people you follow to a live match; you host it and start it when ready. */

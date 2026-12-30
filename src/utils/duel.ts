@@ -58,6 +58,14 @@ export interface DuelPlayer {
   name: string;
   avatar: string | null;
 }
+/** Someone in the challenge picker: everyone you follow, recent opponents first. */
+export interface ChallengePerson extends DuelPlayer {
+  username: string | null;
+  /** Only Premium players can be invited to live challenges. */
+  premium: boolean;
+  /** Played a live match with you lately. */
+  recent: boolean;
+}
 export interface DuelMatch {
   id: string;
   game: DuelGame;

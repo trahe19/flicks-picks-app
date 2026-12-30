@@ -5,8 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getFollowList, getPublicProfile } from "@/services/ratings.service";
 import { canSeeRatings } from "@/services/social.service";
-import { FollowButton } from "@/components/ratings/FollowButton";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { FollowListSearch } from "@/components/profile/FollowListSearch";
 import { cn } from "@/lib/utils";
 
 /** Followers / Following for a profile, with a Follow button next to each person. */
@@ -46,18 +45,11 @@ export async function FollowListPage({ id, which }: { id: string; which: "follow
       ) : people.length === 0 ? (
         <p className="text-sm text-muted-foreground">{which === "followers" ? "No followers yet." : "Not following anyone yet."}</p>
       ) : (
-        <ul className="divide-y rounded-xl border">
-          {people.map((p) => (
-            <li key={p.id} className="flex items-center gap-3 p-3">
-              <Avatar className="size-10">
-                <AvatarImage src={p.avatar_url ?? undefined} className="object-cover" />
-                <AvatarFallback className="text-xs">{p.display_name.slice(0, 2).toUpperCase()}</AvatarFallback>
-              </Avatar>
-              <Link href={`/u/${p.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">{p.display_name}</Link>
-              {user && user.id !== p.id && <FollowButton userId={p.id} following={iFollow.has(p.id)} />}
-            </li>
-          ))}
-        </ul>
+        <FollowListSearch
+          people={people.map((p) => ({ id: p.id, name: p.display_name, username: p.username, avatar: p.avatar_url, iFollow: iFollow.has(p.id) }))}
+          viewerId={user?.id ?? null}
+          label={which}
+        />
       )}
     </main>
   );

@@ -471,13 +471,13 @@ export async function findPeople(viewerId: string, query?: string): Promise<Pers
     .sort((a, b) => (fof.get(b.id)?.length ?? 0) - (fof.get(a.id)?.length ?? 0) || b.ratings - a.ratings || a.display_name.localeCompare(b.display_name));
 }
 
-export async function getFollowList(userId: string, which: "followers" | "following"): Promise<Array<{ id: string; display_name: string; avatar_url: string | null }>> {
+export async function getFollowList(userId: string, which: "followers" | "following"): Promise<Array<{ id: string; display_name: string; username: string | null; avatar_url: string | null }>> {
   const admin = createAdminClient();
   const { data } =
     which === "followers"
-      ? await admin.from("follows").select("profiles!follows_follower_id_fkey(id, display_name, avatar_url)").eq("followee_id", userId)
-      : await admin.from("follows").select("profiles!follows_followee_id_fkey(id, display_name, avatar_url)").eq("follower_id", userId);
-  type R = { profiles: { id: string; display_name: string; avatar_url: string | null } | null };
+      ? await admin.from("follows").select("profiles!follows_follower_id_fkey(id, display_name, username, avatar_url)").eq("followee_id", userId).limit(5000)
+      : await admin.from("follows").select("profiles!follows_followee_id_fkey(id, display_name, username, avatar_url)").eq("follower_id", userId).limit(5000);
+  type R = { profiles: { id: string; display_name: string; username: string | null; avatar_url: string | null } | null };
   return ((data ?? []) as unknown as R[]).map((r) => r.profiles!).filter(Boolean);
 }
 
