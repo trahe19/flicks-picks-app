@@ -111,6 +111,11 @@ export async function getMatch(id: string, userId: string): Promise<DuelMatch> {
   const ps = await players(ids, admin);
   const get = (pid: string): DuelPlayer => ps.get(pid) ?? { id: pid, name: "Critic", avatar: null };
   const old = row.scores ?? [row.host_score, row.guest_score].filter((x) => x !== null);
+  // Who's been nudged already (only matters while people are still being waited on).
+  const nudged =
+    row.status === "pending" && row.invited_ids!.length
+      ? ((await admin.from("notifications").select("user_id").in("dedupe_key", row.invited_ids!.map((uid) => nudgeKey(id, uid)))).data ?? []).map((n) => n.user_id)
+      : [];
   return {
     id: row.id,
     game: row.game,
@@ -121,6 +126,7 @@ export async function getMatch(id: string, userId: string): Promise<DuelMatch> {
     players: row.player_ids!.map(get),
     invited: row.invited_ids!.map(get),
     declined: row.declined_ids!.map(get),
+    nudged,
     hostId: row.host_id,
     scores: row.player_ids!.map((_, i) => (old[i] === null || old[i] === undefined ? null : Number(old[i]))),
     winnerId: row.winner_id,
@@ -354,4 +360,83 @@ export async function rematch(id: string, userId: string): Promise<string> {
   if (error) throw new Error(error.message);
   await inviteAll(newId, userId, others, row.game, admin, true);
   return newId;
+}
+
+// ── Match chat ──────────────────────────────────────────────────────────────
+
+export interface MatchMessage {
+  id: string;
+  userId: string;
+  body: string;
+  at: string;
+}
+
+/** Players (and invitees still deciding) can read and write the match's chat. */
+async function assertInMatch(id: string, userId: string, admin: Admin) {
+  const row = await readRow(id, admin);
+  const seat = seatOf(row, userId);
+  if (seat < 0 && !row.invited_ids!.includes(userId)) throw new Error("Only players can chat in this match.");
+}
+
+export async function getMatchMessages(id: string, userId: string): Promise<MatchMessage[]> {
+  const admin = createAdminClient();
+  await assertInMatch(id, userId, admin);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data } = await (admin as unknown as { from: (t: string) => any })
+    .from("match_messages")
+    .select("id, user_id, body, created_at")
+    .eq("match_id", id)
+    .order("created_at", { ascending: false })
+    .limit(100);
+  return ((data ?? []) as Array<{ id: string; user_id: string; body: string; created_at: string }>)
+    .reverse()
+    .map((m) => ({ id: m.id, userId: m.user_id, body: m.body, at: m.created_at }));
+}
+
+export async function postMatchMessage(id: string, userId: string, body: string): Promise<MatchMessage> {
+  const text = body.replace(/\s+/g, " ").trim().slice(0, 200);
+  if (!text) throw new Error("Type a message first.");
+  const admin = createAdminClient();
+  await assertInMatch(id, userId, admin);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = admin as unknown as { from: (t: string) => any };
+  // Slow down floods: at most 8 messages in 10 seconds.
+  const { count } = await db
+    .from("match_messages")
+    .select("id", { count: "exact", head: true })
+    .eq("match_id", id)
+    .eq("user_id", userId)
+    .gte("created_at", new Date(Date.now() - 10_000).toISOString());
+  if ((count ?? 0) >= 8) throw new Error("Slow down a little.");
+  const { data, error } = await db.from("match_messages").insert({ match_id: id, user_id: userId, body: text }).select("id, created_at").single();
+  if (error) throw new Error("Couldn't send that.");
+  return { id: data.id, userId, body: text, at: data.created_at };
+}
+
+// ── Nudges ──────────────────────────────────────────────────────────────────
+
+const nudgeKey = (matchId: string, userId: string) => `duel-nudge:${matchId}:${userId}`;
+
+/** Anyone already in the lobby can nudge someone who hasn't joined yet: once per person, per match. */
+export async function nudgeInvitee(id: string, userId: string, targetId: string): Promise<void> {
+  const admin = createAdminClient();
+  const row = await readRow(id, admin);
+  if (seatOf(row, userId) < 0) throw new Error("Join the match first.");
+  if (row.status !== "pending") throw new Error("The match has already started.");
+  if (!row.invited_ids!.includes(targetId)) throw new Error("They've already answered.");
+  const { data: done } = await admin.from("notifications").select("id").eq("user_id", targetId).eq("dedupe_key", nudgeKey(id, targetId)).maybeSingle();
+  if (done) throw new Error("They've already been nudged.");
+  const name = (await players([userId], admin)).get(userId)?.name ?? "Someone";
+  const waiting = row.player_ids!.length;
+  await notify(
+    {
+      userId: targetId,
+      kind: "duel_invite",
+      title: `${name} is waiting on you: ${DUEL_GAME_LABEL[row.game]}`,
+      body: `${waiting} ${waiting === 1 ? "player is" : "players are"} in the lobby. Tap to join.`,
+      href: `/arcade/duel/${id}`,
+      dedupeKey: nudgeKey(id, targetId),
+    },
+    admin,
+  );
 }

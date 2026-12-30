@@ -71,6 +71,8 @@ export interface DuelMatch {
   invited: DuelPlayer[];
   /** Said no. */
   declined: DuelPlayer[];
+  /** Invitees who've already been nudged (one nudge each). */
+  nudged: string[];
   hostId: string;
   /** Final scores by seat (null until the end). */
   scores: Array<number | null>;

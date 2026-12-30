@@ -14,6 +14,10 @@ import {
   rematch,
   respond,
   startMatch,
+  getMatchMessages,
+  nudgeInvitee,
+  postMatchMessage,
+  type MatchMessage,
 } from "@/services/duel.service";
 import type { DuelGame, DuelMatch, DuelPlayer, GoatDuelState } from "@/utils/duel";
 
@@ -124,5 +128,30 @@ export async function rematchAction(id: string): Promise<{ id?: string; error?: 
     return { id: await rematch(id, await me()) };
   } catch (e) {
     return fail(e, "Couldn't start a rematch.");
+  }
+}
+
+export async function matchMessagesAction(id: string): Promise<{ messages?: MatchMessage[]; error?: string }> {
+  try {
+    return { messages: await getMatchMessages(id, await me()) };
+  } catch (e) {
+    return fail(e, "Couldn't load the chat.");
+  }
+}
+
+export async function sendMatchMessageAction(id: string, body: string): Promise<{ message?: MatchMessage; error?: string }> {
+  try {
+    return { message: await postMatchMessage(id, await me(), body) };
+  } catch (e) {
+    return fail(e, "Couldn't send that.");
+  }
+}
+
+export async function nudgeAction(id: string, targetId: string): Promise<{ error?: string }> {
+  try {
+    await nudgeInvitee(id, await me(), targetId);
+    return {};
+  } catch (e) {
+    return fail(e, "Couldn't nudge them.");
   }
 }

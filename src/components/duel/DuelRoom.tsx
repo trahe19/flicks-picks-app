@@ -3,15 +3,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Swords, Trophy, Loader2, Check, X } from "lucide-react";
+import { Swords, Trophy, Loader2, Check, X, BellRing } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { GoatDraft } from "@/components/arcade/GoatDraft";
 import { QuizDuel } from "@/components/duel/QuizDuel";
 import { useDuel } from "@/components/duel/useDuel";
-import { cancelMatchAction, goatMoveAction, readyAction, rematchAction, respondAction, startMatchAction } from "@/app/actions/duel";
+import { cancelMatchAction, goatMoveAction, nudgeAction, readyAction, rematchAction, respondAction, startMatchAction } from "@/app/actions/duel";
 import { DUEL_GAME_LABEL, quizCorrect, quizPoints, type DuelMatch, type GoatDuelState, type QuizDuelState } from "@/utils/duel";
 import { QUIZ_LENGTH, buildQuiz } from "@/utils/quiz";
 import { ProfileLink } from "@/components/profile/ProfileLink";
+import { MatchChat } from "@/components/duel/MatchChat";
 
 function Avatar({ name, src, className }: { name: string; src: string | null; className?: string }) {
   return src ? (
@@ -76,17 +77,36 @@ export function DuelRoom({ initial, meId, posters }: { initial: DuelMatch; meId:
       {state === "in" ? (
         <span className="flex items-center gap-1 text-xs font-medium text-emerald-400"><Check className="size-3.5" /> In</span>
       ) : state === "waiting" ? (
-        <span className="flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Invited</span>
+        seat >= 0 && !match.nudged.includes(p.id) ? (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => act(() => nudgeAction(match.id, p.id))}
+            className="flex items-center gap-1 rounded-full border border-primary/50 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/10 disabled:opacity-50"
+          >
+            <BellRing className="size-3.5" /> Nudge
+          </button>
+        ) : (
+          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+            <Loader2 className="size-3.5 animate-spin" /> {match.nudged.includes(p.id) ? "Nudged" : "Invited"}
+          </span>
+        )
       ) : (
         <span className="text-xs text-muted-foreground">Passed</span>
       )}
     </li>
   );
 
+  // Chat for everyone in the match (and anyone still deciding on the invite), before, during and after.
+  const canChat = (seat >= 0 || invitedMe) && (match.status === "pending" || match.status === "active" || match.status === "done");
+  const names = Object.fromEntries([...match.players, ...match.invited, ...match.declined].map((p) => [p.id, p.name]));
+  const chat = canChat ? <MatchChat matchId={match.id} meId={meId} names={names} /> : null;
+
   const panel = (children: React.ReactNode) => (
     <div className="mx-auto max-w-md space-y-5 rounded-2xl border bg-card/40 p-6 text-center">
       {children}
       {msg && <p className="text-sm text-destructive">{msg}</p>}
+      {chat}
     </div>
   );
 
@@ -244,6 +264,7 @@ export function DuelRoom({ initial, meId, posters }: { initial: DuelMatch; meId:
           {msg && match.status !== "done" && <p className="text-center text-sm text-destructive">{msg}</p>}
         </>
       )}
+      {chat}
     </div>
   );
 }
