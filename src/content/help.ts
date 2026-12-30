@@ -111,7 +111,62 @@ export const HELP_ARTICLES: HelpArticle[] = [
     href: "/how-to-play",
     keywords: ["season", "when", "calendar", "april", "december", "year", "dates"],
   },
+  {
+    id: "trade",
+    question: "How do I trade?",
+    answer: "Open All Teams in your guild and tap Trade on a team. Movies, actors, directors and Vault Bucks can all be traded, and the other player has to accept.",
+    href: "/how-to-play",
+    keywords: ["trade", "trades", "trading", "swap", "exchange", "offer", "deal"],
+  },
+  {
+    id: "start-league",
+    question: "How do I start a guild and invite friends?",
+    answer: "Tap Start a guild, pick your settings, then share the invite link or code. Friends join with it, and you schedule the draft once everyone's in. You can be in up to 2 guilds.",
+    href: "/guilds/new",
+    keywords: ["start", "create", "new league", "make", "invite", "friends", "link", "code", "commissioner", "host", "limit"],
+  },
+  {
+    id: "roster-limits",
+    question: "How many movies, actors and directors can I draft?",
+    answer: "Each guild sets its own roster: a number of movies plus a few actor and director slots. Once your movie spots are full, the draft room asks you to pick an actor or director instead.",
+    href: "/how-to-play",
+    keywords: ["roster", "limit", "spots", "full", "how many", "slots", "picks", "rounds", "actors", "directors"],
+  },
+  {
+    id: "box-office-missing",
+    question: "Why does my movie say box office not reported?",
+    answer: "Some movies take a while to get US box office numbers. Until they do, the movie keeps its review points but can't score below 0, and box office points arrive once the number is reported.",
+    href: "/how-to-play",
+    keywords: ["box office", "not reported", "missing", "zero", "0", "wrong score", "pending", "profit pending"],
+  },
+  {
+    id: "notifications",
+    question: "How do I turn notifications on or off?",
+    answer: "Open Settings from your avatar menu. You can turn phone notifications on and pick which kinds you get, like friends' posts, the daily quiz and guild updates.",
+    href: "/profile",
+    keywords: ["notifications", "notify", "push", "alerts", "phone", "turn off", "mute", "emails"],
+  },
+  {
+    id: "lobby-studio",
+    question: "What are the Lobby and Studio?",
+    answer: "The Lobby is the feed of posts, edits and ratings from people you follow. Studio is where you make short movie edits to post there.",
+    href: "/lobby",
+    keywords: ["lobby", "feed", "studio", "edit", "edits", "post", "posts", "video", "clips"],
+  },
+  {
+    id: "arcade",
+    question: "What's in the Arcade?",
+    answer: "Quick movie games you can play any time, like the daily quiz, GOAT Draft and the Monthly Challenge. They're separate from your guild and don't affect your fantasy score.",
+    href: "/arcade",
+    keywords: ["arcade", "games", "quiz", "goat", "challenge", "monthly challenge", "daily"],
+  },
+  {
+    id: "contact",
+    question: "How do I report a bug or contact the team?",
+    answer: "Just type it here and tap Send to the team. Add your email if you want a reply. We read every message.",
+    href: "/about",
+    keywords: ["bug", "report", "contact", "support", "email", "team", "broken", "feedback", "problem"],
+  },
 ];
-
 /** Questions shown as one-tap chips in the Help widget. */
 export const SUGGESTED_HELP_IDS = ["what-is", "scoring", "lineup", "vault", "practice"];

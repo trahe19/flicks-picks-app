@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
 import { useState } from "react";
-import { UserRound, Sparkles, BellRing, Info, LogOut, Bookmark, Settings, Crown, ListOrdered, Clapperboard, Share, Check } from "lucide-react";
+import { UserRound, Sparkles, BellRing, Info, LogOut, Bookmark, Settings, Crown, ListOrdered, Clapperboard, Share, Check, ShieldCheck } from "lucide-react";
 import { shareApp } from "@/lib/share-app";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { createClient } from "@/lib/supabase/client";
 
 const ITEMS = [
   { href: "/u/me", label: "My profile", icon: UserRound },
+  { href: "/log", label: "Log what you've seen", icon: Check },
   { href: "/u/me?tab=watchlist", label: "Watchlist", icon: Bookmark },
   { href: "/u/me?tab=lists", label: "My lists", icon: ListOrdered },
   { href: "/following", label: "Followed actors & directors", icon: BellRing },
@@ -22,7 +23,7 @@ const ITEMS = [
 ];
 
 /** Avatar menu: everything personal lives here so the main nav stays short. */
-export function UserMenu({ name, avatar, initials, premium = false, userId }: { name: string; avatar: string | null; initials: string; premium?: boolean; userId?: string }) {
+export function UserMenu({ name, avatar, initials, premium = false, userId, admin = false }: { name: string; avatar: string | null; initials: string; premium?: boolean; userId?: string; admin?: boolean }) {
   const router = useRouter();
   const [copied, setCopied] = useState(false);
   return (
@@ -56,6 +57,16 @@ export function UserMenu({ name, avatar, initials, premium = false, userId }: { 
           >
             {copied ? <Check className="size-4" /> : <Share className="size-4" />} {copied ? "Link copied" : "Invite friends to FlicksPicks"}
           </DropdownMenu.Item>
+          {admin && (
+            <>
+              <DropdownMenu.Item asChild>
+                <Link href="/admin" className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-primary outline-none data-[highlighted]:bg-white/8">
+                  <ShieldCheck className="size-4" /> Admin dashboard
+                </Link>
+              </DropdownMenu.Item>
+              <DropdownMenu.Separator className="my-1 h-px bg-white/10" />
+            </>
+          )}
           {ITEMS.map(({ href, label, icon: Icon }) => (
             <DropdownMenu.Item key={href} asChild>
               <Link href={href} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none data-[highlighted]:bg-white/8">

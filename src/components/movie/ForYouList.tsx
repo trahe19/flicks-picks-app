@@ -62,7 +62,7 @@ export function ForYouList({ picks }: { picks: Recommendation[] }) {
               </span>
               <span className="mt-1.5 block truncate text-sm font-medium">{p.title}</span>
               <span className="block truncate text-[11px] text-muted-foreground">
-                {p.because ? `Because you liked ${p.because}` : [p.year, ...p.genres].filter(Boolean).join(" · ")}
+                {p.because === "your friends" ? "Your friends watched it" : p.because ? `Because you liked ${p.because}` : [p.year, ...p.genres].filter(Boolean).join(" · ")}
               </span>
             </Link>
             <button

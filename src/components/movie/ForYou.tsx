@@ -19,7 +19,7 @@ export async function ForYou() {
           <p className="font-semibold">Picks for you show up here</p>
           <p className="text-muted-foreground">
             {rated ? "Rate a few more movies you loved (7 or higher) and we'll find more like them." : "Rate a few movies you love and we'll recommend more like them."}{" "}
-            <Link href="/movies" className="font-medium text-primary hover:underline">Find movies to rate</Link>
+            <Link href="/log" className="font-medium text-primary hover:underline">Log movies you&apos;ve seen</Link>
           </p>
         </div>
       </section>
@@ -32,6 +32,7 @@ export async function ForYou() {
         <h2 className="flex items-center gap-2 text-xl font-bold">
           <Sparkles className="size-5 text-primary" /> For you
         </h2>
+        <Link href="/log" className="text-sm text-primary hover:underline">Sharpen your picks</Link>
       </div>
       <ForYouList picks={picks} />
     </section>

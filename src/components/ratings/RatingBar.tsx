@@ -31,7 +31,7 @@ const bucketOf = (n: number) => Math.min(10, Math.max(1, Math.floor(n))) - 1;
 
 /**
  * One-tap rating that doubles as the ratings chart. Each column is how many people
- * gave that score; tap a column to rate it, or drag across for tenths (7.4, 8.8…).
+ * gave that score; tap a column to rate that whole number, or drag across for tenths (7.4, 8.8…).
  * Fine-tune with −/+ and add a short review if you want.
  */
 export function RatingBar({ movieId, tmdbId, initial, initialReview, initialWatchedEarlier, distribution, site, signedIn, canRate }: Props) {
@@ -47,6 +47,8 @@ export function RatingBar({ movieId, tmdbId, initial, initialReview, initialWatc
   const [askPost, setAskPost] = useState(false);
   const [pending, start] = useTransition();
   const dragging = useRef(false);
+  const startX = useRef(0);
+  const moved = useRef(false);
   const barRef = useRef<HTMLDivElement>(null);
 
   const total = dist.reduce((a, b) => a + b, 0);
@@ -124,7 +126,7 @@ export function RatingBar({ movieId, tmdbId, initial, initialReview, initialWatc
     <section className="space-y-4 rounded-2xl bg-card p-5 ring-1 ring-white/8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-muted-foreground">{saved != null ? "Your rating" : canRate ? (signedIn ? "Tap a number to rate" : "Ratings") : "Ratings"}</p>
+          <p className="text-sm text-muted-foreground">{saved != null ? "Your rating" : canRate ? (signedIn ? "Tap a number to rate · drag for decimals" : "Ratings") : "Ratings"}</p>
           <p className={cn("font-[family-name:var(--font-display)] text-4xl font-semibold tabular-nums", shown != null ? scoreTone(shown) : "text-white/30")}>
             {shown != null ? formatScore(shown) : "–"}
             {shown != null && <span className="ml-2 align-middle font-sans text-sm font-medium text-muted-foreground">{scoreWord(shown)}</span>}
@@ -159,17 +161,21 @@ export function RatingBar({ movieId, tmdbId, initial, initialReview, initialWatc
         onPointerDown={(e) => {
           if (!interactive) return;
           dragging.current = true;
+          startX.current = e.clientX;
+          moved.current = false;
           (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
           setPreview(valueAt(e.clientX));
         }}
         onPointerMove={(e) => {
           if (!interactive) return;
+          if (dragging.current && Math.abs(e.clientX - startX.current) > 6) moved.current = true;
           if (dragging.current || e.pointerType === "mouse") setPreview(dragging.current ? valueAt(e.clientX) : Math.floor(valueAt(e.clientX)));
         }}
         onPointerUp={(e) => {
           if (!interactive || !dragging.current) return;
           dragging.current = false;
-          const v = valueAt(e.clientX);
+          // A tap gives the whole number you tapped; dragging gives tenths.
+          const v = moved.current ? valueAt(e.clientX) : Math.floor(valueAt(e.clientX));
           setPreview(null);
           save(v);
         }}

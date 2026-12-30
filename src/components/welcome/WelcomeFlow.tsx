@@ -11,6 +11,7 @@ import { JoinCodeForm } from "@/components/hero/JoinCodeForm";
 import { welcomeTopFourAction } from "@/app/actions/library";
 import type { PersonCard } from "@/services/ratings.service";
 import { cn } from "@/lib/utils";
+import { AboutYouStep } from "@/components/welcome/AboutYouStep";
 
 type Hit = { id: string; title: string; poster_url: string | null; release_date: string | null; href: string };
 const target = (h: Hit): { movieId?: string; tmdbId?: number } => {
@@ -20,7 +21,7 @@ const target = (h: Hit): { movieId?: string; tmdbId?: number } => {
   return t ? { tmdbId: Number(t[1]) } : {};
 };
 
-const STEPS = ["Your four favorites", "Follow a few people", "Get in a guild"];
+const STEPS = ["About you", "Your four favorites", "Follow a few people", "Get in a guild"];
 
 export function WelcomeFlow({ next, people }: { next: string; people: PersonCard[] }) {
   const router = useRouter();
@@ -47,12 +48,12 @@ export function WelcomeFlow({ next, people }: { next: string; people: PersonCard
 
   const finish = () => router.push(next);
   const toFollow = () => {
-    if (!picks.length) return setStep(1);
+    if (!picks.length) return setStep(2);
     setErr(null);
     start(async () => {
       const r = await welcomeTopFourAction(picks.map(target));
       if (r.error) return setErr(r.error);
-      setStep(1);
+      setStep(2);
     });
   };
 
@@ -69,7 +70,9 @@ export function WelcomeFlow({ next, people }: { next: string; people: PersonCard
         <button onClick={finish} className="text-sm text-muted-foreground hover:text-foreground">Skip all</button>
       </div>
 
-      {step === 0 && (
+      {step === 0 && <AboutYouStep onDone={() => setStep(1)} />}
+
+      {step === 1 && (
         <section className="space-y-8">
           <header className="space-y-2">
             <h1 className="text-4xl font-semibold sm:text-5xl">Your four favorites</h1>
@@ -129,7 +132,7 @@ export function WelcomeFlow({ next, people }: { next: string; people: PersonCard
 
           {err && <p className="text-sm text-destructive">{err}</p>}
           <div className="flex items-center justify-between">
-            <button onClick={() => setStep(1)} className="text-sm text-muted-foreground hover:text-foreground">Skip</button>
+            <button onClick={() => setStep(2)} className="text-sm text-muted-foreground hover:text-foreground">Skip</button>
             <button onClick={toFollow} disabled={saving} className="rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
               {saving ? "Saving…" : picks.length ? "Continue" : "Continue without"}
             </button>
@@ -137,7 +140,7 @@ export function WelcomeFlow({ next, people }: { next: string; people: PersonCard
         </section>
       )}
 
-      {step === 1 && (
+      {step === 2 && (
         <section className="space-y-8">
           <header className="space-y-2">
             <h1 className="text-4xl font-semibold sm:text-5xl">Follow a few people</h1>
@@ -163,13 +166,13 @@ export function WelcomeFlow({ next, people }: { next: string; people: PersonCard
             <p className="text-muted-foreground">No one to suggest yet. You can find friends any time from the search up top.</p>
           )}
           <div className="flex items-center justify-between">
-            <button onClick={() => setStep(2)} className="text-sm text-muted-foreground hover:text-foreground">Skip</button>
-            <button onClick={() => setStep(2)} className="rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground">Continue</button>
+            <button onClick={() => setStep(3)} className="text-sm text-muted-foreground hover:text-foreground">Skip</button>
+            <button onClick={() => setStep(3)} className="rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground">Continue</button>
           </div>
         </section>
       )}
 
-      {step === 2 && (
+      {step === 3 && (
         <section className="space-y-8">
           <header className="space-y-2">
             <h1 className="text-4xl font-semibold sm:text-5xl">Get in a guild</h1>
@@ -200,6 +203,7 @@ export function WelcomeFlow({ next, people }: { next: string; people: PersonCard
           <div className="flex items-center justify-between">
             <Link href="/arcade/quiz" className="text-sm text-muted-foreground hover:text-foreground">Or play today&apos;s movie quiz</Link>
             <button onClick={finish} className="text-sm text-muted-foreground hover:text-foreground">Maybe later</button>
+            <Link href="/arcade/quiz" className="text-sm text-primary hover:underline">Or play today&apos;s quiz</Link>
           </div>
         </section>
       )}

@@ -156,7 +156,7 @@ function SeasonGrid({ credits }: { credits: TalentCreditRow[] }) {
               <img src={c.posterUrl} alt={c.title} loading="lazy" className="size-full object-cover" />
             )}
             <span className="absolute right-1.5 top-1.5 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-bold tabular-nums">
-              {c.talentPoints !== null ? `${c.talentPoints} pts` : c.share > 0 ? `Opens ${fmtDate(c.releaseDate, false)}` : "No score"}
+              {c.talentPoints !== null ? `${c.talentPoints} pts` : c.released ? "Out · scoring soon" : c.share > 0 ? `Opens ${fmtDate(c.releaseDate, false)}` : "No score"}
             </span>
           </div>
           <p className="mt-1.5 line-clamp-1 text-sm font-semibold">{c.title}</p>

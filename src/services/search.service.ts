@@ -99,8 +99,14 @@ export async function searchEverything(query: string): Promise<SearchResults> {
     intent ? Promise.resolve([] as SearchUserHit[]) : findUsers(raw).catch(() => []),
   ]);
   const help = intent ? [] : searchHelp(raw, 3);
-  const top = movies.fuzzy ? movies.hits[0]?.title : people.fuzzy ? people.hits[0]?.name : undefined;
-  return { movies: movies.hits, users, people: people.hits, studios, help, didYouMean: top };
+  // Only say "showing results for…" when nothing matched what was typed. A clean movie
+  // match ("dune") shouldn't be second-guessed by a close-ish person ("Dane DeHaan").
+  const movieMatched = movies.hits.length > 0 && !movies.fuzzy;
+  const personMatched = people.hits.length > 0 && !people.fuzzy;
+  const top = movieMatched || personMatched ? undefined : movies.fuzzy ? movies.hits[0]?.title : people.fuzzy ? people.hits[0]?.name : undefined;
+  // "dune" is a movie: don't pad results with look-alike names (Dane DeHaan, Kirsten Dunst).
+  const peopleHits = movieMatched && people.fuzzy ? [] : people.hits;
+  return { movies: movies.hits, users, people: peopleHits, studios, help, didYouMean: top };
 }
 
 // ── Indexes (cached 10 min) ─────────────────────────────────────────────────
@@ -161,46 +167,78 @@ const ourMovieHit = (m: { id: string; title: string; poster_url: string | null; 
 
 // ── Movies ──────────────────────────────────────────────────────────────────
 
+/**
+ * How likely someone typing a title means this movie: mostly how well the title matches,
+ * then how popular it is, then how recent. So "dune" gives Dune: Part Three / Part Two
+ * before the 1984 Dune, and a typo still finds the big movie. Popularity is TMDB's
+ * (0 to a few hundred), log-scaled so one blockbuster doesn't drown out exact matches.
+ */
+function movieRank(text: number, popularity: number, releaseDate: string | null): number {
+  const pop = Math.min(1, Math.log10(1 + Math.max(0, popularity)) / Math.log10(1 + 150));
+  const year = releaseDate ? Number(releaseDate.slice(0, 4)) : NaN;
+  const age = Number.isFinite(year) ? new Date().getFullYear() - year : 15;
+  const recency = age <= 2 ? 1 : Math.max(0, 1 - (age - 2) / 25);
+  return text * 0.6 + pop * 0.25 + recency * 0.15;
+}
+
+type MovieCandidate = { hit: SearchMovieHit; text: number; rank: number; tmdbId: number | null };
+
 async function findMovies(q: string): Promise<{ hits: SearchMovieHit[]; fuzzy: boolean }> {
   try {
     // Try the words people actually mean: "the tuner" → "tuner".
     const core = coreWords(q);
-    const exact = (await searchMovies(core.length >= 2 ? core : q)).slice(0, 6).map(ourMovieHit);
-    let hits = exact;
-    let fuzzy = false;
-    if (hits.length < 6 && canUseIndex()) {
-      const seen = new Set(hits.map((m) => m.id));
-      const close = rankWithPopularity(fuzzyRank(await movieIndex(), q, (m) => [m.title]))
-        .filter((m) => !seen.has(m.id))
-        .slice(0, 6 - hits.length)
-        .map(ourMovieHit);
-      fuzzy = exact.length === 0 && close.length > 0;
-      hits = [...hits, ...close];
-    }
-    // Still thin? Ask TMDB, so far-off and limited releases show up too.
-    if (hits.length < 4 && canUseTmdb()) {
-      const index = canUseIndex() ? await movieIndex() : [];
-      const ours = new Map(index.filter((m) => m.tmdb_id).map((m) => [m.tmdb_id!, m]));
-      const have = new Set(hits.map((h) => h.id));
-      const tmdb = (await tmdbSearchMovies(core.length >= 2 ? core : q).catch(() => [])).slice(0, 8);
-      for (const t of tmdb) {
-        if (hits.length >= 6) break;
-        const mine = ours.get(t.id);
-        if (mine) {
-          if (!have.has(mine.id)) hits.push(ourMovieHit(mine));
-          continue;
-        }
-        hits.push({
+    const term = core.length >= 2 ? core : q;
+    const index = canUseIndex() ? await movieIndex() : [];
+    const byTmdb = new Map(index.filter((m) => m.tmdb_id).map((m) => [m.tmdb_id!, m]));
+    const byId = new Map(index.map((m) => [m.id, m]));
+
+    const [exact, tmdb] = await Promise.all([
+      searchMovies(term).catch(() => []),
+      canUseTmdb() ? tmdbSearchMovies(term).catch(() => []) : Promise.resolve([]),
+    ]);
+
+    const candidates = new Map<string, MovieCandidate>();
+    const add = (c: MovieCandidate) => {
+      const prev = candidates.get(c.hit.id);
+      if (!prev || c.rank > prev.rank) candidates.set(c.hit.id, c);
+    };
+    const addOurs = (m: { id: string; title: string; poster_url: string | null; release_date: string | null; tmdb_id?: number | null }, popularity: number) => {
+      const text = fuzzyScore(q, m.title);
+      if (text < 0.45) return;
+      add({ hit: ourMovieHit(m), text, rank: movieRank(text, popularity, m.release_date), tmdbId: m.tmdb_id ?? null });
+    };
+
+    for (const m of exact) addOurs(m, Number(byId.get(m.id)?.popularity ?? (m as { popularity?: number }).popularity ?? 0));
+    for (const { item } of fuzzyRank(index, q, (m) => [m.title], 0.45).slice(0, 30)) addOurs(item, item.popularity);
+
+    // TMDB covers everything else (older films, far-off releases). If we already track it, use our page.
+    for (const t of tmdb.slice(0, 12)) {
+      const mine = byTmdb.get(t.id);
+      if (mine) {
+        addOurs(mine, Math.max(mine.popularity, t.popularity ?? 0));
+        continue;
+      }
+      // Skip obscure entries (no poster or almost no votes): shorts, featurettes, placeholders.
+      const text = fuzzyScore(q, t.title);
+      if (text < 0.45 || !t.poster_path || (t.vote_count ?? 0) < 20) continue;
+      add({
+        hit: {
           id: `tmdb-${t.id}`,
           title: t.title,
           poster_url: t.poster_path ? tmdbPosterUrl(t.poster_path, "w185") : null,
           release_date: t.release_date || null,
           href: `/film/${t.id}`,
           outsidePool: true,
-        });
-      }
+        },
+        text,
+        rank: movieRank(text, t.popularity ?? 0, t.release_date || null),
+        tmdbId: t.id,
+      });
     }
-    return { hits, fuzzy };
+
+    const ranked = [...candidates.values()].sort((a, b) => b.rank - a.rank).slice(0, 6);
+    const fuzzy = ranked.length > 0 && ranked.every((c) => c.text < 0.9);
+    return { hits: ranked.map((c) => c.hit), fuzzy };
   } catch {
     return { hits: [], fuzzy: false };
   }
@@ -252,7 +290,7 @@ async function findPeople(q: string): Promise<{ hits: SearchPersonHit[]; fuzzy: 
       people = (exact ?? []).map((p) => ({ ...p, popularity: Number(p.popularity ?? 0) }));
       if (people.length < 4) {
         const seen = new Set(people.map((p) => p.id));
-        const close = rankWithPopularity(fuzzyRank(await peopleIndex(), q, (p) => [p.name], 0.6)).filter((p) => !seen.has(p.id));
+        const close = rankWithPopularity(fuzzyRank(await peopleIndex(), q, (p) => [p.name], 0.5)).filter((p) => !seen.has(p.id));
         fuzzy = people.length === 0 && close.length > 0;
         people = [...people, ...close].slice(0, 4);
       }

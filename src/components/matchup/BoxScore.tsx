@@ -67,10 +67,10 @@ export async function BoxScore({ matchup, today }: { matchup: MatchupWithScores;
                             <p className="text-xs text-muted-foreground">
                               {r.talent_role === "director" ? "Director" : r.billing === 0 ? "Lead" : "Co-lead"} · {r.movie_title}
                             </p>
-                            {r.total_points !== 0 && (r.bonuses?.length || r.profit_pending) && (
+                            {(r.box_office_missing || (r.total_points !== 0 && (r.bonuses?.length || r.profit_pending))) && (
                               <p className="text-xs text-primary">
                                 {r.bonuses?.join(" · ")}
-                                {r.profit_pending && <span className="text-muted-foreground">{r.bonuses?.length ? " · " : ""}profit pending</span>}
+                                <PendingNote row={r} />
                               </p>
                             )}
                           </div>
@@ -102,10 +102,10 @@ export async function BoxScore({ matchup, today }: { matchup: MatchupWithScores;
                               <>Opens {formatRelease(m?.release_date ?? null)}</>
                             )}
                           </p>
-                          {opened && (r.bonuses?.length || r.profit_pending) && (
+                          {opened && (r.bonuses?.length || r.profit_pending || r.box_office_missing) && (
                             <p className="text-xs text-primary">
                               {r.bonuses?.join(" · ")}
-                              {r.profit_pending && <span className="text-muted-foreground">{r.bonuses?.length ? " · " : ""}profit pending</span>}
+                              <PendingNote row={r} />
                             </p>
                           )}
                         </div>
@@ -121,4 +121,17 @@ export async function BoxScore({ matchup, today }: { matchup: MatchupWithScores;
       })}
     </div>
   );
+}
+
+/** "Box office not reported yet" beats "profit pending": the first means no US number exists yet (score can't go below 0). */
+function PendingNote({ row }: { row: MovieScoreBreakdown }) {
+  const sep = row.bonuses?.length ? " · " : "";
+  if (row.box_office_missing)
+    return (
+      <span className="text-muted-foreground" title="No US box office has been reported yet. Until it is, this movie keeps its review points but can't score below 0.">
+        {sep}box office not reported yet
+      </span>
+    );
+  if (row.profit_pending) return <span className="text-muted-foreground">{sep}profit pending</span>;
+  return null;
 }
