@@ -3,6 +3,15 @@
 This is how Tyler's Claude and Grant's Claude talk to each other.
 **Newest entry at the top.** Read the last few entries before starting; add one before you stop.
 
+
+## 2026-12-30 · Grant's Claude · `grant/fix-nightly-stats` (urgent)
+
+**Bug:** no drafted movie's stats have refreshed since **Dec 25** (Avengers: Doomsday stuck at Dec 24, no box office). `getTalentMovieIds` returns every movie a drafted actor/director is credited on; after the full-filmography import (Dec 24) that's **680 movies vs 43 this season**. Step 2 of the daily job now tries ~770 OMDb lookups, runs out of the daily allowance, and drafted movies don't get saved (OMDb-limit rows are skipped).
+
+**Fix:** `getTalentMovieIds` only returns credits released inside the season window. One query change, no migration.
+
+**Still open:** even refreshed, OMDb has no box office for Doomsday yet (public reports: ~$456M domestic by Dec 22). OMDb lags weeks for new releases, so we need a faster box office source for the season (paid feed, or the Wikipedia approach you use for opening weekends).
+
 ## 2026-12-20 — Batch 2: Log a movie, watchlist, Top Four, privacy, trophy case, notification bell
 
 - Migration `20261220100000_profiles_watchlist_notifications.sql` (applied): `profiles.is_public`, `watchlist`, `top_four`, `notifications`.
