@@ -139,11 +139,39 @@ async function buildPool(): Promise<ArcadeMovie[]> {
   return [...curated, ...extras];
 }
 
+/**
+ * The pool is saved in pieces: Next's cache won't keep anything over 2 MB, and once the catalog
+ * had enough cast lists the whole pool (~6,000 movies) crossed that, so it silently stopped being
+ * cached and every Arcade page and guess rebuilt it from dozens of database queries.
+ */
+const PART = 1500;
+const CACHE = { revalidate: 172800 };
+async function cachedPool(day: string): Promise<ArcadeMovie[]> {
+  let built: Promise<ArcadeMovie[]> | null = null;
+  const build = () => (built ??= buildPool());
+  const parts = await unstable_cache(async () => Math.max(1, Math.ceil((await build()).length / PART)), ["arcade-pool-parts-v3", day], CACHE)();
+  const chunks = await Promise.all(
+    Array.from({ length: parts }, (_, i) => unstable_cache(async () => (await build()).slice(i * PART, (i + 1) * PART), ["arcade-pool-part-v3", day, String(i)], CACHE)()),
+  );
+  return chunks.flat();
+}
+
+/** Kept in memory too, so a warm server answers instantly. */
+const inMemory = new Map<string, Promise<ArcadeMovie[]>>();
+
 /** Today's pool. The same all day (keyed by the Eastern date), rebuilt each morning. */
 export async function getArcadePool(): Promise<ArcadeMovie[]> {
   const day = easternDay();
-  const pool = await unstable_cache(buildPool, ["arcade-pool-v2", day], { revalidate: 172800 })().catch(() => null);
-  return pool?.length ? pool : buildPool();
+  let p = inMemory.get(day);
+  if (!p) {
+    p = cachedPool(day)
+      .catch(() => [] as ArcadeMovie[])
+      .then((pool) => (pool.length ? pool : buildPool()));
+    inMemory.clear();
+    inMemory.set(day, p);
+    p.catch(() => inMemory.delete(day));
+  }
+  return p;
 }
 
 /** For the guess box: every movie in the pool as id + "Title (Year)". */

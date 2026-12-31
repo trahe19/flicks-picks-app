@@ -43,14 +43,51 @@ if (typeof document !== "undefined") {
       /* no audio support */
     }
   };
-  document.addEventListener("pointerdown", unlock, { capture: true, once: true });
-  document.addEventListener("touchend", unlock, { capture: true, once: true });
+  // Every tap, not just the first: iPhones suspend audio again after a call, a notification or
+  // switching apps, and music stayed silent until the page was reloaded.
+  document.addEventListener("pointerdown", unlock, { capture: true });
+  document.addEventListener("touchend", unlock, { capture: true });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && shared && shared.state !== "running") void shared.resume().catch(() => {});
+  });
+}
+
+/**
+ * Fetch a song, retrying: song servers (Audius hands each stream to one of many storage nodes)
+ * sometimes answer slowly or with an error page, which used to leave an edit silent.
+ */
+async function fetchSong(url: string, tries = 3): Promise<ArrayBuffer> {
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 15_000);
+    try {
+      const r = await fetch(url, { mode: "cors", signal: ctl.signal });
+      if (!r.ok) throw new Error(`song ${r.status}`);
+      const type = r.headers.get("content-type") ?? "";
+      if (type.includes("text/html") || type.includes("application/json")) throw new Error("not audio");
+      return await r.arrayBuffer();
+    } catch (e) {
+      last = e;
+      if (i < tries - 1) await new Promise((res) => setTimeout(res, 400 * (i + 1)));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw last;
 }
 
 const decoded = new Map<string, Promise<AudioBuffer>>();
 /** Fetch and decode a song once per page. */
 export function decodeTrack(ctx: BaseAudioContext, url: string): Promise<AudioBuffer> {
-  if (!decoded.has(url)) decoded.set(url, fetch(url, { mode: "cors" }).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)));
+  if (!decoded.has(url)) {
+    const p = fetchSong(url).then((b) => ctx.decodeAudioData(b));
+    // A failure isn't remembered: the next play tries again.
+    p.catch(() => {
+      if (decoded.get(url) === p) decoded.delete(url);
+    });
+    decoded.set(url, p);
+  }
   return decoded.get(url)!;
 }
 
@@ -80,6 +117,8 @@ export function warmTrack(ctx: BaseAudioContext, url: string): void {
 export type StopMusic = (() => void) & { el?: HTMLAudioElement; setVolume?: (v: number) => void };
 
 export async function playMusic(ctx: AudioContext, music: EditMusic, offset = 0, out?: AudioNode): Promise<StopMusic> {
+  // Wake the audio if the phone put it to sleep (a call, another app); this runs from the play tap.
+  if (ctx.state !== "running") void ctx.resume().catch(() => {});
   const buffer = await decodeTrack(ctx, music.track.audio).catch(() => null);
   if (!buffer) {
     // The song's server doesn't allow effects processing: play it plainly. Changing the rate with
@@ -93,6 +132,16 @@ export async function playMusic(ctx: AudioContext, music: EditMusic, offset = 0,
     el.volume = Math.min(1, Math.max(0, music.volume));
     el.currentTime = offset;
     el.muted = out instanceof GainNode && out.gain.value === 0;
+    // If the song server hiccups, reload it once instead of staying silent.
+    let retried = false;
+    el.onerror = () => {
+      if (retried) return;
+      retried = true;
+      const at = el.currentTime;
+      el.load();
+      el.currentTime = at;
+      void el.play().catch(() => {});
+    };
     await el.play().catch(() => {});
     const stop: StopMusic = () => {
       el.pause();
