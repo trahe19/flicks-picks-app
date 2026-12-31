@@ -43,7 +43,7 @@ export default function ArcadeHub() {
   return (
     <main className="mx-auto max-w-4xl space-y-8 px-4 py-8">
       <header className="space-y-1">
-        <h1 className="font-[family-name:var(--font-display)] text-4xl font-semibold">Arcade</h1>
+        <h1 className="arcade-title text-4xl sm:text-5xl">Arcade</h1>
         <p className="text-sm text-muted-foreground">Quick movie games between matchups. Dailies keep your streak going.</p>
       </header>
       <Section title="Daily" games={DAILIES} />

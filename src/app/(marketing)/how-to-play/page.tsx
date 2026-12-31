@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { BONUSES } from "@/utils/scoring-rules";
+import { Courier_Prime } from "next/font/google";
+
+// Typewriter face for the screenplay look.
+const courier = Courier_Prime({ weight: ["400", "700"], subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = { title: "How to Play" };
 
@@ -49,76 +53,84 @@ const PLAYOFF_SCORING = [
   { label: "Oscar Night final", detail: "Oscar nominations and wins, with the biggest prize for Best Picture." },
 ];
 
+/** Script formatting: scene headings in caps, action lines, a centered title page. */
+function Scene({ heading, children }: { heading: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <h2 className="text-[15px] font-bold uppercase tracking-wide">{heading}</h2>
+      {children}
+    </section>
+  );
+}
+
 export default function HowToPlayPage() {
   return (
-    <main className="mx-auto max-w-3xl px-4 py-16 space-y-12">
-      <header className="space-y-3 text-center">
-        <h1 className="text-3xl font-semibold">How to Play</h1>
-        <p className="text-muted-foreground">The fantasy movie league. Here&apos;s everything you need to know.</p>
-      </header>
+    <main className="mx-auto max-w-3xl px-3 py-10 sm:py-16">
+      {/* A sheet of script paper on the dark site */}
+      <article
+        className={`${courier.className} rounded-sm bg-[#f4efe2] px-6 py-10 text-[15px] leading-relaxed text-[#1d1b17] shadow-[0_30px_80px_rgba(0,0,0,0.55)] sm:px-16 sm:py-16`}
+      >
+        <header className="flex min-h-[40vh] flex-col items-center justify-center gap-3 border-b border-dashed border-black/20 pb-12 text-center">
+          <h1 className="text-2xl font-bold uppercase tracking-[0.15em] underline underline-offset-8 sm:text-3xl">How to Play</h1>
+          <p>Written by</p>
+          <p className="font-bold">FlicksPicks</p>
+          <p className="mt-6 max-w-md text-sm text-black/60">The fantasy movie league. Here&apos;s everything you need to know.</p>
+        </header>
 
-      <section className="space-y-4">
-        {STEPS.map((s) => (
-          <div key={s.title} className="glass-card rounded-xl p-5">
-            <h2 className="font-semibold">{s.title}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{s.body}</p>
-          </div>
-        ))}
-      </section>
+        <div className="space-y-9 pt-12">
+          <p className="text-sm font-bold uppercase">Fade in:</p>
+          {STEPS.map((st) => (
+            <Scene key={st.title} heading={st.title}>
+              <p>{st.body}</p>
+            </Scene>
+          ))}
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold">Scoring</h2>
-        <p className="text-sm text-muted-foreground">
-          Your starters score in the month they <strong className="text-foreground">release</strong>, using their first
-          4 weeks in theaters. There are no caps. A cheap horror breakout can rival a superhero movie, and a big-budget bomb
-          can score negative.
-        </p>
-        <div className="overflow-hidden rounded-xl border">
-          <table className="w-full text-sm">
-            <tbody>
+          <Scene heading="Scoring">
+            <p>
+              Your starters score in the month they <strong>release</strong>, using their first 4 weeks in theaters. There
+              are no caps. A cheap horror breakout can rival a superhero movie, and a big-budget bomb can score negative.
+            </p>
+            <dl className="space-y-3 pt-2">
               {SCORING.map((row) => (
-                <tr key={row.label} className="border-b last:border-0">
-                  <td className="px-4 py-3 font-medium align-top w-32">{row.label}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{row.detail}</td>
-                </tr>
+                <div key={row.label} className="sm:pl-24">
+                  <dt className="font-bold uppercase sm:text-center">{row.label}</dt>
+                  <dd className="sm:px-10">{row.detail}</dd>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Scores update every day. Box office is reported late, so a movie&apos;s numbers lock a week after its 4 weeks end. A
-          movie locks when it hits theaters: it can&apos;t be benched, dropped, or traded until its month is final, about 5
-          weeks after the month ends.
-        </p>
-        <h3 className="pt-2 font-semibold">Playoff scoring</h3>
-        <div className="overflow-hidden rounded-xl border">
-          <table className="w-full text-sm">
-            <tbody>
+            </dl>
+            <p className="pt-2 text-sm text-black/65">
+              Scores update every day. Box office is reported late, so a movie&apos;s numbers lock a week after its 4 weeks end.
+              A movie locks when it hits theaters: it can&apos;t be benched, dropped, or traded until its month is final, about
+              5 weeks after the month ends.
+            </p>
+          </Scene>
+
+          <Scene heading="Playoff scoring">
+            <dl className="space-y-3">
               {PLAYOFF_SCORING.map((row) => (
-                <tr key={row.label} className="border-b last:border-0">
-                  <td className="px-4 py-3 font-medium align-top w-44">{row.label}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{row.detail}</td>
-                </tr>
+                <div key={row.label} className="sm:pl-24">
+                  <dt className="font-bold uppercase sm:text-center">{row.label}</dt>
+                  <dd className="sm:px-10">{row.detail}</dd>
+                </div>
               ))}
-            </tbody>
-          </table>
+            </dl>
+            <p className="text-sm text-black/65">Ties go to the higher seed. Streaming-only releases aren&apos;t part of the game.</p>
+          </Scene>
+
+          <Scene heading="Draft strategy tips">
+            <ul className="list-['–_'] space-y-1 pl-5">
+              <li>Cover every month. An empty month is an automatic zero.</li>
+              <li>Cheap movies that overperform (horror especially) are profit gold, and can earn Sleeper Hit and Indie Darling bonuses.</li>
+              <li>Start a few fall prestige movies. They&apos;re your playoff ammo.</li>
+              <li>Save some Vault Bucks for when release dates shuffle.</li>
+            </ul>
+          </Scene>
+
+          <p className="text-right text-sm font-bold uppercase">Cut to:</p>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Ties go to the higher seed. Streaming-only releases aren&apos;t part of the game.
-        </p>
-      </section>
+      </article>
 
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold">Draft strategy tips</h2>
-        <ul className="list-disc pl-5 text-sm text-muted-foreground space-y-1">
-          <li>Cover every month. An empty month is an automatic zero.</li>
-          <li>Cheap movies that overperform (horror especially) are profit gold, and can earn Sleeper Hit and Indie Darling bonuses.</li>
-          <li>Start a few fall prestige movies. They&apos;re your playoff ammo.</li>
-          <li>Save some Vault Bucks for when release dates shuffle.</li>
-        </ul>
-      </section>
-
-      <div className="text-center">
+      <div className="pt-10 text-center">
         <Button asChild size="lg">
           <Link href="/login">Start playing</Link>
         </Button>

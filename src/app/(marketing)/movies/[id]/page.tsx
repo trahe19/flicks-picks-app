@@ -14,6 +14,7 @@ import { MovieTrailer } from "@/components/movie/detail/MovieTrailer";
 import { MovieCastGrid } from "@/components/movie/detail/MovieCastGrid";
 import { MovieFantasyStats } from "@/components/movie/detail/MovieFantasyStats";
 import { getMovieDetail } from "@/services/movie-detail.service";
+import { MovieMeters } from "@/components/movie/MovieMeters";
 import { refreshMovieStats } from "@/services/catalog.service";
 import { getSoundtrack, soundtrackAverage } from "@/services/soundtrack.service";
 import { getMovieRatingPanel } from "@/services/ratings.service";
@@ -102,6 +103,7 @@ export default async function MoviePage({ params }: Props) {
             </>
           )}
           <MovieFantasyStats released={!!movie.release_date && movie.release_date <= today} stats={movie.stats} anticipationRank={anticipationRank} points={movie.fantasy_points ?? null} tmdbId={movie.tmdb_id ?? null} imdbId={movie.imdb_id ?? null} year={movie.release_date ? Number(movie.release_date.slice(0, 4)) : null} />
+          <MovieMeters movie={movie} anticipationRank={anticipationRank} released={!!movie.release_date && movie.release_date <= today} />
 {!user && (
           <div className="rounded-xl border border-primary/30 bg-primary/5 p-5 text-center">
             <p className="mb-3 text-sm">Want {movie.title} on your roster?</p>

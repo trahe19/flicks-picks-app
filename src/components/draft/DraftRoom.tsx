@@ -20,6 +20,7 @@ import { useDraftQueue }           from "@/hooks/useDraftQueue";
 import type { DraftBoardState } from "@/types";
 import type { DraftMovieInfo, MovieWithStats } from "@/types/movie";
 import { MobileDraft } from "@/components/draft/MobileDraft";
+import { FilmLeader } from "@/components/draft/FilmLeader";
 
 type DraftView = "split" | "board" | "list" | "team";
 const SEASON_MONTHS = seasonMonths().map((m) => m.month);
@@ -161,6 +162,8 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div className="flex flex-col gap-4">
+      {/* Opening countdown, once, when the draft has just started. */}
+      <FilmLeader draftId={draft.id} show={draft.status === "active" && picks.length === 0} />
 
       {/* ── Status bar (larger screens; phones get a compact one in MobileDraft) ── */}
       <div className="hidden lg:block">

@@ -25,7 +25,7 @@ export function DailyPage({ tab, href, title, how, practiceHow, practice, duel, 
     <main className={cn("mx-auto space-y-5 px-4 py-8", wide ? "max-w-5xl" : "max-w-2xl")}>
       <ArcadeTabs active={tab} />
       <header className="space-y-1 text-center">
-        <h1 className="font-[family-name:var(--font-display)] text-4xl font-semibold">{title}</h1>
+        <h1 className="arcade-title text-3xl sm:text-4xl">{title}</h1>
         <p className="text-sm text-muted-foreground">{practice ? practiceHow : how}</p>
       </header>
       <nav className="mx-auto flex w-fit gap-1 rounded-full border p-1 text-sm font-medium">

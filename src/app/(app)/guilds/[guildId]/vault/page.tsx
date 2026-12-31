@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { PageHeader } from "@/components/layout/PageHeader";
+import { NeonSign } from "@/components/brand/NeonSign";
 import { VaultBoard } from "@/components/gameplay/VaultBoard";
 import { getGuildWithCritics } from "@/services/guild.service";
 import { getVault } from "@/services/vault.service";
@@ -39,10 +39,10 @@ export default async function GuildVaultPage({ params, searchParams }: Props) {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Vault"
-        description="Movies nobody owns that open after Wednesday's settlement. Bid Vault Bucks blind; you only pay if you win."
-      />
+      <header className="space-y-3">
+        <NeonSign>Vault</NeonSign>
+        <p className="text-sm text-muted-foreground">Movies nobody owns that open after Wednesday&apos;s settlement. Bid Vault Bucks blind; you only pay if you win.</p>
+      </header>
       <VaultBoard guildId={guildId} view={view} myMovies={myMovies} draftDone={drafts?.[0]?.status === "completed"} initialQuery={q} />
       {drafts?.[0]?.status === "completed" && <TalentVault guildId={guildId} view={talent} bucksLeft={view.budget - view.spent} />}
     </div>
