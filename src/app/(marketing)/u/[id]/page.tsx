@@ -51,20 +51,21 @@ const TABS = [
   { key: "watchlist", label: "Watchlist", icon: Clapperboard },
   { key: "actor", label: "Actors", icon: null },
   { key: "director", label: "Directors", icon: null },
+  { key: "arcade", label: "Arcade", icon: Gamepad2 },
   { key: "trophies", label: "Trophies", icon: Trophy },
 ] as const;
 
 /** The Posts grid's filter chips: everything, or one kind of post. */
-type PostKind = "rating" | "edit" | "clip" | "list" | "recast" | "arcade";
+type PostKind = "rating" | "edit" | "list" | "recast" | "arcade";
 const KINDS: Array<{ key: PostKind; label: string }> = [
   { key: "rating", label: "Ratings" },
-  { key: "edit", label: "Edits" },
-  { key: "clip", label: "Clips" },
+  { key: "edit", label: "Edits & clips" },
   { key: "list", label: "Lists" },
   { key: "recast", label: "Recasts" },
   { key: "arcade", label: "Arcade" },
 ];
-const kindOf = (g: ArcadePost["game"]): PostKind => (g === "edit" || g === "clip" || g === "list" || g === "recast" ? g : "arcade");
+// Clips and Studio edits share one filter.
+const kindOf = (g: ArcadePost["game"]): PostKind => (g === "edit" || g === "clip" ? "edit" : g === "list" || g === "recast" ? g : "arcade");
 
 function Poster({ m, className }: { m: LibraryMovie | UserRating["movie"] | null; className?: string }) {
   if (!m) return <div className={cn("aspect-[2/3] rounded-lg border border-dashed border-white/15", className)} />;
@@ -142,14 +143,14 @@ export default async function UserPage({ params, searchParams }: Props) {
     </>
   );
   // Filled in once the posts are loaded (a private profile shows only the follow counts).
-  const headerWith = (posts: number | null) => (
-    <header className="space-y-3">
+  const headerWith = (posts: number | null, soundtrack?: { href: string; label: string } | null) => (
+    <header className="mx-auto max-w-2xl space-y-3">
       <div className="flex items-center gap-5 sm:gap-8">
-        <Avatar className="size-20 shrink-0 ring-2 ring-primary/40 ring-offset-2 ring-offset-background sm:size-24">
+        <Avatar className="size-20 shrink-0 ring-2 ring-primary/40 ring-offset-2 ring-offset-background sm:size-28">
           <AvatarImage src={profile.avatar_url ?? undefined} className="object-cover" />
           <AvatarFallback className="text-2xl">{initials}</AvatarFallback>
         </Avatar>
-        <div className="grid flex-1 grid-cols-3 text-center">
+        <div className="grid flex-1 grid-cols-3 text-center sm:max-w-xs">
           <div>{posts === null ? count(0, "post", "posts") : count(posts, "post", "posts")}</div>
           <Link href={`/u/${id}/followers`} className="hover:opacity-80">{count(profile.followers, "follower", "followers")}</Link>
           <Link href={`/u/${id}/following`} className="hover:opacity-80">{count(profile.following, "following", "following")}</Link>
@@ -169,16 +170,21 @@ export default async function UserPage({ params, searchParams }: Props) {
           </div>
         )}
         {profile.bio && <p className="mt-1.5 whitespace-pre-line text-sm">{profile.bio}</p>}
+        {soundtrack && (
+          <Link href={soundtrack.href} className="mt-1 inline-flex max-w-full items-center gap-1.5 text-xs text-primary hover:underline">
+            <Music2 className="size-3.5 shrink-0" /> <span className="truncate">{soundtrack.label}</span>
+          </Link>
+        )}
       </div>
       {isMe ? (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:max-w-sm">
           <Link href="/profile" className="rounded-lg bg-white/10 px-3 py-1.5 text-center text-sm font-semibold hover:bg-white/15">
             Edit profile
           </Link>
           <InviteFriendsButton userId={id} className="w-full" />
         </div>
       ) : user ? (
-        <div className="[&>*]:w-full">
+        <div className="sm:max-w-sm [&>*]:w-full">
           <FollowButton userId={id} following={profile.viewerFollows} />
         </div>
       ) : null}
@@ -230,6 +236,8 @@ export default async function UserPage({ params, searchParams }: Props) {
     ...lobbyAll.map((p) => ({ at: p.at, kind: kindOf(p.game), post: p })),
   ].sort((a, b) => b.at.localeCompare(a.at));
   const postCount = allPosts.length;
+  const hasArcade =
+    arcade.monthly.accuracy !== null || arcade.goat.accuracy !== null || arcade.quiz.accuracy !== null || (arcade.boxOffice.accuracy !== null && !!arcade.boxOffice.scored) || arcade.frames.played + arcade.grid.played + arcade.hilo.played > 0;
   const show = KINDS.some((k) => k.key === rawShow) ? (rawShow as PostKind) : null;
   const kindCounts = KINDS.map((k) => ({ ...k, n: allPosts.filter((x) => x.kind === k.key).length })).filter((k) => k.n > 0);
   const grid = active === "posts" ? allPosts.filter((x) => !show || x.kind === show) : [];
@@ -262,12 +270,7 @@ export default async function UserPage({ params, searchParams }: Props) {
   return (
     <main className="mx-auto max-w-4xl space-y-6 px-4 pb-16 pt-6">
       {themeTracks.length > 0 && <ThemeMusic autoplay={viewerMusic.autoplay} tracks={themeTracks} />}
-      {headerWith(postCount)}
-      {themeLink && (
-        <Link href={themeLink.href} className="-mt-3 inline-flex max-w-full items-center gap-1.5 text-xs text-primary hover:underline">
-          <Music2 className="size-3.5 shrink-0" /> <span className="truncate">Soundtrack: {themeLink.label}</span>
-        </Link>
-      )}
+      {headerWith(postCount, themeLink ? { href: themeLink.href, label: `Soundtrack: ${themeLink.label}` } : null)}
       {isMe && !profile.isPublic && (
         <p className="flex items-center gap-2 text-xs text-muted-foreground"><Lock className="size-3.5" /> Your profile is friends only: just people you follow back can see your ratings. Change it in Edit profile.</p>
       )}
@@ -281,15 +284,25 @@ export default async function UserPage({ params, searchParams }: Props) {
             <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Top four</h2>
             {isMe && <Link href="/profile#top-four" className="text-xs text-primary hover:underline">Pick yours</Link>}
           </div>
-          <div className="grid grid-cols-4 gap-2 sm:max-w-md sm:gap-3">
-            {topFour.slice(0, 4).map((m, i) => (
-              <div key={i} className="relative">
-                {i === 0 && <Crown className="absolute -top-3 left-1/2 z-10 size-5 -translate-x-1/2 fill-amber-300 text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.7)]" />}
-                <div className={i === 0 ? "rounded-lg bg-gradient-to-b from-amber-200 via-amber-400 to-amber-700 p-[2px]" : ""}>
-                  <Poster m={m} className={i === 0 ? "rounded-[7px] ring-0" : ""} />
+          <div className="mx-auto w-full max-w-sm space-y-3">
+            {/* No. 1, crowned */}
+            <div className="mx-auto w-32 sm:w-36">
+              <div className="relative">
+                <Crown className="absolute -top-4 left-1/2 z-10 size-7 -translate-x-1/2 fill-amber-300 text-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.7)]" />
+                <div className="rounded-xl bg-gradient-to-b from-amber-200 via-amber-400 to-amber-700 p-[3px] shadow-[0_0_30px_rgba(251,191,36,0.3)]">
+                  <Poster m={topFour[0]} className="rounded-[9px] ring-0" />
                 </div>
               </div>
-            ))}
+              {topFour[0] && <p className="mt-1.5 truncate text-center text-xs font-semibold">{topFour[0].title}</p>}
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {topFour.slice(1, 4).map((m, i) => (
+                <div key={i} className="relative">
+                  <span className="absolute left-1 top-1 z-10 rounded-full bg-black/75 px-1.5 text-[10px] font-bold text-white">{i + 2}</span>
+                  <Poster m={m} />
+                </div>
+              ))}
+            </div>
           </div>
         </section>
       )}
@@ -310,7 +323,7 @@ export default async function UserPage({ params, searchParams }: Props) {
             </Link>
           ))}
         </nav>
-        {active !== "posts" && active !== "trophies" && (
+        {active !== "posts" && active !== "trophies" && active !== "arcade" && (
           <p className="text-center text-xs text-muted-foreground">{thisYear.length} rated this year · {watched.length} watched · {watchlist.length} on watchlist</p>
         )}
 
@@ -405,8 +418,11 @@ export default async function UserPage({ params, searchParams }: Props) {
         )}
       </section>
 
-      {/* Arcade stats */}
-      {(arcade.monthly.accuracy !== null || arcade.goat.accuracy !== null || arcade.quiz.accuracy !== null || (arcade.boxOffice.accuracy !== null && !!arcade.boxOffice.scored) || arcade.frames.played + arcade.grid.played + arcade.hilo.played > 0) && (
+          </div>
+        ) : active === "arcade" ? (
+          <div className="space-y-4 pt-2">
+      {!hasArcade && <p className="text-sm text-muted-foreground">{isMe ? "Play a daily game in the Arcade and your stats show up here." : "No Arcade games played yet."}</p>}
+      {hasArcade && (
         <section className="space-y-3">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Arcade stats</h2>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -458,6 +474,7 @@ export default async function UserPage({ params, searchParams }: Props) {
         </section>
       )}
 
+            <Link href="/arcade" className="inline-block text-sm font-medium text-primary hover:underline">Go to the Arcade</Link>
           </div>
         ) : active === "lists" ? (
           <div className="space-y-2">
@@ -633,7 +650,7 @@ function LobbyTile({ p, mine }: { p: ArcadePost; mine: boolean }) {
   const img = p.clip ? yt(p.clip.video.key) : first ? (first.thumb ?? yt(first.key)) : listPoster;
   const title = p.clip?.movie_title ?? p.edit?.title ?? p.recast?.movie_title ?? p.list?.title ?? p.headline;
   const kind = kindOf(p.game);
-  const Icon = kind === "edit" || kind === "clip" ? Play : kind === "list" ? LayoutList : kind === "arcade" ? Gamepad2 : null;
+  const Icon = kind === "edit" ? Play : kind === "list" ? LayoutList : kind === "arcade" ? Gamepad2 : null;
   return (
     <div data-post className="relative">
     <Link href={`/r/${p.id}`} className="group relative block overflow-hidden bg-muted" title={p.caption ?? title}>
