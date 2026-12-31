@@ -2,10 +2,14 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArcadeTabs, type ArcadeTab } from "@/components/arcade/ArcadeTabs";
 import { cn } from "@/lib/utils";
+import { ChallengeButton } from "@/components/duel/ChallengeButton";
+import type { DuelGame } from "@/utils/duel";
 
 /** The frame every quick daily shares: tabs, title, one line of how-to, Daily / Practice. */
-export function DailyPage({ tab, href, title, how, practiceHow, practice, children }: {
+export function DailyPage({ tab, href, title, how, practiceHow, practice, duel, children }: {
   tab: ArcadeTab;
+  /** Live races against friends (Premium). */
+  duel?: DuelGame;
   href: string;
   title: string;
   how: string;
@@ -30,6 +34,11 @@ export function DailyPage({ tab, href, title, how, practiceHow, practice, childr
           </Link>
         ))}
       </nav>
+      {duel && (
+        <div className="flex justify-center">
+          <ChallengeButton game={duel} />
+        </div>
+      )}
       {children}
     </main>
   );

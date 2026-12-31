@@ -9,7 +9,10 @@ import { GoatDraft } from "@/components/arcade/GoatDraft";
 import { QuizDuel } from "@/components/duel/QuizDuel";
 import { useDuel } from "@/components/duel/useDuel";
 import { cancelMatchAction, goatMoveAction, nudgeAction, readyAction, rematchAction, respondAction, startMatchAction } from "@/app/actions/duel";
-import { DUEL_GAME_LABEL, quizCorrect, quizPoints, type DuelMatch, type GoatDuelState, type QuizDuelState } from "@/utils/duel";
+import { DUEL_GAME_HREF, DUEL_GAME_LABEL, quizCorrect, quizPoints, type DuelMatch, type DuelState, type QuizDuelState } from "@/utils/duel";
+import { FramesDuel } from "@/components/duel/FramesDuel";
+import { GridDuel } from "@/components/duel/GridDuel";
+import { HiloDuel } from "@/components/duel/HiloDuel";
 import { QUIZ_LENGTH, buildQuiz } from "@/utils/quiz";
 import { ProfileLink } from "@/components/profile/ProfileLink";
 import { MatchChat } from "@/components/duel/MatchChat";
@@ -24,7 +27,7 @@ function Avatar({ name, src, className }: { name: string; src: string | null; cl
 }
 
 /** One live match (2 to 4 players): the lobby, the game and the final standings. */
-export function DuelRoom({ initial, meId, posters }: { initial: DuelMatch; meId: string; posters: Record<string, string> }) {
+export function DuelRoom({ initial, meId, posters, options = [] }: { initial: DuelMatch; meId: string; posters: Record<string, string>; options?: Array<[string, string]> }) {
   const router = useRouter();
   const { match, refresh, now, error } = useDuel(initial.id, initial);
   const seat = match.players.findIndex((p) => p.id === meId);
@@ -33,7 +36,7 @@ export function DuelRoom({ initial, meId, posters }: { initial: DuelMatch; meId:
   const host = match.players[0];
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
-  const s = match.state as QuizDuelState | GoatDuelState;
+  const s = match.state as Exclude<DuelState, Record<string, never>>;
   const label = DUEL_GAME_LABEL[match.game];
   const digits = match.game === "goat" ? 1 : 0;
 
@@ -175,7 +178,7 @@ export function DuelRoom({ initial, meId, posters }: { initial: DuelMatch; meId:
       <>
         <Swords className="mx-auto size-7 text-primary" />
         <p className="text-lg font-bold">{text}</p>
-        <Link href={match.game === "quiz" ? "/arcade/quiz?mode=practice" : "/arcade/goat"} className="inline-block text-sm text-primary underline underline-offset-4">
+        <Link href={DUEL_GAME_HREF[match.game]} className="inline-block text-sm text-primary underline underline-offset-4">
           Back to the Arcade
         </Link>
       </>,
@@ -232,6 +235,16 @@ export function DuelRoom({ initial, meId, posters }: { initial: DuelMatch; meId:
             );
           })}
         </ol>
+        {s.kind === "frames" && (
+          <ol className="space-y-1 text-left text-sm">
+            {s.revealed.map((m, n) => (
+              <li key={n} className="flex gap-2 rounded-lg bg-black/20 px-3 py-1.5">
+                <span className="tabular-nums text-muted-foreground">{n + 1}.</span>
+                <span className="truncate font-medium">{m?.label ?? "…"}</span>
+              </li>
+            ))}
+          </ol>
+        )}
         {match.game === "quiz" && s.kind === "quiz" && <QuizReview seed={match.seed} posters={posters} answers={s.answers} names={match.players.map((_, i) => nameOf(i))} />}
         <button
           disabled={pending}
@@ -253,8 +266,16 @@ export function DuelRoom({ initial, meId, posters }: { initial: DuelMatch; meId:
   return (
     <div className="space-y-6">
       {error && <p className="text-center text-sm text-destructive">{error}</p>}
-      {match.game === "quiz" ? (
-        match.status === "done" ? result : <QuizDuel match={match} seat={seat} posters={posters} now={now} refresh={refresh} />
+      {match.status === "done" && match.game !== "goat" ? (
+        result
+      ) : match.game === "quiz" ? (
+        <QuizDuel match={match} seat={seat} posters={posters} now={now} refresh={refresh} />
+      ) : s.kind === "frames" ? (
+        <FramesDuel match={match} seat={seat} now={now} refresh={refresh} options={options} />
+      ) : s.kind === "hilo" ? (
+        <HiloDuel match={match} seat={seat} now={now} refresh={refresh} />
+      ) : s.kind === "grid" ? (
+        <GridDuel match={match} seat={seat} now={now} refresh={refresh} options={options} />
       ) : (
         <>
           {result}

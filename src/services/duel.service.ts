@@ -4,7 +4,7 @@
  * want is in. Every move is a guarded update of the match row (version check), and every screen
  * watches that row live. SERVER-ONLY.
  */
-import { randomUUID } from "crypto";
+import { createHmac, randomUUID } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { notify } from "@/services/notifications.service";
 import { isPremium } from "@/services/premium.service";
@@ -28,6 +28,18 @@ import {
   type DuelStatus,
   type GoatDuelState,
   type QuizDuelState,
+  FRAMES_DUEL_ROUNDS,
+  FRAMES_ROUND_MS,
+  GRID_DUEL_GUESSES,
+  GRID_DUEL_MS,
+  HILO_DUEL_MS,
+  framesSettled,
+  framesTotal,
+  gridDuelDone,
+  type FramesDuelState,
+  type GridDuelState,
+  type HiloDuelMovie,
+  type HiloDuelState,
 } from "@/utils/duel";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -241,16 +253,24 @@ export async function respond(id: string, userId: string, accept: boolean): Prom
 
 /** The host starts the match with whoever has joined (at least one other player). */
 export async function startMatch(id: string, userId: string): Promise<void> {
+  // The race games need their puzzle built first (stills, chain, grid): same for every screen.
+  const first = await readRow(id, createAdminClient());
+  const race = first.status === "pending" && first.host_id === userId ? await racePuzzle(first) : null;
   await mutate(id, userId, (row, _seat, now) => {
     if (row.host_id !== userId) throw new Error("Only the host can start.");
     if (row.status !== "pending") return null;
     const n = row.player_ids!.length;
     if (n < 2) throw new Error("Wait for at least one person to join.");
     const ready = Array(n).fill(true);
-    const state: DuelState =
-      row.game === "quiz"
-        ? { ...emptyQuizState(n), ready, q: 0, qStart: now + START_DELAY_MS }
-        : ({ kind: "goat", ready, ...goatStart(row.seed, now, n) } as GoatDuelState);
+    const go = now + START_DELAY_MS;
+    let state: DuelState;
+    if (row.game === "quiz") state = { ...emptyQuizState(n), ready, q: 0, qStart: go };
+    else if (row.game === "goat") state = { kind: "goat", ready, ...goatStart(row.seed, now, n) } as GoatDuelState;
+    else if (!race) throw new Error("Couldn't set up the game. Try again.");
+    else if (race.kind === "frames")
+      state = { kind: "frames", ready, round: 0, rStart: go, stills: race.stills, results: Array.from({ length: n }, () => Array(FRAMES_DUEL_ROUNDS).fill(null)), revealed: Array(FRAMES_DUEL_ROUNDS).fill(null) };
+    else if (race.kind === "hilo") state = { kind: "hilo", ready, startAt: go, endsAt: go + HILO_DUEL_MS, steps: race.steps, movies: race.movies, streak: Array(n).fill(0), out: Array(n).fill(false) };
+    else state = { kind: "grid", ready, startAt: go, endsAt: go + GRID_DUEL_MS, rows: race.rows, cols: race.cols, picks: Array.from({ length: n }, () => ({})), used: Array(n).fill(0) };
     // Anyone who hasn't answered misses this one.
     return { status: "active", state, invited_ids: [] };
   });
@@ -460,4 +480,175 @@ export async function nudgeInvitee(id: string, userId: string, targetId: string)
     },
     admin,
   );
+}
+
+// ── Race games (Frame by Frame, Higher or Lower, Movie Grid) ───────────────
+
+/**
+ * Frame by Frame answers aren't stored in the match (players can read the row): they come from
+ * the match seed through a server-only key, picked from the curated movie list (which never
+ * changes), so the server can always check a guess and reveal the answer.
+ */
+function framesKey(seed: string, round: number): string {
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.CRON_SECRET ?? "flickspicks";
+  return createHmac("sha256", secret).update(`frames-duel:${seed}:${round}`).digest("hex").slice(0, 24);
+}
+
+async function framesTargets(seed: string, day: string) {
+  const [{ getArcadePool }, { framesPractice, byId }] = await Promise.all([import("@/services/arcade-pool.service"), import("@/utils/daily-games")]);
+  const curated = (await getArcadePool()).filter((m) => byId.has(m.id));
+  const out: typeof curated = [];
+  for (let r = 0, tries = 0; out.length < FRAMES_DUEL_ROUNDS && tries < 12; tries++) {
+    const m = framesPractice(`${framesKey(seed, r)}:${tries}`, day, curated);
+    if (m && !out.some((x) => x.id === m.id)) {
+      out.push(m);
+      r++;
+    }
+  }
+  return out;
+}
+
+const dayOf = (iso: string) => new Date(new Date(iso).getTime() - 5 * 3_600_000).toISOString().slice(0, 10);
+
+type RacePuzzle =
+  | { kind: "frames"; stills: string[][] }
+  | { kind: "hilo"; steps: HiloDuelState["steps"]; movies: Record<string, HiloDuelMovie> }
+  | { kind: "grid"; rows: string[]; cols: string[] };
+
+async function racePuzzle(row: Row): Promise<RacePuzzle | null> {
+  if (row.game === "frames") {
+    const { getFramesStills } = await import("@/services/frames.service");
+    const targets = await framesTargets(row.seed, dayOf(row.created_at));
+    const stills = await Promise.all(targets.map((m) => getFramesStills(m.id, m.tmdbId).catch(() => [] as string[])));
+    if (stills.length < FRAMES_DUEL_ROUNDS || stills.some((x) => x.length < 3)) return null;
+    return { kind: "frames", stills };
+  }
+  if (row.game === "hilo") {
+    const [{ getArcadePool }, { hiloChain }] = await Promise.all([import("@/services/arcade-pool.service"), import("@/utils/daily-games")]);
+    const pool = await getArcadePool();
+    const steps = hiloChain(`duel:${row.seed}`, 40, pool);
+    const need = new Set(steps.flatMap((x) => [x.a, x.b]));
+    const movies: Record<string, HiloDuelMovie> = {};
+    for (const m of pool) if (need.has(m.id)) movies[m.id] = { id: m.id, title: m.title, year: m.year, adj: m.adj, rt: m.rt, poster: m.poster };
+    return steps.length ? { kind: "hilo", steps, movies } : null;
+  }
+  if (row.game === "grid") {
+    const [{ getArcadePool }, { gridFor }] = await Promise.all([import("@/services/arcade-pool.service"), import("@/utils/daily-games")]);
+    const g = gridFor(`duel:${row.seed}`, await getArcadePool());
+    return { kind: "grid", rows: g.rows.map((r) => r.key), cols: g.cols.map((c) => c.key) };
+  }
+  return null;
+}
+
+/** Close a Frame by Frame round: reveal its answer and open the next one (or finish). */
+async function framesClose(row: Row, s: FramesDuelState, now: number): Promise<Partial<Row>> {
+  const targets = await framesTargets(row.seed, dayOf(row.created_at));
+  const m = targets[s.round];
+  const { movieLabel } = await import("@/utils/daily-games");
+  const revealed = s.revealed.slice();
+  revealed[s.round] = m ? { label: movieLabel(m), poster: m.poster } : { label: "", poster: null };
+  const results = s.results.map((list) => list.map((x, r) => (r === s.round ? (x ?? { tries: 0, ok: false, ms: FRAMES_ROUND_MS }) : x)));
+  const next: FramesDuelState = { ...s, results, revealed, round: s.round + 1, rStart: now + 4500 };
+  if (next.round >= FRAMES_DUEL_ROUNDS) return { ...finish(row, results.map(framesTotal)), state: next };
+  return { state: next };
+}
+
+/** A Frame by Frame guess: checked here, so the answer never reaches anyone's screen early. */
+export async function framesGuess(id: string, userId: string, round: number, guessId: string | null): Promise<{ correct: boolean }> {
+  const first = await readRow(id, createAdminClient());
+  const targets = await framesTargets(first.seed, dayOf(first.created_at));
+  const correct = !!guessId && targets[round]?.id === guessId;
+  let closeAfter: Row | null = null;
+  await mutate(id, userId, (row, seat, now) => {
+    const s = row.state as FramesDuelState;
+    if (row.status !== "active" || s.kind !== "frames" || s.round !== round || seat < 0 || now < s.rStart - 500) return null;
+    const cur = s.results[seat][round];
+    if (framesSettled(cur)) return null;
+    const results = s.results.map((x) => x.slice());
+    results[seat][round] = { tries: (cur?.tries ?? 0) + 1, ok: correct, ms: Math.max(0, Math.min(FRAMES_ROUND_MS, now - s.rStart)) };
+    const next = { ...s, results };
+    if (results.every((list) => framesSettled(list[round]))) closeAfter = row;
+    return { state: next };
+  });
+  if (closeAfter) await framesTimeout(id, userId, round, true);
+  return { correct };
+}
+
+/** Any player can close a round once everyone's settled or its clock has run out. */
+export async function framesTimeout(id: string, userId: string, round: number, settled = false): Promise<void> {
+  const admin = createAdminClient();
+  const row = await readRow(id, admin);
+  const s = row.state as FramesDuelState;
+  if (row.status !== "active" || s.kind !== "frames" || s.round !== round) return;
+  const allIn = s.results.every((list) => framesSettled(list[round]));
+  if (!allIn && !settled && Date.now() < s.rStart + FRAMES_ROUND_MS + 400) return;
+  const patch = await framesClose(row, s, Date.now());
+  await raw(admin)
+    .from("arcade_matches")
+    .update({ ...patch, version: row.version + 1, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("version", row.version);
+}
+
+/** A Higher or Lower answer: right keeps your run going, wrong ends it. */
+export async function hiloAnswer(id: string, userId: string, step: number, higher: boolean): Promise<{ right: boolean }> {
+  let right = false;
+  await mutate(id, userId, (row, seat, now) => {
+    const s = row.state as HiloDuelState;
+    if (row.status !== "active" || s.kind !== "hilo" || seat < 0 || s.out[seat] || s.streak[seat] !== step) return null;
+    if (now < s.startAt - 500 || now > s.endsAt + 1500) return null;
+    const st = s.steps[step];
+    const a = s.movies[st?.a];
+    const b = s.movies[st?.b];
+    if (!a || !b) return null;
+    const val = (m: HiloDuelMovie) => (st.metric === "box" ? m.adj : m.rt);
+    right = higher === val(b) > val(a);
+    const streak = s.streak.slice();
+    const out = s.out.slice();
+    if (right) streak[seat]++;
+    else out[seat] = true;
+    if (streak[seat] >= s.steps.length) out[seat] = true;
+    const next = { ...s, streak, out };
+    return out.every(Boolean) ? { ...finish(row, streak), state: next } : { state: next };
+  });
+  return { right };
+}
+
+/** A Movie Grid guess for one square of your own board. */
+export async function gridGuess(id: string, userId: string, cell: string, movieId: string): Promise<{ correct: boolean; title: string }> {
+  if (!/^[0-2][0-2]$/.test(cell)) return { correct: false, title: "" };
+  const [{ getArcadePool }, { gridFromKeys }] = await Promise.all([import("@/services/arcade-pool.service"), import("@/utils/daily-games")]);
+  const m = (await getArcadePool()).find((x) => x.id === movieId);
+  let correct = false;
+  await mutate(id, userId, (row, seat, now) => {
+    const s = row.state as GridDuelState;
+    if (row.status !== "active" || s.kind !== "grid" || seat < 0 || gridDuelDone(s, seat)) return null;
+    if (now < s.startAt - 500 || now > s.endsAt + 1500) return null;
+    if (s.picks[seat][cell]) return null;
+    // One movie per board.
+    if (Object.values(s.picks[seat]).some((p) => p.id === movieId)) return null;
+    const g = gridFromKeys(s.rows, s.cols);
+    const row_ = g.rows[+cell[0]];
+    const col = g.cols[+cell[1]];
+    correct = !!m && !!row_ && !!col && row_.test(m) && col.test(m);
+    const picks = s.picks.map((x) => ({ ...x }));
+    if (correct && m) picks[seat][cell] = { id: m.id, title: m.title, poster: m.poster };
+    const used = s.used.slice();
+    used[seat] = Math.min(GRID_DUEL_GUESSES, used[seat] + 1);
+    const next = { ...s, picks, used };
+    const all = next.picks.every((_, i) => gridDuelDone(next, i));
+    return all ? { ...finish(row, next.picks.map((p) => Object.keys(p).length)), state: next } : { state: next };
+  });
+  return { correct, title: m?.title ?? "" };
+}
+
+/** Any player can end a timed race (Higher or Lower, Movie Grid) once its clock has run out. */
+export async function raceTimeout(id: string, userId: string): Promise<void> {
+  await mutate(id, userId, (row, _seat, now) => {
+    const s = row.state as HiloDuelState | GridDuelState;
+    if (row.status !== "active" || (s.kind !== "hilo" && s.kind !== "grid")) return null;
+    if (now < s.endsAt + 400) return null;
+    if (s.kind === "hilo") return { ...finish(row, s.streak), state: { ...s, out: s.out.map(() => true) } };
+    return { ...finish(row, s.picks.map((p) => Object.keys(p).length)), state: s };
+  });
 }

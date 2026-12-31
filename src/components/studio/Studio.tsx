@@ -12,7 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { SoundtrackPlayer } from "@/components/ratings/SoundtrackPlayer";
 import { loadYouTube, ytThumb, type YTPlayer } from "@/components/clips/youtube";
-import { canCanvas, canRender, renderEdit } from "@/components/studio/render";
+import { canCanvas, canRender, renderEdit, renderType } from "@/components/studio/render";
 import { GiphyPicker } from "@/components/studio/GiphyPicker";
 import { GiphyMark } from "@/components/studio/GiphyMark";
 import { CanvasEngine } from "@/components/studio/canvas-engine";
@@ -33,6 +33,8 @@ import type { PopularClip, SavedItem } from "@/services/studio-library.service";
 import { EditorTimeline } from "@/components/studio/EditorTimeline";
 import { clearCurrent, currentDraftId, deleteDraft, listDrafts, loadVoice, saveDraft, saveVoice, syncDrafts, type StudioDraft } from "@/components/studio/drafts";
 import { ownWords } from "@/utils/own-words";
+import { trackAction } from "@/app/actions/events";
+import { deviceLabel } from "@/components/analytics/ErrorReporter";
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
 type Fx = { rate: number; reverb: number; bass: number; volume: number; start: number };
@@ -103,6 +105,25 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   useEffect(() => {
     if (signedIn) savedListAction().then((r) => setSaved(r.items));
   }, [signedIn]);
+  // What this device can do (recording, canvas effects, audio), once a visit: tells us why the
+  // Studio misbehaves on a given phone without anyone having to describe it.
+  useEffect(() => {
+    try {
+      const c = document.createElement("canvas");
+      const g = c.getContext("2d") as (CanvasRenderingContext2D & { filter?: string }) | null;
+      void trackAction("studio_device", {
+        path: "/studio",
+        props: {
+          device: deviceLabel(),
+          record: renderType() ?? "none",
+          capture: typeof (c as HTMLCanvasElement & { captureStream?: unknown }).captureStream === "function",
+          canvasFx: !!g && "filter" in g,
+          audio: typeof AudioContext !== "undefined",
+          db: typeof indexedDB !== "undefined",
+        },
+      }).catch(() => {});
+    } catch {}
+  }, []);
   const saveForLater = (seg: EditSegment) => {
     if (!signedIn) return flash("Sign in to save clips.");
     void saveItemAction("clip", seg).then((r) => {

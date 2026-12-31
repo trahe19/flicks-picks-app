@@ -18,6 +18,11 @@ import {
   nudgeInvitee,
   postMatchMessage,
   type MatchMessage,
+  framesGuess,
+  framesTimeout,
+  gridGuess,
+  hiloAnswer,
+  raceTimeout,
 } from "@/services/duel.service";
 import type { ChallengePerson, DuelGame, DuelMatch, GoatDuelState } from "@/utils/duel";
 
@@ -153,5 +158,45 @@ export async function nudgeAction(id: string, targetId: string): Promise<{ error
     return {};
   } catch (e) {
     return fail(e, "Couldn't nudge them.");
+  }
+}
+
+export async function framesDuelGuessAction(id: string, round: number, guessId: string | null): Promise<{ correct?: boolean; error?: string }> {
+  try {
+    return await framesGuess(id, await me(), round, guessId);
+  } catch (e) {
+    return fail(e, "Couldn't send your guess.");
+  }
+}
+
+export async function framesDuelTimeoutAction(id: string, round: number): Promise<void> {
+  try {
+    await framesTimeout(id, await me(), round);
+  } catch {
+    /* another screen got there first */
+  }
+}
+
+export async function hiloDuelAction(id: string, step: number, higher: boolean): Promise<{ right?: boolean; error?: string }> {
+  try {
+    return await hiloAnswer(id, await me(), step, higher);
+  } catch (e) {
+    return fail(e, "Couldn't send your answer.");
+  }
+}
+
+export async function gridDuelGuessAction(id: string, cell: string, movieId: string): Promise<{ correct?: boolean; title?: string; error?: string }> {
+  try {
+    return await gridGuess(id, await me(), cell, movieId);
+  } catch (e) {
+    return fail(e, "Couldn't send your guess.");
+  }
+}
+
+export async function raceTimeoutAction(id: string): Promise<void> {
+  try {
+    await raceTimeout(id, await me());
+  } catch {
+    /* another screen got there first */
   }
 }

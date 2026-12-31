@@ -4,10 +4,25 @@
  */
 import { QUIZ_LENGTH, QUIZ_SECONDS } from "@/utils/quiz";
 import type { Pool, Roster } from "@/utils/goat";
+import type { HiloStep } from "@/utils/daily-games";
 
-export type DuelGame = "quiz" | "goat";
+export type DuelGame = "quiz" | "goat" | "frames" | "grid" | "hilo";
 export type DuelStatus = "pending" | "active" | "done" | "declined" | "cancelled" | "expired";
-export const DUEL_GAME_LABEL: Record<DuelGame, string> = { quiz: "Quiz Duel", goat: "GOAT Draft showdown" };
+export const DUEL_GAME_LABEL: Record<DuelGame, string> = {
+  quiz: "Quiz Duel",
+  goat: "GOAT Draft showdown",
+  frames: "Frame by Frame race",
+  grid: "Movie Grid race",
+  hilo: "Higher or Lower race",
+};
+/** Where each game lives in the Arcade (its tab, and where "back" goes). */
+export const DUEL_GAME_HREF: Record<DuelGame, string> = {
+  quiz: "/arcade/quiz",
+  goat: "/arcade/goat",
+  frames: "/arcade/frames",
+  grid: "/arcade/grid",
+  hilo: "/arcade/higher-lower",
+};
 /** Most players in one match (the host plus three). */
 export const MAX_PLAYERS = 4;
 
@@ -51,7 +66,71 @@ export interface GoatDuelState {
   /** When the current pick's clock started (server clock). */
   turnAt: number;
 }
-export type DuelState = QuizDuelState | GoatDuelState | Record<string, never>;
+
+// ── Frame by Frame race: 3 movies, stills unlock on a shared clock, first right answers score most.
+export const FRAMES_DUEL_ROUNDS = 3;
+/** A new still every few seconds (6 in all), then a few more seconds to guess. */
+export const FRAMES_STILL_MS = 6000;
+export const FRAMES_ROUND_MS = FRAMES_STILL_MS * 6 + 6000;
+export const FRAMES_DUEL_TRIES = 3;
+export interface FramesResult {
+  tries: number;
+  ok: boolean;
+  /** How long after the round opened you got it. */
+  ms: number;
+}
+export interface FramesDuelState {
+  kind: "frames";
+  ready: boolean[];
+  round: number;
+  /** When the current round opens (server clock). */
+  rStart: number;
+  stills: string[][];
+  /** results[seat][round] */
+  results: Array<Array<FramesResult | null>>;
+  /** Each finished round's answer (filled in when the round closes). */
+  revealed: Array<{ label: string; poster: string | null } | null>;
+}
+/** Right answers score 100, plus up to 100 for how early (fewer stills, less time). */
+export function framesPoints(x: FramesResult | null | undefined): number {
+  if (!x?.ok) return 0;
+  return 100 + Math.round(100 * Math.max(0, 1 - x.ms / FRAMES_ROUND_MS));
+}
+export const framesTotal = (list: Array<FramesResult | null>) => list.reduce((n, x) => n + framesPoints(x), 0);
+/** A player is finished with a round once they got it or used every guess. */
+export const framesSettled = (x: FramesResult | null | undefined) => !!x && (x.ok || x.tries >= FRAMES_DUEL_TRIES);
+
+// ── Higher or Lower race: everyone plays the same chain at once; one miss and your run is over.
+export const HILO_DUEL_MS = 75_000;
+export interface HiloDuelMovie { id: string; title: string; year: number; adj: number; rt: number; poster: string | null }
+export interface HiloDuelState {
+  kind: "hilo";
+  ready: boolean[];
+  startAt: number;
+  endsAt: number;
+  steps: HiloStep[];
+  movies: Record<string, HiloDuelMovie>;
+  streak: number[];
+  out: boolean[];
+}
+
+// ── Movie Grid race: the same grid on every screen, most squares filled when the clock runs out wins.
+export const GRID_DUEL_MS = 180_000;
+export const GRID_DUEL_GUESSES = 9;
+export interface GridDuelPick { id: string; title: string; poster: string | null }
+export interface GridDuelState {
+  kind: "grid";
+  ready: boolean[];
+  startAt: number;
+  endsAt: number;
+  rows: string[];
+  cols: string[];
+  picks: Array<Record<string, GridDuelPick>>;
+  used: number[];
+}
+export const gridDuelDone = (s: GridDuelState, seat: number) => s.used[seat] >= GRID_DUEL_GUESSES || Object.keys(s.picks[seat] ?? {}).length === 9;
+
+export type DuelState = QuizDuelState | GoatDuelState | FramesDuelState | HiloDuelState | GridDuelState | Record<string, never>;
 
 export interface DuelPlayer {
   id: string;

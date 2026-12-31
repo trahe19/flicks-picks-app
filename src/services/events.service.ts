@@ -18,6 +18,8 @@ export const CLIENT_EVENTS = new Set([
   "about_you_saved",
   "about_you_skipped",
   "share_invite",
+  "client_error",
+  "studio_device",
 ]);
 
 export async function track(

@@ -16,6 +16,7 @@ export default async function GridPage({ searchParams }: { searchParams: Promise
   return (
     <DailyPage
       tab="grid"
+      duel="grid"
       href="/arcade/grid"
       title="Movie Grid"
       how={`Fill each square with a movie that fits its row and column. ${GRID_GUESSES} guesses, no repeats. Rarer picks score better.`}

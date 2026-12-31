@@ -15,6 +15,7 @@ export default async function HigherLowerPage({ searchParams }: { searchParams: 
   return (
     <DailyPage
       tab="hilo"
+      duel="hilo"
       href="/arcade/higher-lower"
       title="Higher or Lower"
       how="Box office or critics score: did the next movie beat the last one? Keep going until you miss. One run a day."

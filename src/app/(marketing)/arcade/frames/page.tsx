@@ -17,6 +17,7 @@ export default async function FramesPage({ searchParams }: { searchParams: Promi
   return (
     <DailyPage
       tab="frames"
+      duel="frames"
       href="/arcade/frames"
       title="Frame by Frame"
       how={`Name the movie from a single still. Each miss shows another one, ${FRAMES_TRIES} in all. Same movie for everyone today.`}
