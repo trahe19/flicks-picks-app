@@ -152,7 +152,12 @@ export function DraftPlayerList({
           ))}
         </div></div>
       )}
-      {/* Scout by month, likely hits, or awards bait */}
+      {/* Movie spots full: only people are left, and say so. */}
+      {hasTalent && !movies.some((m) => kindOf(m.id) === "movie") && (
+        <p className="border-b border-white/8 bg-primary/10 px-4 py-2 text-sm text-primary">Your movie spots are full. Now it&apos;s actors and directors.</p>
+      )}
+      {/* Scout by month, likely hits, or awards bait (movies only) */}
+      {movies.some((m) => kindOf(m.id) === "movie") && (
       <div className="flex flex-wrap items-center gap-2 border-b border-white/8 px-4 py-2">
         <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <span className="eyebrow">Month</span>
@@ -176,6 +181,7 @@ export function DraftPlayerList({
           ))}
         </div>
       </div>
+      )}
       <div className="max-h-[70vh] overflow-auto">
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-[#0d0a07] text-muted-foreground">

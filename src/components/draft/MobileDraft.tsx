@@ -131,6 +131,9 @@ export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, on
 
       {(tab === "players" || tab === "queue") && (
         <div className="space-y-3">
+          {tab === "players" && kinds.length > 0 && !kinds.includes("movie") && (
+            <p className="rounded-lg bg-primary/10 px-3 py-2 text-sm text-primary">Your movie spots are full. Now it&apos;s actors and directors.</p>
+          )}
           {tab === "players" && kinds.length > 1 && (
             <div className="flex gap-1.5" role="tablist" aria-label="Pick a movie, actor or director">
               {(["all", ...kinds] as Array<Kind | "all">).map((k) => (
