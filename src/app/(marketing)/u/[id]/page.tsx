@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { Mascot } from "@/components/brand/Logo";
 import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
 import { Clapperboard, Crown, Film, Gamepad2, Grid3x3, Heart, LayoutList, ListOrdered, Lock, MessageCircle, Music2, Play, Trophy } from "lucide-react";
@@ -580,7 +581,10 @@ export default async function UserPage({ params, searchParams }: Props) {
             })}
           </div>
         ) : list.length === 0 && !(active === "posts" && grid.length) ? (
-          <p className="text-sm text-muted-foreground">{isMe ? "Nothing here yet. Tap Log in the header to rate a movie you've seen." : "Nothing here yet."}</p>
+          <div className="flex flex-col items-center gap-3 py-6 text-center">
+            <Mascot width={180} />
+            <p className="text-sm text-muted-foreground">{isMe ? "Nothing here yet. Tap Log in the header to rate a movie you've seen." : "Nothing here yet."}</p>
+          </div>
         ) : (
           <ol className="space-y-2">
             {list.map((r, i) => (

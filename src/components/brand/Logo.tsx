@@ -1,27 +1,18 @@
-import localFont from "next/font/local";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 /**
- * FlicksPicks wordmark: "FLICKSPICKS" set in Cinzel (the classic movie-poster
- * capitals), white, with an optional soft marquee glow. Font files are bundled (OFL license in
- * src/fonts) so it renders the same everywhere.
- *  - "stacked": FLICKS / PICKS on two lines (hero, About)
- *  - "wide": one line (header, footer, watermarks)
- * `width` is the wordmark's approximate width in px.
+ * The FlicksPicks wordmark (FLICKS / PICKS stacked, white), drawn by the team. `width` is its width
+ * in px; the height follows (it's about 2.2× as wide as tall). `glow` adds a soft marquee light.
+ * `variant` is kept for older call sites: the mark is always the stacked one.
  */
-const cinzel = localFont({
-  src: [
-    { path: "../../fonts/cinzel-latin-700-normal.woff2", weight: "700" },
-    { path: "../../fonts/cinzel-latin-900-normal.woff2", weight: "900" },
-  ],
-  display: "swap",
-});
+const RATIO = 1178 / 2576;
 
 export function Logo({
-  variant = "wide",
   width = 120,
   glow = false,
   animate = false,
+  priority = false,
   className = "",
 }: {
   variant?: "stacked" | "wide";
@@ -31,33 +22,35 @@ export function Logo({
   className?: string;
   priority?: boolean;
 }) {
-  // Cinzel caps run ~0.78em wide each: 11 letters on one line, 6 on the widest stacked line.
-  const fontSize = variant === "wide" ? width / 8.6 : width / 4.9;
   return (
-    <span
-      role="img"
-      aria-label="FlicksPicks"
-      className={cn(
-        cinzel.className,
-        "inline-block select-none text-center font-black uppercase leading-[0.95] tracking-[0.08em] text-white",
-        animate && "animate-logo-zoom",
-        className
-      )}
-      style={{
-        fontSize,
-        // Soft warm marquee light instead of neon.
-        textShadow: glow ? "0 0 32px oklch(0.82 0.14 78 / 0.35), 0 2px 0 oklch(0 0 0 / 0.4)" : "none",
-      }}
-    >
-      {variant === "stacked" ? (
-        <>
-          Flicks
-          <br />
-          Picks
-        </>
-      ) : (
-        "FlicksPicks"
-      )}
-    </span>
+    <Image
+      src={width > 240 ? "/brand/wordmark-960.png" : "/brand/wordmark-480.png"}
+      alt="FlicksPicks"
+      width={width}
+      height={Math.round(width * RATIO)}
+      priority={priority}
+      unoptimized
+      className={cn("inline-block select-none", animate && "animate-logo-zoom", className)}
+      style={glow ? { filter: "drop-shadow(0 0 24px oklch(0.82 0.14 78 / 0.35))" } : undefined}
+    />
+  );
+}
+
+/** The FP monogram (white lines), for small spots: footer, loading, badges. */
+export function Monogram({ width = 40, className = "" }: { width?: number; className?: string }) {
+  return <Image src="/brand/monogram-600.png" alt="" aria-hidden width={width} height={Math.round((width * 681) / 1206)} unoptimized className={cn("inline-block select-none", className)} />;
+}
+
+/** The popcorn mascot in its marquee frame: empty pages, 404, welcome moments. */
+export function Mascot({ width = 280, open = false, className = "" }: { width?: number; open?: boolean; className?: string }) {
+  return (
+    <Image
+      src={open ? "/brand/mascot-open.webp" : "/brand/mascot.webp"}
+      alt="The FlicksPicks popcorn mascot"
+      width={width}
+      height={Math.round((width * 804) / 1206)}
+      unoptimized
+      className={cn("inline-block select-none rounded-2xl", className)}
+    />
   );
 }

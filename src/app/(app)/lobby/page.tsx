@@ -2,6 +2,7 @@ import { PostBar } from "@/components/templates/PostBar";
 import { WeeklyPrompt } from "@/components/templates/WeeklyPrompt";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Mascot } from "@/components/brand/Logo";
 import { Fragment } from "react";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -97,6 +98,7 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
 
         {posts.length === 0 ? (
           <div className="rounded-2xl bg-card p-8 text-center ring-1 ring-white/8">
+            <Mascot width={200} className="mx-auto mb-4" />
             <p className="font-medium">{mode === "following" ? "Nothing here yet." : "No posts yet."}</p>
             <p className="mt-1 text-sm text-muted-foreground">
               {mode === "following" ? "Rate a movie or follow a few people and their posts show up here." : "Be the first: log a movie you've seen."}

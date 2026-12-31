@@ -37,7 +37,7 @@ export const metadata: Metadata = {
   keywords: ["movies", "fantasy", "draft", "film", "box office"],
   // Add to Home Screen: full-screen app with its own icon (needed for iPhone notifications).
   appleWebApp: { capable: true, title: "FlicksPicks", statusBarStyle: "black" },
-  icons: { apple: "/icons/apple-touch-icon.png?v=2" },
+  icons: { apple: "/icons/apple-touch-icon.png?v=3" },
 };
 
 // "cover" lets iPhones report the notch and home-bar areas, so the header and the bottom tab bar
