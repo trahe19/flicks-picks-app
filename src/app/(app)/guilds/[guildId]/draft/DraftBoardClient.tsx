@@ -14,6 +14,7 @@ interface DraftBoardClientProps {
   guildId: string;
   guildName: string;
   talentSlots?: { actor: number; director: number };
+  benchSize?: number;
 }
 
 export function DraftBoardClient({
@@ -23,6 +24,7 @@ export function DraftBoardClient({
   guildId,
   guildName,
   talentSlots,
+  benchSize,
 }: DraftBoardClientProps) {
   const router = useRouter();
   const { draft, timeRemainingSeconds, currentPickIndex } = state;
@@ -54,6 +56,7 @@ export function DraftBoardClient({
         onPick={handlePick}
         loadMovieInfo={getDraftMovieInfo}
         talentSlots={talentSlots}
+        benchSize={benchSize}
       />
     </>
   );

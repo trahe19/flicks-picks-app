@@ -31,6 +31,8 @@ interface Props {
   clock?: { key: number; seconds: number; round: number } | null;
   board: React.ReactNode;
   order: React.ReactNode;
+  /** Your team as month slots. */
+  team: React.ReactNode;
 }
 
 /**
@@ -38,7 +40,7 @@ interface Props {
  * Draft, your queue, and your roster with its open months always in view. (Desktop keeps the
  * full board layout.)
  */
-export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, onToggleQueue, onOpenMovie, onDraft, myPicks, months, rounds, onClockName, clock, board, order }: Props) {
+export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, onToggleQueue, onOpenMovie, onDraft, myPicks, months, rounds, onClockName, clock, board, order, team }: Props) {
   const [tab, setTab] = useState<Tab>("players");
   const [q, setQ] = useState("");
   const wasMyTurn = useRef(isMyTurn);
@@ -104,7 +106,7 @@ export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, on
       <nav className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 flex border-b bg-background px-4 " aria-label="Draft">
         {(
           [
-            ["players", "Players"],
+            ["players", "Available"],
             ["queue", `Queue${queue.size ? ` ${queue.size}` : ""}`],
             ["team", "My team"],
             ["board", "Board"],
@@ -144,7 +146,13 @@ export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, on
                   <li key={m.id} className="min-w-0">
                     <button onClick={() => onOpenMovie(m)} className="relative block aspect-[2/3] w-full overflow-hidden rounded-lg bg-white/5">
                       {m.poster_url ? <Image src={m.poster_url} alt={m.title} fill sizes="50vw" className="object-cover" unoptimized /> : <span className="flex size-full items-center justify-center p-2 text-center text-xs">{m.title}</span>}
-                      <span className="absolute left-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white">#{rankById.get(m.id) ?? "–"}</span>
+                      <span className="num absolute left-1.5 top-1.5 rounded bg-black/75 px-1.5 py-0.5 text-sm text-white">#{rankById.get(m.id) ?? "–"}</span>
+                      {m.projected != null && (
+                        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-2 pb-1.5 pt-5 text-right">
+                          <span className="num text-xl text-primary">{m.projected.toFixed(1)}</span>
+                          <span className="eyebrow ml-1 text-[10px] text-white/70">proj</span>
+                        </span>
+                      )}
                     </button>
                     <div className="mt-1.5 flex items-start gap-1">
                       <div className="min-w-0 flex-1">
@@ -170,21 +178,7 @@ export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, on
 
       {tab === "team" && (
         <div className="space-y-4">
-          {myPicks.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">Your picks show up here.</p>
-          ) : (
-            <ul className="grid grid-cols-3 gap-3">
-              {myPicks.map((p) => (
-                <li key={p.id} className="min-w-0">
-                  <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-white/5">
-                    {p.poster_url ? <Image src={p.poster_url} alt={p.title} fill sizes="33vw" className="object-cover" unoptimized /> : <span className="flex size-full items-center justify-center p-2 text-center text-xs">{p.title}</span>}
-                  </div>
-                  <p className="mt-1 truncate text-xs">{p.title}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-          {open.length > 0 && <p className="text-sm text-muted-foreground">Still open: {open.map((m) => MONTH_SHORT[m]).join(", ")}</p>}
+          {team}
           {order}
         </div>
       )}

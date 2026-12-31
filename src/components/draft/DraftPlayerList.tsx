@@ -11,12 +11,16 @@ import type { MovieWithStats } from "@/types/movie";
  * Click a row to open the movie's scouting card.
  */
 
-type SortKey = "rank" | "title" | "release" | "studio" | "genre" | "runtime";
+type SortKey = "rank" | "title" | "proj" | "release" | "studio" | "genre";
 
 interface DraftPlayerListProps {
   movies: MovieWithStats[];
-  /** Movie id → anticipation rank among available movies. */
+  /** Movie id → projection rank among available movies (1 = most projected points). */
   rankById: Map<string, number>;
+  /** Heading over the list ("Available", "Your queue"). */
+  label?: string;
+  /** Shown when the list is empty. */
+  emptyText?: string;
   isMyTurn: boolean;
   disabled: boolean;
   queuedIds: Set<string>;
@@ -26,12 +30,12 @@ interface DraftPlayerListProps {
 }
 
 const COLUMNS: Array<{ key: SortKey; label: string; className?: string }> = [
-  { key: "rank", label: "Rank", className: "w-14" },
-  { key: "title", label: "Movie" },
-  { key: "release", label: "Release", className: "w-28" },
-  { key: "studio", label: "Studio", className: "hidden md:table-cell w-44" },
-  { key: "genre", label: "Genre", className: "hidden sm:table-cell w-32" },
-  { key: "runtime", label: "Runtime", className: "hidden lg:table-cell w-20" },
+  { key: "rank", label: "#", className: "w-12" },
+  { key: "title", label: "Name" },
+  { key: "proj", label: "Proj. pts", className: "w-24 text-right" },
+  { key: "release", label: "Opens", className: "w-24" },
+  { key: "studio", label: "Studio", className: "hidden xl:table-cell w-40" },
+  { key: "genre", label: "Genre", className: "hidden md:table-cell w-28" },
 ];
 
 function compare(a: MovieWithStats, b: MovieWithStats, key: SortKey, rankById: Map<string, number>) {
@@ -46,8 +50,8 @@ function compare(a: MovieWithStats, b: MovieWithStats, key: SortKey, rankById: M
       return (a.studio || "~").localeCompare(b.studio || "~");
     case "genre":
       return (a.genres[0] ?? "~").localeCompare(b.genres[0] ?? "~");
-    case "runtime":
-      return (a.runtime_minutes ?? 0) - (b.runtime_minutes ?? 0);
+    case "proj":
+      return (b.projected ?? 0) - (a.projected ?? 0);
   }
 }
 
@@ -60,9 +64,11 @@ export function DraftPlayerList({
   onToggleQueue,
   onOpenMovie,
   onDraft,
+  label,
+  emptyText = "Nothing matches.",
 }: DraftPlayerListProps) {
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: "rank", asc: true });
+  const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: "proj", asc: true });
   const [kind, setKind] = useState<"all" | "movie" | "actor" | "director">("all");
   const kindOf = (id: string) => (id.startsWith("actor:") ? "actor" : id.startsWith("director:") ? "director" : "movie");
   const hasTalent = useMemo(() => movies.some((m) => kindOf(m.id) !== "movie"), [movies]);
@@ -87,10 +93,10 @@ export function DraftPlayerList({
   }
 
   return (
-    <div className="glass-card overflow-hidden rounded-xl">
+    <div className="scoreboard overflow-hidden">
       <div className="flex items-center gap-3 border-b border-white/8 px-4 py-2.5">
         <span className="eyebrow text-muted-foreground">
-          {hasTalent ? "Available" : "Available movies"}
+          {label ?? "Available"}
         </span>
         <span className="text-xs text-muted-foreground">{rows.length}</span>
         <div className="relative ml-auto w-56">
@@ -105,30 +111,31 @@ export function DraftPlayerList({
       </div>
 
       {hasTalent && (
-        <div className="flex gap-1 border-b border-white/8 px-4 py-2">
+        <div className="border-b border-white/8 px-4 py-2"><div className="fp-pills">
           {([
             { id: "all", label: "All" },
             { id: "movie", label: "Movies" },
             { id: "actor", label: "Actors" },
             { id: "director", label: "Directors" },
           ] as const).map((f) => (
-            <button
+            <button type="button"
               key={f.id}
               onClick={() => setKind(f.id)}
-              className={cn("rounded-full px-3 py-1 text-xs font-semibold transition-colors", kind === f.id ? "bg-[var(--neon-cyan)] text-black" : "text-muted-foreground hover:text-foreground")}
+              aria-current={kind === f.id ? "page" : undefined}
+              className="fp-pill py-1 text-xs"
             >
               {f.label}
             </button>
           ))}
-        </div>
+        </div></div>
       )}
       <div className="max-h-[70vh] overflow-auto">
         <table className="w-full text-sm">
-          <thead className="sticky top-0 z-10 bg-[oklch(0.1_0_0)] text-[10px] uppercase tracking-wider text-muted-foreground">
+          <thead className="sticky top-0 z-10 bg-[#0d0a07] text-muted-foreground">
             <tr>
               {COLUMNS.map((c) => (
-                <th key={c.key} className={cn("px-3 py-2 text-left font-semibold", c.className)}>
-                  <button onClick={() => toggleSort(c.key)} className="flex items-center gap-1 hover:text-foreground">
+                <th key={c.key} className={cn("eyebrow px-3 py-2 text-left", c.className)}>
+                  <button onClick={() => toggleSort(c.key)} className={cn("flex items-center gap-1 hover:text-foreground", c.key === "proj" && "ml-auto")}>
                     {c.label}
                     {sort.key === c.key && (sort.asc ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
                   </button>
@@ -146,7 +153,7 @@ export function DraftPlayerList({
                   onClick={() => onOpenMovie(m)}
                   className="cursor-pointer border-b border-white/5 transition-colors hover:bg-white/4"
                 >
-                  <td className="px-3 py-2 font-bold tabular-nums text-muted-foreground">{rankById.get(m.id) ?? "—"}</td>
+                  <td className="num px-3 py-2 text-lg text-muted-foreground">{rankById.get(m.id) ?? "—"}</td>
                   <td className="px-3 py-2">
                     <div className="flex items-center gap-2.5">
                       <div className="h-12 w-8 shrink-0 overflow-hidden rounded bg-white/5">
@@ -157,22 +164,23 @@ export function DraftPlayerList({
                           <Film className="m-auto mt-3.5 size-4 opacity-30" />
                         )}
                       </div>
-                      <span className="font-semibold leading-tight">{m.title}</span>
+                      <span className="min-w-0">
+                        <span className="block font-semibold leading-tight">{m.title}</span>
+                        {m.id.includes(":") && <span className="eyebrow text-[11px] text-muted-foreground">{m.id.startsWith("actor:") ? "Actor" : "Director"}</span>}
+                      </span>
                     </div>
                   </td>
+                  <td className="num px-3 py-2 text-right text-xl text-primary">{m.projected != null ? m.projected.toFixed(1) : "—"}</td>
                   <td className="px-3 py-2 text-xs text-muted-foreground">
                     {m.release_date
                       ? new Date(`${m.release_date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "2-digit" })
                       : "TBA"}
                   </td>
-                  <td className="hidden truncate px-3 py-2 text-xs text-muted-foreground md:table-cell">{m.studio || "—"}</td>
-                  <td className="hidden px-3 py-2 sm:table-cell">
+                  <td className="hidden truncate px-3 py-2 text-xs text-muted-foreground xl:table-cell">{m.studio || "—"}</td>
+                  <td className="hidden px-3 py-2 md:table-cell">
                     {m.genres[0] && (
                       <span className={cn("rounded-full border px-1.5 py-0.5 text-[10px]", genreColor(m.genres[0]))}>{m.genres[0]}</span>
                     )}
-                  </td>
-                  <td className="hidden px-3 py-2 text-xs text-muted-foreground lg:table-cell">
-                    {m.runtime_minutes ? `${m.runtime_minutes}m` : "—"}
                   </td>
                   <td className="px-3 py-2">
                     <div className="flex items-center justify-end gap-1.5">
@@ -183,7 +191,7 @@ export function DraftPlayerList({
                         }}
                         className={cn(
                           "flex size-7 items-center justify-center rounded transition-colors",
-                          queued ? "bg-[var(--neon-gold)]/12 text-[var(--neon-gold)]" : "text-muted-foreground hover:bg-white/8"
+                          queued ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-white/8"
                         )}
                         aria-label={queued ? "Remove from queue" : "Add to queue"}
                       >
@@ -196,8 +204,7 @@ export function DraftPlayerList({
                             onDraft(m);
                           }}
                           disabled={disabled}
-                          className="cinematic-glow rounded px-2.5 py-1 text-[10px] font-bold disabled:opacity-40"
-                          style={{ background: "linear-gradient(135deg, var(--neon-blue), var(--neon-cyan))", color: "oklch(0.06 0 0)" }}
+                          className="rounded-full bg-primary px-3.5 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-40"
                         >
                           Draft
                         </button>
@@ -210,7 +217,7 @@ export function DraftPlayerList({
             {rows.length === 0 && (
               <tr>
                 <td colSpan={7} className="px-4 py-10 text-center text-xs text-muted-foreground">
-                  No movies match.
+                  {emptyText}
                 </td>
               </tr>
             )}

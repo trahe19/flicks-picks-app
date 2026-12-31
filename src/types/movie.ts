@@ -5,6 +5,8 @@ export type MovieStats = MovieStatsRow;
 
 export interface MovieWithStats extends Movie {
   stats: MovieStats | null;
+  /** Projected FlicksPoints for the season (draft pool only). */
+  projected?: number;
 }
 
 /** Extensible draftable abstraction — actors and directors will implement this same interface. */

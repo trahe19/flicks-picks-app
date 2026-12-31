@@ -3,6 +3,7 @@ import { SimBar } from "@/components/guild/SimBar";
 import Link from "next/link";
 import { Settings } from "lucide-react";
 import { GuildTabs, type GuildTab } from "@/components/guild/GuildTabs";
+import { HideInDraftRoom } from "@/components/guild/HideInDraftRoom";
 import { createClient } from "@/lib/supabase/server";
 
 // Simulation jumps load real box office, which can take a while.
@@ -25,6 +26,7 @@ export default async function GuildLayout({
   if (!guild) return <>{children}</>;
 
   const drafted = drafts?.[0]?.status === "completed";
+  const liveDraft = drafts?.[0]?.status === "active";
   const now = clockFor(guild.sim_date);
   const playoffSeason = now.getUTCFullYear() > guild.season_year || now.getUTCMonth() + 1 >= 12;
 
@@ -66,6 +68,7 @@ export default async function GuildLayout({
           <span className="rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-600 dark:text-amber-400">Simulation</span>
         )}
       </div>
+      <HideInDraftRoom live={liveDraft}>
       {guild.is_simulation && (
         <SimBar
           guildId={guildId}
@@ -75,6 +78,7 @@ export default async function GuildLayout({
         />
       )}
       <GuildTabs guildId={guildId} tabs={tabs} />
+      </HideInDraftRoom>
       {children}
     </>
   );

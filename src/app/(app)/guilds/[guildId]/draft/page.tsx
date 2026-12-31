@@ -9,7 +9,6 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { DraftBoardClient } from "./DraftBoardClient";
 import { DraftPendingScreen } from "@/components/draft/DraftPendingScreen";
 import { DraftRealtimeSync } from "@/components/draft/DraftRealtimeSync";
-import { Badge } from "@/components/ui/badge";
 import { getDraftByGuild, getPicksWithMovies } from "@/services/draft/draft.service";
 import { getGuildById } from "@/services/guild.service";
 import { getDraftPool } from "@/services/movie.service";
@@ -105,10 +104,26 @@ export default async function DraftPage({ params }: Props) {
   const actorPicks = talentOn ? tp.actor : 0;
   const directorPicks = talentOn ? tp.director : 0;
   const movieFull = mine.filter((p) => p.movie?.id && !p.movie.id.includes(":")).length >= Math.max(0, draft.rounds - actorPicks - directorPicks);
-  const availableMovies = [
+  const pool = [
     ...(movieFull ? [] : moviePool),
     ...talentPool.filter((t) => !draftedKeys.has(t.id) && !(t.id.startsWith("actor:") && actorFull) && !(t.id.startsWith("director:") && directorFull)),
   ];
+  // Projected FlicksPoints for everything in the pool, so the list runs in projection order.
+  let availableMovies = pool;
+  if (draft.status === "active" && pool.length) {
+    const { projectMovies, projectTalent } = await import("@/services/projections.service");
+    const from = clockFor(guild.sim_date).toISOString().slice(0, 10);
+    const to = `${seasonYear}-12-31`;
+    const people = pool
+      .map((m) => m.id.match(/^(actor|director):(.+)$/))
+      .filter((x): x is RegExpMatchArray => !!x)
+      .map((x) => ({ role: x[1] as "actor" | "director", person_id: x[2] }));
+    const [mp, tp2] = await Promise.all([
+      projectMovies(pool.filter((m) => !m.id.includes(":")).map((m) => m.id)).catch(() => new Map<string, number>()),
+      projectTalent(people, from, to).catch(() => new Map<string, number>()),
+    ]);
+    availableMovies = pool.map((m) => ({ ...m, projected: mp.get(m.id) ?? tp2.get(m.id) ?? 0 }));
+  }
 
   const currentPickIndex = picks.length;
 
@@ -130,24 +145,17 @@ export default async function DraftPage({ params }: Props) {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={draft.status === "completed" ? "Draft Results" : "Draft Room"}
-        className={draft.status === "completed" ? undefined : "hidden lg:flex"}
-        actions={
-          draft.status === "completed" ? (
+      {/* In a live draft the status bar says everything; the header only returns for the results. */}
+      {draft.status === "completed" && (
+        <PageHeader
+          title="Draft Results"
+          actions={
             <Link href={`/guilds/${guildId}/draft/grades`} className="rounded-full border px-3 py-1 text-sm font-medium hover:bg-accent">
               Draft grades
             </Link>
-          ) : (
-          <Badge
-            variant={draft.status === "active" ? "gold" : "secondary"}
-            className="capitalize text-sm"
-          >
-            {draft.status}
-          </Badge>
-          )
-        }
-      />
+          }
+        />
+      )}
       <DraftBoardClient
         state={state}
         currentUserId={userId}
@@ -155,6 +163,7 @@ export default async function DraftPage({ params }: Props) {
         guildId={guildId}
         guildName={guild.name}
         talentSlots={talentOn ? { actor: guild.actor_picks ?? DEFAULT_TALENT.actorPicks, director: guild.director_picks ?? DEFAULT_TALENT.directorPicks } : undefined}
+        benchSize={guild.bench_size ?? 3}
       />
     </div>
   );
