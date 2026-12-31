@@ -3,8 +3,8 @@
 import { segThumb } from "@/components/studio/thumb";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { claimSound, useFeedAutoplay, useOffscreenPause } from "@/components/media/bus";
-import { Music2, Play, VolumeX } from "lucide-react";
-import { EditEngine, editLength, sharedAudio } from "@/components/studio/engine";
+import { Music2, Play, Volume2, VolumeX } from "lucide-react";
+import { EditEngine, clipSoundBlocked, editLength, sharedAudio } from "@/components/studio/engine";
 import { CanvasEngine } from "@/components/studio/canvas-engine";
 import { canCanvas } from "@/components/studio/render";
 import { GiphyMark } from "@/components/studio/GiphyMark";
@@ -323,6 +323,8 @@ function RenderedEdit({ edit }: { edit: EditData }) {
 function StitchedEdit({ edit }: { edit: EditData }) {
   const host = useRef<HTMLDivElement | null>(null);
   const engine = useRef<EditEngine | null>(null);
+  const [soundNote, setSoundNote] = useState<null | "on" | "blocked">(null);
+  const hasYouTube = edit.segments.some((x) => x.kind !== "upload" && x.kind !== "image" && x.kind !== "giphy");
   const [started, setStarted] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -508,6 +510,20 @@ function StitchedEdit({ edit }: { edit: EditData }) {
           <Music2 className={playing ? "size-3.5 shrink-0 animate-pulse text-primary" : "size-3.5 shrink-0"} />
           <span className="truncate">{edit.music.track.name} · {edit.music.track.artist}{edit.music.rate < 0.95 ? " (slowed)" : edit.music.rate > 1.05 ? " (sped up)" : ""}</span>
         </span>
+      )}
+      {/* iPhones play YouTube clips muted; this asks for clip sound with a real tap. */}
+      {playing && !muted && hasYouTube && edit.clipVolume > 0 && soundNote !== "on" && clipSoundBlocked() && (
+        <button
+          type="button"
+          onClick={async (ev) => {
+            ev.stopPropagation();
+            const ok = await engine.current?.unlockClipSound();
+            setSoundNote(ok ? "on" : "blocked");
+          }}
+          className="absolute right-3 top-3 z-20 flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-black shadow-lg"
+        >
+          <Volume2 className="size-3.5" /> {soundNote === "blocked" ? "iPhone blocked clip sound. Try again" : "Clip sound"}
+        </button>
       )}
       <PlayerControls playing={playing} onToggle={() => void toggle()} muted={muted} onMute={setMuted} />
       <FullscreenButton full={fs.full} onToggle={fs.toggle} />

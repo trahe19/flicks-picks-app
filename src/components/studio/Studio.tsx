@@ -17,7 +17,7 @@ import { GiphyPicker } from "@/components/studio/GiphyPicker";
 import { GiphyMark } from "@/components/studio/GiphyMark";
 import { CanvasEngine } from "@/components/studio/canvas-engine";
 import { StillsPicker } from "@/components/studio/StillsPicker";
-import { CLIP_FILTERS, EditEngine, decodeTrack, editLength, playMusic, segmentTimes } from "@/components/studio/engine";
+import { CLIP_FILTERS, EditEngine, clipSoundBlocked, decodeTrack, editLength, playMusic, segmentTimes } from "@/components/studio/engine";
 import { detectBeats, editBeats, findDrop, type BeatGrid } from "@/components/studio/beats";
 import { createEditAction, movieVideosAction, myIdAction, sceneSearchAction, searchStudioMoviesAction, vibeTracksAction } from "@/app/actions/recast";
 import { createClient } from "@/lib/supabase/client";
@@ -359,6 +359,7 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
   const [effecting, setEffecting] = useState(false);
   const [voiceLength, setVoiceLength] = useState<number | null>(null);
   const playing = engState === "playing" || engState === "loading";
+  const [clipSound, setClipSound] = useState<null | "on" | "blocked">(null);
   // Keep the picked song/sound's controls outlined until it's let go.
   useEffect(() => {
     const ids = ["studio-music", ...Array.from({ length: 8 }, (_, k) => `studio-layer-${k}`)];
@@ -751,6 +752,21 @@ export function Studio({ signedIn }: { signedIn: boolean }) {
             </span>
           )}
           <div ref={stage} className="absolute inset-0 isolate" />
+          {/* iPhones play YouTube clips muted; this asks for clip sound with a real tap. */}
+          {playing && !instant && draft.clipVolume > 0 && clipSound !== "on" && clipSoundBlocked() && (
+            <button
+              type="button"
+              onClick={async (ev) => {
+                ev.stopPropagation();
+                const e = engine.current;
+                const ok = e instanceof EditEngine ? await e.unlockClipSound() : false;
+                setClipSound(ok ? "on" : "blocked");
+              }}
+              className="absolute right-3 top-3 z-30 flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-black shadow-lg"
+            >
+              {clipSound === "blocked" ? "iPhone blocked clip sound. Try again" : "Clip sound"}
+            </button>
+          )}
           {!segments.length && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center text-white/60">
               <Clapperboard className="size-10" />
