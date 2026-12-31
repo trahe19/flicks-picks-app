@@ -251,7 +251,6 @@ export function GlobalSearch() {
                       {m.release_date && (
                         <p className="text-[10px] text-muted-foreground">{isFuture(m.release_date) ? shortDate(m.release_date) : m.release_date.slice(0, 4)}</p>
                       )}
-                      {m.outsidePool && <p className="text-[10px] text-primary">Not in a pool yet</p>}
                     </button>
                   ))}
                 </div>

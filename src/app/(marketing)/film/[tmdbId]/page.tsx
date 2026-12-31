@@ -105,11 +105,6 @@ export default async function FilmPage({ params }: { params: Promise<{ tmdbId: s
       </section>
 
       <div className="mx-auto max-w-5xl space-y-10 px-4 pt-10 sm:px-6">
-        {upcoming && (
-          <p className="rounded-xl bg-card p-4 text-sm text-muted-foreground ring-1 ring-white/8">
-            Not in a FlicksPicks draft pool yet. It joins automatically once its US theatrical date lands inside a season.
-          </p>
-        )}
         {!upcoming && (
           <RatingsStrip
             rt={greats?.movie.rt ?? null}

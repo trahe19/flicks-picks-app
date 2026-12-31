@@ -36,7 +36,7 @@ const COLUMNS: Array<{ key: SortKey; label: string; className?: string }> = [
   { key: "title", label: "Name" },
   { key: "proj", label: "Proj. pts", className: "w-24 text-right" },
   { key: "release", label: "Opens", className: "w-24" },
-  { key: "studio", label: "Studio", className: "hidden xl:table-cell w-40" },
+  { key: "studio", label: "Studio", className: "hidden 2xl:table-cell w-40" },
   { key: "genre", label: "Genre", className: "hidden md:table-cell w-28" },
 ];
 
@@ -180,7 +180,7 @@ export function DraftPlayerList({
                   </button>
                 </th>
               ))}
-              <th className="w-32 px-3 py-2" />
+              <th className="sticky right-0 w-28 bg-[#0d0a07] px-3 py-2" />
             </tr>
           </thead>
           <tbody>
@@ -221,13 +221,14 @@ export function DraftPlayerList({
                       ? new Date(`${m.release_date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "2-digit" })
                       : "TBA"}
                   </td>
-                  <td className="hidden truncate px-3 py-2 text-xs text-muted-foreground xl:table-cell">{m.studio || "—"}</td>
+                  <td className="hidden truncate px-3 py-2 text-xs text-muted-foreground 2xl:table-cell">{m.studio || "—"}</td>
                   <td className="hidden px-3 py-2 md:table-cell">
                     {m.genres[0] && (
                       <span className={cn("rounded-full border px-1.5 py-0.5 text-[10px]", genreColor(m.genres[0]))}>{m.genres[0]}</span>
                     )}
                   </td>
-                  <td className="px-3 py-2">
+                  {/* Pinned to the right edge so Draft is always in view, however wide the table gets. */}
+                  <td className="sticky right-0 bg-[#0d0a07] px-3 py-2 shadow-[-12px_0_12px_-8px_rgba(0,0,0,0.8)]">
                     <div className="flex items-center justify-end gap-1.5">
                       <button
                         onClick={(e) => {
