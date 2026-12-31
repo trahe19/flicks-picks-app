@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GuildCrest } from "@/components/brand/GuildCrest";
 import { ArrowRight, Swords } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Guild } from "@/types";
@@ -9,10 +10,6 @@ function ordinal(n: number): string {
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
 
-function initials(name: string): string {
-  const words = name.replace(/[^\p{L}\p{N}\s]/gu, "").trim().split(/\s+/).filter(Boolean);
-  return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? "G").slice(0, 2)).toUpperCase();
-}
 
 export interface GuildTileMatchup {
   opponent: string;
@@ -108,14 +105,7 @@ export function GuildTile({
 
         <div className="relative flex h-full flex-col justify-between p-5 sm:p-6">
           <div className="flex items-start gap-3">
-            <span className="relative flex size-14 shrink-0 items-center justify-center transition duration-300 group-hover:scale-105">
-              {/* Crest: a shield outlined in gold with the guild's initials */}
-              <svg viewBox="0 0 56 64" aria-hidden className="absolute inset-0 size-full">
-                <path d="M28 2 52 10v20c0 16-10.5 26-24 32C14.5 56 4 46 4 30V10Z" className="fill-background/80 stroke-primary" strokeWidth="2" />
-                <path d="M28 8 46 14v16c0 12-7.8 20-18 25C17.8 50 10 42 10 30V14Z" className="fill-none stroke-primary/30" strokeWidth="1" />
-              </svg>
-              <span className="relative -mt-1 font-[family-name:var(--font-display)] text-lg font-semibold text-primary">{initials(guild.name)}</span>
-            </span>
+            <GuildCrest name={guild.name} className="text-lg transition duration-300 group-hover:scale-105" />
             <div className="min-w-0 pt-0.5">
               <div className="flex items-center gap-2">
                 <span className="eyebrow text-primary">

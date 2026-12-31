@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Settings } from "lucide-react";
 import { GuildTabs, type GuildTab } from "@/components/guild/GuildTabs";
 import { HideInDraftRoom } from "@/components/guild/HideInDraftRoom";
+import { GuildCrest } from "@/components/brand/GuildCrest";
 import { createClient } from "@/lib/supabase/server";
 
 // Simulation jumps load real box office, which can take a while.
@@ -48,14 +49,12 @@ export default async function GuildLayout({
   return (
     <>
       <div className="mb-4 flex items-center gap-3">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-lg font-black text-primary-foreground">
-          {guild.name.slice(0, 1).toUpperCase()}
-        </span>
+        <GuildCrest name={guild.name} className="size-12 text-base" />
         <div className="min-w-0 flex-1">
-          <Link href={`/guilds/${guildId}`} className="block truncate text-2xl font-extrabold tracking-tight hover:text-primary">
+          <Link href={`/guilds/${guildId}`} className="block truncate text-2xl font-bold tracking-tight hover:text-primary">
             {guild.name}
           </Link>
-          <span className="text-xs text-muted-foreground">Season {guild.season_year}</span>
+          <span className="eyebrow text-muted-foreground">{guild.is_simulation ? `Replay · ${guild.season_year}` : `Season ${guild.season_year}`}</span>
         </div>
         <Link
           href={`/guilds/${guildId}/settings`}
@@ -64,9 +63,6 @@ export default async function GuildLayout({
         >
           <Settings className="size-4" />
         </Link>
-        {guild.is_simulation && (
-          <span className="rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-600 dark:text-amber-400">Simulation</span>
-        )}
       </div>
       <HideInDraftRoom live={liveDraft}>
       {guild.is_simulation && (

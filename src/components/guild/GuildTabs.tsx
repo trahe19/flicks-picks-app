@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, MessageCircle, Shirt, Swords, Trophy, Vault, Users, ListOrdered, Settings, type LucideIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 export interface GuildTab {
   href: string;
@@ -29,7 +28,7 @@ export function GuildTabs({ guildId, basePath, tabs }: { guildId?: string; baseP
   const pathname = usePathname();
   const base = basePath ?? `/guilds/${guildId}`;
   return (
-    <nav className="-mx-4 mb-6 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+    <nav className="fp-pills mb-6">
       {tabs.map(({ href, label, icon }) => {
         const target = `${base}${href}`;
         const active = href === "" ? pathname === base : pathname.startsWith(target);
@@ -38,14 +37,10 @@ export function GuildTabs({ guildId, basePath, tabs }: { guildId?: string; baseP
           <Link
             key={label}
             href={target}
-            className={cn(
-              "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition",
-              active
-                ? "border-primary/60 bg-primary/15 text-foreground"
-                : "border-white/10 text-muted-foreground hover:border-white/25 hover:text-foreground",
-            )}
+            aria-current={active ? "page" : undefined}
+            className="fp-pill flex items-center gap-1.5"
           >
-            {Icon && <Icon className={cn("size-4", active && "text-primary")} />}
+            {Icon && <Icon className="size-4" />}
             {label}
           </Link>
         );
