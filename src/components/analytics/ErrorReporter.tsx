@@ -43,6 +43,17 @@ export function ErrorReporter() {
       const r = e.reason as { message?: string; stack?: string } | string | undefined;
       const message = typeof r === "string" ? r : r?.message ?? "Unhandled rejection";
       const where = typeof r === "object" && r?.stack ? (r.stack.split("\n").find((l) => l.includes("/_next/")) ?? "").trim().split("/").pop() ?? "" : "";
+      // A new version went live while this page was open, so its buttons point at server code
+      // that's gone. Reload once (not in a loop) so the next tap works.
+      if (/server action .* was not found on the server|failed to find server action/i.test(message)) {
+        try {
+          if (!sessionStorage.getItem("fp-reloaded-for-update")) {
+            sessionStorage.setItem("fp-reloaded-for-update", "1");
+            location.reload();
+            return;
+          }
+        } catch {}
+      }
       report(message, where);
     };
     window.addEventListener("error", onError);

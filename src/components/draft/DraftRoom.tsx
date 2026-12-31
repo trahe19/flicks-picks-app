@@ -176,6 +176,14 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
 
   const handleOpenMovie = useCallback((movie: MovieWithStats) => setOpenMovieId(movie.id), []);
 
+  // A new version of the app went live while this page was open: its buttons point at server code
+  // that's gone. Say so in plain words and reload, so the next tap works.
+  const staleBuild = (msg: string) => /server action|not found on the server|failed to find server action/i.test(msg);
+  const reloadForUpdate = () => {
+    setPickError("FlicksPicks just updated. Reloading so you can make your pick…");
+    setTimeout(() => window.location.reload(), 900);
+  };
+
   const handleConfirmPick = useCallback(async () => {
     if (!selectedMovie || !isMyTurn || submitting) return;
     const id = selectedMovie.id;
@@ -188,6 +196,7 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
     try {
       const result = await onPick(id);
       if (result?.error) {
+        if (staleBuild(result.error)) return reloadForUpdate();
         setPickError(result.error);
         return;
       }
@@ -203,7 +212,9 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
         setJustPicked(`Drafted ${selectedMovie.title} → ${where}`);
       }
     } catch (err) {
-      setPickError(err instanceof Error ? err.message : "Failed to submit pick");
+      const msg = err instanceof Error ? err.message : "";
+      if (staleBuild(msg)) return reloadForUpdate();
+      setPickError(msg || "That pick didn't go through. Try again.");
     } finally {
       setPending(null);
       setSubmitting(false);
