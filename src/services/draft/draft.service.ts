@@ -137,8 +137,10 @@ export async function recordPick(
   if (!draft) throw new Error("Draft not found");
   if (draft.status !== "active") throw new Error("This draft is not active");
 
-  // Determine next pick number
-  const { count } = await supabase
+  // Determine next pick number. Counted with the service client: the turn check must see every
+  // pick, whatever the caller's session can see (an expired session sees none and would think
+  // it's still pick 1). Who is picking still comes from the caller's verified login.
+  const { count } = await createAdminClient()
     .from("draft_picks")
     .select("*", { count: "exact", head: true })
     .eq("draft_id", draftId);

@@ -83,6 +83,16 @@ const fitModel = unstable_cache(
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
+/** Long id lists go in batches: one request with hundreds of ids is too long and fails. */
+async function inBatches<T>(ids: string[], run: (batch: string[]) => PromiseLike<{ data: T[] | null }>, size = 120): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; i < ids.length; i += size) {
+    const { data } = await run(ids.slice(i, i + size));
+    out.push(...(data ?? []));
+  }
+  return out;
+}
+
 /*
  * Anticipation for replayed (simulated) seasons. A movie's popularity today already reflects how it
  * did: it spikes on opening and fades for months. So for movies that have already come out, we rank
@@ -116,7 +126,7 @@ export async function anticipatedPopularity(movieIds: string[]): Promise<Map<str
   const today = new Date().toISOString().slice(0, 10);
   const [buzz, { data }] = await Promise.all([
     preReleaseBuzz(),
-    admin.from("movies").select("id, title, popularity, genres, release_date, movie_stats(budget_usd)").in("id", movieIds),
+    inBatches<unknown>(movieIds, (b) => admin.from("movies").select("id, title, popularity, genres, release_date, movie_stats(budget_usd)").in("id", b)).then((data) => ({ data })),
   ]);
   type R = { id: string; title: string; popularity: number | null; genres: string[] | null; release_date: string | null; movie_stats: { budget_usd: number | null } | Array<{ budget_usd: number | null }> | null };
   const rows = (data ?? []) as unknown as R[];
@@ -236,7 +246,7 @@ export async function projectMovies(movieIds: string[], opts: { asAnticipated?: 
   const admin = createAdminClient();
   const [model, { data }, buzz] = await Promise.all([
     fitModel(),
-    admin.from("movies").select("id, popularity, genres").in("id", movieIds),
+    inBatches<{ id: string; popularity: number | null; genres: string[] | null }>(movieIds, (b) => admin.from("movies").select("id, popularity, genres").in("id", b)).then((data) => ({ data })),
     opts.asAnticipated ? anticipatedPopularity(movieIds) : Promise.resolve(null),
   ]);
   return new Map(
@@ -253,21 +263,25 @@ export async function projectMovies(movieIds: string[], opts: { asAnticipated?: 
 export async function projectTalent(people: Array<{ person_id: string; role: TalentRole }>, from: string, to: string, opts: { asAnticipated?: boolean } = {}): Promise<Map<string, number>> {
   if (!people.length) return new Map();
   const admin = createAdminClient();
-  const { data } = await admin
-    .from("movie_credits")
-    .select("person_id, role, billing, movie_id, movies!inner(release_date, original_language)")
-    .in("person_id", [...new Set(people.map((p) => p.person_id))])
-    .lte("billing", SCORING_BILLING_MAX)
-    .gte("movies.release_date", from)
-    .lte("movies.release_date", to)
-    .eq("movies.original_language", "en");
   type C = { person_id: string; role: TalentRole; billing: number; movie_id: string };
-  const credits = (data ?? []) as unknown as C[];
+  const credits = (await inBatches<unknown>([...new Set(people.map((p) => p.person_id))], (b) =>
+    admin
+      .from("movie_credits")
+      .select("person_id, role, billing, movie_id, movies!inner(release_date, original_language)")
+      .in("person_id", b)
+      .lte("billing", SCORING_BILLING_MAX)
+      .gte("movies.release_date", from)
+      .lte("movies.release_date", to)
+      .eq("movies.original_language", "en")
+      .limit(5000),
+  )) as C[];
+  // Look-ups by key, not a scan of the whole list for every credit.
+  const wanted = new Set(people.map((p) => `${p.role}:${p.person_id}`));
   const mp = await projectMovies([...new Set(credits.map((c) => c.movie_id))], opts);
   const out = new Map<string, number>();
   for (const c of credits) {
     const key = `${c.role}:${c.person_id}`;
-    if (!people.some((p) => `${p.role}:${p.person_id}` === key)) continue;
+    if (!wanted.has(key)) continue;
     out.set(key, r1((out.get(key) ?? 0) + talentShare(c.role, c.billing) * (mp.get(c.movie_id) ?? 0)));
   }
   return out;

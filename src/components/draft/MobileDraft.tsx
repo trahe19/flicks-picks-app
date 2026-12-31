@@ -6,7 +6,7 @@ import { Search, Star } from "lucide-react";
 import type { MovieWithStats } from "@/types/movie";
 import { MONTH_SHORT, releaseMonth } from "@/utils/month-colors";
 import { cn } from "@/lib/utils";
-import { isAcademyFavorite, isBoxOfficeHit } from "@/utils/draft-tags";
+import { tagPool } from "@/utils/draft-tags";
 
 type Tab = "players" | "queue" | "team" | "board";
 
@@ -67,15 +67,7 @@ export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, on
   const shown: Kind = kinds.includes(kind) ? kind : kinds[0] ?? "movie";
   const [month, setMonth] = useState<number | "all">("all");
   const [tag, setTag] = useState<"all" | "hits" | "academy">("all");
-  const tags = useMemo(() => {
-    const hits = new Set<string>();
-    const academy = new Set<string>();
-    for (const m of available) {
-      if (isBoxOfficeHit(m, rankById.get(m.id), available.length)) hits.add(m.id);
-      if (isAcademyFavorite(m)) academy.add(m.id);
-    }
-    return { hits, academy };
-  }, [available, rankById]);
+  const tags = useMemo(() => tagPool(available), [available]);
   const list = useMemo(() => {
     let base = tab === "queue" ? available.filter((m) => queue.has(m.id)) : available.filter((m) => kindOf(m.id) === shown);
     if (tab === "players" && shown === "movie") {

@@ -13,20 +13,23 @@ const FRANCHISE_TITLE = /(\b(part|chapter|vol\.?|volume|returns|reloaded|rises)\
 
 const isTalent = (m: MovieWithStats) => m.id.includes(":");
 
-/** Likely box office hit: blockbuster genre or franchise title, and in the upper part of the projections. */
-export function isBoxOfficeHit(m: MovieWithStats, projectionRank: number | undefined, poolSize: number): boolean {
-  if (isTalent(m)) return false;
-  const big = m.genres.some((g) => BLOCKBUSTER_GENRES.has(g)) || FRANCHISE_TITLE.test(m.title);
-  const high = projectionRank != null && projectionRank <= Math.max(10, Math.ceil(poolSize * 0.35));
-  return big && high;
+/** Both tags for a pool, worked out together (hits are the top of the movie projections only). */
+export function tagPool(pool: MovieWithStats[]): { hits: Set<string>; academy: Set<string> } {
+  const movies = pool.filter((m) => !isTalent(m));
+  const byProj = [...movies].sort((a, b) => (b.projected ?? b.popularity ?? 0) - (a.projected ?? a.popularity ?? 0));
+  const cutoff = Math.max(8, Math.ceil(movies.length * 0.15));
+  const hits = new Set(byProj.slice(0, cutoff).filter((m) => m.genres.some((g) => BLOCKBUSTER_GENRES.has(g)) || FRANCHISE_TITLE.test(m.title)).map((m) => m.id));
+  const academy = new Set(movies.filter(isAcademyFavorite).map((m) => m.id));
+  return { hits, academy };
 }
 
-/** Academy favorite: prestige genre plus awards-season release or prestige studio, or strong reviews. */
+/**
+ * Academy favorite: a prestige genre plus an awards-season release or a prestige studio. Reviews are
+ * left out on purpose, so a replayed season can't peek at how a movie was received.
+ */
 export function isAcademyFavorite(m: MovieWithStats): boolean {
   if (isTalent(m)) return false;
-  const s = m.stats;
-  if ((s?.rt_score ?? 0) >= 88 || (s?.meta_score ?? 0) >= 80 || (s?.award_nominations ?? 0) >= 5) return true;
-  const prestigeGenre = m.genres.some((g) => PRESTIGE_GENRES.has(g)) && !m.genres.includes("Horror");
+  const prestigeGenre = m.genres.some((g) => PRESTIGE_GENRES.has(g)) && !m.genres.some((g) => g === "Horror" || g === "Animation" || g === "Family");
   const month = m.release_date ? Number(m.release_date.slice(5, 7)) : 0;
   const awardsSeason = month >= 9;
   const prestigeStudio = PRESTIGE_STUDIOS.test(m.studio ?? "");

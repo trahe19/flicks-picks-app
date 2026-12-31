@@ -25,7 +25,7 @@ export async function pickMovie(
     if (!USE_MOCK) {
       const supabase = await createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return { error: "Not authenticated" };
+      if (!user) return { error: "You've been signed out. Sign in again to keep drafting (your seat is saved)." };
       userId = user.id;
     }
 

@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Bookmark, BookmarkCheck, Film, Search } from "lucid
 import { cn } from "@/lib/utils";
 import { genreColor } from "@/utils/draft-format.utils";
 import type { MovieWithStats } from "@/types/movie";
-import { isAcademyFavorite, isBoxOfficeHit } from "@/utils/draft-tags";
+import { tagPool } from "@/utils/draft-tags";
 import { MONTH_SHORT, releaseMonth } from "@/utils/month-colors";
 
 /**
@@ -75,15 +75,7 @@ export function DraftPlayerList({
   const [month, setMonth] = useState<number | "all">("all");
   const [tag, setTag] = useState<"all" | "hits" | "academy">("all");
   // Tags are worked out once per pool; months that actually have something in them.
-  const tags = useMemo(() => {
-    const hits = new Set<string>();
-    const academy = new Set<string>();
-    for (const m of movies) {
-      if (isBoxOfficeHit(m, rankById.get(m.id), movies.length)) hits.add(m.id);
-      if (isAcademyFavorite(m)) academy.add(m.id);
-    }
-    return { hits, academy };
-  }, [movies, rankById]);
+  const tags = useMemo(() => tagPool(movies), [movies]);
   const monthsInPool = useMemo(
     () => [...new Set(movies.filter((m) => !m.id.includes(":")).map((m) => releaseMonth(m.release_date)).filter((x): x is number => x !== null))].sort((a, b) => a - b),
     [movies],
@@ -93,7 +85,10 @@ export function DraftPlayerList({
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    let ofKind = kind === "all" ? movies : movies.filter((m) => kindOf(m.id) === kind);
+    // If the filter's kind isn't in the list any more (all filled, or none loaded), show everything:
+    // a hidden filter must never leave the list empty.
+    const k = kind !== "all" && movies.some((m) => kindOf(m.id) === kind) ? kind : "all";
+    let ofKind = k === "all" ? movies : movies.filter((m) => kindOf(m.id) === k);
     if (month !== "all") ofKind = ofKind.filter((m) => !m.id.includes(":") && releaseMonth(m.release_date) === month);
     if (tag === "hits") ofKind = ofKind.filter((m) => tags.hits.has(m.id));
     if (tag === "academy") ofKind = ofKind.filter((m) => tags.academy.has(m.id));
@@ -212,9 +207,9 @@ export function DraftPlayerList({
                         <span className="block font-semibold leading-tight">{m.title}</span>
                         {m.id.includes(":") && <span className="eyebrow text-[11px] text-muted-foreground">{m.id.startsWith("actor:") ? "Actor" : "Director"}</span>}
                         {(tags.hits.has(m.id) || tags.academy.has(m.id)) && (
-                          <span className="eyebrow flex gap-2 text-[11px]">
-                            {tags.hits.has(m.id) && <span className="text-[#40e0ff]">Box office hit</span>}
-                            {tags.academy.has(m.id) && <span className="text-primary">Academy favorite</span>}
+                          <span className="mt-0.5 flex gap-1">
+                            {tags.hits.has(m.id) && <span className="eyebrow rounded-sm bg-[#40e0ff]/15 px-1.5 text-[10px] text-[#7fe9ff]">Hit</span>}
+                            {tags.academy.has(m.id) && <span className="eyebrow rounded-sm bg-primary/15 px-1.5 text-[10px] text-primary">Awards</span>}
                           </span>
                         )}
                       </span>

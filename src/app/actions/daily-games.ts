@@ -155,3 +155,18 @@ export async function recordDailyGameAction(game: "frames_daily" | "grid_daily" 
   const { recordDailyGame } = await import("@/services/arcade-stats.service");
   await recordDailyGame(user.id, game, day, score, picks).catch(() => {});
 }
+
+/** Which dailies you've finished today on your account (any device). Empty when signed out. */
+export async function playedTodayAction(): Promise<string[]> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return [];
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const { data } = await createAdminClient()
+    .from("arcade_results")
+    .select("game")
+    .eq("user_id", user.id)
+    .eq("round_key", easternDay())
+    .in("game", ["goat_daily", "quiz_daily", "frames_daily", "grid_daily", "hilo_daily"] as never);
+  return (data ?? []).map((r) => String(r.game).replace("_daily", ""));
+}
