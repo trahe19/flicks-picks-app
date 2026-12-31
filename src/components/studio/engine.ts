@@ -194,19 +194,14 @@ function keepGoing(p: YTPlayer) {
 const mutedOnly =
   typeof navigator !== "undefined" &&
   (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
-/** On an iPhone, set once someone taps "Clip sound" and the clip kept playing with sound. */
-let soundUnlocked = false;
-const forceMute = () => mutedOnly && !soundUnlocked;
-/** True on iPhones until clip sound has been turned on (shows the "Clip sound" button). */
-export const clipSoundBlocked = () => forceMute();
 function start(p: YTPlayer) {
-  if (forceMute()) p.mute?.();
+  if (mutedOnly) p.mute?.();
   p.playVideo();
 }
 
 /** Silent but not "muted": YouTube treats muted playback as muted autoplay and keeps its controls up. */
 function silence(p: YTPlayer) {
-  if (forceMute()) return p.mute?.();
+  if (mutedOnly) return p.mute?.();
   if (typeof p.unMute !== "function") return;
   p.unMute();
   p.setVolume?.(0);
@@ -761,31 +756,6 @@ export class EditEngine {
     }
   }
 
-  /**
-   * iPhones: try clip sound, from a tap on the "Clip sound" button. Unmutes what's on screen; if the
-   * phone stops the clip for it (Apple's rule), it goes back to muted and keeps playing. Resolves
-   * whether sound stuck.
-   */
-  async unlockClipSound(): Promise<boolean> {
-    const slot = this.slots[this.active];
-    const p = slot?.player;
-    if (!p) return false;
-    soundUnlocked = true;
-    p.unMute?.();
-    p.setVolume?.(this.muted ? 0 : Math.round(Math.max(0, this.data.clipVolume) * 100));
-    // Every other loaded clip too, so the next cut keeps the sound.
-    for (const x of this.slots) if (x !== slot && x.player) x.player.unMute?.();
-    await new Promise((r) => setTimeout(r, 1500));
-    const st = p.getPlayerState?.();
-    if (this.playing && st !== YT_PLAYING && st !== YT_BUFFERING) {
-      soundUnlocked = false;
-      for (const x of this.slots) x.player?.mute?.();
-      p.playVideo();
-      return false;
-    }
-    return true;
-  }
-
   /** Clip and voiceover volume, on whatever is playing right now. */
   /** Turn all sound off or back on, right away (the player's mute button). */
   setMuted(muted: boolean) {
@@ -1129,9 +1099,8 @@ export class EditEngine {
     this.shift.set(i, off > -4 && off < 3 ? off : 0);
     this.catching = 0;
     p.setPlaybackRate?.(s.speed);
-    // (Unmuting without a tap on the player makes phones stop it: iPhones stay muted until someone
-    // turns clip sound on with the button.)
-    if (!forceMute()) {
+    // (Unmuting without a tap on the player makes phones stop it: muted-only browsers stay muted.)
+    if (!mutedOnly) {
       p.unMute?.();
       p.setVolume?.(this.muted ? 0 : Math.round(Math.max(0, this.data.clipVolume) * 100));
     }
