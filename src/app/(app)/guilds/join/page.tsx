@@ -27,7 +27,7 @@ function StatusCard({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border bg-card p-8 text-center space-y-5 shadow-sm">
+    <div className="fp-card p-8 text-center space-y-5 shadow-sm">
       <div className="flex flex-col items-center gap-4">
         <div className="flex items-center gap-2 text-muted-foreground">
           <Film className="size-4" />

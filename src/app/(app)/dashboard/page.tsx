@@ -102,7 +102,7 @@ export default async function DashboardPage() {
       {showWrapped && (
         <Link
           href={`/wrapped/${userId}/${wrappedYear}`}
-          className="block rounded-2xl bg-card p-5 ring-1 ring-primary/40 transition hover:ring-primary"
+          className="fp-card block p-5 transition hover:border-primary/60"
         >
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary">It&apos;s here</p>
           <p className="font-[family-name:var(--font-display)] text-2xl font-semibold">Your FlicksPicks Wrapped {wrappedYear}</p>

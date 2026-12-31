@@ -89,7 +89,7 @@ export function GridDuel({ match, seat, now, refresh, options }: { match: DuelMa
                     setOpen(k);
                     setMiss(null);
                   }}
-                  className={cn("relative aspect-[2/3] overflow-hidden rounded-xl border bg-card transition", !p && !done && "hover:border-primary")}
+                  className={cn("relative aspect-[2/3] overflow-hidden fp-card transition", !p && !done && "hover:border-primary")}
                   aria-label={p ? p.title : `${row.label}, ${col.label}`}
                 >
                   {p && (p.poster ? <Image src={p.poster} alt="" fill sizes="120px" className="object-cover" /> : <span className="p-1 text-xs">{p.title}</span>)}

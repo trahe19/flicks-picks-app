@@ -44,7 +44,8 @@ export default async function PremiumPage() {
             ))}
           </ul>
         </section>
-        <section className="rounded-2xl border border-amber-400/50 bg-amber-400/5 p-5">
+        <div className="marquee">
+        <section className="rounded-2xl bg-[#1a140c] p-5">
           <h2 className="mb-3 text-lg font-bold text-amber-400">Premium</h2>
           <ul className="space-y-2.5 text-sm">
             {PREMIUM_PERKS.map((p) => (
@@ -71,6 +72,7 @@ export default async function PremiumPage() {
             )}
           </div>
         </section>
+        </div>
       </div>
     </div>
   );

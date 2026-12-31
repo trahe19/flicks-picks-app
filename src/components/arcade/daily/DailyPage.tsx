@@ -28,12 +28,12 @@ export function DailyPage({ tab, href, title, how, practiceHow, practice, duel, 
         <h1 className="arcade-title text-3xl sm:text-4xl">{title}</h1>
         <p className="text-sm text-muted-foreground">{practice ? practiceHow : how}</p>
       </header>
-      <nav className="mx-auto flex w-fit gap-1 rounded-full border p-1 text-sm font-medium">
+      <nav className="fp-pills mx-auto">
         {[
           { href, label: "Daily", on: !practice },
           { href: `${href}?mode=practice`, label: "Practice", on: practice },
         ].map((t) => (
-          <Link key={t.label} href={t.href} className={cn("rounded-full px-4 py-1.5", t.on ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>
+          <Link key={t.label} href={t.href} aria-current={t.on ? "page" : undefined} className="fp-pill px-4">
             {t.label}
           </Link>
         ))}

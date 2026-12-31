@@ -299,3 +299,52 @@ body {
   color: #f4fbff;
   text-shadow: 0 0 6px rgba(64, 224, 255, 0.55), 0 0 18px rgba(255, 64, 160, 0.35);
 }
+
+/*
+ * Shared building blocks, so every section looks like one app.
+ *  - .fp-pills / .fp-pill: filter and mode pills (Arcade games, Daily/Practice, sort, post filters).
+ *    The selected one (aria-current) is gold.
+ *  - .fp-tabbar / .fp-tab: a section's main tabs, underlined (Lobby, profiles).
+ *  - .fp-card: the one card surface (posts, guilds, games).
+ *  - .marquee: a ring of theater bulbs around a feature (Film of the Day, Premium), from the mascot art.
+ */
+@layer components {
+  .fp-pills {
+    @apply flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-white/10 bg-black/25 p-1;
+  }
+  .fp-pill {
+    @apply shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium text-muted-foreground transition hover:text-foreground;
+  }
+  .fp-pill[aria-current="page"],
+  .fp-pill[aria-current="true"] {
+    @apply bg-primary text-primary-foreground hover:text-primary-foreground;
+  }
+  .fp-tabbar {
+    @apply flex border-b border-white/10;
+  }
+  .fp-tab {
+    @apply -mb-px flex flex-1 items-center justify-center gap-1.5 border-b-2 border-transparent py-2.5 text-center text-sm font-medium text-muted-foreground transition hover:text-foreground;
+  }
+  .fp-tab[aria-current="page"] {
+    @apply border-primary text-foreground;
+  }
+  .fp-card {
+    @apply rounded-2xl border border-white/10 bg-card;
+  }
+  .marquee {
+    position: relative;
+    border-radius: 1.25rem;
+    padding: 6px;
+    background:
+      radial-gradient(circle, #ffe3a3 0 2.5px, #f5b942 3px, transparent 4px) 0 0 / 22px 22px,
+      linear-gradient(#2a1c0d, #2a1c0d);
+    box-shadow: 0 0 24px rgba(245, 185, 66, 0.28), inset 0 0 14px rgba(245, 185, 66, 0.25);
+  }
+  .marquee > * {
+    border-radius: 0.9rem;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .marquee { animation: marquee-chase 1.6s steps(2) infinite; }
+    @keyframes marquee-chase { from { background-position: 0 0, 0 0 } to { background-position: 11px 0, 0 0 } }
+  }
+}

@@ -37,7 +37,7 @@ export function CreateMenu() {
         <span className="hidden lg:inline">Create</span>
       </button>
       {open && (
-        <div className="absolute right-0 top-10 z-50 w-72 rounded-2xl border bg-card p-2 shadow-2xl">
+        <div className="absolute right-0 top-10 z-50 w-72 fp-card p-2 shadow-2xl">
           <Link href={weeklyHref(week)} onClick={() => setOpen(false)} className="mb-1 block rounded-xl bg-primary/10 p-2.5 hover:bg-primary/15">
             <span className="block text-[10px] font-bold uppercase tracking-wider text-primary">List of the week</span>
             <span className="block text-sm font-semibold leading-snug">{week.title}</span>

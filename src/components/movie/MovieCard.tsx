@@ -22,7 +22,7 @@ export function MovieCard({ movie, selected, onSelect, showStats = false, classN
       onClick={onSelect}
       onKeyDown={onSelect ? (e) => e.key === "Enter" && onSelect() : undefined}
       className={cn(
-        "group relative overflow-hidden rounded-xl border bg-card transition-all",
+        "group relative overflow-hidden fp-card transition-all",
         onSelect && "cursor-pointer hover:border-primary/60 hover:shadow-lg hover:shadow-primary/10",
         selected && "border-primary ring-2 ring-primary/30",
         className

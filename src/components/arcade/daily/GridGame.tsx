@@ -139,7 +139,7 @@ export function GridGame({ day, daily, options, practice }: { day: string; daily
                     setOpen(k);
                     setMiss(null);
                   }}
-                  className={cn("relative aspect-[2/3] overflow-hidden rounded-xl border bg-card transition", !p && !over && "hover:border-primary")}
+                  className={cn("relative aspect-[2/3] overflow-hidden fp-card transition", !p && !over && "hover:border-primary")}
                   aria-label={p ? p.title : `${row.label}, ${col.label}`}
                 >
                   {p && (

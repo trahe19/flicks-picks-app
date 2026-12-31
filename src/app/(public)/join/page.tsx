@@ -41,7 +41,7 @@ export default async function JoinInvitePage({ searchParams }: Props) {
   const p = await invitePreview(code);
   const next = `/login?next=${encodeURIComponent(`/guilds/join?code=${code}`)}`;
   return (
-    <div className="space-y-5 rounded-2xl border bg-card p-8 text-center shadow-sm">
+    <div className="space-y-5 fp-card p-8 text-center shadow-sm">
       <div className="flex items-center justify-center gap-2 text-muted-foreground">
         <Film className="size-4" />
         <span className="text-xs font-semibold uppercase tracking-widest">FlicksPicks</span>

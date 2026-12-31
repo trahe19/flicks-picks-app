@@ -58,7 +58,7 @@ function Section({ title, games }: { title: string; games: Game[] }) {
       <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">{title}</h2>
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
         {games.map(({ href, icon: Icon, title: name, line, daily, status }) => (
-          <Link key={href} href={href} className="group flex flex-col gap-2 rounded-2xl border bg-card p-3.5 transition hover:border-primary/60">
+          <Link key={href} href={href} className="group flex flex-col gap-2 fp-card p-3.5 transition hover:border-primary/60">
             <Icon className="size-5 text-primary" aria-hidden />
             <div className="space-y-0.5">
               <p className="font-semibold leading-tight">{name}</p>

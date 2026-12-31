@@ -49,7 +49,7 @@ export function MovieGuessBox({
 
   return (
     <div className="relative">
-      <div className="flex items-center gap-2 rounded-xl border bg-card px-3 focus-within:border-primary">
+      <div className="flex items-center gap-2 fp-card px-3 focus-within:border-primary">
         <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         <input
           ref={input}

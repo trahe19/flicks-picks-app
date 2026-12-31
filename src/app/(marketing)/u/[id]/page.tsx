@@ -327,9 +327,10 @@ export default async function UserPage({ params, searchParams }: Props) {
             <Link
               key={t.key}
               href={`/u/${id}?tab=${t.key}`}
+              aria-current={active === t.key ? "page" : undefined}
               className={cn(
                 "-mt-px flex shrink-0 items-center gap-1.5 border-t-2 px-3 py-2.5 text-xs font-semibold uppercase tracking-wider",
-                active === t.key ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+                active === t.key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
               {t.icon && <t.icon className="size-3.5" />} {t.label}
@@ -343,13 +344,14 @@ export default async function UserPage({ params, searchParams }: Props) {
         {isMe && (active === "posts" || active === "lists") && <PostBar />}
 
         {active === "posts" && kindCounts.length > 1 && (
-          <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+          <div className="fp-pills">
             {[{ key: null as PostKind | null, label: "All", n: allPosts.length }, ...kindCounts].map((k) => (
               <Link
                 key={k.key ?? "all"}
                 href={`/u/${id}${k.key ? `?show=${k.key}` : ""}`}
                 scroll={false}
-                className={cn("shrink-0 rounded-full px-3 py-1 text-sm font-medium transition", show === k.key ? "bg-foreground text-background" : "bg-white/8 text-muted-foreground hover:text-foreground")}
+                aria-current={show === k.key ? "page" : undefined}
+                className="fp-pill py-1"
               >
                 {k.label} <span className="tabular-nums opacity-60">{k.n}</span>
               </Link>

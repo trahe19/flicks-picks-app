@@ -21,7 +21,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { ArcadeCard } from "@/components/lobby/ArcadeCard";
 import { FollowButton } from "@/components/ratings/FollowButton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "The Lobby" };
 
@@ -65,7 +64,7 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
         </header>
         <PostBar />
         <WeeklyPrompt compact />
-        <nav className="flex border-b">
+        <nav className="fp-tabbar">
           {[
             { key: "following", label: "Following" },
             { key: "everyone", label: "Everyone" },
@@ -74,7 +73,7 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
               key={t.key}
               href={tabHref(t.key)}
               aria-current={mode === t.key ? "page" : undefined}
-              className={cn("-mb-px flex-1 border-b-2 py-2.5 text-center text-sm font-medium", mode === t.key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
+              className="fp-tab"
             >
               {t.label}
             </Link>
@@ -82,13 +81,13 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
         </nav>
 
         {mode === "everyone" && (
-          <div className="flex items-center gap-1 text-sm">
+          <div className="fp-pills">
             {(["top", "newest"] as const).map((sv) => (
               <Link
                 key={sv}
                 href={`/lobby?tab=everyone&sort=${sv}`}
                 aria-current={sort === sv ? "page" : undefined}
-                className={cn("rounded-full px-3 py-1", sort === sv ? "bg-white/10 font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}
+                className="fp-pill py-1"
               >
                 {sv === "top" ? "Top" : "Newest"}
               </Link>
