@@ -46,13 +46,13 @@ export default async function OscarBallotPage() {
       <ArcadeTabs active="oscars" />
       {live && !final && <LiveRefresh seconds={30} />}
       <header className="space-y-1 text-center">
-        <h1 className="flex items-center justify-center gap-2 text-3xl font-semibold">
+        <h1 className="arcade-title flex items-center justify-center gap-3 text-3xl sm:text-4xl">
           Awards Ballot
           {live && !final && <span className="rounded-full bg-red-500/90 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-white">Live</span>}
         </h1>
         <p className="text-sm text-muted-foreground">
           {categories.length === 0
-            ? `Nominations are announced ${longDate(dates.nominations)}. The ballot opens that morning, and the Oscars are ${longDate(dates.oscars)}.`
+            ? `Nominations are announced ${longDate(dates.nominations)}. The ballot opens that morning, and the big show is ${longDate(dates.oscars)}.`
             : final
               ? `Every winner is in. Final standings for this awards season.`
               : live || locked
