@@ -1422,7 +1422,7 @@ function ClipPicker({
       {movie && !videos.length && !scenes?.length && <p className="text-xs text-muted-foreground">No official videos for {movie.title}. Search for a scene above.</p>}
       {(scenes?.length ?? 0) > 0 && (
         <div className="space-y-1">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Scenes</p>
+          <p className="eyebrow text-muted-foreground">Scenes</p>
           <div className="flex gap-2 overflow-x-auto pb-1">
             {scenes!.map((v) => (
               <button key={v.key} onClick={() => { setVideo(v); setIn(0); setOut(4); }} className={cn("w-36 shrink-0 overflow-hidden rounded-md text-left ring-2", v.key === video?.key ? "ring-primary" : "ring-transparent opacity-70 hover:opacity-100")}>
@@ -1437,7 +1437,7 @@ function ClipPicker({
       )}
       {videos.length > 0 && (
         <div className="space-y-1">
-          {(scenes?.length ?? 0) > 0 && <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Official videos</p>}
+          {(scenes?.length ?? 0) > 0 && <p className="eyebrow text-muted-foreground">Official videos</p>}
         <div className="flex gap-2 overflow-x-auto pb-1">
           {videos.map((v) => (
             <button key={v.key} onClick={() => { setVideo(v); setIn(0); setOut(4); }} className={cn("w-28 shrink-0 overflow-hidden rounded-md text-left ring-2", v.key === video?.key ? "ring-primary" : "ring-transparent opacity-70 hover:opacity-100")}>
@@ -2125,7 +2125,7 @@ function MusicPanel({
             <span className="flex size-10 shrink-0 items-center justify-center rounded bg-muted"><Music2 className="size-4" /></span>
           )}
           <span className="min-w-0 flex-1">
-            <span className="block text-[10px] font-semibold uppercase tracking-wider text-primary">In your edit</span>
+            <span className="eyebrow block text-primary">In your edit</span>
             <span className="block truncate text-sm font-medium">{track.name}</span>
             <span className="block truncate text-[11px] text-muted-foreground">{track.artist}</span>
           </span>

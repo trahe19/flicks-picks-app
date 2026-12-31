@@ -83,7 +83,7 @@ export function ScoringGuide({ game, className, open = true }: { game: ScoringGa
           ))}
         </ul>
         <div className="space-y-1.5 rounded-xl bg-primary/10 p-3">
-          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary">
+          <p className="eyebrow flex items-center gap-1.5 text-primary">
             <Lightbulb className="size-3.5" /> How to do well
           </p>
           {g.tips.map((t) => (

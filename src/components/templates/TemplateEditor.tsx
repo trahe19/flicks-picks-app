@@ -268,7 +268,7 @@ export function TemplateEditor({ signedIn, initial, initialTitle }: { signedIn: 
 
       {/* Preview + post */}
       <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">How it looks in the Lobby</p>
+        <p className="eyebrow text-muted-foreground">How it looks in the Lobby</p>
         <ListView data={data} link={false} />
         <textarea {...ownWords} value={caption} onChange={(e) => setCaption(e.target.value.slice(0, 500))} placeholder="Say something about it (optional)" rows={2} className="w-full rounded-lg border bg-background p-2 text-sm" />
         {error && <p className="text-sm text-rose-400">{error}</p>}

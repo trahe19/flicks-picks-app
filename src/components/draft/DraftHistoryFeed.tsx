@@ -43,7 +43,7 @@ export function DraftHistoryFeed({
   return (
     <div className="glass-card rounded-xl overflow-hidden flex flex-col">
       <div className="px-4 py-2.5 border-b border-white/8 shrink-0">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+        <p className="eyebrow text-muted-foreground">
           Pick History
           {picks.length > 0 && (
             <span className="ml-2 text-muted-foreground/60 normal-case font-normal">

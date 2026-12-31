@@ -46,14 +46,14 @@ export function MovieMeters({ movie, anticipationRank, released }: { movie: Movi
   if (rows.length < 2) return null;
   return (
     <section aria-label="Movie meters" className="rounded-xl border border-white/10 bg-black/60 p-4">
-      <h2 className="mb-3 text-center text-[11px] font-bold uppercase tracking-[0.3em] text-muted-foreground">Analytics</h2>
+      <h2 className="eyebrow mb-3 text-center text-muted-foreground">Analytics</h2>
       <ul className="space-y-3">
         {rows.map((r) => {
           const lit = Math.round(r.value * SEGMENTS);
           return (
             <li key={r.label} className="space-y-1">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-[0.18em]">{r.label}</span>
+                <span className="eyebrow">{r.label}</span>
                 <span className="truncate text-[11px] text-muted-foreground">{r.note}</span>
               </div>
               <div className="flex gap-[3px]" role="meter" aria-label={r.label} aria-valuemin={0} aria-valuemax={10} aria-valuenow={Math.round(r.value * 10)}>

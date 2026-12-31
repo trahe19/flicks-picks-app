@@ -82,7 +82,7 @@ export function MonthRoster({
               >
                 {n ? (n > 1 ? `×${n}` : <Check className="size-4" strokeWidth={3} />) : "—"}
               </div>
-              <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{MONTH_SHORT[m]}</p>
+              <p className="eyebrow mt-1 text-muted-foreground">{MONTH_SHORT[m]}</p>
             </div>
           );
         })}
@@ -111,7 +111,7 @@ export function MonthRoster({
               <tr key={`${m}-${i}`} className="border-b border-white/5 last:border-0">
                 {i === 0 && (
                   <td rowSpan={rows.length} className="px-4 py-2 align-top">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide">
+                    <span className="eyebrow inline-flex items-center gap-1.5">
                       <span className="size-2.5 rounded-full" style={{ background: monthColor(m) }} />
                       {MONTH_SHORT[m]}
                     </span>
@@ -167,7 +167,7 @@ export function MonthRoster({
             const slots = Math.max(talentSlots?.[role] ?? 0, list.length);
             return (
               <div key={role}>
-                <p className="mb-2 flex items-baseline justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <p className="eyebrow mb-2 flex items-baseline justify-between text-muted-foreground">
                   <span>{role === "actor" ? "Actors" : "Directors"}</span>
                   {talentSlots && <span className="normal-case tracking-normal">{list.length}/{talentSlots[role]}</span>}
                 </p>

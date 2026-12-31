@@ -127,7 +127,7 @@ export default async function GuildPage({ params }: Props) {
           {scoreboard.length > 0 && (
             <section>
               <div className="flex items-center justify-between pb-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{MONTH_NAMES[boardMonth! - 1]} scoreboard</p>
+                <p className="eyebrow text-muted-foreground">{MONTH_NAMES[boardMonth! - 1]} scoreboard</p>
                 <Link href={`/guilds/${guildId}/matchups`} className="text-xs text-primary hover:underline">
                   Full matchups
                 </Link>
@@ -155,7 +155,7 @@ export default async function GuildPage({ params }: Props) {
           )}
 
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Standings</p>
+            <p className="eyebrow text-muted-foreground">Standings</p>
             <StandingsTable standings={standings} />
           </div>
         </div>
@@ -164,7 +164,7 @@ export default async function GuildPage({ params }: Props) {
           {me && drafted && (
             <section className="space-y-3">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">My team</p>
+                  <p className="eyebrow text-muted-foreground">My team</p>
                   <p className="text-lg font-bold">{me.team_name?.trim() || me.display_name}</p>
                   <p className="text-sm text-muted-foreground">
                     {me.wins}–{me.losses}
@@ -198,13 +198,13 @@ export default async function GuildPage({ params }: Props) {
           )}
           {!draftStarted && guild.critics.length >= 2 && (
             <section className="space-y-3 border-t border-white/8 pt-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Invite more critics</p>
+              <p className="eyebrow text-muted-foreground">Invite more critics</p>
               <ShareInvite invite={invite} />
             </section>
           )}
 
           <section className="space-y-2 border-t border-white/8 pt-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Recent activity</p>
+            <p className="eyebrow text-muted-foreground">Recent activity</p>
             <ActivityFeed items={activity} />
           </section>
         </div>

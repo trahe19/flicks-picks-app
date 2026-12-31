@@ -67,7 +67,7 @@ export function DraftBoardGrid({
   return (
     <div className="glass-card rounded-xl overflow-hidden">
       <div className="px-4 py-2.5 border-b border-white/8 flex items-center gap-2 shrink-0">
-        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+        <span className="eyebrow text-muted-foreground">
           Draft Board
         </span>
         <span className="text-xs text-muted-foreground ml-auto">

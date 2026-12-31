@@ -11,10 +11,10 @@ export async function WeeklyPrompt({ compact }: { compact?: boolean }) {
   return (
     <Link
       href={weeklyHref(w)}
-      className="group relative block overflow-hidden rounded-2xl p-4 text-white transition hover:-translate-y-0.5"
+      className="ticket group relative block overflow-hidden rounded-2xl p-4 px-6 text-white transition hover:-translate-y-0.5"
       style={{ background: `linear-gradient(120deg, ${def.rows[0].color}33, #0a0a0a 55%), #0a0a0a` }}
     >
-      <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.25em]" style={{ color: def.rows[0].color }}>
+      <p className="eyebrow flex items-center gap-1.5" style={{ color: def.rows[0].color }}>
         <CalendarDays className="size-3.5" /> List of the week
       </p>
       <p className={compact ? "mt-1 text-lg font-semibold leading-tight" : "mt-1 font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight"}>{w.title}</p>

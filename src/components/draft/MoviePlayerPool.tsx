@@ -351,7 +351,7 @@ export function MoviePlayerPool({
         <div className="px-3 py-2.5 border-b border-white/6 flex flex-wrap gap-2 shrink-0 bg-white/2">
           {/* Genre filter */}
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Genre:</span>
+            <span className="eyebrow text-muted-foreground">Genre:</span>
             <button
               onClick={() => setGenre("all")}
               className={cn(
@@ -381,7 +381,7 @@ export function MoviePlayerPool({
 
           {/* Sort */}
           <div className="flex items-center gap-1.5 ml-auto">
-            <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Sort:</span>
+            <span className="eyebrow text-muted-foreground">Sort:</span>
             <select
               value={sortKey}
               onChange={(e) => setSortKey(e.target.value as SortKey)}
@@ -411,7 +411,7 @@ export function MoviePlayerPool({
         <div className="shrink-0 border-b border-white/8">
           <div className="px-4 py-2 flex items-center gap-2">
             <BookmarkCheck className="size-3.5" style={{ color: "var(--neon-gold)" }} />
-            <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "var(--neon-gold)" }}>
+            <span className="eyebrow" style={{ color: "var(--neon-gold)" }}>
               Your Queue ({queuedAvailable.length})
             </span>
           </div>

@@ -89,7 +89,7 @@ export function DraftPlayerList({
   return (
     <div className="glass-card overflow-hidden rounded-xl">
       <div className="flex items-center gap-3 border-b border-white/8 px-4 py-2.5">
-        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <span className="eyebrow text-muted-foreground">
           {hasTalent ? "Available" : "Available movies"}
         </span>
         <span className="text-xs text-muted-foreground">{rows.length}</span>

@@ -50,7 +50,7 @@ export function DraftBoard({ state, currentUserId, onPick }: DraftBoardProps) {
         isMyTurn && draft.status === "active" && "neon-edge-cyan"
       )}>
         <div className="flex-1 min-w-0">
-          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-0.5">
+          <p className="eyebrow text-muted-foreground mb-0.5">
             {draft.status === "active" ? "On the Clock" : "Draft Status"}
           </p>
           <p className={cn(
@@ -107,7 +107,7 @@ export function DraftBoard({ state, currentUserId, onPick }: DraftBoardProps) {
         {/* Pick history — scrollable */}
         <div className="glass-card rounded-xl overflow-hidden flex flex-col lg:flex-1 lg:min-h-0">
           <div className="px-4 py-2.5 border-b border-white/8 shrink-0">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            <p className="eyebrow text-muted-foreground">
               Pick History
             </p>
           </div>
@@ -155,7 +155,7 @@ export function DraftBoard({ state, currentUserId, onPick }: DraftBoardProps) {
           {/* Draft order */}
           <div className="glass-card rounded-xl overflow-hidden">
             <div className="px-4 py-2.5 border-b border-white/8">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              <p className="eyebrow text-muted-foreground">
                 Draft Order
               </p>
             </div>

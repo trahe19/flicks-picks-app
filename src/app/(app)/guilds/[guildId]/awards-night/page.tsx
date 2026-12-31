@@ -74,7 +74,7 @@ export default async function AwardsNightPage({ params }: { params: Promise<{ gu
             <div className="grid gap-3 sm:grid-cols-2">
               {categories.map((c) => (
                 <div key={c.name} className="rounded-lg bg-muted/20 p-2">
-                  <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{c.name}</p>
+                  <p className="eyebrow mb-1 text-muted-foreground">{c.name}</p>
                   <ul className="space-y-0.5 text-sm">
                     {rows
                       .filter((r) => r.category === c.name)

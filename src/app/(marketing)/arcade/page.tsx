@@ -55,7 +55,7 @@ export default function ArcadeHub() {
 function Section({ title, games }: { title: string; games: Game[] }) {
   return (
     <section className="space-y-3">
-      <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">{title}</h2>
+      <h2 className="eyebrow text-muted-foreground">{title}</h2>
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
         {games.map(({ href, icon: Icon, title: name, line, daily, status }) => (
           <Link key={href} href={href} className="group flex flex-col gap-2 fp-card p-3.5 transition hover:border-primary/60">

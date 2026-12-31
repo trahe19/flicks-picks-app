@@ -121,7 +121,7 @@ function HoverStats({
           {details.topCast.join(", ")}
         </p>
       )}
-      <p className="pt-1 text-[10px] font-semibold uppercase tracking-wider text-primary">
+      <p className="eyebrow pt-1 text-primary">
         View details →
       </p>
     </div>

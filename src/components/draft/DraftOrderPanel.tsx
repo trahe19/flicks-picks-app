@@ -39,7 +39,7 @@ export function DraftOrderPanel({
   return (
     <div className="glass-card rounded-xl overflow-hidden">
       <div className="px-4 py-2.5 border-b border-white/8">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+        <p className="eyebrow text-muted-foreground">
           Draft Order
         </p>
       </div>

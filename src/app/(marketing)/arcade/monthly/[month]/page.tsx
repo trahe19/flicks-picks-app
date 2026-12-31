@@ -35,7 +35,7 @@ function Lineup({ picks, pool, showPoints }: { picks: PickInput[]; pool: PoolIte
         const item = key ? byKey.get(key) : undefined;
         return (
           <li key={s.key} className="flex flex-col items-center gap-1 rounded-xl border p-2 text-center">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{s.label}</span>
+            <span className="eyebrow text-muted-foreground">{s.label}</span>
             {item?.image ? (
               <Image src={item.image} alt="" width={48} height={72} unoptimized className={item.kind === "movie" ? "h-18 w-12 rounded object-cover" : "size-14 rounded-full object-cover"} />
             ) : (

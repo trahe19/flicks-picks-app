@@ -156,7 +156,7 @@ export default async function TopPage() {
           <Crown className="size-8" />
         </span>
         <span className="relative min-w-0">
-          <span className="block text-xs font-semibold uppercase tracking-[0.3em] text-slate-300">All-Time Greats</span>
+          <span className="eyebrow block text-slate-300">All-Time Greats</span>
           <span className="block font-[family-name:var(--font-display)] text-3xl font-semibold leading-tight text-white sm:text-4xl">The FlicksPicks 100</span>
           <span className="block text-sm text-slate-300/80">The greatest movies, directors and stars ever, scored the FlicksPicks way.</span>
         </span>

@@ -44,7 +44,7 @@ export default async function JoinInvitePage({ searchParams }: Props) {
     <div className="space-y-5 fp-card p-8 text-center shadow-sm">
       <div className="flex items-center justify-center gap-2 text-muted-foreground">
         <Film className="size-4" />
-        <span className="text-xs font-semibold uppercase tracking-widest">FlicksPicks</span>
+        <span className="eyebrow">FlicksPicks</span>
       </div>
       <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-primary/15 text-primary">
         <Trophy className="size-6" />

@@ -82,7 +82,7 @@ export function Nudges() {
       <button onClick={snooze} aria-label="Close" className="absolute right-2.5 top-2.5 rounded-full p-1 text-muted-foreground hover:text-foreground">
         <X className="size-4" />
       </button>
-      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-primary">
+      <p className="eyebrow flex items-center gap-1.5 text-primary">
         <Sparkles className="size-3.5" /> Suggested for you
       </p>
       <p className="mt-1 pr-5 font-semibold">{nudge.title}</p>

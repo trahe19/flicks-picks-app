@@ -65,7 +65,7 @@ export function GuildTile({
     <Link
       href={`/guilds/${guild.id}`}
       className={cn(
-        "group relative block overflow-hidden rounded-3xl border border-white/10 bg-card transition duration-300 hover:-translate-y-1 hover:border-primary/50 hover:shadow-[0_24px_60px_-30px_var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        "ticket group relative block overflow-hidden rounded-3xl border border-white/10 bg-card transition duration-300 hover:-translate-y-1 hover:border-primary/50 hover:shadow-[0_24px_60px_-30px_var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
         wide && "sm:col-span-2",
       )}
     >
@@ -118,7 +118,7 @@ export function GuildTile({
             </span>
             <div className="min-w-0 pt-0.5">
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-primary">
+                <span className="eyebrow text-primary">
                   {guild.is_simulation ? "Replay" : `Season ${guild.season_year}`}
                 </span>
               </div>

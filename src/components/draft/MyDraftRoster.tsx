@@ -31,7 +31,7 @@ export function MyDraftRoster({ picks, currentUserId, draft }: MyDraftRosterProp
       {/* Header */}
       <div className="px-4 py-2.5 border-b border-white/8 flex items-center gap-2">
         <Clapperboard className="size-3.5" style={{ color: "var(--neon-gold)" }} />
-        <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--neon-gold)" }}>
+        <p className="eyebrow" style={{ color: "var(--neon-gold)" }}>
           My Slate
         </p>
         <span className="ml-auto text-xs text-muted-foreground">

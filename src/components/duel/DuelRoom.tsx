@@ -75,7 +75,7 @@ export function DuelRoom({ initial, meId, posters, options = [] }: { initial: Du
       </ProfileLink>
       <span className="min-w-0 flex-1 truncate text-sm font-semibold">
         <ProfileLink id={p.id}>{p.id === meId ? "You" : p.name}</ProfileLink>
-        {i === 0 && <span className="ml-2 text-[11px] font-medium uppercase tracking-wider text-primary">Host</span>}
+        {i === 0 && <span className="eyebrow ml-2 text-primary">Host</span>}
       </span>
       {state === "in" ? (
         <span className="flex items-center gap-1 text-xs font-medium text-emerald-400"><Check className="size-3.5" /> In</span>
@@ -118,7 +118,7 @@ export function DuelRoom({ initial, meId, posters, options = [] }: { initial: Du
     return panel(
       <>
         <div className="space-y-1">
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary">Lobby</p>
+          <p className="eyebrow text-primary">Lobby</p>
           <p className="text-xl font-black">{label}</p>
           <p className="text-sm text-muted-foreground">
             {invitedMe ? `${host.name} invited you. Join, and the game starts when they press Start.` : isHost ? "Start whenever everyone you want is in. Anyone who hasn't joined sits this one out." : `You're in. ${host.name} starts the game.`}

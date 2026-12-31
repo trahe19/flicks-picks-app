@@ -78,7 +78,7 @@ export function DraftPendingScreen({ draft, guildId, guildName, participants, is
       ) : (
         <div className="glass-card w-full max-w-sm overflow-hidden rounded-xl">
           <div className="border-b border-white/8 px-4 py-2.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Draft order</p>
+            <p className="eyebrow text-muted-foreground">Draft order</p>
           </div>
           <div className="divide-y divide-white/5">
             {draft.draft_order.map((id, pos) => {

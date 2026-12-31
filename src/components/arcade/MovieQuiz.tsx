@@ -103,7 +103,7 @@ function QuizRun({ day, seed, posters, practice = false, onAgain }: { day: strin
   if (!done && !started) {
     return (
       <div className="space-y-4 rounded-2xl bg-card p-8 text-center ring-1 ring-white/8">
-        <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary">{practice ? "Practice quiz" : "Today's quiz"}</p>
+        <p className="eyebrow text-primary">{practice ? "Practice quiz" : "Today's quiz"}</p>
         <p className="text-2xl font-black">{i > 0 ? `Question ${i + 1} of ${QUIZ_LENGTH} is next` : `${QUIZ_LENGTH} qs, ${QUIZ_SECONDS} seconds each`}</p>
         <p className="text-sm text-muted-foreground">The clock starts when you press Start.</p>
         <button onClick={() => setStarted(true)} className="rounded-full bg-primary px-8 py-3 text-base font-bold text-primary-foreground shadow-lg transition hover:scale-[1.03]">
@@ -205,7 +205,7 @@ function QuizRun({ day, seed, posters, practice = false, onAgain }: { day: strin
   return (
     <div className="space-y-4 rounded-2xl bg-card p-5 ring-1 ring-white/8">
       <div className="flex items-center justify-between text-sm">
-        <span className="font-mono text-xs uppercase tracking-[0.2em] text-primary">{quizKindLabel(q.kind)}</span>
+        <span className="eyebrow text-primary">{quizKindLabel(q.kind)}</span>
         <span className="flex items-center gap-3 tabular-nums text-muted-foreground">
           <span>{i + 1}/{QUIZ_LENGTH}</span>
           <span className={cn("flex items-center gap-1", left <= 5 && revealed === undefined && "text-rose-400")}>

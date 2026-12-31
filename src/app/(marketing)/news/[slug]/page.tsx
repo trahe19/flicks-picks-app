@@ -21,7 +21,7 @@ export default async function EditorialPage({ params }: { params: Promise<{ slug
   return (
     <main className="mx-auto max-w-2xl px-4 py-12">
       <Link href="/news" className="text-sm text-muted-foreground hover:text-foreground">← News</Link>
-      <p className="mt-6 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-[oklch(0.82_0.16_80)]">
+      <p className="eyebrow mt-6 flex items-center gap-1.5 text-[oklch(0.82_0.16_80)]">
         <PenLine className="size-3.5" /> FlicksPicks {post.kind}
       </p>
       <h1 className="mt-2 text-3xl font-semibold leading-tight sm:text-4xl">{post.title}</h1>

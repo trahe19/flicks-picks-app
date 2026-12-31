@@ -41,7 +41,7 @@ export function OscarBallot({ season, categories, locked, signedIn }: { season: 
       <div className="grid gap-3 sm:grid-cols-2">
         {categories.map((c) => (
           <section key={c.name} className="rounded-xl border p-3">
-            <p className="mb-2 flex justify-between text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="eyebrow mb-2 flex justify-between text-muted-foreground">
               {c.name} <span>{TIER_LABEL[c.tier]}</span>
             </p>
             <ul className="space-y-1">

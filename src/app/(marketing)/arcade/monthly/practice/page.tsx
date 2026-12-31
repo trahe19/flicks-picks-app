@@ -54,7 +54,7 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
       <ArcadeTabs active="monthly" />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-400">Premium practice</p>
+          <p className="eyebrow text-amber-400">Premium practice</p>
           <h1 className="text-3xl font-semibold sm:text-4xl">{monthLabel(m)}</h1>
           <p className="text-sm text-muted-foreground">Build your best $100,000 lineup for this month. We&apos;ll score it with what really happened.</p>
         </div>

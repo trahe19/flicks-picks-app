@@ -151,7 +151,7 @@ function TeamCard({ href, color, title, sub, score, tiles, cta, cols = 5 }: { hr
     <Frame href={href} color={color}>
       <div className="flex items-end justify-between gap-3 px-4 pb-3 pt-4">
         <div className="min-w-0">
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.3em]" style={{ color }}>{title}</p>
+          <p className="eyebrow" style={{ color }}>{title}</p>
           <p className="truncate text-sm text-white/70">{sub}</p>
         </div>
         {score != null && (
@@ -190,7 +190,7 @@ function QuizCard({ href, color, sub, strip }: { href: string; color: string; su
     <Frame href={href} color={color}>
       <div className="flex items-end justify-between gap-3 px-4 pb-3 pt-4">
         <div className="min-w-0">
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.3em]" style={{ color }}>Movie Quiz</p>
+          <p className="eyebrow" style={{ color }}>Movie Quiz</p>
           <p className="truncate text-sm text-white/70">{sub}</p>
         </div>
         <div className="shrink-0 text-right">
@@ -244,7 +244,7 @@ function RecastCard({ recast }: { recast: RecastData }) {
         )}
         <span className="absolute inset-0 bg-linear-to-t from-black via-black/50 to-transparent" />
         <span className="absolute bottom-2 left-3 right-3">
-          <span className="block text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Recast</span>
+          <span className="eyebrow block text-primary">Recast</span>
           <span className="line-clamp-1 font-[family-name:var(--font-display)] text-2xl font-semibold text-white">{recast.movie_title}</span>
         </span>
       </div>
@@ -259,7 +259,7 @@ function RecastCard({ recast }: { recast: RecastData }) {
               {s.to.photo ? <img src={s.to.photo} alt="" className="size-12 rounded-full object-cover ring-2 ring-primary" /> : <span className="size-12 rounded-full bg-white/10 ring-2 ring-primary" />}
             </span>
             <span className="min-w-0">
-              {s.character && <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-white/50">{s.character}</span>}
+              {s.character && <span className="eyebrow block truncate text-white/50">{s.character}</span>}
               <span className="block truncate text-xs text-white/50 line-through">{s.from.name}</span>
               <span className="block truncate text-base font-semibold text-white">{s.to.name}</span>
             </span>

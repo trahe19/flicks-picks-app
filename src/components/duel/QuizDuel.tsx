@@ -54,7 +54,7 @@ export function QuizDuel({ match, seat, posters, now, refresh }: { match: DuelMa
     <div className={cn("grid gap-2 sm:gap-3", order.length > 2 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2")}>
       {order.map((i) => (
         <div key={i} className={cn("rounded-xl border p-3", i === seat ? "border-primary/50 bg-primary/5" : "bg-card/40")}>
-          <p className="truncate text-xs font-semibold uppercase tracking-wider text-muted-foreground">{names[i]}</p>
+          <p className="eyebrow truncate text-muted-foreground">{names[i]}</p>
           <p className="text-2xl num tabular-nums">{totals[i]}</p>
           <div className="mt-1 flex gap-1">
             {Array.from({ length: QUIZ_LENGTH }, (_, n) => {
@@ -119,7 +119,7 @@ export function QuizDuel({ match, seat, posters, now, refresh }: { match: DuelMa
       {header}
       <div className="space-y-4 rounded-2xl bg-card p-5 ring-1 ring-white/8">
         <div className="flex items-center justify-between text-sm">
-          <span className="font-mono text-xs uppercase tracking-[0.2em] text-primary">{quizKindLabel(cur.kind)}</span>
+          <span className="eyebrow text-primary">{quizKindLabel(cur.kind)}</span>
           <span className="flex items-center gap-3 tabular-nums text-muted-foreground">
             <span>{q + 1}/{QUIZ_LENGTH}</span>
             <span className={cn("flex items-center gap-1", left <= 5 && "text-rose-400")}>

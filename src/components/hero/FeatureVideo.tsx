@@ -17,7 +17,7 @@ export function FeatureVideo({ compact = false }: { compact?: boolean }) {
       <div className={compact ? "mx-auto max-w-5xl text-left" : "mx-auto max-w-6xl"}>
         {!compact && <div className="mb-6 flex items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em]" style={{ color: "var(--neon-cyan)" }}>
+            <p className="eyebrow" style={{ color: "var(--neon-cyan)" }}>
               Now showing
             </p>
             <h2 className="mt-1 text-2xl font-bold sm:text-3xl">{title}</h2>

@@ -47,7 +47,7 @@ export function PostCard({ post, signedIn, defaultOpen, comments, viewerId, long
       {longRead && (
         // Substack-style: a real review leads with the words, the art follows smaller.
         <div className="px-0.5 pb-3 font-[family-name:var(--font-display)] text-[17px] leading-relaxed [&_p]:text-[17px] [&_p]:leading-relaxed">
-          <p className="mb-1 font-sans text-[11px] font-semibold uppercase tracking-wider text-primary">Review</p>
+          <p className="eyebrow mb-1 font-sans text-primary">Review</p>
           <Caption kind="rating" id={post.id} initial={post.review} mine={!!viewerId && viewerId === post.user.id} />
         </div>
       )}
@@ -65,7 +65,7 @@ export function PostCard({ post, signedIn, defaultOpen, comments, viewerId, long
                 <img src={post.soundtrack.artwork_url} alt="" className="size-16 shrink-0 rounded-lg object-cover shadow-xl ring-2 ring-white/70" />
               )}
               <span className="min-w-0">
-                <span className="block text-[11px] font-semibold uppercase tracking-wider text-primary">Soundtrack &amp; score</span>
+                <span className="eyebrow block text-primary">Soundtrack &amp; score</span>
                 <span className="line-clamp-1 font-[family-name:var(--font-display)] text-xl font-semibold text-white drop-shadow">{post.movie.title}</span>
                 {post.soundtrack?.preview_url && (
                   <SoundtrackPlayer pauseOffscreen src={post.soundtrack.preview_url} size="sm" label={post.soundtrack.track_name ?? undefined} className="mt-1 max-w-full" />
@@ -79,7 +79,7 @@ export function PostCard({ post, signedIn, defaultOpen, comments, viewerId, long
                 <img src={post.person_photo} alt="" className="size-14 shrink-0 rounded-full object-cover ring-2 ring-white/80" />
               )}
               <span className="min-w-0">
-                <span className="block text-[11px] font-semibold uppercase tracking-wider text-primary">{post.role === "director" ? "Directing" : "Performance"}</span>
+                <span className="eyebrow block text-primary">{post.role === "director" ? "Directing" : "Performance"}</span>
                 <span className="line-clamp-1 font-[family-name:var(--font-display)] text-xl font-semibold text-white drop-shadow">{post.person_name}</span>
                 <span className="block truncate text-xs text-white/75">{post.movie.title}</span>
               </span>

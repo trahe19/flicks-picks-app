@@ -9,7 +9,7 @@ export function RaceBoard({ names, seat, scores, notes }: { names: string[]; sea
     <div className={cn("grid gap-2 sm:gap-3", order.length > 2 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2")}>
       {order.map((i) => (
         <div key={i} className={cn("rounded-xl border p-3", i === seat ? "border-primary/50 bg-primary/5" : "bg-card/40")}>
-          <p className="truncate text-xs font-semibold uppercase tracking-wider text-muted-foreground">{i === seat ? "You" : names[i]}</p>
+          <p className="eyebrow truncate text-muted-foreground">{i === seat ? "You" : names[i]}</p>
           <p className="text-2xl num tabular-nums">{scores[i]}</p>
           {notes?.[i] && <p className="truncate text-[11px] text-muted-foreground">{notes[i]}</p>}
         </div>

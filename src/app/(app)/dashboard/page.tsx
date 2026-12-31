@@ -83,7 +83,7 @@ export default async function DashboardPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-primary">Fantasy</p>
+          <p className="eyebrow text-primary">Fantasy</p>
           <h1 className="display-title text-3xl sm:text-5xl">{guilds.length ? "Your guilds" : "Let’s get your guild going"}</h1>
         </div>
         {guilds.length > 0 && canAddGuild && (
@@ -104,7 +104,7 @@ export default async function DashboardPage() {
           href={`/wrapped/${userId}/${wrappedYear}`}
           className="fp-card block p-5 transition hover:border-primary/60"
         >
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary">It&apos;s here</p>
+          <p className="eyebrow text-primary">It&apos;s here</p>
           <p className="font-[family-name:var(--font-display)] text-2xl font-semibold">Your FlicksPicks Wrapped {wrappedYear}</p>
         </Link>
       )}

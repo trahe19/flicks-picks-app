@@ -388,7 +388,7 @@ export function GoatDraft({ posters, online, practice = false }: { posters: Reco
       <div className="space-y-6">
         {mode !== "daily" ? <button onClick={() => setMode(null)} className="text-sm text-muted-foreground hover:text-foreground">← Modes</button> : <span />}
         <div className="mx-auto max-w-md space-y-4 rounded-2xl border bg-card/40 p-8 text-center">
-          <p className="text-xs font-semibold uppercase tracking-widest text-primary">{mode === "daily" ? "Daily Draft" : mode === "bot" ? "vs Bot" : "Versus"}</p>
+          <p className="eyebrow text-primary">{mode === "daily" ? "Daily Draft" : mode === "bot" ? "vs Bot" : "Versus"}</p>
           <p className="text-2xl font-black">{picked ? "Pick up where you left off" : `${slots.length} spots to fill`}</p>
           <p className="text-sm text-muted-foreground">
             Each spin gives you {PICK_SECONDS} seconds to pick a movie, its star or its director. The clock starts when you press Start.
@@ -475,7 +475,7 @@ export function GoatDraft({ posters, online, practice = false }: { posters: Reco
       {!done && pool && (
         <div className="space-y-4 rounded-2xl border bg-card/40 p-4 sm:p-6">
           <div className="flex flex-col items-center gap-2 text-center">
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+            <p className="eyebrow text-muted-foreground">
               {teams > 1 ? `${teamName(turn)} drafting from` : "Drafting from"} · {POOL_KIND_LABEL[pool.kind]}
             </p>
             <div className="rounded-xl bg-primary px-6 py-3 text-xl font-black text-primary-foreground shadow-lg sm:text-2xl">

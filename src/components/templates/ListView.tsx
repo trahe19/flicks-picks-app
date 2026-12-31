@@ -33,7 +33,7 @@ export function ListView({ data, link = true, compact }: { data: ListPostData; l
       style={{ backgroundImage: `radial-gradient(140% 70% at 0% 0%, ${accent}26, transparent 55%), radial-gradient(120% 80% at 100% 100%, ${def.rows[def.rows.length - 1].color}1f, transparent 60%)` }}
     >
       <div className="px-4 pb-3 pt-4">
-        <p className="text-[10px] font-bold uppercase tracking-[0.25em]" style={{ color: accent }}>
+        <p className="eyebrow" style={{ color: accent }}>
           {def.name}
         </p>
         <p className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight">{data.title}</p>
@@ -79,7 +79,7 @@ export function ListView({ data, link = true, compact }: { data: ListPostData; l
               <div key={r.label} className="rounded-xl p-2.5" style={{ background: `${r.color}14`, boxShadow: `inset 0 0 0 1px ${r.color}40` }}>
                 {/* A single group needs no label: the title says what it is. */}
                 {def.rows.length > 1 && (
-                  <p className="text-xs font-bold uppercase tracking-wider" style={{ color: r.color }}>
+                  <p className="eyebrow" style={{ color: r.color }}>
                     {r.label}
                   </p>
                 )}

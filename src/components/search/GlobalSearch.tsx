@@ -165,7 +165,7 @@ export function GlobalSearch() {
 
             {(answer || thinking) && q.trim().length >= 4 && (
               <section className="mb-2 rounded-xl border border-primary/30 bg-primary/[0.06] p-3">
-                <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-primary">
+                <p className="eyebrow flex items-center gap-1.5 text-primary">
                   <Sparkles className="size-3.5" /> Answer
                 </p>
                 {thinking && !answer ? (

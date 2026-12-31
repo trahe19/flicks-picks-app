@@ -110,7 +110,7 @@ export function DraftStatusBar({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-0.5">
             <Film className="size-3.5 text-muted-foreground shrink-0" />
-            <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider truncate">
+            <span className="eyebrow text-muted-foreground truncate">
               {guildName} · {formatDraftFormat(draft.format)} Draft · Season {draft.season_year}
             </span>
           </div>

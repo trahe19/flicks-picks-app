@@ -294,7 +294,7 @@ export default async function UserPage({ params, searchParams }: Props) {
       {(topFour.some(Boolean) || isMe) && (
         <section className="space-y-1.5">
           <div className="flex items-baseline justify-between">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Top four</h2>
+            <h2 className="eyebrow text-muted-foreground">Top four</h2>
             {isMe && <Link href="/profile#top-four" className="text-xs text-primary hover:underline">Pick yours</Link>}
           </div>
           <div className="mx-auto w-full max-w-sm space-y-3">
@@ -677,7 +677,7 @@ function LobbyTile({ p, mine }: { p: ArcadePost; mine: boolean }) {
         <img src={img} alt={title} loading="lazy" className="aspect-[3/4] w-full object-cover" />
       ) : (
         <div className="flex aspect-[3/4] flex-col items-center justify-center gap-1 bg-linear-to-br from-primary/25 to-black p-3 text-center">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">{GAME_LABEL[p.game] ?? "Post"}</span>
+          <span className="eyebrow text-primary">{GAME_LABEL[p.game] ?? "Post"}</span>
           <span className="line-clamp-4 text-xs font-semibold text-white">{p.headline}</span>
         </div>
       )}

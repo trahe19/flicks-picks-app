@@ -12,7 +12,7 @@ export function NextSeason({ guildId, season, dynasty, isOwner }: { guildId: str
   const router = useRouter();
   return (
     <section className="space-y-2 border-l-2 border-primary pl-4">
-      <p className="text-xs font-semibold uppercase tracking-wider text-primary">The {season} season is in the books</p>
+      <p className="eyebrow text-primary">The {season} season is in the books</p>
       {isOwner ? (
         <>
           <p className="text-sm text-muted-foreground">

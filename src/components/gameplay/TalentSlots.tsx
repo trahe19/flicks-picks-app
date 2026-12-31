@@ -26,7 +26,7 @@ export function TalentSlots({ guildId, views }: { guildId: string; views: Talent
               return (
                 <div key={i} className={cn("flex items-center gap-2 py-1.5 text-sm", !current && "text-muted-foreground")}>
                   <Icon className="size-4 shrink-0 text-primary" />
-                  <span className="w-16 shrink-0 text-xs uppercase tracking-wider text-muted-foreground">{v.role === "actor" ? "Actor" : "Director"}</span>
+                  <span className="eyebrow w-16 shrink-0 text-muted-foreground">{v.role === "actor" ? "Actor" : "Director"}</span>
                   {v.candidates.length === 0 ? (
                     <span className="text-xs text-muted-foreground">No {v.role} of yours has a release this month</span>
                   ) : v.locked || others.length <= 1 ? (

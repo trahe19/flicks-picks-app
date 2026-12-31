@@ -422,7 +422,7 @@ export function InviteSection({ guildId, initialInvitations }: InviteSectionProp
         {/* ── Sent invitations list ────────────────────────────────────────── */}
         {invitations.length > 0 && (
           <div className="space-y-2">
-            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground uppercase tracking-wide">
+            <div className="eyebrow flex items-center gap-2 text-muted-foreground">
               <Mail className="size-3.5" />
               Sent Invitations
             </div>

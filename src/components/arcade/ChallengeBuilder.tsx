@@ -126,7 +126,7 @@ export function ChallengeBuilder({ month, pool, initial, lockLabel, practice = f
             const item = slots[s.key] ? byKey.get(slots[s.key]!) : undefined;
             return (
               <div key={s.key} className={cn("relative flex min-h-36 flex-col items-center justify-center gap-1 rounded-xl border p-2 text-center", !item && "border-dashed")}>
-                <span className="absolute left-2 top-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{s.label}</span>
+                <span className="eyebrow absolute left-2 top-1.5 text-muted-foreground">{s.label}</span>
                 {item ? (
                   <>
                     <Thumb item={item} className={item.kind === "movie" ? "h-18 w-12" : "size-14"} />
@@ -147,7 +147,7 @@ export function ChallengeBuilder({ month, pool, initial, lockLabel, practice = f
           <div className="space-y-3 rounded-xl bg-primary/10 p-4 ring-1 ring-primary/30">
             <div className="flex flex-wrap items-end gap-6">
               <div>
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">Accuracy</p>
+                <p className="eyebrow text-muted-foreground">Accuracy</p>
                 <p className="text-4xl num tabular-nums text-primary">{result.accuracy}%</p>
               </div>
               <div className="text-sm">
@@ -156,7 +156,7 @@ export function ChallengeBuilder({ month, pool, initial, lockLabel, practice = f
               </div>
             </div>
             <div>
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">The best lineup</p>
+              <p className="eyebrow mb-1 text-muted-foreground">The best lineup</p>
               <ul className="grid gap-1 text-sm sm:grid-cols-2">
                 {result.bestKeys.map((k) => (
                   <li key={k} className="flex justify-between gap-2">

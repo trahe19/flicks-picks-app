@@ -48,13 +48,13 @@ export function ScoringRulesEditor({ guildId, rules, canEdit }: { guildId: strin
 
   return (
     <div>
-      <p className="pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Categories</p>
+      <p className="eyebrow pb-1 pt-2 text-muted-foreground">Categories</p>
       {CATEGORIES.map((c) =>
         row(c.key, c.label, c.description, draft.categories[c.key], () =>
           setDraft((d) => ({ ...d, categories: { ...d.categories, [c.key]: !d.categories[c.key] } }))
         )
       )}
-      <p className="pb-1 pt-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Bonuses</p>
+      <p className="eyebrow pb-1 pt-4 text-muted-foreground">Bonuses</p>
       {BONUSES.map((b) =>
         row(
           b.key,

@@ -63,6 +63,7 @@ export default function RootLayout({
       <body className="isolate min-h-full flex flex-col bg-[#07060c] pt-[env(safe-area-inset-top)] text-foreground">
         <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[env(safe-area-inset-top)] bg-background" />
         <SynthwaveBackdrop />
+        <div aria-hidden className="film-grain" />
         <ThemeProvider>
           <QueryProvider>
             <AuthProvider>

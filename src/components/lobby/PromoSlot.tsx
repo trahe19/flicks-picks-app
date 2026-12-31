@@ -20,7 +20,7 @@ export function PromoSlot({ index = 0, premium = false, inGuild = false }: { ind
   const p = fits[index % fits.length];
   return (
     <aside className="border-t border-white/8 px-1 pt-4">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">From FlicksPicks</p>
+      <p className="eyebrow text-primary">From FlicksPicks</p>
       <p className="mt-1 font-semibold">{p.title}</p>
       <p className="text-sm text-muted-foreground">{p.body}</p>
       <Link href={p.href} className="mt-3 inline-flex items-center gap-1 rounded-full bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90">

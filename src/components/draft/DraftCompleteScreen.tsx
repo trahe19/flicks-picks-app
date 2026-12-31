@@ -66,7 +66,7 @@ export function DraftCompleteScreen({ guildId, myPicks, autoRedirect, onViewBoar
 
       {myPicks.length > 0 && (
         <div>
-          <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Your roster</p>
+          <p className="eyebrow mb-3 text-muted-foreground">Your roster</p>
           <ul className="flex flex-wrap justify-center gap-3">
             {myPicks.map((p) => (
               <li key={p.id} className="w-20 sm:w-24">

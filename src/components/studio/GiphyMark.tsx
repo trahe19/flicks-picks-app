@@ -8,7 +8,7 @@ export function GiphyMark({ className }: { className?: string }) {
       target="_blank"
       rel="noreferrer"
       onClick={(e) => e.stopPropagation()}
-      className={cn("inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-white/80 hover:text-white", className)}
+      className={cn("eyebrow inline-flex items-center gap-1 text-white/80 hover:text-white", className)}
     >
       Powered by <span className="font-black tracking-normal">GIPHY</span>
     </a>

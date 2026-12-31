@@ -17,7 +17,7 @@ export function OwnerNote({ guildId, note, isOwner }: { guildId: string; note: s
   return (
     <section className="space-y-2 border-l-2 border-primary/40 pl-4">
         <div className="flex items-center justify-between">
-          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="eyebrow flex items-center gap-1.5 text-muted-foreground">
             <Megaphone className="size-3.5" /> Commissioner&apos;s note
           </p>
           {isOwner && !editing && (

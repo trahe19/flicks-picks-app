@@ -34,7 +34,7 @@ function StatusCard({
       <div className="flex flex-col items-center gap-4">
         <div className="flex items-center gap-2 text-muted-foreground">
           <Film className="size-4" />
-          <span className="text-xs font-semibold tracking-widest uppercase">FlicksPicks</span>
+          <span className="eyebrow">FlicksPicks</span>
         </div>
         <div className={`size-12 rounded-full flex items-center justify-center ${iconClass}`}>
           <Icon className="size-6" />

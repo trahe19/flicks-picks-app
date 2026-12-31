@@ -377,7 +377,7 @@ export function MockDraft({ pool, months, storageKey, hindsight = false }: { poo
   const clock = (
     <div className="flex items-center gap-3 overflow-hidden rounded-xl border border-primary/40 bg-primary/5 px-4 py-2.5">
       <div className="shrink-0">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">On the clock</p>
+        <p className="eyebrow text-primary">On the clock</p>
         <p className="text-sm font-bold">You · Round {Math.floor(picks.length / teams) + 1}, pick {picks.length + 1}</p>
       </div>
       <ol className="flex min-w-0 gap-1.5 overflow-x-auto">
@@ -495,7 +495,7 @@ export function MockDraft({ pool, months, storageKey, hindsight = false }: { poo
           {!mine.length && <li className="text-xs text-muted-foreground">No picks yet.</li>}
         </ul>
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Recent picks</p>
+          <p className="eyebrow text-muted-foreground">Recent picks</p>
           <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
             {picks.slice(-5).reverse().map((p) => (
               <li key={p.pick} className="truncate"><span className="tabular-nums">#{p.pick}</span> {teamName(p.team)}: <span className="text-foreground">{p.movie.title}</span></li>
