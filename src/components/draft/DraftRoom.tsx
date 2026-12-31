@@ -13,6 +13,7 @@ import { DraftCompleteScreen }     from "./DraftCompleteScreen";
 import { MonthLegend, type RosterPick } from "./MonthRoster";
 import { TeamSlots } from "./TeamSlots";
 import { seasonMonths } from "@/utils/season";
+import { MONTH_SHORT, releaseMonth } from "@/utils/month-colors";
 import { parseTalentKey } from "@/utils/talent";
 import { useDraftQueue }           from "@/hooks/useDraftQueue";
 import type { DraftBoardState } from "@/types";
@@ -112,6 +113,39 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
         }),
     [picks],
   );
+  // Starter months you still need: the list highlights movies that fill them.
+  const myOpenMonths = useMemo(() => {
+    const covered = new Set(rosterOf_(currentUserId).filter((p) => !p.role).map((p) => releaseMonth(p.release_date)));
+    return starterMonths.filter((m) => !covered.has(m));
+  }, [rosterOf_, currentUserId, starterMonths]);
+
+  // A short confirmation after your pick: what you took and where it landed.
+  const [justPicked, setJustPicked] = useState<string | null>(null);
+  useEffect(() => {
+    if (!justPicked) return;
+    const t = setTimeout(() => setJustPicked(null), 4000);
+    return () => clearTimeout(t);
+  }, [justPicked]);
+
+  // Your turn while you're in another tab: say so in the tab title.
+  useEffect(() => {
+    if (!(isMyTurn && draft.status === "active")) return;
+    const base = document.title;
+    let flip = false;
+    const iv = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        document.title = base;
+        return;
+      }
+      flip = !flip;
+      document.title = flip ? "⏰ Your pick!" : base;
+    }, 1000);
+    return () => {
+      clearInterval(iv);
+      document.title = base;
+    };
+  }, [isMyTurn, draft.status]);
+
   const queuedList = useMemo(() => [...queue].map((id) => availableSorted.find((m) => m.id === id)).filter((m): m is MovieWithStats => !!m), [queue, availableSorted]);
 
   // ── Queue auto-pick: if my clock is about to expire, take my top queued movie
@@ -158,13 +192,23 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
         return;
       }
       removeFromQueue(id);
+      {
+        const t = parseTalentKey(id);
+        const mo = releaseMonth(selectedMovie.release_date);
+        const where = t
+          ? `${t.role === "actor" ? "actor" : "director"} spot`
+          : mo && myOpenMonths.includes(mo)
+            ? `${MONTH_SHORT[mo]} starter`
+            : "bench";
+        setJustPicked(`Drafted ${selectedMovie.title} → ${where}`);
+      }
     } catch (err) {
       setPickError(err instanceof Error ? err.message : "Failed to submit pick");
     } finally {
       setPending(null);
       setSubmitting(false);
     }
-  }, [selectedMovie, isMyTurn, submitting, onPick, removeFromQueue]);
+  }, [selectedMovie, isMyTurn, submitting, onPick, removeFromQueue, myOpenMonths]);
 
   const handleCancelPick = useCallback(() => {
     if (submitting) return;
@@ -195,6 +239,12 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
         currentUserId={currentUserId}
       />
       </div>
+
+      {justPicked && (
+        <div role="status" className="fixed left-1/2 top-20 z-50 -translate-x-1/2 rounded-full border border-primary/50 bg-[#1c140b] px-5 py-2.5 text-sm font-semibold text-[#f7f3ea] shadow-[0_0_24px_rgba(245,185,66,0.3)]">
+          {justPicked}
+        </div>
+      )}
 
       {/* ── Global error banner ────────────────────────────────────── */}
       {pickError && !confirmOpen && (
@@ -271,6 +321,7 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
                   onToggleQueue={handleToggleQueue}
                   onOpenMovie={handleOpenMovie}
                   onDraft={handleSelectMovie}
+                  openMonths={myOpenMonths}
                 />
                 {/* What you still need, always in view while you pick */}
                 <aside className="flex flex-col gap-4">

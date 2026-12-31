@@ -392,7 +392,8 @@ async function chooseAutoPick(draft: Draft, criticId: string, seasonYear: number
     const ranked = open
       .map((m) => {
         const n = perMonth.get((m.release_date ?? "").slice(5, 7)) ?? 0;
-        return { id: m.id, score: (buzz?.get(m.id) ?? m.popularity ?? 0) * (n === 0 ? 1.5 : n === 1 ? 1 : 0.6) };
+        // Open starter months come first (every month needs a starter); doubling up waits for the bench.
+        return { id: m.id, score: (buzz?.get(m.id) ?? m.popularity ?? 0) * (n === 0 ? 4 : n === 1 ? 0.5 : 0.25) };
       })
       .sort((a, b) => b.score - a.score);
     const id = pick(ranked);

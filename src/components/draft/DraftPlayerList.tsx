@@ -23,6 +23,8 @@ interface DraftPlayerListProps {
   label?: string;
   /** Shown when the list is empty. */
   emptyText?: string;
+  /** Season months your team still needs a starter for: those movies are highlighted. */
+  openMonths?: number[];
   isMyTurn: boolean;
   disabled: boolean;
   queuedIds: Set<string>;
@@ -68,12 +70,15 @@ export function DraftPlayerList({
   onDraft,
   label,
   emptyText = "Nothing matches.",
+  openMonths = [],
 }: DraftPlayerListProps) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: "proj", asc: true });
   const [kind, setKind] = useState<"all" | "movie" | "actor" | "director">("all");
   const [month, setMonth] = useState<number | "all">("all");
-  const [tag, setTag] = useState<"all" | "hits" | "academy">("all");
+  const [tag, setTag] = useState<"all" | "hits" | "academy" | "needs">("all");
+  const open = useMemo(() => new Set(openMonths), [openMonths]);
+  const fillsOpen = (m: MovieWithStats) => !m.id.includes(":") && open.has(releaseMonth(m.release_date) ?? -1);
   // Tags are worked out once per pool; months that actually have something in them.
   const tags = useMemo(() => tagPool(movies), [movies]);
   const monthsInPool = useMemo(
@@ -92,6 +97,7 @@ export function DraftPlayerList({
     if (month !== "all") ofKind = ofKind.filter((m) => !m.id.includes(":") && releaseMonth(m.release_date) === month);
     if (tag === "hits") ofKind = ofKind.filter((m) => tags.hits.has(m.id));
     if (tag === "academy") ofKind = ofKind.filter((m) => tags.academy.has(m.id));
+    if (tag === "needs") ofKind = ofKind.filter(fillsOpen);
     const filtered = q
       ? ofKind.filter(
           (m) =>
@@ -102,7 +108,8 @@ export function DraftPlayerList({
       : ofKind;
     const sorted = [...filtered].sort((a, b) => compare(a, b, sort.key, rankById));
     return sort.asc ? sorted : sorted.reverse();
-  }, [movies, query, sort, rankById, kind, month, tag, tags]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fillsOpen reads `open`
+  }, [movies, query, sort, rankById, kind, month, tag, tags, open]);
 
   function toggleSort(key: SortKey) {
     setSort((s) => (s.key === key ? { key, asc: !s.asc } : { key, asc: true }));
@@ -159,6 +166,7 @@ export function DraftPlayerList({
         <div className="fp-pills ml-auto">
           {([
             ["all", "Everything"],
+            ...(open.size ? ([["needs", `Fills my open months · ${open.size}`]] as const) : []),
             ["hits", `Box office hits · ${tags.hits.size}`],
             ["academy", `Awards contenders · ${tags.academy.size}`],
           ] as const).map(([id, label]) => (
@@ -216,7 +224,8 @@ export function DraftPlayerList({
                     </div>
                   </td>
                   <td className="num px-3 py-2 text-right text-xl text-primary">{m.projected != null ? m.projected.toFixed(1) : "—"}</td>
-                  <td className="px-3 py-2 text-xs text-muted-foreground">
+                  <td className={cn("px-3 py-2 text-xs", fillsOpen(m) ? "font-semibold text-primary" : "text-muted-foreground")}>
+                    {fillsOpen(m) && <span className="eyebrow block text-[10px]">Fills {MONTH_SHORT[releaseMonth(m.release_date)!]}</span>}
                     {m.release_date
                       ? new Date(`${m.release_date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "2-digit" })
                       : "TBA"}
