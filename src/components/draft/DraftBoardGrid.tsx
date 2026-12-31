@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DraftPickSlot } from "./DraftPickSlot";
@@ -42,6 +43,15 @@ export function DraftBoardGrid({
   variant = "compact",
   onOpenMovie,
 }: DraftBoardGridProps) {
+  // Open on the round being picked, not round 1.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const cur = root.current?.querySelector<HTMLElement>(`[data-round="${Math.floor(currentPickIndex / Math.max(1, draft.draft_order.length))}"]`);
+    if (cur && currentPickIndex > draft.draft_order.length) cur.scrollIntoView({ block: "center", behavior: "smooth" });
+    // Only when the board first opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const columns = `40px repeat(${draft.draft_order.length}, minmax(${variant === "poster" ? 120 : 140}px, ${variant === "poster" ? "170px" : "1fr"}))`;
   const slots     = buildBoardSlots(draft, picks, currentPickIndex);
   const byRound   = groupSlotsByRound(slots);
@@ -65,7 +75,7 @@ export function DraftBoardGrid({
   }
 
   return (
-    <div className="glass-card rounded-xl overflow-hidden">
+    <div ref={root} className="glass-card rounded-xl overflow-hidden">
       <div className="px-4 py-2.5 border-b border-white/8 flex items-center gap-2 shrink-0">
         <span className="eyebrow text-muted-foreground">
           Draft Board
@@ -122,12 +132,13 @@ export function DraftBoardGrid({
           {byRound.map((_, roundIndex) => (
             <div
               key={roundIndex}
-              className="grid gap-2 mb-2"
+              data-round={roundIndex}
+              className="grid gap-2 mb-2 scroll-mt-28"
               style={{ gridTemplateColumns: columns }}
             >
               {/* Round label */}
-              <div className="flex items-start justify-center pt-3">
-                <span className="text-xs font-bold text-muted-foreground">R{roundIndex + 1}</span>
+              <div className={cn("flex justify-center", variant === "poster" ? "items-start pt-3" : "items-center")}>
+                <span className="num text-base text-muted-foreground">R{roundIndex + 1}</span>
               </div>
 
               {/* One cell per participant column */}
@@ -141,7 +152,7 @@ export function DraftBoardGrid({
                 const slot = slotByIndex.get(pickIndex);
                 const isMySlot = p.id === currentUserId;
 
-                if (!slot) return <div key={p.id} className={variant === "poster" ? "aspect-2/3" : "min-h-[100px]"} />;
+                if (!slot) return <div key={p.id} className={variant === "poster" ? "aspect-2/3" : "h-16"} />;
 
                 return (
                   <DraftPickSlot

@@ -359,7 +359,7 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
             {view === "board" && (
               <div className="flex flex-col gap-4">
                 <MonthLegend months={SEASON_MONTHS} />
-                <DraftBoardGrid draft={draft} picks={picks} participants={participants} currentPickIndex={currentPickIndex} currentUserId={currentUserId} variant="poster" onOpenMovie={setOpenMovieId} />
+                <DraftBoardGrid draft={draft} picks={picks} participants={participants} currentPickIndex={currentPickIndex} currentUserId={currentUserId} onOpenMovie={setOpenMovieId} />
                 <DraftHistoryFeed picks={picks} currentUserId={currentUserId} criticCount={draft.draft_order.length} />
               </div>
             )}

@@ -2,7 +2,6 @@
 
 import { Film, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { genreColor } from "@/utils/draft-format.utils";
 import { MONTH_SHORT, monthColor, releaseMonth } from "@/utils/month-colors";
 import type { BoardSlot } from "@/utils/draft-board.utils";
 import type { Profile } from "@/types/critic";
@@ -23,7 +22,7 @@ interface DraftPickSlotProps {
 export function DraftPickSlot({ slot, participant, isMySlot, variant = "compact", onOpenMovie }: DraftPickSlotProps) {
   const { pick, isCurrent, isCompleted, isUpcoming } = slot;
   const isPoster = variant === "poster";
-  const emptyHeight = isPoster ? "aspect-2/3" : "min-h-[100px]";
+  const emptyHeight = isPoster ? "aspect-2/3" : "h-16";
 
   /* ── Completed pick, poster board ───────────────────────────────── */
   if (isCompleted && pick && isPoster) {
@@ -69,71 +68,38 @@ export function DraftPickSlot({ slot, participant, isMySlot, variant = "compact"
 
   /* ── Completed pick ─────────────────────────────────────────────── */
   if (isCompleted && pick) {
-    const firstGenre = pick.movie.genres?.[0];
+    // Compact board cell: a slim row (thumbnail, title, month, who), so a whole draft fits on a screen or two.
+    const mo = releaseMonth(pick.movie.release_date);
+    const person = pick.movie.id.includes(":");
     return (
-      <div
+      <button
+        type="button"
         onClick={() => onOpenMovie?.(pick.movie.id)}
-        style={{ borderLeftColor: monthColor(releaseMonth(pick.movie.release_date)), borderLeftWidth: 4 }}
+        title={pick.movie.title}
         className={cn(
-          "relative flex flex-col h-full min-h-[100px] rounded-lg overflow-hidden border transition-all",
-          onOpenMovie && "cursor-pointer hover:border-white/25",
-          isMySlot
-            ? "border-[var(--neon-cyan)]/30 bg-[var(--neon-cyan)]/5"
-            : "border-white/8 bg-white/4"
+          "flex h-16 w-full items-center gap-2 overflow-hidden rounded-lg border px-1.5 text-left transition-colors",
+          onOpenMovie && "hover:border-white/25",
+          isMySlot ? "border-primary/50 bg-primary/10" : "border-white/8 bg-white/[0.03]",
         )}
       >
-        {/* Poster / cinematic fallback */}
         {pick.movie.poster_url ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={pick.movie.poster_url}
-            alt={pick.movie.title}
-            className="w-full h-20 object-cover"
-          />
+          <img src={pick.movie.poster_url} alt="" className={cn("shrink-0 object-cover", person ? "size-11 rounded-full" : "h-13 w-9 rounded")} />
         ) : (
-          <div className="w-full h-20 flex items-center justify-center bg-white/4">
-            <Film className="size-7 opacity-20" />
-          </div>
+          <span className="flex h-13 w-9 shrink-0 items-center justify-center rounded bg-white/5"><Film className="size-4 opacity-30" /></span>
         )}
-
-        {/* Info */}
-        <div className="flex flex-col gap-0.5 p-2 flex-1">
-          <p
-            className={cn(
-              "text-[11px] font-semibold leading-tight line-clamp-2",
-              isMySlot ? "text-[var(--neon-cyan)]" : "text-foreground"
-            )}
-          >
-            {pick.movie.title}
-          </p>
-          <div className="flex items-center gap-1 mt-0.5 flex-wrap">
-            {pick.movie.release_year && (
-              <span className="text-[10px] text-muted-foreground">{pick.movie.release_year}</span>
-            )}
-            {firstGenre && (
-              <span
-                className={cn(
-                  "text-[9px] px-1.5 py-0.5 rounded-full border font-medium leading-none",
-                  genreColor(firstGenre)
-                )}
-              >
-                {firstGenre}
-              </span>
-            )}
-          </div>
-          <p className="text-[9px] text-muted-foreground mt-auto pt-1 truncate">
-            {isMySlot ? "You" : participant?.display_name ?? ""}
-          </p>
-        </div>
-
-        {/* My-pick star badge */}
-        {isMySlot && (
-          <Star
-            className="absolute top-1 right-1 size-3"
-            style={{ color: "var(--neon-cyan)", fill: "var(--neon-cyan)" }}
-          />
-        )}
-      </div>
+        <span className="min-w-0 flex-1">
+          <span className={cn("block truncate text-xs font-semibold", isMySlot && "text-primary")}>{pick.movie.title}</span>
+          <span className="mt-0.5 flex items-center gap-1.5">
+            {person ? (
+              <span className="eyebrow text-[10px] text-muted-foreground">{pick.movie.id.startsWith("actor:") ? "Actor" : "Director"}</span>
+            ) : mo ? (
+              <span className="eyebrow rounded-sm px-1 text-[10px] text-black" style={{ background: monthColor(mo) }}>{MONTH_SHORT[mo]}</span>
+            ) : null}
+            <span className="truncate text-[10px] text-muted-foreground">{isMySlot ? "You" : participant?.display_name ?? ""}</span>
+          </span>
+        </span>
+      </button>
     );
   }
 
