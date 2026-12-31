@@ -15,6 +15,7 @@ export function FantasyBlog({ images }: { images: string[] }) {
   const pieces = [
     { href: `/projections/${k}`, kind: "Projections", title: `${month} projections` },
     { href: `/projections/${k}#start-sit`, kind: "Start or sit", title: `Who to start in ${month}` },
+    { href: "/indie", kind: "Indie Spotlight", title: "Sleeper picks from the small releases" },
     ...EDITORIAL.filter((p) => p.kind !== "Review").map((p) => ({ href: `/news/${p.slug}`, kind: p.kind, title: p.title })),
   ];
   return (

@@ -1,5 +1,5 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Trophy } from "lucide-react";
+import { CupIcon } from "@/components/brand/NavIcons";
 import { cn } from "@/lib/utils";
 import type { SeasonStandings } from "@/types";
 import { ProfileLink } from "@/components/profile/ProfileLink";
@@ -12,23 +12,23 @@ export function StandingsTable({ standings }: StandingsTableProps) {
   const showTies = standings.standings.some((r) => (r.ties ?? 0) > 0);
   if (standings.standings.length === 0) {
     return (
-      <div className="rounded-xl border p-6 text-center text-sm text-muted-foreground">
+      <div className="scoreboard p-6 text-center text-sm text-muted-foreground">
         Standings appear once critics join the guild.
       </div>
     );
   }
   return (
-    <div className="overflow-hidden border-y border-white/8">
+    <div className="scoreboard overflow-hidden">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-white/8">
-            <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground w-8">#</th>
-            <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Critic</th>
-            <th className="px-4 py-2.5 text-center text-xs font-medium text-muted-foreground">W</th>
-            <th className="px-4 py-2.5 text-center text-xs font-medium text-muted-foreground">L</th>
-            {showTies && <th className="px-4 py-2.5 text-center text-xs font-medium text-muted-foreground">T</th>}
-            <th className="px-4 py-2.5 text-right text-xs font-medium text-muted-foreground">PF</th>
-            <th className="px-4 py-2.5 text-right text-xs font-medium text-muted-foreground">PA</th>
+          <tr className="border-b border-[#f5b942]/20">
+            <th className="eyebrow px-4 pb-2 pt-3 text-left text-[#f5b942]/80 w-8">#</th>
+            <th className="eyebrow px-4 pb-2 pt-3 text-left text-[#f5b942]/80">Critic</th>
+            <th className="eyebrow px-4 pb-2 pt-3 text-center text-[#f5b942]/80">W</th>
+            <th className="eyebrow px-4 pb-2 pt-3 text-center text-[#f5b942]/80">L</th>
+            {showTies && <th className="eyebrow px-4 pb-2 pt-3 text-center text-[#f5b942]/80">T</th>}
+            <th className="eyebrow px-4 pb-2 pt-3 text-right text-[#f5b942]/80">PF</th>
+            <th className="eyebrow px-4 pb-2 pt-3 text-right text-[#f5b942]/80">PA</th>
           </tr>
         </thead>
         <tbody>
@@ -38,27 +38,27 @@ export function StandingsTable({ standings }: StandingsTableProps) {
             const isFirst = i === 0 && played;
 
             return (
-              <tr key={row.critic_id} className={cn("border-b border-white/8 last:border-0 transition-colors hover:bg-accent/30", isFirst && "bg-primary/5")}>
-                <td className="px-4 py-3 text-muted-foreground">
-                  {isFirst ? <Trophy className="size-3.5 text-primary" /> : i + 1}
+              <tr key={row.critic_id} className={cn("border-b border-white/6 last:border-0 transition-colors hover:bg-white/[0.03]", isFirst && "bg-[linear-gradient(90deg,rgba(245,185,66,0.14),transparent_60%)] shadow-[inset_3px_0_0_#f5b942]")}>
+                <td className="num w-8 px-4 py-3 text-2xl text-muted-foreground">
+                  {isFirst ? <CupIcon filled className="size-5 text-primary" /> : i + 1}
                 </td>
                 <td className="px-4 py-3">
                   <ProfileLink id={row.critic_id} className="flex items-center gap-2 hover:no-underline [&:hover_.pl-name]:underline">
-                    <Avatar className="size-6">
+                    <Avatar className="size-8 ring-1 ring-white/15">
                       <AvatarImage src={row.avatar_url ?? undefined} />
                       <AvatarFallback className="text-xs">{initials}</AvatarFallback>
                     </Avatar>
                     <span className="min-w-0">
-                      <span className="pl-name block truncate font-medium">{row.team_name?.trim() || row.display_name}</span>
+                      <span className="pl-name block truncate font-semibold">{row.team_name?.trim() || row.display_name}</span>
                       {row.team_name?.trim() && <span className="block truncate text-xs text-muted-foreground">{row.display_name}</span>}
                     </span>
                   </ProfileLink>
                 </td>
-                <td className={cn("px-4 py-3 text-center font-semibold", row.wins > 0 ? "text-green-500" : "text-muted-foreground")}>{row.wins}</td>
-                <td className="px-4 py-3 text-center text-muted-foreground">{row.losses}</td>
-                {showTies && <td className="px-4 py-3 text-center text-muted-foreground">{row.ties ?? 0}</td>}
-                <td className="px-4 py-3 text-right tabular-nums">{row.points_for.toFixed(1)}</td>
-                <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{row.points_against.toFixed(1)}</td>
+                <td className={cn("num px-4 py-3 text-center text-xl", row.wins > 0 ? "text-primary" : "text-muted-foreground")}>{row.wins}</td>
+                <td className="num px-4 py-3 text-center text-xl text-muted-foreground">{row.losses}</td>
+                {showTies && <td className="num px-4 py-3 text-center text-xl text-muted-foreground">{row.ties ?? 0}</td>}
+                <td className="num px-4 py-3 text-right text-xl tabular-nums text-[#f7f3ea]">{row.points_for.toFixed(1)}</td>
+                <td className="num px-4 py-3 text-right text-xl tabular-nums text-muted-foreground">{row.points_against.toFixed(1)}</td>
               </tr>
             );
           })}
