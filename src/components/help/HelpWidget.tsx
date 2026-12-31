@@ -37,8 +37,9 @@ export function HelpWidget() {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [msgs, open]);
 
-  // Hide inside the live draft room so it never covers the pick button.
-  if (pathname?.includes("/draft")) return null;
+  // Hide inside the live draft room so it never covers the pick button, and on the sign-in
+  // screens, which have their own help links.
+  if (pathname?.includes("/draft") || /^\/(login|signup|reset-password|join|invite)/.test(pathname ?? "")) return null;
 
   function ask(question: string) {
     const q = question.trim();
@@ -161,13 +162,13 @@ export function HelpWidget() {
       <button
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? "Close help" : "Open help"}
-        className="group flex items-center gap-2 rounded-full bg-[#1c140b] p-1 pr-1 text-sm font-semibold text-[#f7f3ea] shadow-[0_0_0_2px_#f5b942,0_0_18px_rgba(245,185,66,0.35)] transition hover:scale-105 sm:pr-4"
+        className="group flex items-center gap-2 rounded-full bg-[#1c140b] p-0.5 text-sm font-semibold text-[#f7f3ea] opacity-90 shadow-[0_0_0_2px_#f5b942,0_0_14px_rgba(245,185,66,0.3)] transition hover:scale-105 hover:opacity-100 sm:p-1 sm:pr-4 sm:opacity-100"
       >
         {open ? (
-          <span className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground"><X className="size-5" /></span>
+          <span className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground sm:size-11"><X className="size-5" /></span>
         ) : (
           // The popcorn mascot, cropped in on his face.
-          <span aria-hidden className="size-11 rounded-full bg-[url(/brand/mascot.webp)] bg-[length:260%] bg-[position:50%_40%] ring-1 ring-black/40" />
+          <span aria-hidden className="size-9 rounded-full bg-[url(/brand/mascot.webp)] bg-[length:260%] bg-[position:50%_40%] ring-1 ring-black/40 sm:size-11" />
         )}
         {!open && <span className="hidden sm:inline">Help</span>}
       </button>
