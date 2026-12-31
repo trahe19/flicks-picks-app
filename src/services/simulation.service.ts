@@ -139,8 +139,9 @@ export async function createSimulation(input: SimulationInput): Promise<string> 
       draft_order: order,
       rounds,
       time_per_pick_seconds: 120,
-      // With friends, wait for them: the owner starts the draft once everyone has joined.
-      scheduled_at: input.friends ? null : new Date().toISOString(),
+      // No start time: the owner sets the clock, order and rounds in the commissioner tools first,
+      // then presses Start (with friends, once everyone has joined).
+      scheduled_at: null,
       started_at: null,
       completed_at: null,
     });
