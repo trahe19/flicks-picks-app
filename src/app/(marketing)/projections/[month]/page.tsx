@@ -8,8 +8,48 @@ import { isPremium } from "@/services/premium.service";
 import { MiniPoster, formatRelease } from "@/components/gameplay/MiniPoster";
 import { startSitTips, FREE_TIPS } from "@/utils/start-sit";
 import { cn } from "@/lib/utils";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { SCORING_BILLING_MAX, roleLabel, talentShare, type TalentRole } from "@/utils/talent";
 
-type Props = { params: Promise<{ month: string }> };
+type Props = { params: Promise<{ month: string }>; searchParams: Promise<{ show?: string }> };
+type Show = "all" | "movie" | "actor" | "director";
+
+/** One row of the mixed board: a movie, or an actor or director projected from this month's movies. */
+interface Row {
+  kind: "movie" | "actor" | "director";
+  id: string;
+  title: string;
+  image: string | null;
+  points: number;
+  sub: string;
+  href: string;
+  why: string[];
+}
+
+/** Actors and directors with movies opening this month, projected from those movies' points. */
+async function talentRows(list: Array<{ movie_id: string; title: string; points: number }>): Promise<Row[]> {
+  if (!list.length) return [];
+  const pts = new Map(list.map((p) => [p.movie_id, p]));
+  const { data } = await createAdminClient()
+    .from("movie_credits")
+    .select("person_id, role, billing, movie_id, people(name, profile_url)")
+    .in("movie_id", list.map((p) => p.movie_id))
+    .lte("billing", SCORING_BILLING_MAX)
+    .limit(2000);
+  type C = { person_id: string; role: TalentRole; billing: number; movie_id: string; people: { name: string; profile_url: string | null } | null };
+  const byKey = new Map<string, Row & { parts: string[] }>();
+  for (const c of (data ?? []) as unknown as C[]) {
+    const m = pts.get(c.movie_id);
+    const share = talentShare(c.role, c.billing);
+    if (!m || !c.people || !share) continue;
+    const key = `${c.role}:${c.person_id}`;
+    const r = byKey.get(key) ?? { kind: c.role, id: key, title: c.people.name, image: c.people.profile_url, points: 0, sub: "", href: `/talent/${c.person_id}`, why: [], parts: [] };
+    r.points += share * m.points;
+    r.parts.push(`${roleLabel(c.role, c.billing)} in ${m.title}`);
+    byKey.set(key, r);
+  }
+  return [...byKey.values()].map(({ parts, ...r }) => ({ ...r, points: Math.round(r.points * 10) / 10, sub: `${r.kind === "actor" ? "Actor" : "Director"} · ${parts.join(", ")}`, why: [`Their share of ${parts.join(" and ")}.`] }));
+}
 
 const label = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 const shift = (m: string, n: number) => {
@@ -23,8 +63,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: /^\d{4}-\d{2}$/.test(month) ? `Projections · ${label(month)}` : "Projections" };
 }
 
-export default async function ProjectionsPage({ params }: Props) {
+export default async function ProjectionsPage({ params, searchParams }: Props) {
   const { month } = await params;
+  const sp = await searchParams;
+  const show: Show = sp.show === "movie" || sp.show === "actor" || sp.show === "director" ? sp.show : "all";
   if (!/^\d{4}-\d{2}$/.test(month)) notFound();
   const supabase = await createClient();
   const {
@@ -36,6 +78,13 @@ export default async function ProjectionsPage({ params }: Props) {
   const buzz = new Map(list.map((p) => [p.movie_id, Number(/#(\d+) in buzz/.exec(p.why[0] ?? "")?.[1] ?? 99)]));
   const tips = startSitTips(list.map((p) => ({ ...p, buzzRank: buzz.get(p.movie_id) ?? 99 })));
   const shown = premium ? tips : tips.slice(0, FREE_TIPS);
+  // The board: movies, actors and directors together in projection order, or one kind at a time.
+  const movieRows: Row[] = list.map((p) => ({ kind: "movie", id: p.movie_id, title: p.title, image: p.poster_url, points: p.points, sub: formatRelease(p.release_date), href: `/movies/${p.movie_id}`, why: p.why }));
+  const talent = await talentRows(list).catch(() => [] as Row[]);
+  const board = [...movieRows, ...talent]
+    .filter((r) => show === "all" || r.kind === show)
+    .sort((a, b) => b.points - a.points)
+    .slice(0, 80);
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-6">
@@ -89,50 +138,73 @@ export default async function ProjectionsPage({ params }: Props) {
         )}
       </section>
 
-      <section className="overflow-hidden rounded-2xl border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
-            <tr>
-              <th className="w-10 p-2">#</th>
-              <th className="p-2">Movie</th>
-              <th className="p-2 text-right">Projected</th>
-              <th className="hidden p-2 md:table-cell">Why</th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.slice(0, 60).map((p) => (
-              <tr key={p.movie_id} className="border-t align-top">
-                <td className="p-2 font-bold tabular-nums text-muted-foreground">{p.rank}</td>
-                <td className="p-2">
-                  <Link href={`/movies/${p.movie_id}`} className="flex items-center gap-2 hover:text-primary">
-                    <MiniPoster src={p.poster_url} title={p.title} className="h-12 w-8 shrink-0" />
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium">{p.title}</span>
-                      <span className="block text-xs text-muted-foreground">{formatRelease(p.release_date)}</span>
-                    </span>
-                  </Link>
-                </td>
-                <td className="p-2 text-right text-base font-bold tabular-nums">{p.points.toFixed(1)}</td>
-                <td className="hidden max-w-sm p-2 text-xs text-muted-foreground md:table-cell">
-                  {premium ? (
-                    p.why.join(" ")
-                  ) : (
-                    <Link href="/premium" className="inline-flex items-center gap-1 text-amber-400/80 hover:text-amber-400">
-                      <Lock className="size-3" /> Premium
+      <section className="space-y-3">
+        <nav className="fp-pills" aria-label="Show">
+          {(
+            [
+              ["all", "All"],
+              ["movie", "Movies"],
+              ["actor", "Actors"],
+              ["director", "Directors"],
+            ] as Array<[Show, string]>
+          ).map(([k, l]) => (
+            <Link key={k} href={k === "all" ? `/projections/${month}` : `/projections/${month}?show=${k}`} scroll={false} aria-current={show === k ? "page" : undefined} className="fp-pill">
+              {l}
+            </Link>
+          ))}
+        </nav>
+        <div className="scoreboard overflow-hidden">
+          <table className="w-full text-sm">
+            <thead className="text-left text-muted-foreground">
+              <tr className="border-b border-[#f5b942]/20">
+                <th className="eyebrow w-10 p-2 text-[#f5b942]/80">#</th>
+                <th className="eyebrow p-2 text-[#f5b942]/80">Name</th>
+                <th className="eyebrow p-2 text-right text-[#f5b942]/80">Projected</th>
+                <th className="eyebrow hidden p-2 text-[#f5b942]/80 md:table-cell">Why</th>
+              </tr>
+            </thead>
+            <tbody>
+              {board.map((r, i) => (
+                <tr key={r.id} className="border-t border-white/6 align-top">
+                  <td className="num p-2 text-lg text-muted-foreground">{i + 1}</td>
+                  <td className="p-2">
+                    <Link href={r.href} className="flex items-center gap-2 hover:text-primary">
+                      {r.kind === "movie" ? (
+                        <MiniPoster src={r.image} title={r.title} className="h-12 w-8 shrink-0" />
+                      ) : r.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={r.image} alt="" className="size-10 shrink-0 rounded-full object-cover ring-1 ring-white/15" />
+                      ) : (
+                        <span className="size-10 shrink-0 rounded-full bg-white/10" />
+                      )}
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{r.title}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{r.sub}</span>
+                      </span>
                     </Link>
-                  )}
-                </td>
-              </tr>
-            ))}
-            {list.length === 0 && (
-              <tr>
-                <td colSpan={4} className="p-4 text-muted-foreground">
-                  No releases on file for this month yet.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+                  </td>
+                  <td className="num p-2 text-right text-xl text-primary">{r.points.toFixed(1)}</td>
+                  <td className="hidden max-w-sm p-2 text-xs text-muted-foreground md:table-cell">
+                    {premium ? (
+                      r.why.join(" ")
+                    ) : (
+                      <Link href="/premium" className="inline-flex items-center gap-1 text-amber-400/80 hover:text-amber-400">
+                        <Lock className="size-3" /> Premium
+                      </Link>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {board.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="p-4 text-muted-foreground">
+                    {list.length === 0 ? "No releases on file for this month yet." : "Nothing here for this month."}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </section>
       <p className="text-xs text-muted-foreground">Projections are estimates from buzz, genre history, budget and opening-weekend competition. They update as release dates and buzz change.</p>
     </div>

@@ -12,7 +12,7 @@ type Tab = "players" | "queue" | "team" | "board";
 
 type Kind = "movie" | "actor" | "director";
 const kindOf = (id: string): Kind => (id.startsWith("actor:") ? "actor" : id.startsWith("director:") ? "director" : "movie");
-const KIND_LABEL: Record<Kind, string> = { movie: "Movies", actor: "Actors", director: "Directors" };
+const KIND_LABEL: Record<Kind | "all", string> = { all: "All", movie: "Movies", actor: "Actors", director: "Directors" };
 
 interface Props {
   available: MovieWithStats[];
@@ -61,16 +61,18 @@ export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, on
 
   const covered = useMemo(() => new Set(myPicks.map((p) => releaseMonth(p.release_date)).filter((m): m is number => m !== null)), [myPicks]);
   const open = months.filter((m) => !covered.has(m));
-  const [kind, setKind] = useState<Kind>("movie");
+  // Everything together in projection order by default; one kind at a time from the pills.
+  const [kind, setKind] = useState<Kind | "all">("all");
   const kinds = useMemo(() => (["movie", "actor", "director"] as Kind[]).filter((k) => available.some((m) => kindOf(m.id) === k)), [available]);
   // A role you've filled drops out of the pool; fall back to one that's still open.
-  const shown: Kind = kinds.includes(kind) ? kind : kinds[0] ?? "movie";
+  const shown: Kind | "all" = kind === "all" || kinds.includes(kind) ? kind : "all";
   const [month, setMonth] = useState<number | "all">("all");
   const [tag, setTag] = useState<"all" | "hits" | "academy">("all");
   const tags = useMemo(() => tagPool(available), [available]);
   const list = useMemo(() => {
-    let base = tab === "queue" ? available.filter((m) => queue.has(m.id)) : available.filter((m) => kindOf(m.id) === shown);
-    if (tab === "players" && shown === "movie") {
+    let base = tab === "queue" ? available.filter((m) => queue.has(m.id)) : available.filter((m) => shown === "all" || kindOf(m.id) === shown);
+    if (tab === "players" && shown !== "actor" && shown !== "director" && (month !== "all" || tag !== "all")) {
+      base = base.filter((m) => kindOf(m.id) === "movie");
       if (month !== "all") base = base.filter((m) => releaseMonth(m.release_date) === month);
       if (tag === "hits") base = base.filter((m) => tags.hits.has(m.id));
       if (tag === "academy") base = base.filter((m) => tags.academy.has(m.id));
@@ -131,14 +133,14 @@ export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, on
         <div className="space-y-3">
           {tab === "players" && kinds.length > 1 && (
             <div className="flex gap-1.5" role="tablist" aria-label="Pick a movie, actor or director">
-              {kinds.map((k) => (
+              {(["all", ...kinds] as Array<Kind | "all">).map((k) => (
                 <button key={k} role="tab" aria-selected={shown === k} onClick={() => setKind(k)} className={cn("rounded-full px-3 py-1 text-sm font-medium", shown === k ? "bg-primary text-primary-foreground" : "bg-white/5 text-muted-foreground")}>
                   {KIND_LABEL[k]}
                 </button>
               ))}
             </div>
           )}
-          {tab === "players" && shown === "movie" && (
+          {tab === "players" && (shown === "movie" || shown === "all") && (
             <div className="flex items-center gap-2 overflow-x-auto">
               <select value={month} onChange={(e) => setMonth(e.target.value === "all" ? "all" : Number(e.target.value))} aria-label="Month" className="shrink-0 rounded-full border border-white/15 bg-[#0d0a07] px-3 py-1.5 text-sm">
                 <option value="all">Any month</option>
@@ -159,11 +161,11 @@ export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, on
           {tab === "players" && (
             <label className="relative block">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${KIND_LABEL[shown].toLowerCase()}`} className="w-full rounded-full border bg-background py-2 pl-9 pr-4 text-sm" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={shown === "all" ? "Search movies and people" : `Search ${KIND_LABEL[shown].toLowerCase()}`} className="w-full rounded-full border bg-background py-2 pl-9 pr-4 text-sm" />
             </label>
           )}
           {list.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">{tab === "queue" ? "Star movies to line them up here." : `No ${KIND_LABEL[shown].toLowerCase()} match.`}</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">{tab === "queue" ? "Star movies to line them up here." : shown === "all" ? "Nothing matches." : `No ${KIND_LABEL[shown].toLowerCase()} match.`}</p>
           ) : (
             <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">
               {list.map((m) => {

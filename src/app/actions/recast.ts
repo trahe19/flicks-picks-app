@@ -126,3 +126,9 @@ export async function myIdAction(): Promise<string | null> {
     return null;
   }
 }
+
+/** The draft room's music: cinematic, royalty-free tracks with credits. */
+export async function draftMusicAction(): Promise<ClipTrack[]> {
+  const { draftMusic } = await import("@/services/clip.service");
+  return draftMusic().catch(() => []);
+}

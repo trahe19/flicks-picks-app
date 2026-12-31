@@ -19,6 +19,7 @@ import type { DraftBoardState } from "@/types";
 import type { DraftMovieInfo, MovieWithStats } from "@/types/movie";
 import { MobileDraft } from "@/components/draft/MobileDraft";
 import { FilmLeader } from "@/components/draft/FilmLeader";
+import { DraftMusic } from "@/components/draft/DraftMusic";
 
 /** The room is four things: who's left, your queue, your team, and the board. */
 type DraftView = "available" | "queue" | "team" | "board";
@@ -177,6 +178,8 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
     <div className="flex flex-col gap-4">
       {/* Opening countdown, once, when the draft has just started. */}
       <FilmLeader draftId={draft.id} show={draft.status === "active" && picks.length === 0} />
+      {/* Cinematic music under the draft (off until you turn it on) */}
+      {draft.status === "active" && <DraftMusic />}
 
       {/* ── Status bar (larger screens; phones get a compact one in MobileDraft) ── */}
       <div className="hidden lg:block">
