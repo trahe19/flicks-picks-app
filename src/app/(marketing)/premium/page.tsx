@@ -10,9 +10,11 @@ export const metadata: Metadata = { title: "Premium" };
 const FREE = [
   `${FREE_GUILD_LIMIT} guilds (created or joined)`,
   "Drafts, lineups, the Vault, trades and playoffs",
-  "Rate and log movies, diary, watchlist, Wrapped",
-  "Every Arcade game",
-  "Mock drafts for last season and the upcoming one, projections, and the basic trade and draft analyzers",
+  "Rate and log movies, watchlist, Top four and Wrapped",
+  "The Lobby: post ratings, Studio edits, clips, tier lists and hot takes, and share them anywhere",
+  "Every Arcade game, Daily and Practice, plus Box Office Calls and the Oscar ballot",
+  "Film of the Day and your cinematic streak",
+  "Mock drafts for last season and the upcoming one, projections with the top 3 start-or-sit tips, and the basic trade and draft analyzers",
   "Simulator: replay last season",
 ];
 

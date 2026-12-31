@@ -27,6 +27,7 @@ import { PostBar } from "@/components/templates/PostBar";
 import { DeletePost } from "@/components/lobby/DeletePost";
 import { DeleteListButton } from "@/components/lists/DeleteListButton";
 import { FollowButton } from "@/components/ratings/FollowButton";
+import { ShareButton } from "@/components/social/ShareButton";
 import { RatingSocial } from "@/components/ratings/RatingSocial";
 import { canSeeRatings, getRatingSocial } from "@/services/social.service";
 import { ScoreBadge } from "@/components/ratings/ScoreBadge";
@@ -40,7 +41,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   if (id === "me") return { title: "Your profile" };
   const p = await getPublicProfile(id, null);
-  return { title: p ? `${p.display_name} on FlicksPicks` : "Profile" };
+  if (!p) return { title: "Profile" };
+  // What a shared link shows in a text thread: their name, bio and photo.
+  const description = p.bio || `${p.username ? `@${p.username}` : p.display_name}'s ratings, lists and edits on FlicksPicks.`;
+  return {
+    title: `${p.display_name} on FlicksPicks`,
+    description,
+    openGraph: { title: `${p.display_name} on FlicksPicks`, description, ...(p.avatar_url ? { images: [{ url: p.avatar_url }] } : {}) },
+    twitter: { card: "summary", title: `${p.display_name} on FlicksPicks`, description },
+  };
 }
 
 const TABS = [
@@ -142,6 +151,7 @@ export default async function UserPage({ params, searchParams }: Props) {
       <span className="text-xs text-muted-foreground">{n === 1 ? one : many}</span>
     </>
   );
+  const shareCls = "flex items-center justify-center gap-1 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/15";
   // Filled in once the posts are loaded (a private profile shows only the follow counts).
   const headerWith = (posts: number | null, soundtrack?: { href: string; label: string } | null) => (
     <header className="mx-auto max-w-2xl space-y-3">
@@ -177,17 +187,19 @@ export default async function UserPage({ params, searchParams }: Props) {
         )}
       </div>
       {isMe ? (
-        <div className="grid grid-cols-2 gap-2 sm:max-w-sm">
+        <div className="grid grid-cols-[1fr_1fr_auto] gap-2 sm:max-w-md">
           <Link href="/profile" className="rounded-lg bg-white/10 px-3 py-1.5 text-center text-sm font-semibold hover:bg-white/15">
             Edit profile
           </Link>
           <InviteFriendsButton userId={id} className="w-full" />
+          <ShareButton path={`/u/${id}`} text="My movie ratings on FlicksPicks" label="Share profile" iconOnly className={shareCls} />
         </div>
-      ) : user ? (
-        <div className="sm:max-w-sm [&>*]:w-full">
-          <FollowButton userId={id} following={profile.viewerFollows} />
+      ) : (
+        <div className="grid grid-cols-[1fr_auto] gap-2 sm:max-w-sm">
+          {user ? <div className="[&>*]:w-full"><FollowButton userId={id} following={profile.viewerFollows} /></div> : <span />}
+          <ShareButton path={`/u/${id}`} text={`${profile.display_name} on FlicksPicks`} label="Share profile" iconOnly className={shareCls} />
         </div>
-      ) : null}
+      )}
     </header>
   );
   const header = headerWith(null);

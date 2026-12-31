@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { ThumbsUp, ThumbsDown, MessageCircle, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ShareButton } from "@/components/social/ShareButton";
 import { reactAction, commentsAction, addCommentAction, deleteCommentAction } from "@/app/actions/social";
 import type { RatingSocial as Social, RatingComment } from "@/services/social.service";
 
@@ -84,6 +85,7 @@ export function RatingSocial({ ratingId, initial, signedIn, defaultOpen = false,
         <button type="button" onClick={toggleComments} aria-expanded={open} className={cn(btn, open && "text-foreground")}>
           <MessageCircle className="size-3.5" /> {s.comments ? `${s.comments}` : "Comment"}
         </button>
+        <ShareButton path={`/r/${ratingId}`} text="Check this out on FlicksPicks" className={btn} />
       </div>
 
       {open && (
