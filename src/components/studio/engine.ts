@@ -2,6 +2,8 @@
 
 import { loadYouTube, type YTPlayer } from "@/components/clips/youtube";
 import type { ClipFx, EditData, EditMusic } from "@/services/studio.service";
+import { addVoice, removeVoice, setVoiceAudible } from "@/lib/audio-session";
+export { setVoiceAudible };
 
 /** A reverb "room": a short burst of decaying noise, made on the fly (no files to load). */
 function impulse(ctx: AudioContext, seconds = 2.8, decay = 2.5): AudioBuffer {
@@ -23,16 +25,6 @@ let shared: AudioContext | null = null;
 export function sharedAudio(): AudioContext {
   shared ??= new AudioContext();
   return shared;
-}
-if (typeof navigator !== "undefined") {
-  // Tell iPhones this is media playback (like a video app), so edit music still plays with the
-  // ring/silent switch on silent. Safari 17+; elsewhere it's ignored.
-  try {
-    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
-    if (session) session.type = "playback";
-  } catch {
-    /* older browsers */
-  }
 }
 if (typeof document !== "undefined") {
   const unlock = () => {
@@ -148,8 +140,10 @@ export async function playMusic(ctx: AudioContext, music: EditMusic, offset = 0,
       el.muted = false;
       // Keep it buffered for next time.
       plain.set(music.track.audio, el);
+      removeVoice(stop);
     };
     stop.el = el;
+    addVoice(stop, !el.muted);
     return stop;
   }
   const src = ctx.createBufferSource();
@@ -180,8 +174,10 @@ export async function playMusic(ctx: AudioContext, music: EditMusic, offset = 0,
       /* already stopped */
     }
     master.disconnect();
+    removeVoice(stop);
   };
   stop.setVolume = (v) => (master.gain.value = Math.max(0, v));
+  addVoice(stop, !(out instanceof GainNode && out.gain.value === 0));
   return stop;
 }
 
@@ -821,6 +817,7 @@ export class EditEngine {
     this.muted = muted;
     if (this.out) this.out.gain.value = muted ? 0 : 1;
     if (this.stopMusic?.el) this.stopMusic.el.muted = muted;
+    setVoiceAudible(this.stopMusic, !muted);
     if (this.voice) this.voice.muted = muted;
     for (const el of this.layerEls.values()) el.muted = muted;
     this.applyVolumes();

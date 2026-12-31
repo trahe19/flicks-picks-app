@@ -5,7 +5,7 @@
  * each frame with the same Compositor the renderer records with, so the preview is exactly what gets
  * posted, and it starts and seeks immediately: every shot is a file already loaded in the page.
  */
-import { decodeTrack, editLength, playMusic, segmentTimes, sharedAudio, type StopMusic } from "@/components/studio/engine";
+import { decodeTrack, editLength, playMusic, segmentTimes, sharedAudio, type StopMusic, setVoiceAudible } from "@/components/studio/engine";
 import { Compositor, loadShot, type Shot } from "@/components/studio/compositor";
 import { RENDER_H, RENDER_W } from "@/components/studio/render";
 import type { EditData } from "@/services/studio.service";
@@ -40,6 +40,7 @@ export class CanvasEngine {
     this.muted = muted;
     if (this.out) this.out.gain.value = muted ? 0 : 1;
     if (this.stopMusic?.el) this.stopMusic.el.muted = muted;
+    setVoiceAudible(this.stopMusic, !muted);
     if (this.voice) this.voice.muted = muted;
   }
   private layerSrcs: AudioBufferSourceNode[] = [];
