@@ -5,10 +5,15 @@ import { Crown, Film, Users } from "lucide-react";
 import { getTalentIndex } from "@/services/talent-pages.service";
 import { Suspense } from "react";
 import { ForYou } from "@/components/movie/ForYou";
+import { FilmOfTheDay } from "@/components/daily/FilmOfTheDay";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Movies" };
 
 export default async function TopPage() {
+  const {
+    data: { user },
+  } = await (await createClient()).auth.getUser();
   const [soonPage, years] = await Promise.all([
     browseMovies({ soon: true, sort: "points", page: 1 }).catch(() => ({ movies: [], total: 0 })),
     scoredYears().catch(() => [] as number[]),
@@ -33,6 +38,10 @@ export default async function TopPage() {
         </div>
 
       </header>
+
+      <Suspense fallback={<div className="h-44 animate-pulse rounded-2xl bg-white/5" />}>
+        <FilmOfTheDay userId={user?.id ?? null} />
+      </Suspense>
 
       <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-white/5" />}>
         <ForYou />
