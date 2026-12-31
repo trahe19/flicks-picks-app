@@ -83,6 +83,68 @@ const fitModel = unstable_cache(
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
+/*
+ * Anticipation for replayed (simulated) seasons. A movie's popularity today already reflects how it
+ * did: it spikes on opening and fades for months. So for movies that have already come out, we rank
+ * them by what was known in advance (budget, franchise, blockbuster genre) and give each the buzz a
+ * movie at that same rank has among movies that haven't opened yet: a fair "before release" picture.
+ */
+const FRANCHISE_TITLE = /(\b(part|chapter|vol\.?|volume|returns|reloaded|rises)\b|\b(2|3|4|5|ii|iii|iv)\b|:)/i;
+const BLOCKBUSTER = new Set(["Action", "Adventure", "Animation", "Science Fiction", "Fantasy", "Family"]);
+
+/** Popularity of movies that haven't opened yet, high to low: what pre-release buzz looks like. */
+const preReleaseBuzz = unstable_cache(
+  async (): Promise<number[]> => {
+    const { data } = await createAdminClient()
+      .from("movies")
+      .select("popularity")
+      .gt("release_date", new Date().toISOString().slice(0, 10))
+      .eq("original_language", "en")
+      .gte("popularity", POOL_MIN_POPULARITY)
+      .order("popularity", { ascending: false })
+      .limit(1500);
+    return (data ?? []).map((r) => Number(r.popularity ?? 0)).filter((x) => x > 0);
+  },
+  ["prerelease-buzz-v1"],
+  { revalidate: 6 * 3600 }
+);
+
+/** Pre-release buzz for movies, keyed by id: used to project and to rank bots in replayed seasons. */
+export async function anticipatedPopularity(movieIds: string[]): Promise<Map<string, number>> {
+  if (!movieIds.length) return new Map();
+  const admin = createAdminClient();
+  const today = new Date().toISOString().slice(0, 10);
+  const [buzz, { data }] = await Promise.all([
+    preReleaseBuzz(),
+    admin.from("movies").select("id, title, popularity, genres, release_date, movie_stats(budget_usd)").in("id", movieIds),
+  ]);
+  type R = { id: string; title: string; popularity: number | null; genres: string[] | null; release_date: string | null; movie_stats: { budget_usd: number | null } | Array<{ budget_usd: number | null }> | null };
+  const rows = (data ?? []) as unknown as R[];
+  const out = new Map<string, number>();
+  const past: Array<{ id: string; key: number }> = [];
+  for (const m of rows) {
+    if (!m.release_date || m.release_date > today) {
+      out.set(m.id, Number(m.popularity ?? 0)); // still upcoming: today's buzz is pre-release buzz
+      continue;
+    }
+    const budget = (Array.isArray(m.movie_stats) ? m.movie_stats[0]?.budget_usd : m.movie_stats?.budget_usd) ?? 0;
+    const big = (m.genres ?? []).some((g) => BLOCKBUSTER.has(g));
+    // Known-in-advance strength: budget (log), else a genre guess (unlisted budgets are usually small films).
+    let key = budget > 1e5 ? Math.log(budget) : Math.log(big ? 4e7 : 8e6);
+    if (FRANCHISE_TITLE.test(m.title)) key += Math.log(1.6);
+    past.push({ id: m.id, key });
+  }
+  if (past.length) {
+    const scale = buzz.length ? buzz : [5];
+    past.sort((x, y) => y.key - x.key);
+    past.forEach((p, i) => {
+      const q = past.length === 1 ? 0.5 : i / (past.length - 1);
+      out.set(p.id, scale[Math.min(scale.length - 1, Math.round(q * (scale.length - 1)))]);
+    });
+  }
+  return out;
+}
+
 /** Projections for upcoming English-language releases between two dates (inclusive). */
 export async function getProjections(from: string, to: string): Promise<Projection[]> {
   const admin = createAdminClient();
@@ -164,22 +226,31 @@ export async function getProjections(from: string, to: string): Promise<Projecti
   });
 }
 
-/** Projected points for specific movies (any date), keyed by movie id. */
-export async function projectMovies(movieIds: string[]): Promise<Map<string, number>> {
+/**
+ * Projected points for specific movies (any date), keyed by movie id. With `asAnticipated` (replayed
+ * seasons), movies that have already come out are projected from their pre-release buzz, not from
+ * how they ended up doing.
+ */
+export async function projectMovies(movieIds: string[], opts: { asAnticipated?: boolean } = {}): Promise<Map<string, number>> {
   if (!movieIds.length) return new Map();
   const admin = createAdminClient();
-  const [model, { data }] = await Promise.all([fitModel(), admin.from("movies").select("id, popularity, genres").in("id", movieIds)]);
+  const [model, { data }, buzz] = await Promise.all([
+    fitModel(),
+    admin.from("movies").select("id, popularity, genres").in("id", movieIds),
+    opts.asAnticipated ? anticipatedPopularity(movieIds) : Promise.resolve(null),
+  ]);
   return new Map(
     (data ?? []).map((m) => {
       const gs = (m.genres ?? []).map((g: string) => model.genre[g]).filter((f: { factor: number; n: number } | undefined) => f && f.n >= 3) as Array<{ factor: number }>;
       const gf = gs.length ? gs.reduce((n, f) => n + f.factor, 0) / gs.length : 1;
-      return [m.id, r1(model.k * movieValue(Number(m.popularity ?? 0)) * gf)];
+      const pop = buzz?.get(m.id) ?? Number(m.popularity ?? 0);
+      return [m.id, r1(model.k * movieValue(pop) * gf)];
     })
   );
 }
 
 /** Projected points for talent from their scoring credits releasing after `from`, keyed "role:personId". */
-export async function projectTalent(people: Array<{ person_id: string; role: TalentRole }>, from: string, to: string): Promise<Map<string, number>> {
+export async function projectTalent(people: Array<{ person_id: string; role: TalentRole }>, from: string, to: string, opts: { asAnticipated?: boolean } = {}): Promise<Map<string, number>> {
   if (!people.length) return new Map();
   const admin = createAdminClient();
   const { data } = await admin
@@ -192,7 +263,7 @@ export async function projectTalent(people: Array<{ person_id: string; role: Tal
     .eq("movies.original_language", "en");
   type C = { person_id: string; role: TalentRole; billing: number; movie_id: string };
   const credits = (data ?? []) as unknown as C[];
-  const mp = await projectMovies([...new Set(credits.map((c) => c.movie_id))]);
+  const mp = await projectMovies([...new Set(credits.map((c) => c.movie_id))], opts);
   const out = new Map<string, number>();
   for (const c of credits) {
     const key = `${c.role}:${c.person_id}`;

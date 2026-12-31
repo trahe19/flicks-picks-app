@@ -118,9 +118,11 @@ export default async function DraftPage({ params }: Props) {
       .map((m) => m.id.match(/^(actor|director):(.+)$/))
       .filter((x): x is RegExpMatchArray => !!x)
       .map((x) => ({ role: x[1] as "actor" | "director", person_id: x[2] }));
+    // A replayed season projects from what was anticipated back then, not how movies turned out.
+    const asAnticipated = guild.is_simulation === true || from < new Date().toISOString().slice(0, 10);
     const [mp, tp2] = await Promise.all([
-      projectMovies(pool.filter((m) => !m.id.includes(":")).map((m) => m.id)).catch(() => new Map<string, number>()),
-      projectTalent(people, from, to).catch(() => new Map<string, number>()),
+      projectMovies(pool.filter((m) => !m.id.includes(":")).map((m) => m.id), { asAnticipated }).catch(() => new Map<string, number>()),
+      projectTalent(people, from, to, { asAnticipated }).catch(() => new Map<string, number>()),
     ]);
     availableMovies = pool.map((m) => ({ ...m, projected: mp.get(m.id) ?? tp2.get(m.id) ?? 0 }));
   }

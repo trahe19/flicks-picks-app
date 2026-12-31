@@ -6,6 +6,7 @@ import { Search, Star } from "lucide-react";
 import type { MovieWithStats } from "@/types/movie";
 import { MONTH_SHORT, releaseMonth } from "@/utils/month-colors";
 import { cn } from "@/lib/utils";
+import { isAcademyFavorite, isBoxOfficeHit } from "@/utils/draft-tags";
 
 type Tab = "players" | "queue" | "team" | "board";
 
@@ -64,11 +65,27 @@ export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, on
   const kinds = useMemo(() => (["movie", "actor", "director"] as Kind[]).filter((k) => available.some((m) => kindOf(m.id) === k)), [available]);
   // A role you've filled drops out of the pool; fall back to one that's still open.
   const shown: Kind = kinds.includes(kind) ? kind : kinds[0] ?? "movie";
+  const [month, setMonth] = useState<number | "all">("all");
+  const [tag, setTag] = useState<"all" | "hits" | "academy">("all");
+  const tags = useMemo(() => {
+    const hits = new Set<string>();
+    const academy = new Set<string>();
+    for (const m of available) {
+      if (isBoxOfficeHit(m, rankById.get(m.id), available.length)) hits.add(m.id);
+      if (isAcademyFavorite(m)) academy.add(m.id);
+    }
+    return { hits, academy };
+  }, [available, rankById]);
   const list = useMemo(() => {
-    const base = tab === "queue" ? available.filter((m) => queue.has(m.id)) : available.filter((m) => kindOf(m.id) === shown);
+    let base = tab === "queue" ? available.filter((m) => queue.has(m.id)) : available.filter((m) => kindOf(m.id) === shown);
+    if (tab === "players" && shown === "movie") {
+      if (month !== "all") base = base.filter((m) => releaseMonth(m.release_date) === month);
+      if (tag === "hits") base = base.filter((m) => tags.hits.has(m.id));
+      if (tag === "academy") base = base.filter((m) => tags.academy.has(m.id));
+    }
     const s = q.trim().toLowerCase();
     return (s ? base.filter((m) => m.title.toLowerCase().includes(s)) : base).slice(0, 120);
-  }, [available, queue, tab, q, shown]);
+  }, [available, queue, tab, q, shown, month, tag, tags]);
 
   return (
     <div className="space-y-4 lg:hidden">
@@ -125,6 +142,24 @@ export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, on
               {kinds.map((k) => (
                 <button key={k} role="tab" aria-selected={shown === k} onClick={() => setKind(k)} className={cn("rounded-full px-3 py-1 text-sm font-medium", shown === k ? "bg-primary text-primary-foreground" : "bg-white/5 text-muted-foreground")}>
                   {KIND_LABEL[k]}
+                </button>
+              ))}
+            </div>
+          )}
+          {tab === "players" && shown === "movie" && (
+            <div className="flex items-center gap-2 overflow-x-auto">
+              <select value={month} onChange={(e) => setMonth(e.target.value === "all" ? "all" : Number(e.target.value))} aria-label="Month" className="shrink-0 rounded-full border border-white/15 bg-[#0d0a07] px-3 py-1.5 text-sm">
+                <option value="all">Any month</option>
+                {months.map((mo) => (
+                  <option key={mo} value={mo}>{MONTH_SHORT[mo]}{covered.has(mo) ? "" : " · open"}</option>
+                ))}
+              </select>
+              {([
+                ["hits", "Box office hits"],
+                ["academy", "Academy favorites"],
+              ] as const).map(([id, label]) => (
+                <button key={id} type="button" onClick={() => setTag(tag === id ? "all" : id)} aria-pressed={tag === id} className={cn("shrink-0 rounded-full px-3 py-1.5 text-sm font-medium", tag === id ? "bg-primary text-primary-foreground" : "bg-white/5 text-muted-foreground")}>
+                  {label}
                 </button>
               ))}
             </div>

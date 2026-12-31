@@ -343,6 +343,8 @@ async function chooseAutoPick(draft: Draft, criticId: string, seasonYear: number
   const admin = createAdminClient();
   const needs = await remainingNeeds(draft, criticId);
   const now = await guildNow(draft.guild_id, admin);
+  // Replayed season: the guild's clock is behind the real date.
+  const replay = now.getTime() < Date.now() - 2 * 86_400_000;
   const { data: picked } = await admin.from("draft_picks").select("movie_id, person_id, talent_role").eq("draft_id", draft.id);
   const taken = new Set(
     (picked ?? []).map((p) => (p.person_id ? talentKey(p.talent_role as TalentRole, p.person_id) : (p.movie_id as string)))
@@ -367,7 +369,8 @@ async function chooseAutoPick(draft: Draft, criticId: string, seasonYear: number
       .gte("popularity", POOL_MIN_POPULARITY)
       .or(POOL_LANGUAGE_FILTER)
       .order("popularity", { ascending: false })
-      .limit(taken.size + 40);
+      // In a replayed season, look wider: today's popularity is skewed by how movies did.
+      .limit(taken.size + (replay ? 300 : 40));
     // Draft like a player: the most anticipated movies, leaning toward months this team doesn't
     // have yet (every month needs a starter), and away from piling up three in one month.
     const { data: myPicks } = await admin
@@ -381,11 +384,13 @@ async function chooseAutoPick(draft: Draft, criticId: string, seasonYear: number
       const mo = (p.movies?.release_date ?? "").slice(5, 7);
       if (mo) perMonth.set(mo, (perMonth.get(mo) ?? 0) + 1);
     }
-    const ranked = (movies ?? [])
-      .filter((m) => !taken.has(m.id))
+    // Replays rank by the buzz movies had before release, so bots don't draft with hindsight.
+    const open = (movies ?? []).filter((m) => !taken.has(m.id));
+    const buzz = replay ? await (await import("@/services/projections.service")).anticipatedPopularity(open.map((m) => m.id)).catch(() => null) : null;
+    const ranked = open
       .map((m) => {
         const n = perMonth.get((m.release_date ?? "").slice(5, 7)) ?? 0;
-        return { id: m.id, score: (m.popularity ?? 0) * (n === 0 ? 1.5 : n === 1 ? 1 : 0.6) };
+        return { id: m.id, score: (buzz?.get(m.id) ?? m.popularity ?? 0) * (n === 0 ? 1.5 : n === 1 ? 1 : 0.6) };
       })
       .sort((a, b) => b.score - a.score);
     const id = pick(ranked);

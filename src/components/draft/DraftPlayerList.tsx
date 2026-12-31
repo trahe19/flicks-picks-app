@@ -5,6 +5,8 @@ import { ArrowDown, ArrowUp, Bookmark, BookmarkCheck, Film, Search } from "lucid
 import { cn } from "@/lib/utils";
 import { genreColor } from "@/utils/draft-format.utils";
 import type { MovieWithStats } from "@/types/movie";
+import { isAcademyFavorite, isBoxOfficeHit } from "@/utils/draft-tags";
+import { MONTH_SHORT, releaseMonth } from "@/utils/month-colors";
 
 /**
  * Fantasy-football style player list: one row per available movie, sortable columns.
@@ -70,12 +72,31 @@ export function DraftPlayerList({
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: "proj", asc: true });
   const [kind, setKind] = useState<"all" | "movie" | "actor" | "director">("all");
+  const [month, setMonth] = useState<number | "all">("all");
+  const [tag, setTag] = useState<"all" | "hits" | "academy">("all");
+  // Tags are worked out once per pool; months that actually have something in them.
+  const tags = useMemo(() => {
+    const hits = new Set<string>();
+    const academy = new Set<string>();
+    for (const m of movies) {
+      if (isBoxOfficeHit(m, rankById.get(m.id), movies.length)) hits.add(m.id);
+      if (isAcademyFavorite(m)) academy.add(m.id);
+    }
+    return { hits, academy };
+  }, [movies, rankById]);
+  const monthsInPool = useMemo(
+    () => [...new Set(movies.filter((m) => !m.id.includes(":")).map((m) => releaseMonth(m.release_date)).filter((x): x is number => x !== null))].sort((a, b) => a - b),
+    [movies],
+  );
   const kindOf = (id: string) => (id.startsWith("actor:") ? "actor" : id.startsWith("director:") ? "director" : "movie");
   const hasTalent = useMemo(() => movies.some((m) => kindOf(m.id) !== "movie"), [movies]);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const ofKind = kind === "all" ? movies : movies.filter((m) => kindOf(m.id) === kind);
+    let ofKind = kind === "all" ? movies : movies.filter((m) => kindOf(m.id) === kind);
+    if (month !== "all") ofKind = ofKind.filter((m) => !m.id.includes(":") && releaseMonth(m.release_date) === month);
+    if (tag === "hits") ofKind = ofKind.filter((m) => tags.hits.has(m.id));
+    if (tag === "academy") ofKind = ofKind.filter((m) => tags.academy.has(m.id));
     const filtered = q
       ? ofKind.filter(
           (m) =>
@@ -86,7 +107,7 @@ export function DraftPlayerList({
       : ofKind;
     const sorted = [...filtered].sort((a, b) => compare(a, b, sort.key, rankById));
     return sort.asc ? sorted : sorted.reverse();
-  }, [movies, query, sort, rankById, kind]);
+  }, [movies, query, sort, rankById, kind, month, tag, tags]);
 
   function toggleSort(key: SortKey) {
     setSort((s) => (s.key === key ? { key, asc: !s.asc } : { key, asc: true }));
@@ -129,6 +150,29 @@ export function DraftPlayerList({
           ))}
         </div></div>
       )}
+      {/* Scout by month, likely hits, or awards bait */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-white/8 px-4 py-2">
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="eyebrow">Month</span>
+          <select value={month} onChange={(e) => setMonth(e.target.value === "all" ? "all" : Number(e.target.value))} className="rounded-full border border-white/15 bg-[#0d0a07] px-2.5 py-1 text-xs text-foreground">
+            <option value="all">Any month</option>
+            {monthsInPool.map((mo) => (
+              <option key={mo} value={mo}>{MONTH_SHORT[mo]}</option>
+            ))}
+          </select>
+        </label>
+        <div className="fp-pills ml-auto">
+          {([
+            ["all", "Everything"],
+            ["hits", `Box office hits · ${tags.hits.size}`],
+            ["academy", `Academy favorites · ${tags.academy.size}`],
+          ] as const).map(([id, label]) => (
+            <button key={id} type="button" onClick={() => setTag(id)} aria-current={tag === id ? "page" : undefined} className="fp-pill py-1 text-xs">
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="max-h-[70vh] overflow-auto">
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-[#0d0a07] text-muted-foreground">
@@ -167,6 +211,12 @@ export function DraftPlayerList({
                       <span className="min-w-0">
                         <span className="block font-semibold leading-tight">{m.title}</span>
                         {m.id.includes(":") && <span className="eyebrow text-[11px] text-muted-foreground">{m.id.startsWith("actor:") ? "Actor" : "Director"}</span>}
+                        {(tags.hits.has(m.id) || tags.academy.has(m.id)) && (
+                          <span className="eyebrow flex gap-2 text-[11px]">
+                            {tags.hits.has(m.id) && <span className="text-[#40e0ff]">Box office hit</span>}
+                            {tags.academy.has(m.id) && <span className="text-primary">Academy favorite</span>}
+                          </span>
+                        )}
                       </span>
                     </div>
                   </td>
