@@ -52,7 +52,7 @@ export function DraftBoardGrid({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const columns = `40px repeat(${draft.draft_order.length}, minmax(${variant === "poster" ? 120 : 140}px, ${variant === "poster" ? "170px" : "1fr"}))`;
+  const columns = `40px repeat(${draft.draft_order.length}, minmax(${variant === "poster" ? 120 : 0}px, ${variant === "poster" ? "170px" : "1fr"}))`;
   const slots     = buildBoardSlots(draft, picks, currentPickIndex);
   const byRound   = groupSlotsByRound(slots);
   const criticCount = draft.draft_order.length;
@@ -87,11 +87,11 @@ export function DraftBoardGrid({
 
       {/* Scrollable grid container */}
       <div className="overflow-x-auto">
-        <div className="min-w-max p-3">
+        <div className={cn("p-3", variant === "poster" ? "min-w-max" : "min-w-[640px]")}>
 
           {/* Column headers — one per participant in draft_order */}
           <div
-            className="grid gap-2 mb-2"
+            className="grid gap-2 mb-2 [&>*]:min-w-0"
             style={{ gridTemplateColumns: columns }}
           >
             {/* Round label column header */}
@@ -133,7 +133,7 @@ export function DraftBoardGrid({
             <div
               key={roundIndex}
               data-round={roundIndex}
-              className="grid gap-2 mb-2 scroll-mt-28"
+              className="grid gap-2 mb-2 scroll-mt-28 [&>*]:min-w-0"
               style={{ gridTemplateColumns: columns }}
             >
               {/* Round label */}
