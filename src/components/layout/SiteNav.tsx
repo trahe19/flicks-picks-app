@@ -23,7 +23,7 @@ export function SiteNav({ signedIn }: { signedIn: boolean }) {
               active ? "bg-white/10 text-foreground" : "text-muted-foreground hover:bg-white/5 hover:text-foreground",
             )}
           >
-            <Icon className={cn("size-4", active && "text-primary")} />
+            <Icon filled={active} className={cn("size-4", active && "text-primary")} />
             {item.label}
           </Link>
         );

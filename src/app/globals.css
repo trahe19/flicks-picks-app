@@ -4,12 +4,15 @@
 
 @custom-variant dark (&:is(.dark *));
 
+html { --font-display: var(--font-body); }
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-body), var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-body), var(--font-geist-sans);
+  /* Old display serif slot: now the same family as everything else, so every page reads as one. */
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -353,3 +356,8 @@ body {
   letter-spacing: 0.03em;
   line-height: 1;
 }
+
+/* The backdrop's floor drifts toward you; still for anyone who has asked for less motion. */
+.synth-floor { animation: synth-drift 2.4s linear infinite; will-change: transform; }
+@keyframes synth-drift { from { transform: translateY(-56px) } to { transform: translateY(0) } }
+@media (prefers-reduced-motion: reduce) { .synth-floor { animation: none } }

@@ -1,9 +1,9 @@
-import { Trophy, Film, Newspaper, Info, Gamepad2, MessagesSquare, type LucideIcon } from "lucide-react";
+import { ClapperIcon, ControllerIcon, CupIcon, InfoIcon, LobbyIcon, NewspaperIcon, type NavIcon } from "@/components/brand/NavIcons";
 
 export interface NavItem {
   href: string;
   label: string;
-  icon: LucideIcon;
+  icon: NavIcon;
   /** Extra path prefixes that should light this tab up. */
   match?: string[];
 }
@@ -18,18 +18,18 @@ export interface NavItem {
  * Everything personal (profile, diary, lists, settings) lives in the avatar menu.
  */
 export const SIGNED_IN_NAV: NavItem[] = [
-  { href: "/dashboard", label: "Fantasy", icon: Trophy, match: ["/guilds", "/matchups", "/simulate", "/projections", "/mock-draft", "/indie"] },
-  { href: "/lobby", label: "Lobby", icon: MessagesSquare, match: ["/r/"] },
-  { href: "/top", label: "Movies", icon: Film, match: ["/movies", "/film", "/talent", "/greats"] },
-  { href: "/arcade", label: "Arcade", icon: Gamepad2 },
-  { href: "/news", label: "News", icon: Newspaper },
+  { href: "/dashboard", label: "Fantasy", icon: CupIcon, match: ["/guilds", "/matchups", "/simulate", "/projections", "/mock-draft", "/indie"] },
+  { href: "/lobby", label: "Lobby", icon: LobbyIcon, match: ["/r/"] },
+  { href: "/top", label: "Movies", icon: ClapperIcon, match: ["/movies", "/film", "/talent", "/greats"] },
+  { href: "/arcade", label: "Arcade", icon: ControllerIcon },
+  { href: "/news", label: "News", icon: NewspaperIcon },
 ];
 
 export const SIGNED_OUT_NAV: NavItem[] = [
-  { href: "/how-to-play", label: "How to play", icon: Info },
-  { href: "/top", label: "Movies", icon: Film, match: ["/movies", "/film", "/talent", "/indie", "/greats", "/projections", "/mock-draft"] },
-  { href: "/arcade", label: "Arcade", icon: Gamepad2 },
-  { href: "/news", label: "News", icon: Newspaper },
+  { href: "/how-to-play", label: "How to play", icon: InfoIcon },
+  { href: "/top", label: "Movies", icon: ClapperIcon, match: ["/movies", "/film", "/talent", "/indie", "/greats", "/projections", "/mock-draft"] },
+  { href: "/arcade", label: "Arcade", icon: ControllerIcon },
+  { href: "/news", label: "News", icon: NewspaperIcon },
 ];
 
 export function isActive(item: NavItem, pathname: string): boolean {

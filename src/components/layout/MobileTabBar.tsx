@@ -24,15 +24,16 @@ export function MobileTabBar({ signedIn, avatar }: { signedIn: boolean; avatar: 
           const Icon = item.icon;
           return (
             <Link key={item.href} href={item.href} className="flex flex-col items-center justify-center gap-1">
-              <span className={cn("flex h-7 w-11 items-center justify-center rounded-full transition", active && "bg-primary/20")}>
-                <Icon className={cn("size-5", active ? "text-primary" : "text-muted-foreground")} />
+              <span className="flex h-7 w-11 items-center justify-center">
+                <Icon filled={active} className={cn("size-6", active ? "text-primary" : "text-muted-foreground")} />
               </span>
               <span className={cn("text-[10px] font-medium", active ? "text-foreground" : "text-muted-foreground")}>{item.label}</span>
+              <span aria-hidden className={cn("size-1 rounded-full", active ? "bg-primary shadow-[0_0_6px_#f5b942]" : "bg-transparent")} />
             </Link>
           );
         })}
         <Link href={signedIn ? "/u/me" : "/login"} className="flex flex-col items-center justify-center gap-1">
-          <span className={cn("flex h-7 w-12 items-center justify-center rounded-full", meActive && "bg-primary/20")}>
+          <span className="flex h-7 w-12 items-center justify-center">
             {signedIn && avatar ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={avatar} alt="" className="size-6 rounded-full object-cover" />
@@ -42,7 +43,8 @@ export function MobileTabBar({ signedIn, avatar }: { signedIn: boolean; avatar: 
               <LogIn className="size-5 text-primary" />
             )}
           </span>
-          <span className="text-[10px] font-medium text-muted-foreground">{signedIn ? "Me" : "Sign in"}</span>
+          <span className={cn("text-[10px] font-medium", meActive ? "text-foreground" : "text-muted-foreground")}>{signedIn ? "Me" : "Sign in"}</span>
+          <span aria-hidden className={cn("size-1 rounded-full", meActive ? "bg-primary shadow-[0_0_6px_#f5b942]" : "bg-transparent")} />
         </Link>
       </div>
     </nav>

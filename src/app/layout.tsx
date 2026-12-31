@@ -1,5 +1,6 @@
+import { SynthwaveBackdrop } from "@/components/layout/SynthwaveBackdrop";
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Fraunces, Monoton, Bricolage_Grotesque, Bebas_Neue } from "next/font/google";
+import { Geist, Geist_Mono, Monoton, Bricolage_Grotesque, Bebas_Neue } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/providers/ThemeProvider";
 import { QueryProvider } from "@/providers/QueryProvider";
@@ -25,11 +26,6 @@ const bebas = Bebas_Neue({ weight: "400", subsets: ["latin"], display: "swap", v
 
 const monoton = Monoton({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-arcade" });
 
-const fraunces = Fraunces({
-  variable: "--font-display",
-  subsets: ["latin"],
-  axes: ["opsz"],
-});
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -59,13 +55,14 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} ${monoton.variable} ${bricolage.variable} ${bebas.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${monoton.variable} ${bricolage.variable} ${bebas.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       {/* Pages start below an iPhone's status bar (clock, battery), and a solid strip sits behind it
           so nothing scrolls under it blurred. Zero everywhere else. */}
-      <body className="min-h-full flex flex-col bg-background pt-[env(safe-area-inset-top)] text-foreground">
+      <body className="isolate min-h-full flex flex-col bg-[#07060c] pt-[env(safe-area-inset-top)] text-foreground">
         <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[env(safe-area-inset-top)] bg-background" />
+        <SynthwaveBackdrop />
         <ThemeProvider>
           <QueryProvider>
             <AuthProvider>
