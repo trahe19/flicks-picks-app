@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
-import { Crown, Lock, Music2, Trophy } from "lucide-react";
+import { Clapperboard, Crown, Film, Gamepad2, Grid3x3, Heart, LayoutList, ListOrdered, Lock, MessageCircle, Music2, Play, Trophy } from "lucide-react";
 import { getMusicPrefs } from "@/services/music.service";
 import { getSoundtrack } from "@/services/soundtrack.service";
 import { ThemeMusic } from "@/components/ratings/ThemeMusic";
@@ -34,7 +34,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { formatScore, scoreTone } from "@/utils/rating";
 import { cn } from "@/lib/utils";
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; show?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -44,14 +44,27 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const TABS = [
-  { key: "posts", label: "Posts" },
-  { key: "ranked", label: "Ranked" },
-  { key: "watched", label: "Watched" },
-  { key: "watchlist", label: "Watchlist" },
-  { key: "lists", label: "Lists" },
-  { key: "actor", label: "Actors" },
-  { key: "director", label: "Directors" },
+  { key: "posts", label: "Posts", icon: Grid3x3 },
+  { key: "ranked", label: "Ranked", icon: ListOrdered },
+  { key: "lists", label: "Lists", icon: LayoutList },
+  { key: "watched", label: "Watched", icon: Film },
+  { key: "watchlist", label: "Watchlist", icon: Clapperboard },
+  { key: "actor", label: "Actors", icon: null },
+  { key: "director", label: "Directors", icon: null },
+  { key: "trophies", label: "Trophies", icon: Trophy },
 ] as const;
+
+/** The Posts grid's filter chips: everything, or one kind of post. */
+type PostKind = "rating" | "edit" | "clip" | "list" | "recast" | "arcade";
+const KINDS: Array<{ key: PostKind; label: string }> = [
+  { key: "rating", label: "Ratings" },
+  { key: "edit", label: "Edits" },
+  { key: "clip", label: "Clips" },
+  { key: "list", label: "Lists" },
+  { key: "recast", label: "Recasts" },
+  { key: "arcade", label: "Arcade" },
+];
+const kindOf = (g: ArcadePost["game"]): PostKind => (g === "edit" || g === "clip" || g === "list" || g === "recast" ? g : "arcade");
 
 function Poster({ m, className }: { m: LibraryMovie | UserRating["movie"] | null; className?: string }) {
   if (!m) return <div className={cn("aspect-[2/3] rounded-lg border border-dashed border-white/15", className)} />;
@@ -84,7 +97,7 @@ function Stat({ label, value, sub, gold }: { label: string; value: string; sub?:
 
 export default async function UserPage({ params, searchParams }: Props) {
   const { id } = await params;
-  const { tab: rawTab = "posts" } = await searchParams;
+  const { tab: rawTab = "posts", show: rawShow } = await searchParams;
   const tab = rawTab === "diary" ? "posts" : rawTab;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -122,53 +135,56 @@ export default async function UserPage({ params, searchParams }: Props) {
   // Their profile theme (a soundtrack), played if the visitor hasn't turned autoplay off.
   const initials = profile.display_name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
 
-  const header = (
-    <header className="space-y-4 sm:flex sm:items-center sm:gap-4 sm:space-y-0">
-      <div className="flex min-w-0 flex-1 items-center gap-4">
-        <Avatar className="size-16 shrink-0 sm:size-20">
+  const count = (n: number, one: string, many: string) => (
+    <>
+      <span className="block text-lg font-semibold tabular-nums leading-tight text-foreground">{n}</span>
+      <span className="text-xs text-muted-foreground">{n === 1 ? one : many}</span>
+    </>
+  );
+  // Filled in once the posts are loaded (a private profile shows only the follow counts).
+  const headerWith = (posts: number | null) => (
+    <header className="space-y-3">
+      <div className="flex items-center gap-5 sm:gap-8">
+        <Avatar className="size-20 shrink-0 ring-2 ring-primary/40 ring-offset-2 ring-offset-background sm:size-24">
           <AvatarImage src={profile.avatar_url ?? undefined} className="object-cover" />
           <AvatarFallback className="text-2xl">{initials}</AvatarFallback>
         </Avatar>
-        <div className="min-w-0 flex-1">
-          {/* Your username is the headline; your name sits under it. */}
-          <h1 className="text-2xl font-semibold leading-tight [overflow-wrap:anywhere] sm:text-3xl">{profile.username ? `@${profile.username}` : profile.display_name}</h1>
-          {profile.username && profile.display_name && profile.display_name !== profile.username && (
-            <p className="text-sm font-medium text-muted-foreground [overflow-wrap:anywhere]">{profile.display_name}</p>
-          )}
-          {(profile.isCofounder || profile.isPremium || cert.certified) && (
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              {cert.certified && <CertifiedBadge />}
-              {profile.isCofounder && <CofounderBadge />}
-              {profile.isPremium && <PremiumBadge />}
-            </div>
-          )}
-          {profile.bio && <p className="mt-1 text-sm text-muted-foreground">{profile.bio}</p>}
-
-          <p className="mt-1 text-sm text-muted-foreground">
-            <Link href={`/u/${id}/followers`} className="hover:text-foreground">
-              <span className="font-medium text-foreground">{profile.followers}</span> follower{profile.followers === 1 ? "" : "s"}
-            </Link>
-            {" · "}
-            <Link href={`/u/${id}/following`} className="hover:text-foreground">
-              <span className="font-medium text-foreground">{profile.following}</span> following
-            </Link>
-          </p>
+        <div className="grid flex-1 grid-cols-3 text-center">
+          <div>{posts === null ? count(0, "post", "posts") : count(posts, "post", "posts")}</div>
+          <Link href={`/u/${id}/followers`} className="hover:opacity-80">{count(profile.followers, "follower", "followers")}</Link>
+          <Link href={`/u/${id}/following`} className="hover:opacity-80">{count(profile.following, "following", "following")}</Link>
         </div>
       </div>
+      <div className="min-w-0">
+        {/* Your username is the headline; your name sits under it. */}
+        <h1 className="text-lg font-semibold leading-tight [overflow-wrap:anywhere] sm:text-xl">{profile.username ? `@${profile.username}` : profile.display_name}</h1>
+        {profile.username && profile.display_name && profile.display_name !== profile.username && (
+          <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{profile.display_name}</p>
+        )}
+        {(profile.isCofounder || profile.isPremium || cert.certified) && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            {cert.certified && <CertifiedBadge />}
+            {profile.isCofounder && <CofounderBadge />}
+            {profile.isPremium && <PremiumBadge />}
+          </div>
+        )}
+        {profile.bio && <p className="mt-1.5 whitespace-pre-line text-sm">{profile.bio}</p>}
+      </div>
       {isMe ? (
-        <div className="flex gap-2 sm:shrink-0">
-          <Link href="/profile" className="flex-1 rounded-md border px-3 py-1.5 text-center text-sm font-medium hover:border-primary/60 sm:flex-none">
+        <div className="grid grid-cols-2 gap-2">
+          <Link href="/profile" className="rounded-lg bg-white/10 px-3 py-1.5 text-center text-sm font-semibold hover:bg-white/15">
             Edit profile
           </Link>
-          <InviteFriendsButton userId={id} className="flex-1 sm:flex-none" />
+          <InviteFriendsButton userId={id} className="w-full" />
         </div>
       ) : user ? (
-        <div className="sm:shrink-0">
+        <div className="[&>*]:w-full">
           <FollowButton userId={id} following={profile.viewerFollows} />
         </div>
       ) : null}
     </header>
   );
+  const header = headerWith(null);
 
   if (!allowed) {
     return (
@@ -206,12 +222,17 @@ export default async function UserPage({ params, searchParams }: Props) {
     getRatingSocial(list.slice(0, 150).map((r) => r.id), viewer),
     lobbyData,
   ]);
-  const lobby: ArcadePost[] = active === "posts" || active === "lists" ? lobbyAll : [];
-  const templatePosts = lobby.filter((p) => p.game === "list");
-  const grid: Array<{ at: string; rating?: UserRating; post?: ArcadePost }> = [
-    ...list.map((r) => ({ at: r.created_at, rating: r })),
-    ...lobby.map((p) => ({ at: p.at, post: p })),
+  const templatePosts = active === "lists" ? lobbyAll.filter((p) => p.game === "list") : [];
+  // Every post they've made (ratings plus what they shared to the Lobby), newest first; the chips
+  // above the grid narrow it to one kind.
+  const allPosts: Array<{ at: string; kind: PostKind; rating?: UserRating; post?: ArcadePost }> = [
+    ...all.filter((r) => r.in_feed !== false).map((r) => ({ at: r.created_at, kind: "rating" as const, rating: r })),
+    ...lobbyAll.map((p) => ({ at: p.at, kind: kindOf(p.game), post: p })),
   ].sort((a, b) => b.at.localeCompare(a.at));
+  const postCount = allPosts.length;
+  const show = KINDS.some((k) => k.key === rawShow) ? (rawShow as PostKind) : null;
+  const kindCounts = KINDS.map((k) => ({ ...k, n: allPosts.filter((x) => x.kind === k.key).length })).filter((k) => k.n > 0);
+  const grid = active === "posts" ? allPosts.filter((x) => !show || x.kind === show) : [];
   // Profile soundtrack: the songs they picked, in order. With none picked, the main song from their
   // older theme movie or their No. 1.
   let themeTracks: Array<{ src: string; title: string; artwork: string | null }> = ownerMusic.themeSongs.map((x) => ({
@@ -239,11 +260,11 @@ export default async function UserPage({ params, searchParams }: Props) {
 
 
   return (
-    <main className="mx-auto max-w-4xl space-y-8 px-4 pb-16 pt-8">
+    <main className="mx-auto max-w-4xl space-y-6 px-4 pb-16 pt-6">
       {themeTracks.length > 0 && <ThemeMusic autoplay={viewerMusic.autoplay} tracks={themeTracks} />}
-      {header}
+      {headerWith(postCount)}
       {themeLink && (
-        <Link href={themeLink.href} className="-mt-5 inline-flex max-w-full items-center gap-1.5 text-xs text-primary hover:underline">
+        <Link href={themeLink.href} className="-mt-3 inline-flex max-w-full items-center gap-1.5 text-xs text-primary hover:underline">
           <Music2 className="size-3.5 shrink-0" /> <span className="truncate">Soundtrack: {themeLink.label}</span>
         </Link>
       )}
@@ -253,39 +274,65 @@ export default async function UserPage({ params, searchParams }: Props) {
 
       {isMe && <CertifiedChecklist cert={cert} />}
 
-      {/* Top Four */}
-      <section className="space-y-2">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Top four</h2>
-          {isMe && <Link href="/profile#top-four" className="text-xs text-primary hover:underline">Pick yours</Link>}
-        </div>
-        {topFour.some(Boolean) || isMe ? (
-          <div className="space-y-3">
-            {/* No. 1, crowned */}
-            <div className="mx-auto w-44 sm:w-52">
-              <div className="relative">
-                <Crown className="absolute -top-5 left-1/2 z-10 size-9 -translate-x-1/2 fill-amber-300 text-amber-400 drop-shadow-[0_0_10px_rgba(251,191,36,0.7)]" />
-                <div className="rounded-xl bg-gradient-to-b from-amber-200 via-amber-400 to-amber-700 p-[3px] shadow-[0_0_40px_rgba(251,191,36,0.35)]">
-                  <Poster m={topFour[0]} className="rounded-[10px] ring-0" />
-                </div>
-                <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r from-amber-200 to-amber-400 px-3 py-0.5 text-xs font-black uppercase tracking-widest text-amber-950 shadow">No. 1</span>
-              </div>
-              {topFour[0] && <p className="mt-5 truncate text-center text-sm font-semibold">{topFour[0].title}</p>}
-            </div>
-            <div className="grid grid-cols-3 gap-2 sm:gap-3">
-              {topFour.slice(1).map((m, i) => (
-                <div key={i} className="relative">
-                  <span className="absolute left-1.5 top-1.5 z-10 rounded-full bg-black/75 px-1.5 text-[10px] font-bold text-white">{i + 2}</span>
-                  <Poster m={m} />
-                </div>
-              ))}
-            </div>
+      {/* Top four: one row under the bio, No. 1 in gold. */}
+      {(topFour.some(Boolean) || isMe) && (
+        <section className="space-y-1.5">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Top four</h2>
+            {isMe && <Link href="/profile#top-four" className="text-xs text-primary hover:underline">Pick yours</Link>}
           </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">No favorites picked yet.</p>
-        )}
-      </section>
+          <div className="grid grid-cols-4 gap-2 sm:max-w-md sm:gap-3">
+            {topFour.slice(0, 4).map((m, i) => (
+              <div key={i} className="relative">
+                {i === 0 && <Crown className="absolute -top-3 left-1/2 z-10 size-5 -translate-x-1/2 fill-amber-300 text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.7)]" />}
+                <div className={i === 0 ? "rounded-lg bg-gradient-to-b from-amber-200 via-amber-400 to-amber-700 p-[2px]" : ""}>
+                  <Poster m={m} className={i === 0 ? "rounded-[7px] ring-0" : ""} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
+      {/* Ratings, diary, watchlist */}
+      <section className="space-y-3">
+        <nav className="-mx-4 flex overflow-x-auto border-t px-4 sm:mx-0 sm:justify-center sm:px-0">
+          {TABS.map((t) => (
+            <Link
+              key={t.key}
+              href={`/u/${id}?tab=${t.key}`}
+              className={cn(
+                "-mt-px flex shrink-0 items-center gap-1.5 border-t-2 px-3 py-2.5 text-xs font-semibold uppercase tracking-wider",
+                active === t.key ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t.icon && <t.icon className="size-3.5" />} {t.label}
+            </Link>
+          ))}
+        </nav>
+        {active !== "posts" && active !== "trophies" && (
+          <p className="text-center text-xs text-muted-foreground">{thisYear.length} rated this year · {watched.length} watched · {watchlist.length} on watchlist</p>
+        )}
+
+        {isMe && (active === "posts" || active === "lists") && <PostBar />}
+
+        {active === "posts" && kindCounts.length > 1 && (
+          <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+            {[{ key: null as PostKind | null, label: "All", n: allPosts.length }, ...kindCounts].map((k) => (
+              <Link
+                key={k.key ?? "all"}
+                href={`/u/${id}${k.key ? `?show=${k.key}` : ""}`}
+                scroll={false}
+                className={cn("shrink-0 rounded-full px-3 py-1 text-sm font-medium transition", show === k.key ? "bg-foreground text-background" : "bg-white/8 text-muted-foreground hover:text-foreground")}
+              >
+                {k.label} <span className="tabular-nums opacity-60">{k.n}</span>
+              </Link>
+            ))}
+          </div>
+        )}
+
+        {active === "trophies" ? (
+          <div className="space-y-8 pt-2">
       {isMe && (
         <section className="space-y-2">
           <div className="flex items-baseline justify-between">
@@ -411,27 +458,8 @@ export default async function UserPage({ params, searchParams }: Props) {
         </section>
       )}
 
-      {/* Ratings, diary, watchlist */}
-      <section className="space-y-3">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Movies</h2>
-          <p className="text-xs text-muted-foreground">{thisYear.length} rated this year · {watched.length} watched · {watchlist.length} on watchlist</p>
-        </div>
-        <nav className="flex gap-1 overflow-x-auto border-b">
-          {TABS.map((t) => (
-            <Link
-              key={t.key}
-              href={`/u/${id}?tab=${t.key}`}
-              className={cn("-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium", active === t.key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
-            >
-              {t.label}
-            </Link>
-          ))}
-        </nav>
-
-        {isMe && (active === "posts" || active === "lists") && <PostBar />}
-
-        {active === "lists" ? (
+          </div>
+        ) : active === "lists" ? (
           <div className="space-y-2">
             {isMe && (
               <div className="flex flex-wrap gap-2">
@@ -493,7 +521,7 @@ export default async function UserPage({ params, searchParams }: Props) {
             <p className="text-sm text-muted-foreground">{isMe ? "Nothing saved. Tap Log, find a movie and hit Watchlist." : "Nothing on the watchlist."}</p>
           )
         ) : active === "posts" && grid.length > 0 ? (
-          <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+          <div className="-mx-4 grid grid-cols-3 gap-0.5 sm:mx-0 sm:gap-1">
             {grid.map(({ rating, post }) => {
               if (post) return <LobbyTile key={post.id} p={post} mine={isMe} />;
               const r = rating!;
@@ -503,25 +531,19 @@ export default async function UserPage({ params, searchParams }: Props) {
               const perf = r.role !== "movie" && r.role !== "soundtrack" && r.person;
               const img = r.still_url ?? (perf ? (r.person!.profile_url ?? r.movie.poster_url) : r.movie.poster_url);
               const label = perf ? `${r.person!.name} in ${r.movie.title}` : r.role === "soundtrack" ? `Soundtrack of ${r.movie.title}` : r.movie.title;
-              const kicker = r.role === "director" ? "Director" : perf ? "Performance" : r.role === "soundtrack" ? "Soundtrack" : null;
               return (
                 <div key={r.id} data-post className="relative">
-                <Link href={`/r/${r.id}`} className="group relative block overflow-hidden rounded-lg bg-muted" title={label}>
+                <Link href={`/r/${r.id}`} className="group relative block overflow-hidden bg-muted" title={label}>
                   {img ? (
-                    <Image src={img} alt={label} width={240} height={360} className={cn("aspect-[2/3] w-full object-cover transition duration-300 group-hover:scale-105", r.still_url && "object-[center_35%]")} unoptimized />
+                    <Image src={img} alt={label} width={240} height={320} className={cn("aspect-[3/4] w-full object-cover", r.still_url && "object-[center_35%]")} unoptimized />
                   ) : (
-                    <div className="flex aspect-[2/3] items-center justify-center p-2 text-center text-xs">{label}</div>
+                    <div className="flex aspect-[3/4] items-center justify-center p-2 text-center text-xs">{label}</div>
                   )}
-                  <span className="absolute left-1.5 top-1.5 rounded-md bg-black/70 px-1.5 py-0.5 backdrop-blur-sm">
-                    <span className={cn("text-sm font-black tabular-nums", scoreTone(r.score))}>{formatScore(r.score)}</span>
+                  <span className="absolute left-1 top-1 rounded bg-black/65 px-1.5 py-0.5 backdrop-blur-sm">
+                    <span className={cn("text-xs font-black tabular-nums", scoreTone(r.score))}>{formatScore(r.score)}</span>
                   </span>
-                  <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/90 via-black/60 to-transparent px-2 pb-1.5 pt-8">
-                    {kicker && <span className="block text-[9px] font-semibold uppercase tracking-wider text-primary">{kicker}</span>}
-                    <span className="block truncate text-[11px] font-semibold text-white">{perf ? r.person!.name : r.movie.title}</span>
-                    {(perf || (s && engagement(s.likes, s.comments))) && (
-                      <span className="block truncate text-[10px] text-white/65">{perf ? r.movie.title : engagement(s!.likes, s!.comments)}</span>
-                    )}
-                  </span>
+                  {perf && <span className="absolute inset-x-0 bottom-0 truncate bg-linear-to-t from-black/80 to-transparent px-1.5 pb-1 pt-5 text-[10px] font-semibold text-white">{r.person!.name}</span>}
+                  <TileHover likes={s?.likes ?? 0} comments={s?.comments ?? 0} />
                 </Link>
                 {isMe && <DeletePost kind="rating" id={r.id} compact className="absolute right-1 top-1 z-10" />}
                 </div>
@@ -593,40 +615,44 @@ const GAME_LABEL: Record<ArcadePost["game"], string> = {
   oscar_ballot: "Oscar Ballot",
 };
 
-/** "3 likes · 1 comment", leaving out whatever is zero ("" when both are). */
-function engagement(likes: number, comments: number): string {
-  return [likes > 0 && `${likes} like${likes === 1 ? "" : "s"}`, comments > 0 && `${comments} comment${comments === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+/** Instagram-style: likes and comments over the tile on hover. */
+function TileHover({ likes, comments }: { likes: number; comments: number }) {
+  return (
+    <span className="pointer-events-none absolute inset-0 hidden items-center justify-center gap-4 bg-black/45 text-sm font-semibold text-white opacity-0 transition group-hover:opacity-100 sm:flex">
+      <span className="flex items-center gap-1"><Heart className="size-4 fill-white" /> {likes}</span>
+      <span className="flex items-center gap-1"><MessageCircle className="size-4 fill-white" /> {comments}</span>
+    </span>
+  );
 }
 
-/** A Lobby post in the profile's Posts grid: the clip or edit's frame (or its headline), with its label. */
+/** A Lobby post in the profile's Posts grid: the clip or edit's frame (or its headline), with a small kind icon. */
 function LobbyTile({ p, mine }: { p: ArcadePost; mine: boolean }) {
   const yt = (key: string | undefined) => (key && !key.startsWith("upload:") ? `https://i.ytimg.com/vi/${key}/hqdefault.jpg` : null);
   const first = p.edit?.segments[0];
   const listPoster = p.list?.rows.flatMap((r) => r.movies).find((m) => m.poster)?.poster ?? null;
   const img = p.clip ? yt(p.clip.video.key) : first ? (first.thumb ?? yt(first.key)) : listPoster;
   const title = p.clip?.movie_title ?? p.edit?.title ?? p.recast?.movie_title ?? p.list?.title ?? p.headline;
-  const video = !!(p.clip || p.edit);
+  const kind = kindOf(p.game);
+  const Icon = kind === "edit" || kind === "clip" ? Play : kind === "list" ? LayoutList : kind === "arcade" ? Gamepad2 : null;
   return (
     <div data-post className="relative">
-    <Link href={`/r/${p.id}`} className="group relative block overflow-hidden rounded-lg bg-muted ring-1 ring-white/8" title={p.caption ?? title}>
+    <Link href={`/r/${p.id}`} className="group relative block overflow-hidden bg-muted" title={p.caption ?? title}>
       {img ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={img} alt={title} loading="lazy" className="aspect-[2/3] w-full object-cover transition group-hover:scale-105" />
+        <img src={img} alt={title} loading="lazy" className="aspect-[3/4] w-full object-cover" />
       ) : (
-        <div className="flex aspect-[2/3] items-center justify-center bg-linear-to-br from-primary/25 to-black p-3 text-center text-xs font-semibold text-white">{p.headline}</div>
+        <div className="flex aspect-[3/4] flex-col items-center justify-center gap-1 bg-linear-to-br from-primary/25 to-black p-3 text-center">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">{GAME_LABEL[p.game] ?? "Post"}</span>
+          <span className="line-clamp-4 text-xs font-semibold text-white">{p.headline}</span>
+        </div>
       )}
-      {video && (
-        <span className="absolute left-1/2 top-1/2 flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white ring-1 ring-white/30">
-          ▶
+      {Icon && (
+        <span className="absolute bottom-1 right-1 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
+          <Icon className={cn("size-4", Icon === Play && "fill-white")} />
         </span>
       )}
-      <span className="absolute inset-x-0 top-0 bg-linear-to-b from-black/85 to-transparent px-2 pb-5 pt-1.5">
-        <span className="block text-[10px] font-semibold uppercase tracking-wider text-primary">{GAME_LABEL[p.game] ?? "Post"}</span>
-        <span className="block truncate text-[11px] font-medium text-white">{title}</span>
-      </span>
-      <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/85 to-transparent px-2 pb-1.5 pt-6 text-[11px] text-white/85">
-        {engagement(p.social.likes, p.social.comments) || (p.caption ?? "")}
-      </span>
+      {img && kind === "list" && <span className="absolute inset-x-0 top-0 truncate bg-linear-to-b from-black/80 to-transparent px-1.5 pb-4 pt-1 text-[10px] font-semibold text-white">{title}</span>}
+      <TileHover likes={p.social.likes} comments={p.social.comments} />
     </Link>
     {mine && <DeletePost kind="post" id={p.id} compact className="absolute right-1 top-1 z-10" />}
     </div>
