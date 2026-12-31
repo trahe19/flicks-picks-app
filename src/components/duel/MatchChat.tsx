@@ -10,9 +10,11 @@ import { cn } from "@/lib/utils";
 const QUICK = ["GG", "Nice one", "Lucky guess", "Too easy", "Rematch?"];
 
 /**
- * Chat for a live match: a button with an unread count, a panel that slides up over the game, and
- * a short pop-up of each new message while the panel is closed. Messages arrive live (Supabase
- * Realtime), with a slow poll as backup.
+ * Chat for a live match. New messages are hard to miss while it's closed: a pop-up, a pulsing button
+ * with a count, a buzz on phones, and the count in the tab title. Opening it never covers the game:
+ * on wide screens it docks as a column on the right (the page makes room), and on phones it's a
+ * short sheet at the bottom with matching space added under the page. Messages arrive live
+ * (Supabase Realtime), with a slow poll as backup.
  */
 export function MatchChat({ matchId, meId, names }: { matchId: string; meId: string; names: Record<string, string> }) {
   const [messages, setMessages] = useState<MatchMessage[]>([]);
@@ -41,6 +43,11 @@ export function MatchChat({ matchId, meId, names }: { matchId: string; meId: str
       if (loaded.current && others.length && !openRef.current) {
         setUnread((n) => n + others.length);
         setPeek(others[others.length - 1]);
+        try {
+          navigator.vibrate?.(80);
+        } catch {
+          /* not supported */
+        }
       }
     },
     [meId],
@@ -71,12 +78,28 @@ export function MatchChat({ matchId, meId, names }: { matchId: string; meId: str
     };
   }, [matchId, load, add]);
 
-  // The pop-up fades after a few seconds.
+  // The pop-up stays up long enough to read mid-game.
   useEffect(() => {
     if (!peek) return;
-    const t = setTimeout(() => setPeek(null), 4000);
+    const t = setTimeout(() => setPeek(null), 6500);
     return () => clearTimeout(t);
   }, [peek]);
+
+  // Unread count in the tab title, for when you've switched away.
+  useEffect(() => {
+    const base = document.title.replace(/^\(\d+\+?\) /, "");
+    document.title = unread ? `(${unread > 9 ? "9+" : unread}) ${base}` : base;
+    return () => {
+      document.title = document.title.replace(/^\(\d+\+?\) /, "");
+    };
+  }, [unread]);
+
+  // While open, the page makes room for the chat instead of sitting under it.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("match-chat-open", open);
+    return () => root.classList.remove("match-chat-open");
+  }, [open]);
 
   // Keep the newest message in view while the panel is open.
   useEffect(() => {
@@ -104,11 +127,11 @@ export function MatchChat({ matchId, meId, names }: { matchId: string; meId: str
   const who = (id: string) => (id === meId ? "You" : names[id] ?? "Player");
 
   return (
-    <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 z-40 flex flex-col items-start gap-2 text-left md:bottom-6 md:left-6">
+    <>
       {open && (
-        <div className="flex h-[min(60vh,420px)] w-[min(92vw,360px)] flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl">
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 flex h-[38vh] flex-col overflow-hidden rounded-t-2xl border-t border-primary/30 bg-[#0d0a07] text-left shadow-[0_-12px_40px_rgba(0,0,0,0.6)] md:bottom-0 lg:inset-x-auto lg:bottom-6 lg:right-6 lg:top-24 lg:h-auto lg:w-80 lg:rounded-2xl lg:border lg:border-primary/30">
           <div className="flex items-center justify-between border-b px-4 py-2.5">
-            <p className="text-sm font-semibold">Match chat</p>
+            <p className="eyebrow text-primary">Match chat</p>
             <button type="button" onClick={toggle} aria-label="Close chat" className="rounded-full p-1 text-muted-foreground hover:text-foreground">
               <X className="size-4" />
             </button>
@@ -154,24 +177,31 @@ export function MatchChat({ matchId, meId, names }: { matchId: string; meId: str
         </div>
       )}
 
-      {!open && peek && (
-        <button type="button" onClick={toggle} className="max-w-[min(80vw,300px)] rounded-2xl border bg-background px-3 py-2 text-left text-sm shadow-xl">
-          <span className="block text-[11px] text-muted-foreground">{who(peek.userId)}</span>
-          <span className="line-clamp-2">{peek.body}</span>
-        </button>
+      {!open && (
+        <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 z-40 flex flex-col items-start gap-2 text-left md:bottom-6 md:left-6">
+          {peek && (
+            <button type="button" onClick={toggle} aria-live="polite" className="max-w-[min(85vw,320px)] rounded-2xl border border-primary/60 bg-[#1c140b] px-4 py-2.5 text-left shadow-[0_0_24px_rgba(245,185,66,0.3)]">
+              <span className="eyebrow block text-[11px] text-primary">{who(peek.userId)} says</span>
+              <span className="line-clamp-2 text-sm text-[#f7f3ea]">{peek.body}</span>
+              <span className="mt-0.5 block text-[11px] text-muted-foreground">Tap to reply</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={unread ? `Open chat, ${unread} new` : "Open chat"}
+            className={cn(
+              "relative flex h-12 items-center gap-2 rounded-full border bg-[#0d0a07] px-4 text-sm font-semibold shadow-xl hover:border-primary/60",
+              unread > 0 && "border-primary shadow-[0_0_0_3px_rgba(245,185,66,0.25),0_0_20px_rgba(245,185,66,0.35)] motion-safe:animate-pulse",
+            )}
+          >
+            <MessageCircle className="size-5 text-primary" /> Chat
+            {unread > 0 && (
+              <span className="num absolute -right-1.5 -top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1 text-sm text-primary-foreground">{unread > 9 ? "9+" : unread}</span>
+            )}
+          </button>
+        </div>
       )}
-
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={open ? "Close chat" : "Open chat"}
-        className="relative flex h-12 items-center gap-2 rounded-full border bg-background px-4 text-sm font-semibold shadow-xl hover:border-primary/60"
-      >
-        <MessageCircle className="size-5 text-primary" /> Chat
-        {unread > 0 && (
-          <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">{unread > 9 ? "9+" : unread}</span>
-        )}
-      </button>
-    </div>
+    </>
   );
 }

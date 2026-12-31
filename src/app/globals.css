@@ -423,3 +423,10 @@ body {
     #0d0a07;
   box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.22), inset 0 0 0 4px #0d0a07, inset 0 0 0 5px rgba(255, 255, 255, 0.05), 0 12px 40px -20px rgba(0, 0, 0, 0.8);
 }
+
+/* Match chat open: the page makes room for it (a column on the right on wide screens, a sheet below on phones). */
+html.match-chat-open body { padding-bottom: calc(38vh + 4rem); }
+@media (min-width: 1024px) {
+  html.match-chat-open body { padding-bottom: 0; padding-right: 22rem; }
+}
+html.match-chat-open [data-help-widget] { display: none; }
