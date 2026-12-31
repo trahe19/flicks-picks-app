@@ -8,6 +8,8 @@ import { NextResponse } from "next/server";
  *  2. Cast and directors for the most popular movies still missing them (TMDB, no daily cap).
  *  3. One catalog year refreshed from TMDB, cycling this year → 1930 (new movies, posters,
  *     popularity), so the whole catalog is re-swept every few days.
+ * Before all of that, Box Office Call actuals: any opening weekend that's over and now reported, so
+ * calls score within the hour instead of waiting for the evening job.
  */
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -20,6 +22,10 @@ export async function GET(request: Request) {
   const started = Date.now();
   const { loadPopularCredits, backfillYear, loadPastStats } = await import("@/services/catalog.service");
   const out: Record<string, unknown> = {};
+
+  // Box Office Call results first: only a handful of movies, and players are waiting on them.
+  const { syncOpeningWeekends } = await import("@/services/predictions.service");
+  out.openings = await syncOpeningWeekends().catch((e) => ({ error: String(e) }));
 
   // Box office and scores first when a paid OMDb key allows it: they're the scarcest data.
   const omdb = Number(process.env.OMDB_HOURLY_BUDGET) || 0;
