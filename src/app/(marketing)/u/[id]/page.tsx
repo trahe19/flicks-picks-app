@@ -148,8 +148,8 @@ export default async function UserPage({ params, searchParams }: Props) {
 
   const count = (n: number, one: string, many: string) => (
     <>
-      <span className="block text-lg font-semibold tabular-nums leading-tight text-foreground">{n}</span>
-      <span className="text-xs text-muted-foreground">{n === 1 ? one : many}</span>
+      <span className="num block text-3xl text-foreground">{n}</span>
+      <span className="eyebrow text-[11px] text-muted-foreground">{n === 1 ? one : many}</span>
     </>
   );
   const shareCls = "flex items-center justify-center gap-1 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/15";

@@ -78,7 +78,7 @@ export function NewsFeed({
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-[1.6fr_1fr]">
           {lead && <LeadStory item={lead} />}
           <div className="flex min-w-0 flex-col gap-3">
-            <p className="flex items-center gap-2 text-sm font-semibold text-primary">
+            <p className="eyebrow flex items-center gap-2 text-primary">
               <PenLine className="size-4" /> From the crew
             </p>
             {posts.slice(0, 2).map((p) => (
@@ -88,7 +88,7 @@ export function NewsFeed({
               <CrewCard key={r.id} href={`/movies/${r.movieId}`} kind="Review" title={r.movieTitle} dek={`“${r.review}”`} who={r.author} score={r.score} poster={r.posterUrl} />
             ))}
             {crewCount > 4 && (
-              <button onClick={() => setFilter("Crew")} className="text-left text-sm text-[oklch(0.82_0.16_80)] hover:underline">
+              <button onClick={() => setFilter("Crew")} className="text-left text-sm text-primary hover:underline">
                 All crew picks →
               </button>
             )}
@@ -299,7 +299,7 @@ function CrewCard({ href, kind, title, dek, who, score, poster }: { href: string
   return (
     <Link href={href} className="group relative flex gap-4 overflow-hidden rounded-2xl border border-white/10 bg-card p-4 transition hover:border-primary/60">
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-medium text-primary">{kind}</p>
+        <p className="eyebrow text-[12px] text-primary">{kind}</p>
         <p className="mt-1 font-bold leading-snug group-hover:underline">{title}</p>
         <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{dek}</p>
         <p className="mt-2 text-[11px] text-muted-foreground">{who}</p>
