@@ -26,7 +26,7 @@ function Avatar({ name, src, className }: { name: string; src: string | null; cl
   );
 }
 
-/** One live match (2 to 4 players): the lobby, the game and the final standings. */
+/** One live match (2 to 8 players): the lobby, the game and the final standings. */
 export function DuelRoom({ initial, meId, posters, options = [] }: { initial: DuelMatch; meId: string; posters: Record<string, string>; options?: Array<[string, string]> }) {
   const router = useRouter();
   const { match, refresh, now, error } = useDuel(initial.id, initial);

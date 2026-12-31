@@ -33,7 +33,7 @@ export async function WeeklyPrompt({ compact }: { compact?: boolean }) {
               )}
             </span>
           )}
-          {count ? `${count} ${count === 1 ? "take" : "takes"} so far` : "Be the first this week"}
+          {count ? (count === 1 ? "1 person made theirs" : `${count} people made theirs`) : "Be the first this week"}
         </span>
       </div>
     </Link>

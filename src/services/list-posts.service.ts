@@ -45,14 +45,17 @@ export async function shareList(userId: string, input: ListPostData, caption: st
 export async function weeklyAnswers(title: string, since: string): Promise<{ count: number; avatars: Array<string | null> }> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = createAdminClient() as unknown as { from: (t: string) => any };
-  const { data, count } = await db
+  const { data } = await db
     .from("lobby_posts")
-    .select("user_id, profiles!lobby_posts_user_id_fkey(avatar_url)", { count: "exact" })
+    .select("user_id, profiles!lobby_posts_user_id_fkey(avatar_url)")
     .eq("game", "list")
     .ilike("headline", title)
     .gte("created_at", since)
     .order("created_at", { ascending: false })
-    .limit(5);
-  type R = { profiles: { avatar_url: string | null } | null };
-  return { count: count ?? 0, avatars: ((data ?? []) as R[]).map((r) => r.profiles?.avatar_url ?? null) };
+    .limit(2000);
+  // People, not posts: someone who made two counts once.
+  type R = { user_id: string; profiles: { avatar_url: string | null } | null };
+  const byPerson = new Map<string, string | null>();
+  for (const r of (data ?? []) as R[]) if (!byPerson.has(r.user_id)) byPerson.set(r.user_id, r.profiles?.avatar_url ?? null);
+  return { count: byPerson.size, avatars: [...byPerson.values()].slice(0, 5) };
 }

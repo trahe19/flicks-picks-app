@@ -1,5 +1,5 @@
 /**
- * Live Arcade matches for 2 to 4 players: shared types and rules (used by the server and every
+ * Live Arcade matches for 2 to 8 players (GOAT Draft up to 4): shared types and rules (used by the server and every
  * player's screen). Seat 0 = the host (who sent the invites); other seats in the order people joined.
  */
 import { QUIZ_LENGTH, QUIZ_SECONDS } from "@/utils/quiz";
@@ -23,8 +23,12 @@ export const DUEL_GAME_HREF: Record<DuelGame, string> = {
   grid: "/arcade/grid",
   hilo: "/arcade/higher-lower",
 };
-/** Most players in one match (the host plus three). */
-export const MAX_PLAYERS = 4;
+/**
+ * Most players in one match. Everyone plays at once in the Quiz and the races, so they take 8;
+ * GOAT Draft goes in turns (10 picks each, 25 seconds a pick), so 4 keeps a draft under ~15 minutes.
+ */
+export const MAX_PLAYERS = 8;
+export const maxPlayers = (game: DuelGame) => (game === "goat" ? 4 : MAX_PLAYERS);
 
 /** Seconds between a reveal and the next question. */
 export const QUIZ_GAP_MS = 3000;

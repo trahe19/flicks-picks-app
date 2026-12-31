@@ -7,9 +7,9 @@ import { Swords, Loader2 } from "lucide-react";
 import { PeoplePicker } from "@/components/people/PeoplePicker";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { challengeAction, challengeListAction } from "@/app/actions/duel";
-import { DUEL_GAME_LABEL, MAX_PLAYERS, type ChallengePerson, type DuelGame } from "@/utils/duel";
+import { DUEL_GAME_LABEL, maxPlayers, type ChallengePerson, type DuelGame } from "@/utils/duel";
 
-/** "Challenge friends": search the people you follow and pick up to three Premium players; you host and start when they're in. */
+/** "Challenge friends": search the people you follow and pick up to 7 Premium players (3 for GOAT Draft); you host and start when they're in. */
 export function ChallengeButton({ game }: { game: DuelGame }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -17,7 +17,7 @@ export function ChallengeButton({ game }: { game: DuelGame }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
-  const room = MAX_PLAYERS - 1;
+  const room = maxPlayers(game) - 1;
   const [, start] = useTransition();
 
   const [failed, setFailed] = useState(false);
@@ -84,7 +84,7 @@ export function ChallengeButton({ game }: { game: DuelGame }) {
   return (
     <>
       <button onClick={() => onOpen(true)} className="mx-auto flex items-center gap-2 rounded-full border border-primary/50 bg-primary/10 px-4 py-2 text-sm font-semibold text-primary transition hover:bg-primary/20">
-        <Swords className="size-4" /> Challenge friends live (up to {MAX_PLAYERS})
+        <Swords className="size-4" /> Challenge friends live (up to {maxPlayers(game)})
       </button>
       <Dialog open={open} onOpenChange={onOpen}>
         <DialogContent className="sm:max-w-md">

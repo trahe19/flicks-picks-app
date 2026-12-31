@@ -13,7 +13,7 @@ const GUIDES: Record<ScoringGame, Guide> = {
       { label: "15 seconds a question", detail: "Running out of time counts as wrong. Speed doesn't add points in solo play." },
       { label: "No penalty for guessing", detail: "A wrong answer and a blank are both 0, so always pick something." },
       { label: "Daily vs Practice", detail: "Daily: one try a day, same questions for everyone, keeps your streak. Practice: unlimited, nothing saved." },
-      { label: "Live matches (2–4 players)", detail: "100 points per right answer, plus up to 50 more for answering fast. Wrong answers score 0. Highest total wins." },
+      { label: "Live matches (2–8 players)", detail: "100 points per right answer, plus up to 50 more for answering fast. Wrong answers score 0. Highest total wins." },
     ],
     tips: ["Guess before the clock hits 0: a guess can be right, a timeout never is.", "In a live match, a fast right answer beats a slow one by up to 50 points."],
   },

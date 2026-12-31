@@ -1,5 +1,5 @@
 /**
- * Live Arcade matches for 2 to 4 players (Premium). The host invites up to three people; each
+ * Live Arcade matches (Premium): up to 8 players, 4 for GOAT Draft. The host invites people; each
  * gets a notification and joins from the match page; the host presses Start once everyone they
  * want is in. Every move is a guarded update of the match row (version check), and every screen
  * watches that row live. SERVER-ONLY.
@@ -15,7 +15,7 @@ import {
   DUEL_PICK_GRACE_MS,
   DUEL_PICK_SECONDS,
   INVITE_TTL_MS,
-  MAX_PLAYERS,
+  maxPlayers,
   QUIZ_GAP_MS,
   START_DELAY_MS,
   emptyQuizState,
@@ -93,7 +93,10 @@ function seatOf(row: Row, userId: string): number {
 /** Read, change, write back only if nobody else moved first (retries a few times). */
 async function mutate(id: string, userId: string, fn: (row: Row, seat: number, now: number) => Partial<Row> | null): Promise<void> {
   const admin = createAdminClient();
-  for (let attempt = 0; attempt < 4; attempt++) {
+  // Up to 8 people can answer the same question in the same instant: retry with a short random
+  // wait so every answer lands.
+  for (let attempt = 0; attempt < 10; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 25 + Math.random() * 60 * attempt));
     const row = await readRow(id, admin);
     const seat = seatOf(row, userId);
     const patch = fn(row, seat, Date.now());
@@ -185,9 +188,9 @@ export async function challengeable(userId: string): Promise<ChallengePerson[]> 
     );
 }
 
-/** Invite up to three people you follow to a live match; you host it and start it when ready. */
+/** Invite people you follow to a live match (up to 7, or 3 for GOAT Draft); you host it and start it when ready. */
 export async function createMatch(hostId: string, inviteIds: string[], game: DuelGame): Promise<string> {
-  const ids = [...new Set(inviteIds)].filter((x) => x && x !== hostId).slice(0, MAX_PLAYERS - 1);
+  const ids = [...new Set(inviteIds)].filter((x) => x && x !== hostId).slice(0, maxPlayers(game) - 1);
   if (!ids.length) throw new Error("Pick at least one person to play.");
   if (!(await isPremium(hostId))) throw new Error("Live challenges are part of Premium.");
   const admin = createAdminClient();
@@ -234,7 +237,7 @@ export async function respond(id: string, userId: string, accept: boolean): Prom
   await mutate(id, userId, (row) => {
     if (!row.invited_ids!.includes(userId)) throw new Error(row.player_ids!.includes(userId) ? "You're already in." : "This invite isn't open anymore.");
     if (row.status !== "pending") throw new Error(row.status === "expired" ? "This invite expired." : "This match already started.");
-    if (accept && row.player_ids!.length >= MAX_PLAYERS) throw new Error("This match is full.");
+    if (accept && row.player_ids!.length >= maxPlayers(row.game)) throw new Error("This match is full.");
     host = row.host_id;
     game = row.game;
     const invited_ids = row.invited_ids!.filter((x) => x !== userId);

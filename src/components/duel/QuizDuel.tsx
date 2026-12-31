@@ -8,7 +8,7 @@ import { quizAnswerAction, quizTimeoutAction } from "@/app/actions/duel";
 import { quizPoints, quizTotal, type DuelMatch, type QuizDuelState } from "@/utils/duel";
 
 /**
- * Quiz Duel: the same 10 questions on every screen at the same moment (2 to 4 players). Right
+ * Quiz Duel: the same 10 questions on every screen at the same moment (2 to 8 players). Right
  * answers score 100, plus up to 50 for speed. Each question closes when everyone has answered or
  * the clock runs out, then everyone sees the answer and each other's picks before the next one.
  */
