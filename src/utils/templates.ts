@@ -74,7 +74,7 @@ export const TEMPLATES: TemplateDef[] = [
     name: "Movie starter pack",
     blurb: "The movies that make someone a fan of something.",
     ideas: ["Horror starter pack", "Sci-fi starter pack", "Rom-com starter pack", "Anime-curious starter pack", "Film bro starter pack"],
-    rows: [{ label: "Start here", color: "#4cc9f0" }],
+    rows: [{ label: "The pack", color: "#4cc9f0" }],
     perRow: 9,
   },
   {

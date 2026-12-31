@@ -81,6 +81,22 @@ interface Target {
   href: string;
 }
 
+/** What a notification calls each kind of post: "liked your Movie Grid", "commented on your list". */
+const POST_LABEL: Record<string, string> = {
+  clip: "clip",
+  edit: "edit",
+  recast: "recast",
+  list: "list",
+  quiz_daily: "Movie Quiz score",
+  goat_daily: "GOAT team",
+  monthly_practice: "Monthly Challenge lineup",
+  frames_daily: "Frame by Frame result",
+  grid_daily: "Movie Grid",
+  hilo_daily: "Higher or Lower streak",
+  box_office: "box office calls",
+  oscar_ballot: "Oscar ballot",
+};
+
 async function target(id: string, admin: Admin): Promise<Target | null> {
   const { data: r } = await admin.from("ratings").select("id, user_id, movies(title)").eq("id", id).maybeSingle();
   if (r) {
@@ -89,7 +105,9 @@ async function target(id: string, admin: Admin): Promise<Target | null> {
   }
   const { data: p } = await raw(admin).from("lobby_posts").select("id, user_id, headline, game").eq("id", id).maybeSingle();
   if (p) {
-    const what = p.game === "clip" ? "clip" : p.game === "edit" ? "edit" : p.game === "recast" ? "recast" : "Arcade post";
+    const title = String(p.headline ?? "").trim();
+    // Lists by name ("your list Horror starter pack"), everything else by kind.
+    const what = p.game === "list" && title ? `list ${title.length > 40 ? `${title.slice(0, 40)}…` : title}` : (POST_LABEL[p.game as string] ?? "post");
     return { kind: "post", id, ownerId: p.user_id, what, href: `/r/${id}` };
   }
   return null;

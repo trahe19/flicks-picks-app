@@ -77,11 +77,14 @@ export function ListView({ data, link = true, compact }: { data: ListPostData; l
             const movies = data.rows[i]?.movies ?? [];
             return (
               <div key={r.label} className="rounded-xl p-2.5" style={{ background: `${r.color}14`, boxShadow: `inset 0 0 0 1px ${r.color}40` }}>
-                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: r.color }}>
-                  {r.label}
-                </p>
+                {/* A single group needs no label: the title says what it is. */}
+                {def.rows.length > 1 && (
+                  <p className="text-xs font-bold uppercase tracking-wider" style={{ color: r.color }}>
+                    {r.label}
+                  </p>
+                )}
                 {r.sub && <p className="text-[10px] text-white/50">{r.sub}</p>}
-                <div className={cn("mt-2 grid gap-1.5", def.rows.length === 2 ? "grid-cols-3" : "grid-cols-5 sm:grid-cols-5")}>
+                <div className={cn("grid gap-1.5", def.rows.length > 1 && "mt-2", def.rows.length === 2 ? "grid-cols-3" : "grid-cols-5 sm:grid-cols-5")}>
                   {movies.map((m) => (
                     <Poster key={m.id} m={m} link={link} />
                   ))}
