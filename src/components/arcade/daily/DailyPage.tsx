@@ -5,9 +5,13 @@ import { cn } from "@/lib/utils";
 import { ChallengeButton } from "@/components/duel/ChallengeButton";
 import type { DuelGame } from "@/utils/duel";
 
-/** The frame every quick daily shares: tabs, title, one line of how-to, Daily / Practice. */
-export function DailyPage({ tab, href, title, how, practiceHow, practice, duel, children }: {
+/** The frame every daily Arcade game shares: tabs, title, one line of how-to, Daily / Practice, live challenge. */
+export function DailyPage({ tab, href, title, how, practiceHow, practice, duel, wide, after, children }: {
   tab: ArcadeTab;
+  /** Room for a bigger board (GOAT Draft). */
+  wide?: boolean;
+  /** Below the game: scoring guides and other fine print. */
+  after?: ReactNode;
   /** Live races against friends (Premium). */
   duel?: DuelGame;
   href: string;
@@ -18,7 +22,7 @@ export function DailyPage({ tab, href, title, how, practiceHow, practice, duel, 
   children: ReactNode;
 }) {
   return (
-    <main className="mx-auto max-w-2xl space-y-5 px-4 py-8">
+    <main className={cn("mx-auto space-y-5 px-4 py-8", wide ? "max-w-5xl" : "max-w-2xl")}>
       <ArcadeTabs active={tab} />
       <header className="space-y-1 text-center">
         <h1 className="font-[family-name:var(--font-display)] text-4xl font-semibold">{title}</h1>
@@ -40,6 +44,7 @@ export function DailyPage({ tab, href, title, how, practiceHow, practice, duel, 
         </div>
       )}
       {children}
+      {after}
     </main>
   );
 }

@@ -112,7 +112,8 @@ function todayKey(offsetDays = 0): string {
   return easternDay(offsetDays);
 }
 
-export function GoatDraft({ posters, online }: { posters: Record<string, string>; online?: GoatOnline }) {
+/** `practice` false: today's Daily Draft opens straight away. true: pick Versus or vs Bot. */
+export function GoatDraft({ posters, online, practice = false }: { posters: Record<string, string>; online?: GoatOnline; practice?: boolean }) {
   const [mode, setMode] = useState<Mode | null>(online ? "online" : null);
   useEffect(() => {
     if (online) setSpinMemory(null); // both players must get the same spins
@@ -213,6 +214,14 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
     setUsedPools([first.label]);
     setTimeLeft(PICK_SECONDS);
   };
+
+  // The Daily tab opens today's draft (or the one you left) without a menu.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (online || practice || opened.current) return;
+    opened.current = true;
+    start("daily");
+  }, [online, practice]);
 
   // Save the draft on this device after every move, so leaving the page never loses it.
   useEffect(() => {
@@ -364,8 +373,8 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
           ? "Your Daily is waiting where you left it. Tap to keep drafting."
           : "New spins every day: decades, studios, directors, stars and more. Fill every genre, two flex spots, a star and a director.";
     return (
-      <div className="grid gap-4 sm:grid-cols-3">
-        <ModeCard icon={<CalendarDays className="size-6" />} title="Daily Draft" body={dailyBody} onClick={() => start("daily")} accent />
+      <div className={cn("grid gap-4", practice ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
+        {!practice && <ModeCard icon={<CalendarDays className="size-6" />} title="Daily Draft" body={dailyBody} onClick={() => start("daily")} accent />}
         <ModeCard icon={<Users className="size-6" />} title="Versus" body={saved.versus ? "Your game is saved. Tap to pick up where you left off." : "Pass the phone. Two teams take turns picking, and the higher score wins."} onClick={() => start("versus")} />
         <ModeCard icon={<Bot className="size-6" />} title="vs Bot" body={saved.bot ? "Your game is saved. Tap to pick up where you left off." : "Practice against a bot that knows its movies. Mostly."} onClick={() => start("bot")} />
       </div>
@@ -377,7 +386,7 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
     const picked = rosters.slice(0, teams).flatMap((r) => Object.values(r)).filter(Boolean).length;
     return (
       <div className="space-y-6">
-        <button onClick={() => setMode(null)} className="text-sm text-muted-foreground hover:text-foreground">← Modes</button>
+        {mode !== "daily" ? <button onClick={() => setMode(null)} className="text-sm text-muted-foreground hover:text-foreground">← Modes</button> : <span />}
         <div className="mx-auto max-w-md space-y-4 rounded-2xl border bg-card/40 p-8 text-center">
           <p className="text-xs font-semibold uppercase tracking-widest text-primary">{mode === "daily" ? "Daily Draft" : mode === "bot" ? "vs Bot" : "Versus"}</p>
           <p className="text-2xl font-black">{picked ? "Pick up where you left off" : `${slots.length} spots to fill`}</p>
@@ -408,7 +417,7 @@ export function GoatDraft({ posters, online }: { posters: Record<string, string>
   return (
     <div className="space-y-6">
       {mode !== "online" && <div className="flex items-center justify-between">
-        <button onClick={() => setMode(null)} className="text-sm text-muted-foreground hover:text-foreground">← Modes</button>
+        {mode !== "daily" ? <button onClick={() => setMode(null)} className="text-sm text-muted-foreground hover:text-foreground">← Modes</button> : <span />}
         {mode !== "daily" && (
           <button onClick={() => start(mode, true)} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
             <RotateCcw className="size-3.5" /> New game
