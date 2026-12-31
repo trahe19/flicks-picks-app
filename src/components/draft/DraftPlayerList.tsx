@@ -76,6 +76,8 @@ export function DraftPlayerList({
   const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: "proj", asc: true });
   const [kind, setKind] = useState<"all" | "movie" | "actor" | "director">("all");
   const [month, setMonth] = useState<number | "all">("all");
+  // Draw the top of the list first; hundreds of rows at once make the room slow to open.
+  const [limit, setLimit] = useState(150);
   const [tag, setTag] = useState<"all" | "hits" | "academy" | "needs">("all");
   const open = useMemo(() => new Set(openMonths), [openMonths]);
   const fillsOpen = (m: MovieWithStats) => !m.id.includes(":") && open.has(releaseMonth(m.release_date) ?? -1);
@@ -198,7 +200,7 @@ export function DraftPlayerList({
             </tr>
           </thead>
           <tbody>
-            {rows.map((m) => {
+            {rows.slice(0, limit).map((m) => {
               const queued = queuedIds.has(m.id);
               return (
                 <tr
@@ -275,6 +277,15 @@ export function DraftPlayerList({
                 </tr>
               );
             })}
+            {rows.length > limit && (
+              <tr>
+                <td colSpan={7} className="px-4 py-3 text-center">
+                  <button type="button" onClick={() => setLimit((n) => n + 150)} className="rounded-full border border-white/15 px-4 py-1.5 text-sm font-medium hover:border-primary/60">
+                    Show {Math.min(150, rows.length - limit)} more
+                  </button>
+                </td>
+              </tr>
+            )}
             {rows.length === 0 && (
               <tr>
                 <td colSpan={7} className="px-4 py-10 text-center text-xs text-muted-foreground">
