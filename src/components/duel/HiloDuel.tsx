@@ -16,7 +16,8 @@ const show = (m: HiloDuelMovie, metric: "box" | "critics") => (metric === "box" 
 export function HiloDuel({ match, seat, now, refresh }: { match: DuelMatch; seat: number; now: () => number; refresh: () => Promise<void> }) {
   const s = match.state as HiloDuelState;
   const [t, setT] = useState(() => now());
-  const [reveal, setReveal] = useState<null | "right" | "wrong">(null);
+  // The reveal belongs to one step: if the next pair arrives early (a server update), it stays hidden.
+  const [revealed, setRevealed] = useState<{ step: number; result: "right" | "wrong" } | null>(null);
   const [local, setLocal] = useState<{ step: number; out: boolean } | null>(null);
   const ended = useRef(false);
   const names = match.players.map((p) => p.name);
@@ -58,13 +59,14 @@ export function HiloDuel({ match, seat, now, refresh }: { match: DuelMatch; seat
   const a = s.movies[cur.a];
   const b = s.movies[cur.b];
   const label = HILO_LABEL[cur.metric];
+  const reveal = revealed && revealed.step === step ? revealed.result : null;
   const guess = (higher: boolean) => {
     if (reveal) return;
     const right = higher === (cur.metric === "box" ? b.adj > a.adj : b.rt > a.rt);
-    setReveal(right ? "right" : "wrong");
+    setRevealed({ step, result: right ? "right" : "wrong" });
     void hiloDuelAction(match.id, step, higher);
     window.setTimeout(() => {
-      setReveal(null);
+      setRevealed(null);
       setLocal({ step: right ? step + 1 : step, out: !right });
       void refresh();
     }, 900);

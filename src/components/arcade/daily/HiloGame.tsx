@@ -24,7 +24,8 @@ export function HiloGame({ day, run, practice }: { day: string; run: { steps: Hi
   const byId = useMemo(() => new Map(Object.entries(data.movies)), [data]);
   const [round, setRound] = useState(0);
   const [over, setOver] = useState(false);
-  const [reveal, setReveal] = useState<null | "right" | "wrong">(null);
+  // The reveal belongs to one round: a new pair always starts hidden, even for a frame.
+  const [revealed, setRevealed] = useState<{ round: number; result: "right" | "wrong" } | null>(null);
   const [shared, setShared] = useState<string | null>(null);
 
   useEffect(() => {
@@ -57,13 +58,14 @@ export function HiloGame({ day, run, practice }: { day: string; run: { steps: Hi
   const b = byId.get(step.b)!;
   const label = HILO_LABEL[step.metric];
   const finishedChain = round >= chain.length;
+  const reveal = revealed && revealed.round === round ? revealed.result : null;
 
   const guess = (higher: boolean) => {
     if (reveal || over) return;
     const right = higher === value(b, step.metric) > value(a, step.metric);
-    setReveal(right ? "right" : "wrong");
+    setRevealed({ round, result: right ? "right" : "wrong" });
     window.setTimeout(() => {
-      setReveal(null);
+      setRevealed(null);
       if (right) {
         const n = round + 1;
         setRound(n);
