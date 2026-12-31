@@ -306,7 +306,7 @@ body {
  *    The selected one (aria-current) is gold.
  *  - .fp-tabbar / .fp-tab: a section's main tabs, underlined (Lobby, profiles).
  *  - .fp-card: the one card surface (posts, guilds, games).
- *  - .marquee: a ring of theater bulbs around a feature (Film of the Day, Premium), from the mascot art.
+ *  - .marquee: a ring of theater bulbs around a feature (Premium), from the mascot art.
  */
 @layer components {
   .fp-pills {
@@ -331,20 +331,17 @@ body {
   .fp-card {
     @apply rounded-2xl border border-white/10 bg-card;
   }
+  /* Evenly spaced, steady bulbs: `round` fits whole bulbs on every edge so the ring is always centered. */
   .marquee {
     position: relative;
-    border-radius: 1.25rem;
-    padding: 6px;
+    border-radius: 1.4rem;
+    padding: 12px;
     background:
-      radial-gradient(circle, #ffe3a3 0 2.5px, #f5b942 3px, transparent 4px) 0 0 / 22px 22px,
-      linear-gradient(#2a1c0d, #2a1c0d);
-    box-shadow: 0 0 24px rgba(245, 185, 66, 0.28), inset 0 0 14px rgba(245, 185, 66, 0.25);
+      radial-gradient(circle, #fff4d6 0 1.4px, #f5b942 2.4px, rgba(245, 185, 66, 0.22) 3.6px, transparent 5px) 0 0 / 12px 12px round,
+      #1c140b;
+    box-shadow: 0 0 22px rgba(245, 185, 66, 0.15);
   }
   .marquee > * {
     border-radius: 0.9rem;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .marquee { animation: marquee-chase 1.6s steps(2) infinite; }
-    @keyframes marquee-chase { from { background-position: 0 0, 0 0 } to { background-position: 11px 0, 0 0 } }
   }
 }

@@ -18,8 +18,7 @@ export async function FilmOfTheDay({ userId }: { userId: string | null }) {
   const title = streak ? streakTitle(streak.current) : null;
 
   return (
-    <div className="marquee">
-    <section className="relative overflow-hidden rounded-2xl bg-black" aria-label="Film of the Day">
+    <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-black" aria-label="Film of the Day">
       <Image src={film.backdrop} alt="" fill priority sizes="(max-width: 768px) 100vw, 900px" className="object-cover object-[center_30%] opacity-50" />
       <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-black/10" />
       <div className="relative space-y-2 p-4 pt-14 sm:p-5 sm:pt-16">
@@ -58,6 +57,5 @@ export async function FilmOfTheDay({ userId }: { userId: string | null }) {
         )}
       </div>
     </section>
-    </div>
   );
 }
