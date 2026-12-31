@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MessageCircleQuestion, X, Send, ArrowUpRight } from "lucide-react";
+import { X, Send, ArrowUpRight } from "lucide-react";
 import { HELP_ARTICLES, SUGGESTED_HELP_IDS, type HelpArticle } from "@/content/help";
 import { searchHelp } from "@/utils/help-search";
 import { sendFeedbackAction } from "@/app/actions/feedback";
@@ -161,9 +161,14 @@ export function HelpWidget() {
       <button
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? "Close help" : "Open help"}
-        className="cinematic-glow flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-lg transition hover:scale-105"
+        className="group flex items-center gap-2 rounded-full bg-[#1c140b] p-1 pr-1 text-sm font-semibold text-[#f7f3ea] shadow-[0_0_0_2px_#f5b942,0_0_18px_rgba(245,185,66,0.35)] transition hover:scale-105 sm:pr-4"
       >
-        {open ? <X className="size-5" /> : <MessageCircleQuestion className="size-5" />}
+        {open ? (
+          <span className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground"><X className="size-5" /></span>
+        ) : (
+          // The popcorn mascot, cropped in on his face.
+          <span aria-hidden className="size-11 rounded-full bg-[url(/brand/mascot.webp)] bg-[length:260%] bg-[position:50%_40%] ring-1 ring-black/40" />
+        )}
         {!open && <span className="hidden sm:inline">Help</span>}
       </button>
     </div>

@@ -51,7 +51,7 @@ export default async function TopPage() {
       <section className="space-y-4">
         <Link
           href="/movies"
-          className="group flex items-center justify-between gap-4 rounded-2xl bg-primary px-6 py-5 text-primary-foreground shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"
+          className="ticket group flex items-center justify-between gap-4 rounded-2xl bg-primary px-8 py-5 text-primary-foreground shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"
         >
           <span>
             <span className="block font-[family-name:var(--font-display)] text-2xl font-semibold">Browse all movies</span>
@@ -88,7 +88,7 @@ export default async function TopPage() {
       <section className="space-y-4">
         <Link
           href="/talent/browse"
-          className="group flex items-center justify-between gap-4 rounded-2xl bg-primary px-6 py-5 text-primary-foreground shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"
+          className="ticket group flex items-center justify-between gap-4 rounded-2xl bg-primary px-8 py-5 text-primary-foreground shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"
         >
           <span>
             <span className="block font-[family-name:var(--font-display)] text-2xl font-semibold">Browse all actors &amp; directors</span>
