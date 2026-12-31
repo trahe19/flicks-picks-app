@@ -37,7 +37,7 @@ export default function ArcadeHub() {
   const SEASONAL: Game[] = [
     { href: "/arcade/monthly", icon: CalendarRange, title: "Monthly Challenge", line: "Run a studio on $100,000.", status: monthLabel(openMonth()) },
     { href: "/arcade/box-office", icon: Target, title: "Box Office Call", line: "Call each opening weekend.", status: "Every weekend" },
-    { href: "/arcade/oscars", icon: Trophy, title: "Oscar Ballot", line: "Pick the winners, score live on Oscar night.", status: oscarStatus },
+    { href: "/arcade/ballot", icon: Trophy, title: "Awards Ballot", line: "Pick the winners, score live on awards night.", status: oscarStatus },
   ];
 
   return (

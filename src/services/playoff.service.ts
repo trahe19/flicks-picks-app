@@ -2,7 +2,7 @@
  * Playoffs — awards season (January–March). The bracket format lives in utils/playoffs.ts.
  *
  *  • Globes round: Golden Globe nominations and wins, plus Oscar nominations.
- *  • Oscar Night (the Flicks Cup final, and the Razzie): Oscar nominations and wins.
+ *  • Awards Night (the Flicks Cup final, and the Razzie): Oscar nominations and wins.
  *  • Movie awards: full points to the movie's owner (if it started in its release month),
  *    plus a talent share to whoever owns its lead, co-lead or director.
  *  • Person awards (acting, directing): full points to the person's owner, and a share to
@@ -232,7 +232,7 @@ async function roundScores(
 
   for (const r of counted) {
     const v = awardValue(r.show as AwardShow, r.tier as AwardTier, r.won, round);
-    // The Globes round comes before Oscar night, so Oscars only show (and count) as nominations there.
+    // The Globes round comes before awards night, so Oscars only show (and count) as nominations there.
     const showWin = r.won && !(round === "semifinal" && r.show === "oscars");
     const label = `${r.show === "oscars" ? "Oscar" : "Globe"} ${showWin ? "win" : "nom"}: ${r.category}`;
     const m = movie(r.movie_id);
@@ -338,7 +338,7 @@ export async function runPlayoffs(now: Date = new Date(), guildId?: string): Pro
     }
 
     if (round === "semifinal") {
-      // Advance: the Globes winner takes the open Oscar Night seat.
+      // Advance: the Globes winner takes the open Awards Night seat.
       const { data: semis } = await admin.from("playoff_matchups").select("*").eq("round", "semifinal").eq("is_final", true);
       for (const sm of ((semis ?? []) as PlayoffMatchupRow[]).filter((x) => inScope(x.guild_id) && x.winner_id)) {
         const { data: fin } = await admin
@@ -374,7 +374,7 @@ async function announce(
       sides.map((x) =>
         x.id === winner
           ? { userId: x.id, kind: "playoffs", title: `You won the ${m.season_year} Flicks Cup!`, body: `Champion of ${guildName}. It's in your trophy case.`, href, dedupeKey: key }
-          : { userId: x.id, kind: "playoffs", title: `The ${m.season_year} Flicks Cup is decided`, body: `See how Oscar Night played out in ${guildName}.`, href, dedupeKey: key }
+          : { userId: x.id, kind: "playoffs", title: `The ${m.season_year} Flicks Cup is decided`, body: `See how Awards Night played out in ${guildName}.`, href, dedupeKey: key }
       ),
       admin
     );
@@ -386,7 +386,7 @@ async function announce(
       sides.map((x) => ({
         userId: x.id,
         kind: "playoffs",
-        title: x.id === winner ? "You're on to Oscar Night!" : "Your Globes round is over",
+        title: x.id === winner ? "You're on to Awards Night!" : "Your Globes round is over",
         body: x.id === winner ? `You won the Globes round in ${guildName}.` : `Thanks for a great season in ${guildName}.`,
         href,
         dedupeKey: key,

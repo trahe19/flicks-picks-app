@@ -34,7 +34,7 @@ const PAGES: Array<{ re: RegExp; label: string; href: string }> = [
   { re: /\bgoat( draft)?\b/i, label: "GOAT Draft", href: "/arcade/goat" },
   { re: /\bquiz|trivia\b/i, label: "Movie Quiz", href: "/arcade/quiz" },
   { re: /\bmonthly( challenge)?\b/i, label: "Monthly Challenge", href: "/arcade/monthly" },
-  { re: /\boscar(s)? ballot|ballot\b/i, label: "Oscar Ballot", href: "/arcade/oscars" },
+  { re: /\boscar(s)? ballot|ballot\b/i, label: "Awards Ballot", href: "/arcade/ballot" },
   { re: /\barcade|games?\b/i, label: "Arcade", href: "/arcade" },
   { re: /\b(my )?(profile|page)\b/i, label: "Your profile", href: "/u/me" },
   { re: /\bsettings|account|password|username|delete (my )?account\b/i, label: "Settings", href: "/profile" },

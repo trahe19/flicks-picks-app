@@ -11,7 +11,7 @@ const TABS: Array<{ key: ArcadeTab; href: string; label: string; short: string }
   { key: "hilo", href: "/arcade/higher-lower", label: "Higher or Lower", short: "Hi-Lo" },
   { key: "monthly", href: "/arcade/monthly", label: "Monthly Challenge", short: "Monthly" },
   { key: "boxoffice", href: "/arcade/box-office", label: "Box Office Call", short: "Box Office" },
-  { key: "oscars", href: "/arcade/oscars", label: "Oscar Ballot", short: "Oscars" },
+  { key: "oscars", href: "/arcade/ballot", label: "Awards Ballot", short: "Ballot" },
 ];
 
 /** One row to jump between every Arcade game. */

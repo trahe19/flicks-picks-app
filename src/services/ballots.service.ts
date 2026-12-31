@@ -1,5 +1,5 @@
 /**
- * Oscar Ballot (Arcade): pick a winner in every Oscar category before the show.
+ * Awards Ballot (Arcade): pick a winner in every Oscar category before the show.
  * Points per correct pick: Best Picture 3, other major categories 2, craft 1.
  * Nominees come from award_results (entered by admins). SERVER-ONLY.
  */

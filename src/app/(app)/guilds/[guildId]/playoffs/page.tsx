@@ -36,7 +36,7 @@ export default async function PlayoffsPage({ params }: Props) {
     <div className="space-y-6">
       <PageHeader
         title="Playoffs"
-        description={`The Flicks Cup. Globes round (Oscar nominations ${fmt(view.dates.nominations)}), then Oscar Night (${fmt(view.dates.oscars)}).`}
+        description={`The Flicks Cup. Globes round (Oscar nominations ${fmt(view.dates.nominations)}), then Awards Night (${fmt(view.dates.oscars)}).`}
       />
 
       {final && !final.is_final && final.waiting === 0 && (
@@ -44,7 +44,7 @@ export default async function PlayoffsPage({ params }: Props) {
           href={`/guilds/${guildId}/awards-night`}
           className="flex items-center justify-between rounded-xl border border-primary/50 bg-primary/10 p-4 font-semibold hover:bg-primary/15"
         >
-          Oscar Night, live: scores, every category and guild chat <span>→</span>
+          Awards Night, live: scores, every category and guild chat <span>→</span>
         </Link>
       )}
 
@@ -89,7 +89,7 @@ export default async function PlayoffsPage({ params }: Props) {
         </section>
       ) : (
         <>
-          {final && <Matchup title="Oscar Night: the Flicks Cup final" m={final} waitingLabel="Globes round winner" />}
+          {final && <Matchup title="Awards Night: the Flicks Cup final" m={final} waitingLabel="Globes round winner" />}
           {semi && <Matchup title="Globes round" m={semi} />}
           {razzie && (
             <>

@@ -269,11 +269,11 @@ async function shareContent(userId: string, game: ShareGame, roundKey: string, d
       admin.from("award_results").select("id", { count: "exact", head: true }).eq("season_year", season).eq("show", "oscars").eq("won", true),
       ballotLeaderboard(season, userId),
     ]);
-    if (!picked) throw new Error("Make your Oscar picks first.");
+    if (!picked) throw new Error("Make your ballot picks first.");
     const me = board.find((b) => b.isMe);
-    if (!decided) return { headline: `Made my Oscar picks in ${plural(picked, "category")}`, detail: `${season + 1} Oscars`, score: null };
+    if (!decided) return { headline: `Made my awards picks in ${plural(picked, "category")}`, detail: `${season + 1} awards season`, score: null };
     return {
-      headline: `Called ${me?.correct ?? 0} of ${decided} Oscar winners`,
+      headline: `Called ${me?.correct ?? 0} of ${decided} winners on the ballot`,
       detail: [`${me?.points ?? 0} points`, me ? `#${me.rank} of ${board.length}` : ""].filter(Boolean).join(" · "),
       score: me?.points ?? 0,
     };

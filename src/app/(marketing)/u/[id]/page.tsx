@@ -647,7 +647,7 @@ const GAME_LABEL: Record<ArcadePost["game"], string> = {
   grid_daily: "Movie Grid",
   hilo_daily: "Higher or Lower",
   box_office: "Box Office Call",
-  oscar_ballot: "Oscar Ballot",
+  oscar_ballot: "Awards Ballot",
 };
 
 /** Instagram-style: likes and comments over the tile on hover. */

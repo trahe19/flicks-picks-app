@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "The FlicksPicks 100",
-  description: "The greatest movies, directors and stars of all time, ranked by box office, critics, audiences and Oscars.",
+  description: "The greatest movies, directors and stars of all time, ranked by box office, critics, audiences and awards.",
 };
 export const revalidate = 3600;
 

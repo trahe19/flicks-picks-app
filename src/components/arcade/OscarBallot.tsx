@@ -4,7 +4,7 @@ import { ShareToLobby } from "@/components/arcade/ShareToLobby";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { ballotPickAction } from "@/app/(marketing)/arcade/oscars/actions";
+import { ballotPickAction } from "@/app/(marketing)/arcade/ballot/actions";
 import type { BallotCategory } from "@/services/ballots.service";
 import { Trophy } from "lucide-react";
 

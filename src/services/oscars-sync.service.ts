@@ -1,7 +1,7 @@
 /**
  * Keeps a season's Oscar nominees and winners up to date from Wikipedia: the nominees the morning
  * they're announced, then each winner within a minute or two of being read out on the night. Feeds
- * the Arcade's Oscar Ballot (live scoring) and the guild playoffs' Oscars round. SERVER-ONLY.
+ * the Arcade's Awards Ballot (live scoring) and the guild playoffs' Oscars round. SERVER-ONLY.
  */
 import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -148,7 +148,7 @@ export async function syncOscars(season: number, opts: { dryRun?: boolean } = {}
   return result;
 }
 
-/** Oscar night, Eastern: from the red carpet (6 PM) until well after the show (about 2 AM). */
+/** awards night, Eastern: from the red carpet (6 PM) until well after the show (about 2 AM). */
 export function oscarNightLive(season: number, now = new Date()): boolean {
   const start = new Date(`${awardsDates(season).oscars}T23:00:00Z`).getTime();
   return now.getTime() >= start && now.getTime() <= start + 8 * 3600_000;
@@ -161,7 +161,7 @@ export function nominationsOut(season: number, now = new Date()): boolean {
 
 /**
  * Called when someone opens the ballot: keeps nominees and winners fresh without waiting for the
- * daily job. On Oscar night it re-reads Wikipedia at most once a minute (shared by everyone);
+ * daily job. On awards night it re-reads Wikipedia at most once a minute (shared by everyone);
  * otherwise every 10 minutes until the nominees are on file, then not at all.
  */
 export async function freshenOscars(season: number, haveNominees: boolean): Promise<void> {

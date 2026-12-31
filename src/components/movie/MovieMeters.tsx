@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import type { MovieWithStats } from "@/types/movie";
 
 /**
- * Arcade-style meter bars on a movie page: Hype, Profitability, Trade worth and Oscar buzz, each 0–10
+ * Arcade-style meter bars on a movie page: Hype, Profitability, Trade worth and Awards buzz, each 0–10
  * lit segments (green → amber → red). Built from what we already know about the movie; a meter we
  * can't fill yet (no budget, not out yet) is left off rather than guessed.
  */
@@ -14,9 +14,11 @@ function levels(m: MovieWithStats, anticipationRank: number | null, released: bo
   const out: Array<{ label: string; value: number; note: string }> = [];
 
   // Hype: how much people are looking it up right now (log scale) and where it sits in the season.
+  // Only before release: once a movie is out, today's buzz says nothing about the hype it had
+  // going in, and there's no history of popularity to look back at.
   const pop = clamp(Math.log10(1 + (m.popularity ?? 0)) / Math.log10(400));
   const rank = anticipationRank ? clamp(1 - (anticipationRank - 1) / 60) : 0;
-  out.push({ label: "Hype", value: Math.max(pop, rank), note: anticipationRank ? `#${anticipationRank} most anticipated` : "How much it's buzzing" });
+  if (!released) out.push({ label: "Hype", value: Math.max(pop, rank), note: anticipationRank ? `#${anticipationRank} most anticipated` : "How much it's buzzing" });
 
   // Profitability: earnings against budget, once it's out and both are known.
   const budget = s?.budget_usd;
@@ -36,7 +38,7 @@ function levels(m: MovieWithStats, anticipationRank: number | null, released: bo
   const crit = s?.meta_score ?? (s?.rt_score != null ? s.rt_score * 0.85 : null);
   if (crit != null || (s?.award_nominations ?? 0) > 0) {
     const v = clamp(((crit ?? 50) - 55) / 40) * 0.7 + clamp((s?.award_nominations ?? 0) / 60) * 0.3 + clamp((s?.award_wins ?? 0) / 40) * 0.2;
-    out.push({ label: "Oscar buzz", value: clamp(v), note: s?.award_nominations ? `${s.award_nominations} award nominations` : "From the critics so far" });
+    out.push({ label: "Awards buzz", value: clamp(v), note: s?.award_nominations ? `${s.award_nominations} nominations across award shows` : "From the critics so far" });
   }
   return out;
 }

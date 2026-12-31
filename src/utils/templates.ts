@@ -81,7 +81,7 @@ export const TEMPLATES: TemplateDef[] = [
     kind: "watchnext",
     name: "Seen it / Want to see it",
     blurb: "What you've watched and what's next.",
-    ideas: ["This year's movies", "Oscar contenders", "Summer blockbusters"],
+    ideas: ["This year's movies", "Awards contenders", "Summer blockbusters"],
     rows: [
       { label: "Seen it", color: "#7bd88f" },
       { label: "Want to see it", color: "#f5b942" },
@@ -125,7 +125,7 @@ const WEEKLY: Array<{ template: TemplateKind; title: string }> = [
   { template: "tier", title: "Fast & Furious movies, ranked" },
   { template: "top10", title: "Top 10 movies that made you cry" },
   { template: "tier", title: "James Bond movies tier list" },
-  { template: "watchnext", title: "Oscar season: seen it or not?" },
+  { template: "watchnext", title: "Awards season: seen it or not?" },
   { template: "tier", title: "Sports movies tier list" },
   { template: "top10", title: "Top 10 movies of the 2000s" },
   { template: "tier", title: "Martin Scorsese, ranked" },

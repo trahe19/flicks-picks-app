@@ -1,6 +1,6 @@
 // Season 2026 = movies released April–December 2026 (the regular season, one
 // matchup per month). January–March 2027 is awards season: the playoffs
-// (Golden Globes + Oscar nominations, then Oscar night).
+// (Golden Globes + Oscar nominations, then awards night).
 
 export const SEASON_START_MONTH = 4;  // April
 export const REGULAR_SEASON_END_MONTH = 12; // December

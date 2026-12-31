@@ -28,7 +28,7 @@ const GUIDES: Record<ScoringGame, Guide> = {
       { label: "Accuracy", detail: "Your total compared with the best possible pick from every spin you got. 100% means you never left points on the table." },
     ],
     tips: [
-      "Big, beloved hits score the most: huge box office plus great reviews plus Oscars.",
+      "Big, beloved hits score the most: huge box office plus great reviews plus major awards.",
       "Use the star and director spots on people with several classics: the extra-movie bonus adds up.",
       "Points stay hidden until you pick, so trust your movie knowledge.",
     ],
@@ -55,7 +55,7 @@ const GUIDES: Record<ScoringGame, Guide> = {
     tips: ["Make lots of calls: every scored call pulls your rating toward your real average.", "Check similar movies' openings and early tracking before you call."],
   },
   oscars: {
-    title: "How the Oscar Ballot is scored",
+    title: "How the Awards Ballot is scored",
     rules: [
       { label: "Pick a winner in every category", detail: "Points only for picks that win. Wrong picks score 0." },
       { label: "Best Picture: 3 points", detail: "The other major categories, like directing and acting: 2 points. Craft categories: 1 point." },

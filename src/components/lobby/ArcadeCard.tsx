@@ -27,7 +27,7 @@ const GAME = {
   grid_daily: { label: "Movie Grid", href: "/arcade/grid", icon: Grid3x3, color: "#f5b942" },
   hilo_daily: { label: "Higher or Lower", href: "/arcade/higher-lower", icon: ArrowDownUp, color: "#f5b942" },
   box_office: { label: "Box Office Call", href: "/arcade/box-office", icon: Target, color: "#f5b942" },
-  oscar_ballot: { label: "the Oscar Ballot", href: "/arcade/oscars", icon: Trophy, color: "#f5b942" },
+  oscar_ballot: { label: "the Awards Ballot", href: "/arcade/ballot", icon: Trophy, color: "#f5b942" },
 } as const;
 
 /** A shared Arcade result in the Lobby: neon cabinet-style card, reactions underneath. */

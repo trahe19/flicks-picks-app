@@ -67,7 +67,7 @@ const SHARED: Record<ShareGame, string> = {
   grid_daily: "shared their Movie Grid",
   hilo_daily: "shared their Higher or Lower streak",
   box_office: "shared their Box Office Call record",
-  oscar_ballot: "shared their Oscar Ballot",
+  oscar_ballot: "shared their Awards Ballot",
 };
 
 export async function shareArcadeAction(game: ShareGame, roundKey: string, detail?: string, caption?: string): Promise<{ id?: string; error?: string }> {

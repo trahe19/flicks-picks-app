@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-/** Re-reads the page every so often (Oscar night: new winners and standings), only while it's on screen. */
+/** Re-reads the page every so often (awards night: new winners and standings), only while it's on screen. */
 export function LiveRefresh({ seconds }: { seconds: number }) {
   const router = useRouter();
   useEffect(() => {

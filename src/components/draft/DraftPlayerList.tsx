@@ -160,7 +160,7 @@ export function DraftPlayerList({
           {([
             ["all", "Everything"],
             ["hits", `Box office hits · ${tags.hits.size}`],
-            ["academy", `Academy favorites · ${tags.academy.size}`],
+            ["academy", `Awards contenders · ${tags.academy.size}`],
           ] as const).map(([id, label]) => (
             <button key={id} type="button" onClick={() => setTag(id)} aria-current={tag === id ? "page" : undefined} className="fp-pill py-1 text-xs">
               {label}

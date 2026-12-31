@@ -79,7 +79,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     id: "playoffs",
     question: "How do playoffs work?",
-    answer: "The best records play for the Flicks Cup: top 4 in guilds of 8+ (#1 and #2 get byes, then a three-way Oscar Night final), top 3 in smaller guilds (#1 gets a bye). The Golden Globes round counts Globe nominations and wins plus Oscar nominations; Oscar Night counts Oscar nominations and wins. The bottom two play for the Razzie.",
+    answer: "The best records play for the Flicks Cup: top 4 in guilds of 8+ (#1 and #2 get byes, then a three-way Awards Night final), top 3 in smaller guilds (#1 gets a bye). The Golden Globes round counts Globe nominations and wins plus Oscar nominations; Awards Night counts Oscar nominations and wins. The bottom two play for the Razzie.",
     href: "/how-to-play",
     keywords: ["playoff", "oscar", "globe", "award", "final", "semifinal", "champion", "best picture"],
   },

@@ -87,7 +87,7 @@ export default async function GuildHistoryPage({ params }: Props) {
           </div>
           {(r.runnerUp.length > 0 || r.razzie) && (
             <p className="text-xs text-muted-foreground">
-              {r.runnerUp.length > 0 && <>Oscar Night: {r.runnerUp.join(" and ")}. </>}
+              {r.runnerUp.length > 0 && <>Awards Night: {r.runnerUp.join(" and ")}. </>}
               {r.razzie && <>Razzie: {r.razzie}.</>}
             </p>
           )}

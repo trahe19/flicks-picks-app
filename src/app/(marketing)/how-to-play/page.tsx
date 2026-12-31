@@ -36,7 +36,7 @@ const STEPS = [
   },
   {
     title: "6. Playoffs: awards season",
-    body: "The best records after December play for the Flicks Cup. Guilds of 8 or more: the top 4 make it, #1 and #2 get byes, #3 plays #4 in the Golden Globes round, and the winner joins them in a three-way Oscar Night final. Guilds of 3 to 7: the top 3 make it, #1 gets a bye, and the Globes winner faces #1 on Oscar Night. The bottom two play for the Razzie. Only movies that started in their release month count, plus your actors and directors.",
+    body: "The best records after December play for the Flicks Cup. Guilds of 8 or more: the top 4 make it, #1 and #2 get byes, #3 plays #4 in the Golden Globes round, and the winner joins them in a three-way Awards Night final. Guilds of 3 to 7: the top 3 make it, #1 gets a bye, and the Globes winner faces #1 on Awards Night. The bottom two play for the Razzie. Only movies that started in their release month count, plus your actors and directors.",
   },
 ];
 
@@ -50,7 +50,7 @@ const SCORING = [
 
 const PLAYOFF_SCORING = [
   { label: "Golden Globes round", detail: "Nominations and wins from your starters' movies, actors and directors. Wins count a lot more." },
-  { label: "Oscar Night final", detail: "Oscar nominations and wins, with the biggest prize for Best Picture." },
+  { label: "Awards Night final", detail: "Oscar nominations and wins, with the biggest prize for Best Picture." },
 ];
 
 /** Script formatting: scene headings in caps, action lines, a centered title page. */

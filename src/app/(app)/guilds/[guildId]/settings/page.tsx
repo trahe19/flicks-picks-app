@@ -225,14 +225,14 @@ export default async function GuildSettingsPage({ params }: Props) {
       <Section id="playoffs" title="Playoffs">
         <Row label="Format" value={playoffFormat(guild.critics.length)} />
         <Row label="Globes round" value="Golden Globe nominations and wins, plus Oscar nominations" />
-        <Row label="Oscar Night" value="Oscar nominations and wins (wins count more, Best Picture most)" />
+        <Row label="Awards Night" value="Oscar nominations and wins (wins count more, Best Picture most)" />
         <Row label="Who scores" value="Movies that started in their release month, plus your actors and directors. An acting or directing award also gives the movie's owner a share." />
         <Row label="Tie breaker" value="Higher seed" />
         <LeagueSwitch
           guildId={guildId}
           setting="razzie_enabled"
           label="The Razzie"
-          description="The bottom two play a consolation final on Oscar Night. The loser takes home the Razzie."
+          description="The bottom two play a consolation final on Awards Night. The loser takes home the Razzie."
           initial={guild.razzie_enabled ?? true}
           canEdit={isOwner}
         />

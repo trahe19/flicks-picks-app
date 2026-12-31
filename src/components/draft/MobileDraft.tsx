@@ -148,7 +148,7 @@ export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, on
               </select>
               {([
                 ["hits", "Box office hits"],
-                ["academy", "Academy favorites"],
+                ["academy", "Awards contenders"],
               ] as const).map(([id, label]) => (
                 <button key={id} type="button" onClick={() => setTag(tag === id ? "all" : id)} aria-pressed={tag === id} className={cn("shrink-0 rounded-full px-3 py-1.5 text-sm font-medium", tag === id ? "bg-primary text-primary-foreground" : "bg-white/5 text-muted-foreground")}>
                   {label}

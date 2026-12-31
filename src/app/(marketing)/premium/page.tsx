@@ -12,7 +12,7 @@ const FREE = [
   "Drafts, lineups, the Vault, trades and playoffs",
   "Rate and log movies, watchlist, Top four and Wrapped",
   "The Lobby: post ratings, Studio edits, clips, tier lists and hot takes, and share them anywhere",
-  "Every Arcade game, Daily and Practice, plus Box Office Calls and the Oscar ballot",
+  "Every Arcade game, Daily and Practice, plus Box Office Calls and the Awards Ballot",
   "Film of the Day and your cinematic streak",
   "Mock drafts for last season and the upcoming one, projections with the top 3 start-or-sit tips, and the basic trade and draft analyzers",
   "Simulator: replay last season",

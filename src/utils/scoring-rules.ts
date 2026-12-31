@@ -198,7 +198,7 @@ export function semifinalPoints(a: AwardCounts | null | undefined): number {
   return a.globe_wins * PLAYOFF_POINTS.globeWin + a.oscar_nominations * PLAYOFF_POINTS.oscarNomination;
 }
 
-/** Final ("Oscar Night") points for one movie. */
+/** Final ("Awards Night") points for one movie. */
 export function finalPoints(a: AwardCounts | null | undefined): number {
   if (!a) return 0;
   return a.oscar_wins * PLAYOFF_POINTS.oscarWin + (a.best_picture_win ? PLAYOFF_POINTS.bestPictureWin : 0);

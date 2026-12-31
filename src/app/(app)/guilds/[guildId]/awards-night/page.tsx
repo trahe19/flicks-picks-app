@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = { title: "Awards night" };
 export const dynamic = "force-dynamic";
 
-/** Oscar Night, live: the Flicks Cup final (and the Razzie), every category as winners come in, and league chat. */
+/** Awards Night, live: the Flicks Cup final (and the Razzie), every category as winners come in, and league chat. */
 export default async function AwardsNightPage({ params }: { params: Promise<{ guildId: string }> }) {
   const { guildId } = await params;
   const guild = await getGuildById(guildId);
@@ -47,10 +47,10 @@ export default async function AwardsNightPage({ params }: { params: Promise<{ gu
       <Link href={`/guilds/${guildId}/playoffs`} className="text-sm text-muted-foreground hover:text-foreground">
         ← Playoffs
       </Link>
-      <PageHeader title="Oscar Night, live" description={`Scores update as winners are entered. ${announced} of ${categories.length} categories announced.`} />
+      <PageHeader title="Awards Night, live" description={`Scores update as winners are entered. ${announced} of ${categories.length} categories announced.`} />
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <div className="space-y-4">
-          {tonight.length === 0 && <p className="rounded-xl border p-4 text-sm text-muted-foreground">Oscar Night matchups appear once the bracket is set.</p>}
+          {tonight.length === 0 && <p className="rounded-xl border p-4 text-sm text-muted-foreground">Awards Night matchups appear once the bracket is set.</p>}
           {tonight.map((m) => (
             <section key={m.id} className="rounded-xl border p-4">
               <h3 className="mb-3 font-semibold">{m.round === "final" ? "The Flicks Cup final" : "The Razzie"}</h3>

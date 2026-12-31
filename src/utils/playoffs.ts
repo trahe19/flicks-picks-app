@@ -1,11 +1,11 @@
 /**
  * Playoff format and awards scoring (pure, shared by the playoff service and tests).
  *
- *  • 8+ critics: top 4. #1 and #2 get byes; #3 v #4 in the Globes round; Oscar Night is a
+ *  • 8+ critics: top 4. #1 and #2 get byes; #3 v #4 in the Globes round; Awards Night is a
  *    three-way final (#1, #2, Globes winner).
- *  • 3–7 critics: top 3. #1 gets a bye; #2 v #3 in the Globes round; winner v #1 on Oscar Night.
- *  • 2 critics: straight to Oscar Night.
- *  • The Razzie (commissioner switch): the bottom two play a consolation final on Oscar Night;
+ *  • 3–7 critics: top 3. #1 gets a bye; #2 v #3 in the Globes round; winner v #1 on Awards Night.
+ *  • 2 critics: straight to Awards Night.
+ *  • The Razzie (commissioner switch): the bottom two play a consolation final on Awards Night;
  *    the loser takes home the Razzie.
  *
  * Point values live here only (they are not shown on the site).
@@ -31,7 +31,7 @@ export function awardValue(show: AwardShow, tier: AwardTier, won: boolean, round
     if (show === "globes") return won ? p.win : p.nom;
     return p.nom;
   }
-  // Oscar Night (final and Razzie): Oscar nominations and wins.
+  // Awards Night (final and Razzie): Oscar nominations and wins.
   if (show !== "oscars") return 0;
   return won ? p.win : p.nom;
 }
@@ -44,7 +44,7 @@ export interface BracketPlan {
   playoffTeams: number;
   /** Globes-round matchup seeds, if any. */
   semifinal: [number, number] | null;
-  /** Oscar Night seeds known up front (byes); the Globes winner fills the open seat. */
+  /** Awards Night seeds known up front (byes); the Globes winner fills the open seat. */
   finalSeeds: number[];
   finalSize: 2 | 3;
   /** Razzie seeds (bottom two), or null. */
@@ -62,9 +62,9 @@ export function bracketPlan(critics: number, razzieEnabled: boolean): BracketPla
 }
 
 export function playoffFormat(critics: number): string {
-  if (critics >= 8) return "Top 4. #1 and #2 get byes, #3 v #4 in the Globes round, then a three-way Oscar Night final";
-  if (critics >= 3) return "Top 3. #1 gets a bye, #2 v #3 in the Globes round, winner v #1 on Oscar Night";
-  return "The top 2 meet on Oscar Night";
+  if (critics >= 8) return "Top 4. #1 and #2 get byes, #3 v #4 in the Globes round, then a three-way Awards Night final";
+  if (critics >= 3) return "Top 3. #1 gets a bye, #2 v #3 in the Globes round, winner v #1 on Awards Night";
+  return "The top 2 meet on Awards Night";
 }
 
 /** Highest score wins; ties go to the higher seed (lower number). */
