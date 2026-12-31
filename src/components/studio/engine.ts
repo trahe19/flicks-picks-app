@@ -24,6 +24,16 @@ export function sharedAudio(): AudioContext {
   shared ??= new AudioContext();
   return shared;
 }
+if (typeof navigator !== "undefined") {
+  // Tell iPhones this is media playback (like a video app), so edit music still plays with the
+  // ring/silent switch on silent. Safari 17+; elsewhere it's ignored.
+  try {
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = "playback";
+  } catch {
+    /* older browsers */
+  }
+}
 if (typeof document !== "undefined") {
   const unlock = () => {
     try {
