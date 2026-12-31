@@ -59,7 +59,7 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
       <section className="min-w-0 space-y-4">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="font-[family-name:var(--font-display)] text-3xl font-semibold">The Lobby</h1>
+            <h1 className="display-title text-3xl sm:text-4xl">The Lobby</h1>
             <p className="text-sm text-muted-foreground">What everyone&apos;s watching, rating and arguing about.</p>
           </div>
         </header>

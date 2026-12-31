@@ -18,7 +18,7 @@ export default async function MakePage({ searchParams }: Props) {
   return (
     <main className="mx-auto max-w-6xl space-y-5 px-4 pb-24 pt-8">
       <header>
-        <h1 className="font-[family-name:var(--font-display)] text-3xl font-semibold">Make a list</h1>
+        <h1 className="display-title text-3xl">Make a list</h1>
         <p className="text-sm text-muted-foreground">Tier lists, top 10s, hot takes. Pick a template, search movies in, post it.</p>
       </header>
       {!title && <WeeklyPrompt />}

@@ -10,7 +10,7 @@ export default async function StudioPage() {
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 pb-16 pt-8">
       <header className="space-y-1">
-        <h1 className="text-4xl font-semibold">Studio</h1>
+        <h1 className="display-title text-4xl">Studio</h1>
         <p className="text-muted-foreground">Cut moments from any movie, speed them up or slow them down, drop a beat under it and add your voice.</p>
       </header>
       <Studio signedIn={!!user} />

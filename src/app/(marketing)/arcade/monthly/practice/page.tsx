@@ -27,7 +27,7 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
         <ArcadeTabs active="monthly" />
         <div className="space-y-3 rounded-2xl bg-card p-8 text-center ring-1 ring-amber-400/30">
           <Crown className="mx-auto size-8 text-amber-400" />
-          <h1 className="text-2xl font-semibold">Practice any past month</h1>
+          <h1 className="arcade-title text-3xl sm:text-4xl">Practice any past month</h1>
           <p className="text-muted-foreground">Premium members can replay the Monthly Challenge for random past months, unlimited, and see how close they get to the best possible lineup.</p>
           <Link href="/premium" className="inline-block rounded-full bg-amber-400 px-5 py-2 text-sm font-bold text-black">See Premium</Link>
         </div>

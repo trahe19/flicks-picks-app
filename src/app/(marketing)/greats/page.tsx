@@ -35,7 +35,7 @@ export default async function TheFlicksPicks100({ searchParams }: { searchParams
     <main className="mx-auto max-w-5xl space-y-10 px-4 py-10 sm:px-6">
       <header className="space-y-3 text-center">
         <p className="text-sm font-medium tracking-wide text-amber-300">The FlicksPicks 100</p>
-        <h1 className="text-5xl font-semibold sm:text-6xl">The greatest of all time</h1>
+        <h1 className="display-title text-3xl sm:text-5xl">The greatest of all time</h1>
         <p className="mx-auto max-w-2xl text-muted-foreground">
           To get in, critics and audiences both have to love it: {QUALIFY.rt}%+ on Rotten Tomatoes and {QUALIFY.imdb}+ on IMDb.
           Then box office, reviews and Oscars set the order. The top 10 are Platinum, 11–25 are Gold.

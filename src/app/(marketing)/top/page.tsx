@@ -33,7 +33,7 @@ export default async function TopPage() {
     <main className="mx-auto max-w-5xl space-y-8 px-4 pb-16 pt-8">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-4xl font-semibold">Movies</h1>
+          <h1 className="display-title text-4xl">Movies</h1>
           <p className="mt-1 text-muted-foreground">Scout this season&apos;s releases, browse every movie ever made, and rate what you&apos;ve seen.</p>
         </div>
 

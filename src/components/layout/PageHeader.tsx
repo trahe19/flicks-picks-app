@@ -11,7 +11,8 @@ export function PageHeader({ title, description, actions, className }: PageHeade
   return (
     <div className={cn("flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between mb-6", className)}>
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">{title}</h1>
+        {/* Short section titles get the striped display face; long ones (a guild's name) stay plain to read. */}
+        <h1 className={title.length <= 20 ? "display-title text-3xl" : "text-2xl font-bold tracking-tight text-foreground"}>{title}</h1>
         {description && (
           <p className="mt-1 text-sm text-muted-foreground">{description}</p>
         )}

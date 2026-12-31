@@ -21,7 +21,7 @@ export default async function NewsPage() {
     <main className="mx-auto w-full max-w-7xl overflow-x-clip px-4 py-10 sm:px-6">
       <header className="mb-8 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-5xl font-semibold">News</h1>
+          <h1 className="display-title text-5xl">News</h1>
           <p className="mt-1 text-sm text-muted-foreground">The scouting report for your draft</p>
         </div>
         

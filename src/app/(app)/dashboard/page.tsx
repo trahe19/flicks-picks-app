@@ -84,7 +84,7 @@ export default async function DashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.3em] text-primary">Fantasy</p>
-          <h1 className="text-4xl font-semibold sm:text-5xl">{guilds.length ? "Your guilds" : "Let’s get your guild going"}</h1>
+          <h1 className="display-title text-3xl sm:text-5xl">{guilds.length ? "Your guilds" : "Let’s get your guild going"}</h1>
         </div>
         {guilds.length > 0 && canAddGuild && (
           <div className="flex items-center gap-2">

@@ -67,7 +67,7 @@ export default async function TalentHubPage() {
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-4 pb-16 pt-8">
       <header>
-        <h1 className="text-4xl font-semibold">Actors &amp; Directors</h1>
+        <h1 className="display-title text-4xl">Actors &amp; Directors</h1>
         <p className="mt-1 text-muted-foreground">Who&apos;s scoring this season, and who&apos;s had the best careers.</p>
       </header>
 

@@ -41,7 +41,7 @@ export default async function ProjectionsPage({ params }: Props) {
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-semibold">Projections</h1>
+          <h1 className="display-title text-3xl">Projections</h1>
           <p className="text-sm text-muted-foreground">Expected FlicksPoints for {label(month)} releases (first 4 weeks in theaters).</p>
         </div>
         <div className="flex items-center gap-1">

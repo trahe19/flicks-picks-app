@@ -280,3 +280,22 @@ html,
 body {
   overscroll-behavior-y: none;
 }
+
+/*
+ * Section titles across the app (Lobby, Movies, Fantasy, Arcade, News…): the striped retro face with
+ * a soft marquee glow. Names of movies, people and guilds stay in Fraunces so they read easily.
+ */
+.display-title,
+.arcade-title {
+  font-family: var(--font-arcade);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  color: #f7f3ea;
+  text-shadow: 0 0 6px rgba(245, 185, 66, 0.35), 0 0 18px rgba(245, 185, 66, 0.18);
+}
+/* In the Arcade the glow goes neon. */
+.arcade-scope .arcade-title {
+  color: #f4fbff;
+  text-shadow: 0 0 6px rgba(64, 224, 255, 0.55), 0 0 18px rgba(255, 64, 160, 0.35);
+}

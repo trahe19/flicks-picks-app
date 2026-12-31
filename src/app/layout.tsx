@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Fraunces } from "next/font/google";
+import { Geist, Geist_Mono, Fraunces, Monoton } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/providers/ThemeProvider";
 import { QueryProvider } from "@/providers/QueryProvider";
@@ -17,6 +17,9 @@ const geistSans = Geist({
 });
 
 // Editorial serif for page titles (think Letterboxd / Substack), Geist for everything else.
+/** Striped retro lettering for section titles (matches the FP monogram and the wordmark). */
+const monoton = Monoton({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-arcade" });
+
 const fraunces = Fraunces({
   variable: "--font-display",
   subsets: ["latin"],
@@ -51,7 +54,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} ${monoton.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       {/* Pages start below an iPhone's status bar (clock, battery), and a solid strip sits behind it

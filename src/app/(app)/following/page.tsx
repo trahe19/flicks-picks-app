@@ -26,7 +26,7 @@ export default async function FollowingPage() {
   return (
     <main className="mx-auto max-w-5xl space-y-10 px-4 py-8 sm:px-6">
       <header>
-        <h1 className="text-3xl font-semibold">Following</h1>
+        <h1 className="display-title text-3xl">Following</h1>
         <p className="mt-1 text-muted-foreground">Upcoming movies from the actors and directors you follow, soonest first.</p>
       </header>
 
