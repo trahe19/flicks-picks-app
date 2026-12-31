@@ -62,7 +62,7 @@ export default async function AwardsNightPage({ params }: { params: Promise<{ gu
                       <span className="text-xs text-muted-foreground">#{s.seed}</span> {s.name}
                       <span className="block truncate text-xs font-normal text-muted-foreground">{s.lines.slice(0, 3).map((l) => l.title).join(" · ") || "Nothing yet"}</span>
                     </span>
-                    <span className="text-2xl font-black tabular-nums">{(s.score ?? 0).toFixed(0)}</span>
+                    <span className="text-2xl num tabular-nums">{(s.score ?? 0).toFixed(0)}</span>
                   </li>
                 ))}
               </ol>

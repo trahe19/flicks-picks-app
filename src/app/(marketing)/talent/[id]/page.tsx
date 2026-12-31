@@ -138,7 +138,7 @@ export default async function TalentPage({ params }: { params: Promise<{ id: str
 function Stat({ label, value, sub, highlight }: { label: string; value: string; sub?: string; highlight?: boolean }) {
   return (
     <div className={cn("rounded-2xl p-4", highlight ? "bg-primary text-primary-foreground" : "bg-card ring-1 ring-white/8")}>
-      <p className="font-[family-name:var(--font-display)] text-3xl font-semibold tabular-nums">{value}</p>
+      <p className="text-3xl num tabular-nums">{value}</p>
       <p className={cn("mt-1 text-xs", highlight ? "opacity-80" : "text-muted-foreground")}>{label}</p>
       {sub && <p className={cn("text-[11px]", highlight ? "opacity-70" : "text-muted-foreground")}>{sub}</p>}
     </div>

@@ -50,7 +50,7 @@ export async function BoxScore({ matchup, today }: { matchup: MatchupWithScores;
                   {side.name !== side.manager && <p className="truncate text-xs text-muted-foreground">{side.manager}</p>}
                 </ProfileLink>
               </div>
-              <p className="text-2xl font-bold tabular-nums">{side.total.toFixed(1)}</p>
+              <p className="text-2xl num tabular-nums">{side.total.toFixed(1)}</p>
             </div>
             {side.rows.length === 0 ? (
               <p className="py-4 text-center text-sm text-muted-foreground">No starters this month.</p>

@@ -139,7 +139,7 @@ export function LogMovieButton({ compact }: { compact?: boolean }) {
               {released && (
                 <>
                   <div className="text-center">
-                    <p className={cn("text-5xl font-black tabular-nums", scoreTone(score))}>{formatScore(score)}</p>
+                    <p className={cn("text-5xl num tabular-nums", scoreTone(score))}>{formatScore(score)}</p>
                     <p className={cn("text-sm", scoreTone(score))}>{scoreWord(score)}</p>
                   </div>
                   <input type="range" min={1} max={10} step={0.1} value={score} onChange={(e) => setScore(Number(e.target.value))} className="w-full accent-[var(--primary)]" aria-label="Your rating" />

@@ -109,7 +109,7 @@ function Card({ m, value, hidden }: { m: HiloDuelMovie; value: string; hidden?: 
       <div className="absolute inset-x-0 bottom-0 space-y-1 bg-gradient-to-t from-black via-black/80 to-transparent p-3 pt-12 text-white">
         <p className="line-clamp-2 font-[family-name:var(--font-display)] text-lg font-semibold leading-tight">{m.title}</p>
         <p className="text-xs text-white/70">{m.year}</p>
-        <p className={cn("text-2xl font-semibold tabular-nums", hidden && "text-white/40")}>{hidden ? "?" : value}</p>
+        <p className={cn("text-2xl num tabular-nums", hidden && "text-white/40")}>{hidden ? "?" : value}</p>
       </div>
     </div>
   );

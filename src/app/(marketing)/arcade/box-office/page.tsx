@@ -130,7 +130,7 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
   return (
     <div>
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-2xl font-black tabular-nums">{value}</p>
+      <p className="text-2xl num tabular-nums">{value}</p>
       {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
     </div>
   );

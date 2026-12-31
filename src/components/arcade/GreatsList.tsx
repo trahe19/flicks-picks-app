@@ -132,7 +132,7 @@ function Rows({ items }: { items: GreatsItem[] }) {
         return (
           <li key={i.key}>
             <Wrap href={i.href} className="group flex items-center gap-4 py-3 transition hover:bg-white/[0.02]">
-              <span className="w-10 text-right font-[family-name:var(--font-display)] text-2xl font-semibold tabular-nums text-muted-foreground">{i.rank}</span>
+              <span className="w-10 text-right text-2xl num tabular-nums text-muted-foreground">{i.rank}</span>
               <Picture
                 item={i}
                 className={cn(

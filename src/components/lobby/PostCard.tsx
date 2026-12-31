@@ -88,7 +88,7 @@ export function PostCard({ post, signedIn, defaultOpen, comments, viewerId, long
             <span className="line-clamp-1 font-[family-name:var(--font-display)] text-xl font-semibold text-white drop-shadow">{post.movie.title}</span>
           )}
           <span className="shrink-0 rounded-xl bg-black/60 px-3 py-1.5 text-center backdrop-blur">
-            <span className={cn("block text-2xl font-black leading-none tabular-nums", scoreTone(post.score))}>{formatScore(post.score)}</span>
+            <span className={cn("block text-3xl leading-none num tabular-nums", scoreTone(post.score))}>{formatScore(post.score)}</span>
             <span className="text-[10px] text-white/70">{scoreWord(post.score)}</span>
           </span>
         </span>

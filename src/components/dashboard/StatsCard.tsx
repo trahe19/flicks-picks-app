@@ -18,7 +18,7 @@ export function StatsCard({ label, value, subValue, icon: Icon, trend, className
         <div className="flex items-start justify-between gap-2">
           <div className="flex-1 min-w-0">
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{label}</p>
-            <p className="mt-1.5 text-2xl font-bold tabular-nums leading-none">{value}</p>
+            <p className="mt-1.5 text-2xl num tabular-nums leading-none">{value}</p>
             {subValue && (
               <p className={cn(
                 "mt-1 text-xs",

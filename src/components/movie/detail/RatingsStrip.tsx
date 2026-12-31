@@ -43,7 +43,7 @@ export function RatingsStrip({ rt, meta, imdb, site, tmdbId, imdbId, tmdbScore }
           const body = (
             <>
               <p className="text-[11px] text-muted-foreground">{t.label}</p>
-              <p className={cn("font-[family-name:var(--font-display)] text-2xl font-semibold tabular-nums", !t.value && "text-base text-white/35")}>
+              <p className={cn("text-2xl num tabular-nums", !t.value && "text-base text-white/35")}>
                 {t.value ?? "Not yet"}
               </p>
               <p className={cn("text-[10px]", t.fresh ? "text-emerald-400" : "text-muted-foreground")}>{t.note}</p>

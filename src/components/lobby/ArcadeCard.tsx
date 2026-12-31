@@ -155,7 +155,7 @@ function TeamCard({ href, color, title, sub, score, tiles, cta, cols = 5 }: { hr
           <p className="truncate text-sm text-white/70">{sub}</p>
         </div>
         {score != null && (
-          <p className="shrink-0 font-mono text-3xl font-black tabular-nums text-white" style={{ textShadow: `0 0 12px ${color}` }}>
+          <p className="shrink-0 text-3xl num tabular-nums text-white" style={{ textShadow: `0 0 12px ${color}` }}>
             {Math.round(score)}
             <span className="ml-1 text-xs font-bold text-white/60">PTS</span>
           </p>
@@ -194,7 +194,7 @@ function QuizCard({ href, color, sub, strip }: { href: string; color: string; su
           <p className="truncate text-sm text-white/70">{sub}</p>
         </div>
         <div className="shrink-0 text-right">
-          <p className="font-mono text-3xl font-black tabular-nums text-white" style={{ textShadow: `0 0 12px ${color}` }}>
+          <p className="text-3xl num tabular-nums text-white" style={{ textShadow: `0 0 12px ${color}` }}>
             {strip.score}<span className="text-lg text-white/50">/10</span>
           </p>
           {strip.percentile != null && <p className="text-[11px] font-semibold text-white/70">Beat {strip.percentile}% of players</p>}

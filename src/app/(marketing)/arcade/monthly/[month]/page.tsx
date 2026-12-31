@@ -177,7 +177,7 @@ export default async function MonthlyChallengePage({ params, searchParams }: Pro
             <h2 className="font-semibold">{viewing ? `${viewingName ?? "Player"}'s lineup` : "Your lineup"}</h2>
             {(viewing ? undefined : c.entry) && (
               <p className="text-sm">
-                <span className="text-2xl font-black tabular-nums text-primary">{c.entry!.points.toFixed(1)}</span> pts
+                <span className="text-2xl num tabular-nums text-primary">{c.entry!.points.toFixed(1)}</span> pts
                 {c.entry!.rank && <span className="text-muted-foreground"> · #{c.entry!.rank} of {c.entrants}</span>}
               </p>
             )}

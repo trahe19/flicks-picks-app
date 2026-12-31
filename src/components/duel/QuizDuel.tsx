@@ -55,7 +55,7 @@ export function QuizDuel({ match, seat, posters, now, refresh }: { match: DuelMa
       {order.map((i) => (
         <div key={i} className={cn("rounded-xl border p-3", i === seat ? "border-primary/50 bg-primary/5" : "bg-card/40")}>
           <p className="truncate text-xs font-semibold uppercase tracking-wider text-muted-foreground">{names[i]}</p>
-          <p className="text-2xl font-black tabular-nums">{totals[i]}</p>
+          <p className="text-2xl num tabular-nums">{totals[i]}</p>
           <div className="mt-1 flex gap-1">
             {Array.from({ length: QUIZ_LENGTH }, (_, n) => {
               const x = n < done ? s.answers[i][n] : null;

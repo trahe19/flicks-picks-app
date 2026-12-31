@@ -69,7 +69,7 @@ export function MovieFantasyStats({
     <section className="rounded-xl border border-white/10 bg-white/[0.03] p-5">
       <h2 className="text-lg font-bold">Fantasy stats</h2>
       {points != null && released ? (
-        <p className="mb-4 mt-1 text-3xl font-bold tabular-nums text-primary">
+        <p className="mb-4 mt-1 text-3xl num tabular-nums text-primary">
           {points.toFixed(1)} <span className="text-sm font-medium text-muted-foreground">FlicksPoints</span>
         </p>
       ) : (

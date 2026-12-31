@@ -127,14 +127,14 @@ export function RatingBar({ movieId, tmdbId, initial, initialReview, initialWatc
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-sm text-muted-foreground">{saved != null ? "Your rating" : canRate ? (signedIn ? "Tap a number to rate · drag for decimals" : "Ratings") : "Ratings"}</p>
-          <p className={cn("font-[family-name:var(--font-display)] text-4xl font-semibold tabular-nums", shown != null ? scoreTone(shown) : "text-white/30")}>
+          <p className={cn("text-4xl num tabular-nums", shown != null ? scoreTone(shown) : "text-white/30")}>
             {shown != null ? formatScore(shown) : "–"}
             {shown != null && <span className="ml-2 align-middle font-sans text-sm font-medium text-muted-foreground">{scoreWord(shown)}</span>}
           </p>
         </div>
         <div className="text-right">
           <p className="text-sm text-muted-foreground">FlicksPicks score</p>
-          <p className="font-[family-name:var(--font-display)] text-2xl font-semibold tabular-nums">
+          <p className="text-2xl num tabular-nums">
             {site ? formatScore(site.avg) : "–"}
             <span className="ml-1.5 font-sans text-xs font-normal text-muted-foreground">
               {total ? `${total} rating${total === 1 ? "" : "s"}` : "no ratings yet"}

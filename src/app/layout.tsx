@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Fraunces, Monoton } from "next/font/google";
+import { Geist, Geist_Mono, Fraunces, Monoton, Bricolage_Grotesque, Bebas_Neue } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/providers/ThemeProvider";
 import { QueryProvider } from "@/providers/QueryProvider";
@@ -18,6 +18,11 @@ const geistSans = Geist({
 
 // Editorial serif for page titles (think Letterboxd / Substack), Geist for everything else.
 /** Striped retro lettering for section titles (matches the FP monogram and the wordmark). */
+/** Everyday text: a grotesque with some indie-poster character (replaces stock Geist). */
+const bricolage = Bricolage_Grotesque({ subsets: ["latin"], display: "swap", variable: "--font-body" });
+/** Big numbers (FlicksPoints, scores, box office): tall and condensed, like a marquee or a ticket. */
+const bebas = Bebas_Neue({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-numbers" });
+
 const monoton = Monoton({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-arcade" });
 
 const fraunces = Fraunces({
@@ -54,7 +59,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} ${monoton.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} ${monoton.variable} ${bricolage.variable} ${bebas.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       {/* Pages start below an iPhone's status bar (clock, battery), and a solid strip sits behind it

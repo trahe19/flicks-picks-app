@@ -148,7 +148,7 @@ export function ChallengeBuilder({ month, pool, initial, lockLabel, practice = f
             <div className="flex flex-wrap items-end gap-6">
               <div>
                 <p className="text-xs uppercase tracking-wider text-muted-foreground">Accuracy</p>
-                <p className="text-4xl font-black tabular-nums text-primary">{result.accuracy}%</p>
+                <p className="text-4xl num tabular-nums text-primary">{result.accuracy}%</p>
               </div>
               <div className="text-sm">
                 <p>Your lineup: <span className="font-bold tabular-nums">{result.points.toFixed(1)} pts</span></p>

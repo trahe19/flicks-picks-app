@@ -30,7 +30,7 @@ export default async function EditorialPage({ params }: { params: Promise<{ slug
       {post.score !== undefined && (
         <div className="mt-6 flex items-center gap-3 rounded-xl border border-[oklch(0.82_0.16_80)]/40 bg-[oklch(0.82_0.16_80)]/10 px-4 py-3">
           <Star className="size-6 fill-[oklch(0.82_0.16_80)] text-[oklch(0.82_0.16_80)]" />
-          <span className="text-3xl font-black tabular-nums">{post.score.toFixed(1)}</span>
+          <span className="text-3xl num tabular-nums">{post.score.toFixed(1)}</span>
           <span className="text-sm text-muted-foreground">Crew score{post.movieTitle ? ` · ${post.movieTitle}` : ""}</span>
         </div>
       )}

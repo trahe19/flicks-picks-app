@@ -7,9 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-body), var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-geist-sans);
+  --font-heading: var(--font-body), var(--font-geist-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -344,4 +344,12 @@ body {
   .marquee > * {
     border-radius: 0.9rem;
   }
+}
+
+/* Big numbers: scores, FlicksPoints, box office, countdowns. */
+.num {
+  font-family: var(--font-numbers), var(--font-body), sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  line-height: 1;
 }

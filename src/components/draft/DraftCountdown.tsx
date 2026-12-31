@@ -57,7 +57,7 @@ export function DraftCountdown({
         ["sec", s],
       ].map(([label, v]) => (
         <div key={label as string} className="w-16 rounded-lg border bg-muted/30 py-2 text-center">
-          <div className="text-2xl font-bold tabular-nums">{String(v).padStart(2, "0")}</div>
+          <div className="text-2xl num tabular-nums">{String(v).padStart(2, "0")}</div>
           <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
         </div>
       ))}

@@ -93,7 +93,7 @@ export default function AboutPage() {
                   <div key={t.critic} className={cn("rounded-xl p-4 ring-1", t.critic === season.champion ? "bg-primary/10 ring-primary/40" : "ring-white/8")}>
                     <div className="flex items-baseline justify-between">
                       <p className="font-semibold">{t.critic}</p>
-                      <p className={cn("font-[family-name:var(--font-display)] text-2xl font-semibold tabular-nums", t.final < 0 && "text-red-400")}>
+                      <p className={cn("text-2xl num tabular-nums", t.final < 0 && "text-red-400")}>
                         {t.final > 0 ? "+" : ""}${Math.round(t.final)}M
                       </p>
                     </div>
