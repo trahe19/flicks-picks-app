@@ -553,7 +553,7 @@ export default async function UserPage({ params, searchParams }: Props) {
             <p className="text-sm text-muted-foreground">{isMe ? "Nothing saved. Tap Log, find a movie and hit Watchlist." : "Nothing on the watchlist."}</p>
           )
         ) : active === "posts" && grid.length > 0 ? (
-          <div className="-mx-4 grid grid-cols-3 gap-0.5 sm:mx-0 sm:gap-1">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
             {grid.map(({ rating, post }) => {
               if (post) return <LobbyTile key={post.id} p={post} mine={isMe} />;
               const r = rating!;
@@ -565,11 +565,11 @@ export default async function UserPage({ params, searchParams }: Props) {
               const label = perf ? `${r.person!.name} in ${r.movie.title}` : r.role === "soundtrack" ? `Soundtrack of ${r.movie.title}` : r.movie.title;
               return (
                 <div key={r.id} data-post className="relative">
-                <Link href={`/r/${r.id}`} className="group relative block overflow-hidden bg-muted" title={label}>
+                <Link href={`/r/${r.id}`} className="group relative block overflow-hidden rounded-xl bg-muted ring-1 ring-white/10 transition hover:ring-primary/50" title={label}>
                   {img ? (
-                    <Image src={img} alt={label} width={240} height={320} className={cn("aspect-[3/4] w-full object-cover", r.still_url && "object-[center_35%]")} unoptimized />
+                    <Image src={img} alt={label} width={240} height={320} className={cn("aspect-[4/5] w-full object-cover", r.still_url && "object-[center_35%]")} unoptimized />
                   ) : (
-                    <div className="flex aspect-[3/4] items-center justify-center p-2 text-center text-xs">{label}</div>
+                    <div className="flex aspect-[4/5] items-center justify-center p-2 text-center text-xs">{label}</div>
                   )}
                   <span className="absolute left-1 top-1 rounded bg-black/65 px-1.5 py-0.5 backdrop-blur-sm">
                     <span className={cn("text-xs font-black tabular-nums", scoreTone(r.score))}>{formatScore(r.score)}</span>
@@ -577,7 +577,7 @@ export default async function UserPage({ params, searchParams }: Props) {
                   {perf && <span className="absolute inset-x-0 bottom-0 truncate bg-linear-to-t from-black/80 to-transparent px-1.5 pb-1 pt-5 text-[10px] font-semibold text-white">{r.person!.name}</span>}
                   <TileHover likes={s?.likes ?? 0} comments={s?.comments ?? 0} />
                 </Link>
-                {isMe && <DeletePost kind="rating" id={r.id} compact className="absolute right-1 top-1 z-10" />}
+                {isMe && <DeletePost kind="rating" id={r.id} compact className="absolute right-2 top-2 z-10" />}
                 </div>
               );
             })}
@@ -671,25 +671,25 @@ function LobbyTile({ p, mine }: { p: ArcadePost; mine: boolean }) {
   const Icon = kind === "edit" ? Play : kind === "list" ? LayoutList : kind === "arcade" ? Gamepad2 : null;
   return (
     <div data-post className="relative">
-    <Link href={`/r/${p.id}`} className="group relative block overflow-hidden bg-muted" title={p.caption ?? title}>
+    <Link href={`/r/${p.id}`} className="group relative block overflow-hidden rounded-xl bg-muted ring-1 ring-white/10 transition hover:ring-primary/50" title={p.caption ?? title}>
       {img ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={img} alt={title} loading="lazy" className="aspect-[3/4] w-full object-cover" />
+        <img src={img} alt={title} loading="lazy" className="aspect-[4/5] w-full object-cover" />
       ) : (
-        <div className="flex aspect-[3/4] flex-col items-center justify-center gap-1 bg-linear-to-br from-primary/25 to-black p-3 text-center">
+        <div className="flex aspect-[4/5] flex-col items-center justify-center gap-1 bg-linear-to-br from-primary/25 to-black p-3 text-center">
           <span className="eyebrow text-primary">{GAME_LABEL[p.game] ?? "Post"}</span>
           <span className="line-clamp-4 text-xs font-semibold text-white">{p.headline}</span>
         </div>
       )}
       {Icon && (
-        <span className="absolute bottom-1 right-1 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
+        <span className="absolute bottom-2 right-2 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
           <Icon className={cn("size-4", Icon === Play && "fill-white")} />
         </span>
       )}
       {img && kind === "list" && <span className="absolute inset-x-0 top-0 truncate bg-linear-to-b from-black/80 to-transparent px-1.5 pb-4 pt-1 text-[10px] font-semibold text-white">{title}</span>}
       <TileHover likes={p.social.likes} comments={p.social.comments} />
     </Link>
-    {mine && <DeletePost kind="post" id={p.id} compact className="absolute right-1 top-1 z-10" />}
+    {mine && <DeletePost kind="post" id={p.id} compact className="absolute right-2 top-2 z-10" />}
     </div>
   );
 }
