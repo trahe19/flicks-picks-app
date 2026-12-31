@@ -119,6 +119,14 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
     return starterMonths.filter((m) => !covered.has(m));
   }, [rosterOf_, currentUserId, starterMonths]);
 
+  // Where a pick would go on your team: an actor/director spot, the starter for an open month, or the bench.
+  const landingFor = useCallback((m: { id: string; release_date: string | null }) => {
+    const t = parseTalentKey(m.id);
+    if (t) return `${t.role === "actor" ? "actor" : "director"} spot`;
+    const mo = releaseMonth(m.release_date);
+    return mo && myOpenMonths.includes(mo) ? `${MONTH_SHORT[mo]} starter` : "bench";
+  }, [myOpenMonths]);
+
   // A short confirmation after your pick: what you took and where it landed.
   const [justPicked, setJustPicked] = useState<string | null>(null);
   useEffect(() => {
@@ -201,16 +209,7 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
         return;
       }
       removeFromQueue(id);
-      {
-        const t = parseTalentKey(id);
-        const mo = releaseMonth(selectedMovie.release_date);
-        const where = t
-          ? `${t.role === "actor" ? "actor" : "director"} spot`
-          : mo && myOpenMonths.includes(mo)
-            ? `${MONTH_SHORT[mo]} starter`
-            : "bench";
-        setJustPicked(`Drafted ${selectedMovie.title} → ${where}`);
-      }
+      setJustPicked(`Drafted ${selectedMovie.title} → ${landingFor(selectedMovie)}`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
       if (staleBuild(msg)) return reloadForUpdate();
@@ -219,7 +218,7 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
       setPending(null);
       setSubmitting(false);
     }
-  }, [selectedMovie, isMyTurn, submitting, onPick, removeFromQueue, myOpenMonths]);
+  }, [selectedMovie, isMyTurn, submitting, onPick, removeFromQueue, landingFor]);
 
   const handleCancelPick = useCallback(() => {
     if (submitting) return;
@@ -395,6 +394,8 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
       <PickConfirmationDialog
         open={confirmOpen}
         movie={selectedMovie}
+        landing={selectedMovie ? landingFor(selectedMovie) : null}
+        openMonths={myOpenMonths.map((m) => MONTH_SHORT[m])}
         onConfirm={handleConfirmPick}
         onCancel={handleCancelPick}
         isSubmitting={submitting}
