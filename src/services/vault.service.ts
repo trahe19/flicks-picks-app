@@ -14,7 +14,7 @@ import { guildNow, simGuildIds } from "@/services/clock.service";
  * SERVER-ONLY.
  */
 import { createAdminClient } from "@/lib/supabase/admin";
-import { withStats, POOL_LANGUAGE_FILTER, POOL_MIN_POPULARITY } from "@/services/movie.service";
+import { withStats, POOL_FILTER, POOL_MIN_POPULARITY } from "@/services/movie.service";
 import { activeMovies, assertMember, getGuildSettings, loadRoster } from "@/services/lineup.service";
 import { logDrop, logVaultWin } from "@/services/activity.service";
 import { processTalentBids } from "@/services/talent-vault.service";
@@ -125,7 +125,7 @@ export async function getVault(guildId: string, criticId: string, search?: strin
     .gte("release_date", start)
     .lte("release_date", to)
     .gte("popularity", POOL_MIN_POPULARITY)
-    .or(POOL_LANGUAGE_FILTER)
+    .or(POOL_FILTER)
     .order("popularity", { ascending: false })
     .limit(search ? 60 : 150);
   if (search?.trim()) query = query.ilike("title", `%${search.trim()}%`);
@@ -140,7 +140,7 @@ export async function getVault(guildId: string, criticId: string, search?: strin
           .gte("release_date", nextWin.from)
           .lte("release_date", nextWin.to)
           .gte("popularity", POOL_MIN_POPULARITY)
-          .or(POOL_LANGUAGE_FILTER)
+          .or(POOL_FILTER)
           .order("popularity", { ascending: false })
           .limit(search ? 30 : 40);
         if (search?.trim()) q = q.ilike("title", `%${search.trim()}%`);

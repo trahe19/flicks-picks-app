@@ -64,12 +64,21 @@ export function usTheatricalDate(d: TmdbMovieDetails): string | null {
   return pick(3) ?? pick(2);
 }
 
-/** Wide (TMDB type 3), limited (type 2) or no US theatrical release on file. */
+/**
+ * Wide (TMDB type 3), limited (type 2) or no new US theatrical release. "none" also covers
+ * streaming/TV-only movies (no US theatrical date at all) and RE-RELEASES: a movie that first came
+ * out anywhere (premiere, theaters, streaming, home video) two or more years before its US theatrical
+ * date, like a new cut of an old film. Those aren't new releases, so they don't go in a season.
+ */
 export function usReleaseKind(d: TmdbMovieDetails): "wide" | "limited" | "none" {
   const us = d.release_dates?.results?.find((r) => r.iso_3166_1 === "US")?.release_dates ?? [];
+  const theatrical = usTheatricalDate(d);
+  if (!theatrical) return "none";
+  const everywhere = (d.release_dates?.results ?? []).flatMap((r) => r.release_dates.map((x) => x.release_date?.slice(0, 10)));
+  const first = [d.release_date, ...everywhere].filter((x): x is string => !!x && /^\d{4}-\d{2}-\d{2}$/.test(x)).sort()[0];
+  if (first && new Date(theatrical).getTime() - new Date(first).getTime() >= 2 * 365 * 86_400_000) return "none";
   if (us.some((r) => r.type === 3)) return "wide";
-  if (us.some((r) => r.type === 2)) return "limited";
-  return "none";
+  return "limited";
 }
 
 /**

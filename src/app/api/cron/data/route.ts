@@ -20,12 +20,15 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const started = Date.now();
-  const { loadPopularCredits, backfillYear, loadPastStats } = await import("@/services/catalog.service");
+  const { loadPopularCredits, backfillYear, loadPastStats, classifyPastReleases } = await import("@/services/catalog.service");
   const out: Record<string, unknown> = {};
 
   // Box Office Call results first: only a handful of movies, and players are waiting on them.
   const { syncOpeningWeekends } = await import("@/services/predictions.service");
   out.openings = await syncOpeningWeekends().catch((e) => ({ error: String(e) }));
+
+  // Past movies' US release kind (theatrical vs streaming-only or re-release), until all are checked.
+  out.releases = await classifyPastReleases(400, started + 50_000).catch((e) => ({ error: String(e) }));
 
   // Box office and scores first when a paid OMDb key allows it: they're the scarcest data.
   const omdb = Number(process.env.OMDB_HOURLY_BUDGET) || 0;

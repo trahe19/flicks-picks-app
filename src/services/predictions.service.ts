@@ -3,7 +3,7 @@
  * SERVER-ONLY.
  */
 import { createAdminClient } from "@/lib/supabase/admin";
-import { POOL_LANGUAGE_FILTER, POOL_MIN_POPULARITY } from "@/services/movie.service";
+import { POOL_FILTER, POOL_MIN_POPULARITY } from "@/services/movie.service";
 import { accuracy, badgesFor, isLocked, statsFor, type Badge, type PredictorStats } from "@/utils/predictions";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -51,7 +51,7 @@ export async function getUpcomingOpenings(userId: string | null, now: Date = new
     .gte("release_date", day(now))
     .lte("release_date", day(end))
     .gte("popularity", POOL_MIN_POPULARITY * 2)
-    .or(POOL_LANGUAGE_FILTER)
+    .or(POOL_FILTER)
     .order("release_date")
     .limit(40);
   const list = (movies ?? []).filter((m) => m.release_date && !isLocked(m.release_date, now));

@@ -70,6 +70,12 @@ export function withStats(row: MovieJoinRow): MovieWithStats {
 export const POOL_MIN_POPULARITY = 3;
 /** English-language releases only (no Bollywood, anime, foreign-language films). */
 export const POOL_LANGUAGE_FILTER = "original_language.eq.en";
+/**
+ * Draftable: English-language AND a new US theatrical release. Streaming/TV-only movies and
+ * re-releases are marked us_release = "none" and stay out. Not-yet-checked movies (null) count
+ * until the hourly job classifies them.
+ */
+export const POOL_FILTER = "and(original_language.eq.en,or(us_release.is.null,us_release.neq.none))";
 /** Upcoming lists: a confirmed US wide release, or a limited one people actually know about. */
 export const US_UPCOMING_FILTER = "us_release.eq.wide,and(us_release.eq.limited,popularity.gte.3)";
 
@@ -90,7 +96,7 @@ export async function getDraftPool(draftId: string, seasonYear: number, now: Dat
       .gte("release_date", from)
       .lte("release_date", to)
       .gte("popularity", POOL_MIN_POPULARITY)
-      .or(POOL_LANGUAGE_FILTER)
+      .or(POOL_FILTER)
       .order("popularity", { ascending: false })
       .limit(400),
   ]);

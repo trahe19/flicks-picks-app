@@ -23,7 +23,7 @@ import { getVault, placeBid, processBidsForGuild, BID_DAY_UTC, BID_RUN_HOUR_UTC 
 import { loadRoster } from "@/services/lineup.service";
 import { processDueTrades } from "@/services/trade.service";
 import { logActivity } from "@/services/activity.service";
-import { POOL_LANGUAGE_FILTER, POOL_MIN_POPULARITY } from "@/services/movie.service";
+import { POOL_FILTER, POOL_MIN_POPULARITY } from "@/services/movie.service";
 import { DEFAULT_SCORING_CONFIG } from "@/types/database";
 import { draftPoolStart, seasonWindow, seasonMonths, MONTH_NAMES, periodStartFor } from "@/utils/season";
 import { isMonthFinal, DEFAULT_BENCH_SIZE, DEFAULT_MAX_STARTERS, effectiveStarters } from "@/utils/lineup";
@@ -65,7 +65,7 @@ async function moviePool(admin: Admin, season: number, now: Date) {
     .gte("release_date", draftPoolStart(season, now))
     .lte("release_date", seasonWindow(season).to)
     .gte("popularity", POOL_MIN_POPULARITY)
-    .or(POOL_LANGUAGE_FILTER)
+    .or(POOL_FILTER)
     .order("popularity", { ascending: false })
     .limit(500);
   return data ?? [];

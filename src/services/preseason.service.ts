@@ -9,7 +9,7 @@
  */
 import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { POOL_LANGUAGE_FILTER } from "@/services/movie.service";
+import { POOL_FILTER } from "@/services/movie.service";
 
 type Row = { id: string; title: string; year: number; month: number; genres: string[]; budget: number | null; points: number | null };
 
@@ -26,7 +26,7 @@ const trainingRows = unstable_cache(
         .from("movies")
         .select("id, title, release_date, genres, fantasy_points, movie_stats(budget_usd)")
         .not("fantasy_points", "is", null)
-        .or(POOL_LANGUAGE_FILTER)
+        .or(POOL_FILTER)
         .order("id")
         .range(from, from + 999);
       const rows = (data ?? []) as unknown as Array<{

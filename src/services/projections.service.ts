@@ -10,7 +10,7 @@
  */
 import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { POOL_LANGUAGE_FILTER, POOL_MIN_POPULARITY } from "@/services/movie.service";
+import { POOL_FILTER, POOL_MIN_POPULARITY } from "@/services/movie.service";
 import { moviePoints } from "@/utils/scoring-rules";
 import { movieValue } from "@/utils/challenge";
 import { talentShare, SCORING_BILLING_MAX, type TalentRole } from "@/utils/talent";
@@ -166,7 +166,7 @@ export async function getProjections(from: string, to: string): Promise<Projecti
       .gte("release_date", from)
       .lte("release_date", to)
       .gte("popularity", POOL_MIN_POPULARITY)
-      .or(POOL_LANGUAGE_FILTER)
+      .or(POOL_FILTER)
       .order("popularity", { ascending: false })
       .limit(200),
   ]);

@@ -206,6 +206,42 @@ export async function confirmUsReleases(limit = 150): Promise<{ checked: number;
 }
 
 /**
+ * Past seasons never had their US release checked (that check only ran for upcoming movies), so
+ * streaming-only titles and re-releases slipped into sim and mock draft pools. This classifies
+ * movies from 2000 on that could be in a pool, most popular first. It only records the release
+ * kind: past movies keep their dates, so seasons already played don't shift.
+ */
+export async function classifyPastReleases(limit = 400, deadline = Date.now() + 60_000): Promise<{ checked: number; remaining: number; errors: string[] }> {
+  const admin = createAdminClient();
+  const today = new Date().toISOString().slice(0, 10);
+  const base = () =>
+    admin
+      .from("movies")
+      .select("id, tmdb_id", { count: "exact" })
+      .not("tmdb_id", "is", null)
+      .is("us_release", null)
+      .eq("original_language", "en")
+      .gte("release_date", "2000-01-01")
+      .lt("release_date", today)
+      .gte("popularity", 2);
+  const { data } = await base().order("popularity", { ascending: false }).limit(limit);
+  const { results, errors } = await mapLimit(data ?? [], 8, async (m) => {
+    if (Date.now() > deadline) return false;
+    const d = await getMovieDetails(m.tmdb_id as number, true).catch((e: unknown) => {
+      if (/\b404\b/.test(String(e))) return null;
+      throw e;
+    });
+    await admin
+      .from("movies")
+      .update({ us_release: d ? usReleaseKind(d) : "none", release_checked_at: new Date().toISOString() })
+      .eq("id", m.id);
+    return true;
+  });
+  const { count } = await base().limit(1);
+  return { checked: results.filter(Boolean).length, remaining: count ?? 0, errors: errors.slice(0, 3).map((e) => `release kind ${e.item.tmdb_id}: ${e.error}`) };
+}
+
+/**
  * A movie's FlicksPoints exactly as the game scores it: the frozen first-4-weeks
  * numbers once that window has closed (final), otherwise the latest numbers.
  */

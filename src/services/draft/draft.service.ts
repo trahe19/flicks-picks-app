@@ -10,7 +10,7 @@ import { logActivity } from "@/services/activity.service";
 import { getTalentPool, isTalentInPool, toDraftable } from "@/services/draft/talent-pool.service";
 import { DEFAULT_TALENT, parseTalentKey, talentKey, type TalentRole } from "@/utils/talent";
 import { getBotIds } from "@/services/bot.service";
-import { POOL_MIN_POPULARITY, POOL_LANGUAGE_FILTER } from "@/services/movie.service";
+import { POOL_MIN_POPULARITY, POOL_FILTER } from "@/services/movie.service";
 import { currentPeriodStart } from "@/utils/season";
 import { getDraftStrategy } from "./strategies";
 import { generateMatchupSchedule } from "@/services/matchup.service";
@@ -369,7 +369,7 @@ async function chooseAutoPick(draft: Draft, criticId: string, seasonYear: number
       .lte("release_date", seasonWindow(seasonYear).to)
       // Same filters as the draft pool so auto-picks never take a hidden movie
       .gte("popularity", POOL_MIN_POPULARITY)
-      .or(POOL_LANGUAGE_FILTER)
+      .or(POOL_FILTER)
       .order("popularity", { ascending: false })
       // In a replayed season, look wider: today's popularity is skewed by how movies did.
       .limit(taken.size + (replay ? 300 : 40));
