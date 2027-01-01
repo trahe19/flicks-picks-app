@@ -26,6 +26,7 @@ import { MovieRatingPanel } from "@/components/ratings/MovieRatingPanel";
 import { createClient } from "@/lib/supabase/server";
 import { isOnWatchlist, isWatched } from "@/services/library.service";
 import { WatchlistButton } from "@/components/ratings/WatchlistButton";
+import { ShareButton } from "@/components/social/ShareButton";
 
 // Public page: anyone can open it from the homepage poster strip.
 
@@ -81,6 +82,13 @@ export default async function MoviePage({ params }: Props) {
             <WatchlistButton movieId={movie.id} initial={onWatchlist} initialWatched={watched} rated={!!panel.mine} signedIn={!!user} />
             {videos.length > 0 && <ClipMaker movieId={movie.id} movieTitle={movie.title} videos={videos} signedIn={!!user} />}
             {credits.cast.length > 0 && <RecastButton movieId={movie.id} movieTitle={movie.title} cast={credits.cast} signedIn={!!user} />}
+            <ShareButton
+              path={`/movies/${movie.id}`}
+              text={`${movie.title} on FlicksPicks`}
+              label="Send"
+              attachment={{ kind: "movie", title: movie.title, image: movie.poster_url }}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input px-3 text-sm font-medium hover:bg-accent"
+            />
           </div>
 
           {/* Rating comes first: it's the main thing people do on a movie page. */}

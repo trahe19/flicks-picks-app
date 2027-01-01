@@ -28,6 +28,7 @@ import { PostBar } from "@/components/templates/PostBar";
 import { DeletePost } from "@/components/lobby/DeletePost";
 import { DeleteListButton } from "@/components/lists/DeleteListButton";
 import { FollowButton } from "@/components/ratings/FollowButton";
+import { MessageButton } from "@/components/dm/MessageButton";
 import { ShareButton } from "@/components/social/ShareButton";
 import { RatingSocial } from "@/components/ratings/RatingSocial";
 import { canSeeRatings, getRatingSocial } from "@/services/social.service";
@@ -196,8 +197,9 @@ export default async function UserPage({ params, searchParams }: Props) {
           <ShareButton path={`/u/${id}`} text="My movie ratings on FlicksPicks" label="Share profile" iconOnly className={shareCls} />
         </div>
       ) : (
-        <div className="grid grid-cols-[1fr_auto] gap-2 sm:max-w-sm">
+        <div className={user ? "grid grid-cols-[1fr_1fr_auto] gap-2 sm:max-w-md" : "grid grid-cols-[1fr_auto] gap-2 sm:max-w-sm"}>
           {user ? <div className="[&>*]:w-full"><FollowButton userId={id} following={profile.viewerFollows} /></div> : <span />}
+          {user && <MessageButton userId={id} />}
           <ShareButton path={`/u/${id}`} text={`${profile.display_name} on FlicksPicks`} label="Share profile" iconOnly className={shareCls} />
         </div>
       )}

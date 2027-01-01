@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { SendButton } from "@/components/dm/SendButton";
 import Link from "next/link";
 import { Zap, PenLine, Star, ArrowUpRight, Gamepad2, Trophy, Clapperboard, Users, DollarSign, Building2, Film, Sprout } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -235,6 +236,15 @@ function Meta({ item }: { item: NewsItem }) {
   );
 }
 
+function StoryActions({ item }: { item: NewsItem }) {
+  return (
+    <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+      <ImpactLink item={item} />
+      <SendButton attachment={{ kind: "article", path: item.url, title: item.title, subtitle: item.source, image: item.imageUrl }} />
+    </div>
+  );
+}
+
 function ImpactLink({ item }: { item: NewsItem }) {
   if (!item.movie) return null;
   return (
@@ -257,7 +267,7 @@ function LeadStory({ item }: { item: NewsItem }) {
           {item.title}
         </a>
         {item.excerpt && <p className="line-clamp-2 max-w-2xl text-sm text-white/75">{item.excerpt}</p>}
-        <ImpactLink item={item} />
+        <StoryActions item={item} />
       </div>
     </article>
   );
@@ -273,7 +283,7 @@ function BigCard({ item }: { item: NewsItem }) {
         <Meta item={item} />
         <a href={item.url} target="_blank" rel="noopener noreferrer" className="block text-lg font-bold leading-snug hover:underline">{item.title}</a>
         {item.excerpt && <p className="line-clamp-2 text-sm text-muted-foreground">{item.excerpt}</p>}
-        <ImpactLink item={item} />
+        <StoryActions item={item} />
       </div>
     </article>
   );
@@ -289,7 +299,7 @@ function Row({ item }: { item: NewsItem }) {
         <Meta item={item} />
         <a href={item.url} target="_blank" rel="noopener noreferrer" className="block text-base font-bold leading-snug hover:underline sm:text-lg">{item.title}</a>
         {item.excerpt && <p className="line-clamp-2 text-sm text-muted-foreground">{item.excerpt}</p>}
-        <ImpactLink item={item} />
+        <StoryActions item={item} />
       </div>
     </article>
   );

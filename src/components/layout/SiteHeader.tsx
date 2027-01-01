@@ -8,6 +8,7 @@ import { UserMenu } from "@/components/layout/UserMenu";
 import { createClient } from "@/lib/supabase/server";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { NotificationBell } from "@/components/layout/NotificationBell";
+import { MessagesLink } from "@/components/dm/MessagesLink";
 import { LogMovieButton } from "@/components/ratings/LogMovieButton";
 import { unreadCount } from "@/services/notifications.service";
 import { after } from "next/server";
@@ -63,6 +64,7 @@ export async function SiteHeader() {
                   <span className="hidden lg:inline">Studio</span>
                 </Link>
                 <LogMovieButton />
+                <MessagesLink />
                 <NotificationBell initialUnread={unread} />
                 <UserMenu name={name} avatar={avatar} initials={initials} premium={premium} userId={user.id} admin={admin} streak={streak?.current ?? 0} />
                 {streak && <StreakCelebration days={streak.current} />}
