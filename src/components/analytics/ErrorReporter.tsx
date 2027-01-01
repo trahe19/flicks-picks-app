@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { trackAction } from "@/app/actions/events";
+import { isStaleBuildError, reloadOnceForUpdate } from "@/utils/stale-build";
 
 /** "iOS 17.4", "iOS 15.2", or the browser family, for grouping errors by device. */
 export function deviceLabel(): string {
@@ -38,22 +39,16 @@ export function ErrorReporter() {
         props: { message: message.slice(0, 80), where: where.slice(-80), device: deviceLabel(), app: standalone },
       }).catch(() => {});
     };
-    const onError = (e: ErrorEvent) => report(e.message || String(e.error), `${(e.filename || "").split("/").pop()}:${e.lineno}:${e.colno}`);
+    const onError = (e: ErrorEvent) => {
+      if (isStaleBuildError(e.message, (e.error as { name?: string } | undefined)?.name) && reloadOnceForUpdate()) return;
+      report(e.message || String(e.error), `${(e.filename || "").split("/").pop()}:${e.lineno}:${e.colno}`);
+    };
     const onRejection = (e: PromiseRejectionEvent) => {
       const r = e.reason as { message?: string; stack?: string } | string | undefined;
       const message = typeof r === "string" ? r : r?.message ?? "Unhandled rejection";
       const where = typeof r === "object" && r?.stack ? (r.stack.split("\n").find((l) => l.includes("/_next/")) ?? "").trim().split("/").pop() ?? "" : "";
-      // A new version went live while this page was open, so its buttons point at server code
-      // that's gone. Reload once (not in a loop) so the next tap works.
-      if (/server action .* was not found on the server|failed to find server action/i.test(message)) {
-        try {
-          if (!sessionStorage.getItem("fp-reloaded-for-update")) {
-            sessionStorage.setItem("fp-reloaded-for-update", "1");
-            location.reload();
-            return;
-          }
-        } catch {}
-      }
+      // A new version went live while this page was open: reload once so the next tap works.
+      if (isStaleBuildError(message, typeof r === "object" ? (r as { name?: string }).name : undefined) && reloadOnceForUpdate()) return;
       report(message, where);
     };
     window.addEventListener("error", onError);
