@@ -66,16 +66,31 @@ export async function getTalentPool(seasonYear: number, now: Date = new Date()):
   const admin = createAdminClient();
   const from = draftPoolStart(seasonYear, now);
   const { to } = seasonWindow(seasonYear);
-  const { data } = await admin
-    .from("movie_credits")
-    .select("person_id, role, billing, people(id, name, profile_url, popularity), movies!inner(id, title, release_date, popularity)")
-    .gte("movies.release_date", from)
-    .lte("movies.release_date", to)
-    .eq("movies.original_language", "en")
-    .gte("movies.popularity", POOL_MIN_POPULARITY)
-    .lte("billing", SCORING_BILLING_MAX)
-    .limit(5000);
-  const rows = (data ?? []) as unknown as CreditRow[];
+  // Two simple lookups instead of one big join: the pool's movies first, then their credits. (Joining
+  // the whole credits table against a date range grew slow enough to time out and come back empty.)
+  const { data: movieRows, error: mErr } = await admin
+    .from("movies")
+    .select("id, title, release_date, popularity")
+    .gte("release_date", from)
+    .lte("release_date", to)
+    .eq("original_language", "en")
+    .gte("popularity", POOL_MIN_POPULARITY)
+    .limit(2000);
+  if (mErr) throw new Error(`Couldn't load the season's movies: ${mErr.message}`);
+  const movieById = new Map((movieRows ?? []).map((m) => [m.id as string, m as NonNullable<CreditRow["movies"]>]));
+  const ids = [...movieById.keys()];
+  const rows: CreditRow[] = [];
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data, error } = await admin
+      .from("movie_credits")
+      .select("person_id, role, billing, movie_id, people(id, name, profile_url, popularity)")
+      .in("movie_id", ids.slice(i, i + 150))
+      .lte("billing", SCORING_BILLING_MAX);
+    if (error) throw new Error(`Couldn't load actors and directors: ${error.message}`);
+    for (const r of (data ?? []) as unknown as Array<Omit<CreditRow, "movies"> & { movie_id: string }>) {
+      rows.push({ ...r, movies: movieById.get(r.movie_id) ?? null });
+    }
+  }
   const groups = new Map<string, { role: TalentRole; person: NonNullable<CreditRow["people"]>; movies: TalentMovie[] }>();
   for (const r of rows) {
     if (!r.people || !r.movies) continue;
