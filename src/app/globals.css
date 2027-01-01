@@ -430,3 +430,40 @@ html.match-chat-open body { padding-bottom: calc(38vh + 4rem); }
   html.match-chat-open body { padding-bottom: 0; padding-right: 22rem; }
 }
 html.match-chat-open [data-help-widget] { display: none; }
+
+/* Guild section tabs: a strip of film with sprocket holes, labels in the letterboard face. */
+.filmstrip {
+  position: relative;
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0.85rem 0.5rem;
+  border-radius: 0.75rem;
+  background:
+    radial-gradient(circle at 6px 5px, #07060c 2.2px, transparent 2.6px) 0 0 / 16px 10px repeat-x,
+    radial-gradient(circle at 6px 5px, #07060c 2.2px, transparent 2.6px) 0 100% / 16px 10px repeat-x,
+    linear-gradient(#17120b, #100c07);
+  box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+.filmstrip::-webkit-scrollbar { display: none; }
+.filmstrip-tab {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 0.4rem;
+  padding: 0.3rem 0.8rem 0.2rem;
+  font-family: var(--font-numbers), sans-serif;
+  font-size: 1.15rem;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  color: rgba(247, 243, 234, 0.62);
+  transition: color 0.15s, background-color 0.15s;
+}
+.filmstrip-tab:hover { color: #f7f3ea; background: rgba(255, 255, 255, 0.05); }
+.filmstrip-tab[aria-current="page"] {
+  color: #120d05;
+  background: linear-gradient(#ffd27a, #f5b942);
+  box-shadow: 0 0 18px -4px rgba(245, 185, 66, 0.7);
+}

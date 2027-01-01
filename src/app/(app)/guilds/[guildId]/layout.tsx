@@ -41,7 +41,11 @@ export default async function GuildLayout({
           ...(playoffSeason ? [{ href: "/playoffs", label: "Playoffs", icon: "playoffs" as const }] : []),
           { href: "/vault", label: "Vault", icon: "vault" as const },
         ]
-      : [{ href: "/draft", label: "Draft", icon: "draft" as const }]),
+      : [
+          { href: "/draft", label: "Draft", icon: "draft" as const },
+          // Always findable: before the draft it explains that claiming opens once the draft is done.
+          { href: "/vault", label: "Vault", icon: "vault" as const },
+        ]),
     { href: "/roster", label: "All Teams", icon: "league" },
     { href: "/chat", label: "Chat", icon: "chat" },
   ];

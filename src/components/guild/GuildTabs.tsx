@@ -28,7 +28,7 @@ export function GuildTabs({ guildId, basePath, tabs }: { guildId?: string; baseP
   const pathname = usePathname();
   const base = basePath ?? `/guilds/${guildId}`;
   return (
-    <nav className="fp-pills mb-6">
+    <nav className="filmstrip mb-6" aria-label="Guild sections">
       {tabs.map(({ href, label, icon }) => {
         const target = `${base}${href}`;
         const active = href === "" ? pathname === base : pathname.startsWith(target);
@@ -38,9 +38,9 @@ export function GuildTabs({ guildId, basePath, tabs }: { guildId?: string; baseP
             key={label}
             href={target}
             aria-current={active ? "page" : undefined}
-            className="fp-pill flex items-center gap-1.5"
+            className="filmstrip-tab"
           >
-            {Icon && <Icon className="size-4" />}
+            {Icon && <Icon className="size-4 -mt-0.5" />}
             {label}
           </Link>
         );
