@@ -467,3 +467,27 @@ html.match-chat-open [data-help-widget] { display: none; }
   background: linear-gradient(#ffd27a, #f5b942);
   box-shadow: 0 0 18px -4px rgba(245, 185, 66, 0.7);
 }
+
+/* Phones: every guild tab fits across the top (icon over a short label), no sideways scrolling. */
+@media (max-width: 639px) {
+  .filmstrip {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0.15rem;
+    padding: 0.75rem 0.25rem;
+    overflow: hidden;
+  }
+  .filmstrip-tab {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.2rem;
+    min-width: 0;
+    padding: 0.35rem 0.1rem 0.25rem;
+    font-size: 0.78rem;
+    letter-spacing: 0.03em;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .filmstrip-tab svg { margin-top: 0 !important; }
+}

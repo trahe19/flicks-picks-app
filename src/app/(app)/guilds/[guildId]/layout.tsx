@@ -2,6 +2,7 @@ import { clockFor } from "@/utils/clock";
 import { SimBar } from "@/components/guild/SimBar";
 import Link from "next/link";
 import { Settings } from "lucide-react";
+import { OnlyOnOverview } from "@/components/guild/OnlyOnOverview";
 import { GuildTabs, type GuildTab } from "@/components/guild/GuildTabs";
 import { HideInDraftRoom } from "@/components/guild/HideInDraftRoom";
 import { GuildCrest } from "@/components/brand/GuildCrest";
@@ -51,6 +52,7 @@ export default async function GuildLayout({
 
   return (
     <>
+      <OnlyOnOverview guildId={guildId}>
       <div className="mb-4 flex items-center gap-3">
         <GuildCrest name={guild.name} className="size-12 text-base" />
         <div className="min-w-0 flex-1">
@@ -76,6 +78,9 @@ export default async function GuildLayout({
           isOwner={auth.user?.id === guild.owner_id}
         />
       )}
+      </HideInDraftRoom>
+      </OnlyOnOverview>
+      <HideInDraftRoom live={liveDraft}>
       <GuildTabs guildId={guildId} tabs={tabs} />
       </HideInDraftRoom>
       {children}

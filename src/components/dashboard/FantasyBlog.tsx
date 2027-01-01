@@ -9,7 +9,7 @@ const monthName = (k: string) => new Date(`${k}-01T00:00:00Z`).toLocaleDateStrin
  * Fantasy reading as picture cards: this month's projections and start/sit calls, plus our columns
  * and guides. Images come from the season's biggest upcoming movies.
  */
-export function FantasyBlog({ images }: { images: string[] }) {
+export function FantasyBlog({ images, showLink = true }: { images: string[]; showLink?: boolean }) {
   const k = monthKey(new Date());
   const month = monthName(k);
   const pieces = [
@@ -20,7 +20,10 @@ export function FantasyBlog({ images }: { images: string[] }) {
   ];
   return (
     <section className="space-y-3">
-      <SectionLabel>Read before you set your lineup</SectionLabel>
+      <div className="flex items-baseline justify-between gap-3">
+        <SectionLabel>Read before you set your lineup</SectionLabel>
+        {showLink && <Link href="/fantasy-news" className="text-sm text-primary hover:underline">Fantasy news →</Link>}
+      </div>
       <div className="grid gap-3 sm:grid-cols-3">
         {pieces.map(({ href, kind, title }, i) => (
           <Link key={href} href={href} className="group relative flex h-44 items-end overflow-hidden rounded-2xl bg-card ring-1 ring-white/10 transition hover:ring-primary/60">

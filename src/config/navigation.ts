@@ -18,7 +18,7 @@ export interface NavItem {
  * Everything personal (profile, diary, lists, settings) lives in the avatar menu.
  */
 export const SIGNED_IN_NAV: NavItem[] = [
-  { href: "/dashboard", label: "Fantasy", icon: CupIcon, match: ["/guilds", "/matchups", "/simulate", "/projections", "/mock-draft", "/indie"] },
+  { href: "/dashboard", label: "Fantasy", icon: CupIcon, match: ["/guilds", "/matchups", "/simulate", "/projections", "/mock-draft", "/indie", "/fantasy-news"] },
   { href: "/lobby", label: "Lobby", icon: LobbyIcon, match: ["/r/"] },
   { href: "/top", label: "Movies", icon: ClapperIcon, match: ["/movies", "/film", "/talent", "/greats"] },
   { href: "/arcade", label: "Arcade", icon: ControllerIcon },
