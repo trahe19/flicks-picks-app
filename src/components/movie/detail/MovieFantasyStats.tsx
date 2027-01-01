@@ -37,7 +37,8 @@ export function MovieFantasyStats({
     const v = formatMoney(today(usd));
     return v && adjusted ? `${v} today (${formatMoney(usd) ?? "<$1M"} in ${year})` : v;
   };
-  const released = isOut || stats?.box_office_usd != null || stats?.rt_score != null;
+  // Only a movie that has actually opened counts as released: early festival reviews don't make it scoreable.
+  const released = isOut;
   const missing = (later: string) => (released ? "Not on file" : later);
   const rows: Array<{ label: string; value: string | null; pending: string }> = [
     ...(anticipationRank ? [{ label: "Anticipation rank", value: `#${anticipationRank}`, pending: "" }] : []),

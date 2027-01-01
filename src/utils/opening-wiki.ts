@@ -3,7 +3,9 @@
  * section. Strict on purpose: only phrasings that state the opening outright count ("went on to debut
  * to $56 million", "made $20 million from 2,658 theaters in its opening weekend"), never projections,
  * single days, or worldwide, overseas or other-country figures. Anything less clear returns null and
- * the call waits for an admin's number. Pure.
+ * the call waits for an admin's number. Calls score on the WIDE release: for a movie that opened in
+ * limited release first, only its expansion weekend counts, and if that isn't stated clearly the call
+ * waits. Pure.
  */
 const MONEY = String.raw`\$\s?(\d+(?:\.\d+)?)\s*(million|billion)`;
 const PATTERNS = [
@@ -28,7 +30,19 @@ export function parseOpeningWeekend(wikitext: string): number | null {
     .replace(/\{\{\s*nbsp\s*\}\}|&nbsp;/gi, " ")
     .replace(/\[\[[^\]|]*\|([^\]]+)\]\]/g, "$1")
     .replace(/\[\[([^\]]+)\]\]/g, "$1");
-  for (const sentence of section.split(/(?<=[.!?])\s+/)) {
+  const sentences = section.split(/(?<=[.!?])\s+/);
+  // Opened small first (a "platform" release)? Then only the wide expansion's weekend counts.
+  if (/limited release|limited theatrical|platform release|in (?:four|five|six|seven|\d) theat(?:er|re)s/i.test(section)) {
+    for (const sentence of sentences) {
+      if (NOT_DOMESTIC.test(sentence) || !/expan|went wide|wide release|nationwide/i.test(sentence)) continue;
+      const m = sentence.match(new RegExp(String.raw`(?:made|grossed|earned|took in|added)\s+${MONEY}`, "i"));
+      if (!m) continue;
+      const usd = Number(m[1]) * (m[2].toLowerCase() === "billion" ? 1e9 : 1e6);
+      if (usd >= 100_000 && usd < 1e9) return Math.round(usd);
+    }
+    return null;
+  }
+  for (const sentence of sentences) {
     if (NOT_DOMESTIC.test(sentence)) continue;
     for (const clause of sentence.split(/[,;]\s+|\s*\(|\s+(?:and|but)\s+(?=went|then|debut|open)/i)) {
       if (NOT_WEEKEND.test(clause)) continue;

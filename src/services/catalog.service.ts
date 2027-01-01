@@ -220,7 +220,14 @@ async function storeFantasyPoints(admin: ReturnType<typeof createAdminClient>, m
     ]);
     const frozen = new Map(((win ?? []) as MovieWindowStatsRow[]).map((w) => [w.movie_id, w]));
     const yearOf = new Map((dates ?? []).map((m) => [m.id, m.release_date ? Number(m.release_date.slice(0, 4)) : null]));
+    // No FlicksPoints until a movie is out (early reviews or award buzz don't count yet).
+    const today = new Date().toISOString().slice(0, 10);
+    const unreleased = new Set((dates ?? []).filter((m) => !m.release_date || m.release_date > today).map((m) => m.id));
     await mapLimit((cur ?? []) as MovieStatsRow[], 10, async (s) => {
+      if (unreleased.has(s.movie_id)) {
+        await admin.from("movies").update({ fantasy_points: null }).eq("id", s.movie_id);
+        return true;
+      }
       const w = frozen.get(s.movie_id);
       // Older movies are scored on their box office in today's dollars.
       const total = moviePoints(inTodaysDollars(w ?? s, yearOf.get(s.movie_id)), true).total;
@@ -307,14 +314,14 @@ async function loadPopularStats(batch: number): Promise<{ loaded: number; remain
   return { loaded: res.refreshed, remaining: Math.max(0, todo.length - chunk.length), errors: res.errors.slice(0, 3) };
 }
 
-export async function loadPastStats(maxMovies: number, deadline: number): Promise<{ loaded: number; year: number | null }> {
+export async function loadPastStats(maxMovies: number, deadline: number): Promise<{ loaded: number; year: number | null; stoppedBy?: string }> {
   let loaded = 0;
   let year: number | null = null;
   // Most popular movies first, whatever the year.
   while (loaded < maxMovies * 0.7 && Date.now() < deadline) {
     const r = await loadPopularStats(Math.min(25, maxMovies - loaded));
     loaded += r.loaded;
-    if (r.errors.length && !r.loaded) return { loaded, year }; // daily limit reached
+    if (r.errors.length && !r.loaded) return { loaded, year, stoppedBy: r.errors[0].replace(/apikey=[^&\s]+/gi, "apikey=…") }; // daily limit reached, or a key problem
     if (!r.remaining || !r.loaded) break;
   }
   for (let y = new Date().getUTCFullYear(); y >= 1980 && loaded < maxMovies && Date.now() < deadline; y--) {
@@ -322,7 +329,7 @@ export async function loadPastStats(maxMovies: number, deadline: number): Promis
     for (let i = 0; i < 100 && loaded < maxMovies && Date.now() < deadline; i++) {
       const r = await loadYearStats(y, Math.min(25, maxMovies - loaded));
       loaded += r.loaded;
-      if (r.errors.length && !r.loaded) return { loaded, year }; // daily limit reached
+      if (r.errors.length && !r.loaded) return { loaded, year, stoppedBy: r.errors[0].replace(/apikey=[^&\s]+/gi, "apikey=…") }; // daily limit reached, or a key problem
       if (!r.remaining || !r.loaded) break;
     }
   }
