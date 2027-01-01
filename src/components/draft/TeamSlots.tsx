@@ -83,7 +83,7 @@ export function TeamSlots({
         })}
       </dl>
 
-      <h3 className="eyebrow -mb-2 flex items-baseline justify-between text-muted-foreground">
+      <h3 className="eyebrow flex items-baseline justify-between text-muted-foreground">
         <span>Starters · one per month</span>
         {open.length > 0 ? <span className="text-primary">{open.length} open</span> : <span className="text-primary">all set</span>}
       </h3>
