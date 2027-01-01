@@ -314,6 +314,12 @@ async function loadPopularStats(batch: number): Promise<{ loaded: number; remain
   return { loaded: res.refreshed, remaining: Math.max(0, todo.length - chunk.length), errors: res.errors.slice(0, 3) };
 }
 
+/** OMDb out of lookups or refusing the key: the only errors that should end a run early. */
+function omdbStop(errors: string[]): string | undefined {
+  const e = errors.find((x) => /OMDB:/.test(x));
+  return e?.replace(/apikey=[^&\s]+/gi, "apikey=…");
+}
+
 export async function loadPastStats(maxMovies: number, deadline: number): Promise<{ loaded: number; year: number | null; stoppedBy?: string }> {
   let loaded = 0;
   let year: number | null = null;
@@ -321,7 +327,7 @@ export async function loadPastStats(maxMovies: number, deadline: number): Promis
   while (loaded < maxMovies * 0.7 && Date.now() < deadline) {
     const r = await loadPopularStats(Math.min(25, maxMovies - loaded));
     loaded += r.loaded;
-    if (r.errors.length && !r.loaded) return { loaded, year, stoppedBy: r.errors[0].replace(/apikey=[^&\s]+/gi, "apikey=…") }; // daily limit reached, or a key problem
+    if (omdbStop(r.errors)) return { loaded, year, stoppedBy: omdbStop(r.errors) };
     if (!r.remaining || !r.loaded) break;
   }
   for (let y = new Date().getUTCFullYear(); y >= 1980 && loaded < maxMovies && Date.now() < deadline; y--) {
@@ -329,7 +335,7 @@ export async function loadPastStats(maxMovies: number, deadline: number): Promis
     for (let i = 0; i < 100 && loaded < maxMovies && Date.now() < deadline; i++) {
       const r = await loadYearStats(y, Math.min(25, maxMovies - loaded));
       loaded += r.loaded;
-      if (r.errors.length && !r.loaded) return { loaded, year, stoppedBy: r.errors[0].replace(/apikey=[^&\s]+/gi, "apikey=…") }; // daily limit reached, or a key problem
+      if (omdbStop(r.errors)) return { loaded, year, stoppedBy: omdbStop(r.errors) };
       if (!r.remaining || !r.loaded) break;
     }
   }
@@ -383,8 +389,15 @@ export async function refreshMovieStats(
     let world: number | null = null;
     let popularity: number | null = null;
 
-    if (m.tmdb_id) {
-      const d = await getMovieDetails(m.tmdb_id, true);
+    // A movie TMDB has since removed (404) still gets its OMDb numbers and a stats row, so it can't
+    // sit at the front of the queue failing every hour.
+    const d = m.tmdb_id
+      ? await getMovieDetails(m.tmdb_id, true).catch((e: unknown) => {
+          if (/\b404\b/.test(String(e))) return null;
+          throw e;
+        })
+      : null;
+    if (d) {
       budget = d.budget > 0 ? d.budget : null;
       world = d.revenue > 0 ? d.revenue : null;
       popularity = d.popularity ?? null;
