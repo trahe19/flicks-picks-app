@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DraftTypePicker } from "@/components/guild/DraftTypePicker";
+import { EmblemPicker } from "@/components/guild/EmblemPicker";
 import { EditGuildDialog } from "@/components/guild/EditGuildDialog";
 import { DeleteGuildDialog } from "@/components/guild/DeleteGuildDialog";
 import { InviteSection } from "@/components/guild/InviteSection";
@@ -98,6 +99,7 @@ export default async function GuildSettingsPage({ params }: Props) {
 
       <Section id="basics" title="Basics" action={isOwner ? <EditGuildDialog guild={guild} /> : undefined}>
         <Row label="Guild name" value={guild.name} />
+        <Row label="Emblem" value={<EmblemPicker guildId={guildId} current={(guild as { emblem?: string | null }).emblem ?? null} canEdit={isOwner} />} />
         <Row label="Description" value={guild.description || <span className="text-muted-foreground">None</span>} />
         <Row label="Season" value={`${guild.season_year} (April–December releases, playoffs January–March)`} />
         <Row label="Critics" value={`${guild.critics.length} of 12`} />

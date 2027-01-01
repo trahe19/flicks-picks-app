@@ -7,7 +7,7 @@ import { listOfTheWeek, weeklyHref } from "@/utils/templates";
 
 const ITEMS = [
   { href: "/make?t=tier", label: "Tier list", sub: "Rank movies S to F", icon: ListOrdered, color: "#ff5c7a" },
-  { href: "/make?t=top10", label: "Top 10", sub: "Your 10 best, in order", icon: Trophy, color: "#f5b942" },
+  { href: "/make?t=top10", label: "Top 10", sub: "Your 10 best, in order", icon: Trophy, color: "#ff3347" },
   { href: "/make?t=overunder", label: "Overrated vs underrated", sub: "Hot takes, two columns", icon: Scale, color: "#7bd88f" },
   { href: "/make?t=starter", label: "Starter pack", sub: "Where a fan should start", icon: Package, color: "#4cc9f0" },
   { href: "/make?t=watchnext", label: "Seen it / Want to see it", sub: "What you've watched, what's next", icon: Eye, color: "#9b8cff" },

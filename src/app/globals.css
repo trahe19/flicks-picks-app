@@ -59,8 +59,8 @@ html { --font-display: var(--font-body); }
   --card-foreground: oklch(0.12 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.12 0 0);
-  --primary: oklch(0.72 0.18 68);          /* amber-gold */
-  --primary-foreground: oklch(0.1 0 0);
+  --primary: oklch(0.58 0.23 25);          /* neon red */
+  --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.94 0 0);
   --secondary-foreground: oklch(0.2 0 0);
   --muted: oklch(0.94 0 0);
@@ -70,7 +70,7 @@ html { --font-display: var(--font-body); }
   --destructive: oklch(0.58 0.245 27.3);
   --border: oklch(0.9 0 0);
   --input: oklch(0.9 0 0);
-  --ring: oklch(0.72 0.18 68);
+  --ring: oklch(0.58 0.23 25);
   --chart-1: oklch(0.72 0.18 68);
   --chart-2: oklch(0.65 0.15 50);
   --chart-3: oklch(0.6 0.12 30);
@@ -81,7 +81,7 @@ html { --font-display: var(--font-body); }
   --neon-cyan:    oklch(0.55 0.16 200);
   --neon-blue:    oklch(0.40 0.20 252);
   --neon-magenta: oklch(0.50 0.22 318);
-  --neon-gold:    oklch(0.72 0.18 68);
+  --neon-gold:    oklch(0.58 0.23 25);
   --card-lift-glow-rest: oklch(0.72 0.18 68 / 10%);  /* gold ring at rest  */
   --card-lift-glow:      oklch(0.72 0.18 68 / 28%);  /* gold ring on hover */
   --sidebar: oklch(0.96 0 0);
@@ -96,45 +96,45 @@ html { --font-display: var(--font-body); }
 
 /* ── Dark mode — cinema aesthetic (primary experience) ─────────────────── */
 .dark {
-  /* Warm charcoal + one marquee-gold accent. Posters bring the color. */
-  --background: oklch(0.145 0.006 70);
+  /* Near-black with one neon-red accent (80s sci-fi, VHS-cover red). Posters bring the rest of the color. */
+  --background: oklch(0.13 0.008 20);
   --foreground: oklch(0.95 0.005 80);
-  --card: oklch(0.185 0.007 70);
+  --card: oklch(0.17 0.01 20);
   --card-foreground: oklch(0.95 0.005 80);
-  --popover: oklch(0.2 0.007 70);
+  --popover: oklch(0.19 0.012 20);
   --popover-foreground: oklch(0.95 0.005 80);
-  --primary: oklch(0.82 0.14 78);           /* marquee gold */
-  --primary-foreground: oklch(0.16 0.01 70);
-  --secondary: oklch(0.24 0.007 70);
+  --primary: oklch(0.64 0.245 25);          /* neon red */
+  --primary-foreground: oklch(0.985 0.005 20);
+  --secondary: oklch(0.23 0.012 20);
   --secondary-foreground: oklch(0.92 0 0);
-  --muted: oklch(0.24 0.007 70);
-  --muted-foreground: oklch(0.68 0.01 75);
-  --accent: oklch(0.26 0.02 78);
+  --muted: oklch(0.23 0.012 20);
+  --muted-foreground: oklch(0.68 0.012 20);
+  --accent: oklch(0.26 0.04 25);
   --accent-foreground: oklch(0.95 0 0);
-  --destructive: oklch(0.65 0.2 28);
+  --destructive: oklch(0.7 0.19 45);
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.82 0.14 78);
-  --chart-1: oklch(0.82 0.14 78);
-  --chart-2: oklch(0.7 0.12 45);
+  --ring: oklch(0.64 0.245 25);
+  --chart-1: oklch(0.64 0.245 25);
+  --chart-2: oklch(0.72 0.15 40);
   --chart-3: oklch(0.6 0.1 30);
   --chart-4: oklch(0.5 0.08 10);
   --chart-5: oklch(0.45 0.06 350);
   /* Legacy "neon" names, now one calm palette (kept so existing classes still work). */
-  --neon-cyan:    oklch(0.82 0.14 78);
-  --neon-blue:    oklch(0.72 0.13 70);
-  --neon-magenta: oklch(0.72 0.12 30);
-  --neon-gold:    oklch(0.82 0.14 78);
+  --neon-cyan:    oklch(0.64 0.245 25);
+  --neon-blue:    oklch(0.55 0.2 25);
+  --neon-magenta: oklch(0.6 0.22 10);
+  --neon-gold:    oklch(0.64 0.245 25);
   --card-lift-glow-rest: oklch(1 0 0 / 6%);
-  --card-lift-glow:      oklch(0.82 0.14 78 / 35%);
-  --sidebar: oklch(0.16 0.006 70);
+  --card-lift-glow:      oklch(0.64 0.245 25 / 35%);
+  --sidebar: oklch(0.15 0.01 20);
   --sidebar-foreground: oklch(0.92 0 0);
-  --sidebar-primary: oklch(0.82 0.14 78);
-  --sidebar-primary-foreground: oklch(0.16 0.01 70);
-  --sidebar-accent: oklch(0.26 0.02 78);
+  --sidebar-primary: oklch(0.64 0.245 25);
+  --sidebar-primary-foreground: oklch(0.985 0.005 20);
+  --sidebar-accent: oklch(0.26 0.04 25);
   --sidebar-accent-foreground: oklch(0.92 0 0);
   --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.82 0.14 78);
+  --sidebar-ring: oklch(0.64 0.245 25);
 }
 
 /* No visible scrollbars anywhere; scrolling still works (wheel, touch, keys). */
@@ -294,13 +294,34 @@ body {
   font-weight: 400;
   letter-spacing: 0.04em;
   line-height: 1.15;
-  color: #f7f3ea;
-  text-shadow: 0 0 6px rgba(245, 185, 66, 0.35), 0 0 18px rgba(245, 185, 66, 0.18);
+  color: #fff1f2;
+  text-shadow: 0 0 2px #ff3347, 0 0 8px rgba(255, 51, 71, 0.75), 0 0 22px rgba(255, 30, 55, 0.45), 0 0 46px rgba(255, 30, 55, 0.25);
+  animation: neon-flicker 7s infinite;
+}
+/* An old neon tube: steady, with a rare quick stutter. */
+@keyframes neon-flicker {
+  0%, 93%, 95.5%, 97%, 100% { opacity: 1; }
+  94%, 96% { opacity: 0.55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .display-title, .arcade-title { animation: none; }
 }
 /* In the Arcade the glow goes neon. */
 .arcade-scope .arcade-title {
-  color: #f4fbff;
-  text-shadow: 0 0 6px rgba(64, 224, 255, 0.55), 0 0 18px rgba(255, 64, 160, 0.35);
+  color: #fff1f2;
+  text-shadow: 0 0 2px #ff3347, 0 0 8px rgba(255, 51, 71, 0.8), 0 0 24px rgba(255, 30, 55, 0.5);
+}
+
+/* CRT glass over the whole site: faint scanlines and a dark vignette at the edges. */
+.crt-overlay {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.45) 100%);
+  mix-blend-mode: multiply;
 }
 
 /*
@@ -340,9 +361,9 @@ body {
     border-radius: 1.4rem;
     padding: 12px;
     background:
-      radial-gradient(circle, #fff4d6 0 1.4px, #f5b942 2.4px, rgba(245, 185, 66, 0.22) 3.6px, transparent 5px) 0 0 / 12px 12px round,
+      radial-gradient(circle, #fff4d6 0 1.4px, #ff3347 2.4px, rgba(255, 51, 71, 0.22) 3.6px, transparent 5px) 0 0 / 12px 12px round,
       #1c140b;
-    box-shadow: 0 0 22px rgba(245, 185, 66, 0.15);
+    box-shadow: 0 0 22px rgba(255, 51, 71, 0.15);
   }
   .marquee > * {
     border-radius: 0.9rem;
@@ -387,12 +408,12 @@ body {
 }
 
 @layer components {
-  /* Solid gold buttons feel pressable, like an arcade cabinet button: a darker lip that flattens when pressed. */
+  /* Solid red buttons feel pressable, like an arcade cabinet button: a darker lip that flattens when pressed. */
   :where(a, button).bg-primary {
-    box-shadow: inset 0 -2px 0 rgba(90, 52, 0, 0.45), inset 0 1px 0 rgba(255, 240, 200, 0.45);
+    box-shadow: inset 0 -2px 0 rgba(70, 0, 10, 0.5), inset 0 1px 0 rgba(255, 190, 195, 0.4), 0 0 18px -6px rgba(255, 51, 71, 0.7);
   }
   :where(a, button).bg-primary:active {
-    box-shadow: inset 0 1px 0 rgba(90, 52, 0, 0.45);
+    box-shadow: inset 0 1px 0 rgba(70, 0, 10, 0.5);
     transform: translateY(1px);
   }
   /* Ticket stub: half-circle notches cut into both sides. */
@@ -420,8 +441,8 @@ body {
   border-radius: 1rem;
   background:
     repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 4px),
-    #0d0a07;
-  box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.22), inset 0 0 0 4px #0d0a07, inset 0 0 0 5px rgba(255, 255, 255, 0.05), 0 12px 40px -20px rgba(0, 0, 0, 0.8);
+    #0c0608;
+  box-shadow: 0 0 0 1px rgba(255, 51, 71, 0.22), inset 0 0 0 4px #0c0608, inset 0 0 0 5px rgba(255, 255, 255, 0.05), 0 12px 40px -20px rgba(0, 0, 0, 0.8);
 }
 
 /* Match chat open: the page makes room for it (a column on the right on wide screens, a sheet below on phones). */
@@ -443,8 +464,8 @@ html.match-chat-open [data-help-widget] { display: none; }
   background:
     radial-gradient(circle at 6px 5px, #07060c 2.2px, transparent 2.6px) 0 0 / 16px 10px repeat-x,
     radial-gradient(circle at 6px 5px, #07060c 2.2px, transparent 2.6px) 0 100% / 16px 10px repeat-x,
-    linear-gradient(#17120b, #100c07);
-  box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+    linear-gradient(#170a0d, #0e0608);
+  box-shadow: 0 0 0 1px rgba(255, 51, 71, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
 }
 .filmstrip::-webkit-scrollbar { display: none; }
 .filmstrip-tab {
@@ -463,9 +484,9 @@ html.match-chat-open [data-help-widget] { display: none; }
 }
 .filmstrip-tab:hover { color: #f7f3ea; background: rgba(255, 255, 255, 0.05); }
 .filmstrip-tab[aria-current="page"] {
-  color: #120d05;
-  background: linear-gradient(#ffd27a, #f5b942);
-  box-shadow: 0 0 18px -4px rgba(245, 185, 66, 0.7);
+  color: #fff;
+  background: linear-gradient(#ff5a6b, #e5142c);
+  box-shadow: 0 0 18px -4px rgba(255, 51, 71, 0.7);
 }
 
 /* Phones: every guild tab fits across the top (icon over a short label), no sideways scrolling. */

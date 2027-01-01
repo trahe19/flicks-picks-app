@@ -72,7 +72,7 @@ export async function ProjectedLineups({ matchup, asAnticipated, guildId }: { ma
       <div className="grid gap-4 md:grid-cols-2">
         {built.map((b) => (
           <div key={b.c.id} className="scoreboard overflow-hidden">
-            <p className="eyebrow border-b border-white/8 px-4 py-2 text-[#f5b942]/80">{b.c.team_name?.trim() || b.c.display_name} · starting</p>
+            <p className="eyebrow border-b border-white/8 px-4 py-2 text-[#ff3347]/80">{b.c.team_name?.trim() || b.c.display_name} · starting</p>
             <ul className="divide-y divide-white/6">
               {b.rows.map((r) => (
                 <li key={r.key} className="flex items-center gap-3 px-4 py-2.5">

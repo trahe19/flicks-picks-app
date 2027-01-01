@@ -156,11 +156,11 @@ export default async function ProjectionsPage({ params, searchParams }: Props) {
         <div className="scoreboard overflow-hidden">
           <table className="w-full text-sm">
             <thead className="text-left text-muted-foreground">
-              <tr className="border-b border-[#f5b942]/20">
-                <th className="eyebrow w-10 p-2 text-[#f5b942]/80">#</th>
-                <th className="eyebrow p-2 text-[#f5b942]/80">Name</th>
-                <th className="eyebrow p-2 text-right text-[#f5b942]/80">Projected</th>
-                <th className="eyebrow hidden p-2 text-[#f5b942]/80 md:table-cell">Why</th>
+              <tr className="border-b border-[#ff3347]/20">
+                <th className="eyebrow w-10 p-2 text-[#ff3347]/80">#</th>
+                <th className="eyebrow p-2 text-[#ff3347]/80">Name</th>
+                <th className="eyebrow p-2 text-right text-[#ff3347]/80">Projected</th>
+                <th className="eyebrow hidden p-2 text-[#ff3347]/80 md:table-cell">Why</th>
               </tr>
             </thead>
             <tbody>

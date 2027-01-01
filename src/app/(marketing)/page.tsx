@@ -54,7 +54,7 @@ const MORE = [
     title: "Draft prep",
     desc: "Free mock drafts with grades, monthly projections and start-or-sit picks, and a season simulator to practice before the real thing.",
     href: "/mock-draft",
-    color: "#f5b942",
+    color: "#ff3347",
   },
   {
     icon: UserRound,

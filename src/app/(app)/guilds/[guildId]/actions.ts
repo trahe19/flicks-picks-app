@@ -337,3 +337,18 @@ export async function startNextSeasonAction(guildId: string): Promise<{ error?: 
     return { error: e instanceof Error ? e.message : "Couldn't start the next season." };
   }
 }
+
+/** The commissioner picks the guild's emblem (shown on its ticket and header). */
+export async function setEmblemAction(guildId: string, emblem: string): Promise<{ error?: string }> {
+  const userId = await getCurrentUserId();
+  if (!userId) return { error: "Not authenticated" };
+  const check = await assertOwner(guildId, userId);
+  if (check.error) return { error: check.error };
+  const { GUILD_EMBLEMS } = await import("@/components/brand/GuildEmblem");
+  if (!GUILD_EMBLEMS[emblem]) return { error: "Pick one of the emblems." };
+  const { error } = await createAdminClient().from("guilds").update({ emblem } as never).eq("id", guildId);
+  if (error) return { error: /emblem/.test(error.message) ? "Emblems aren't switched on yet. Try again after the next update." : error.message };
+  revalidatePath(`/guilds/${guildId}`, "layout");
+  revalidatePath("/dashboard");
+  return {};
+}

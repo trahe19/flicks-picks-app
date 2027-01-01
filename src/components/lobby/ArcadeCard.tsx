@@ -16,18 +16,18 @@ import type { ArcadePost } from "@/services/lobby.service";
 import type { RatingComment } from "@/services/social.service";
 
 const GAME = {
-  quiz_daily: { label: "Movie Quiz", href: "/arcade/quiz", icon: HelpCircle, color: "#f5b942" },
-  goat_daily: { label: "GOAT Draft", href: "/arcade/goat", icon: Dices, color: "#f5b942" },
-  monthly_practice: { label: "Monthly Challenge practice", href: "/arcade/monthly/practice", icon: CalendarRange, color: "#f5b942" },
-  recast: { label: "a recast", href: "/movies", icon: Shuffle, color: "#f5b942" },
-  clip: { label: "a clip", href: "/movies", icon: Clapperboard, color: "#f5b942" },
-  edit: { label: "the Studio", href: "/studio", icon: Clapperboard, color: "#f5b942" },
-  list: { label: "a list", href: "/make", icon: ListOrdered, color: "#f5b942" },
-  frames_daily: { label: "Frame by Frame", href: "/arcade/frames", icon: Film, color: "#f5b942" },
-  grid_daily: { label: "Movie Grid", href: "/arcade/grid", icon: Grid3x3, color: "#f5b942" },
-  hilo_daily: { label: "Higher or Lower", href: "/arcade/higher-lower", icon: ArrowDownUp, color: "#f5b942" },
-  box_office: { label: "Box Office Call", href: "/arcade/box-office", icon: Target, color: "#f5b942" },
-  oscar_ballot: { label: "the Awards Ballot", href: "/arcade/ballot", icon: Trophy, color: "#f5b942" },
+  quiz_daily: { label: "Movie Quiz", href: "/arcade/quiz", icon: HelpCircle, color: "#ff3347" },
+  goat_daily: { label: "GOAT Draft", href: "/arcade/goat", icon: Dices, color: "#ff3347" },
+  monthly_practice: { label: "Monthly Challenge practice", href: "/arcade/monthly/practice", icon: CalendarRange, color: "#ff3347" },
+  recast: { label: "a recast", href: "/movies", icon: Shuffle, color: "#ff3347" },
+  clip: { label: "a clip", href: "/movies", icon: Clapperboard, color: "#ff3347" },
+  edit: { label: "the Studio", href: "/studio", icon: Clapperboard, color: "#ff3347" },
+  list: { label: "a list", href: "/make", icon: ListOrdered, color: "#ff3347" },
+  frames_daily: { label: "Frame by Frame", href: "/arcade/frames", icon: Film, color: "#ff3347" },
+  grid_daily: { label: "Movie Grid", href: "/arcade/grid", icon: Grid3x3, color: "#ff3347" },
+  hilo_daily: { label: "Higher or Lower", href: "/arcade/higher-lower", icon: ArrowDownUp, color: "#ff3347" },
+  box_office: { label: "Box Office Call", href: "/arcade/box-office", icon: Target, color: "#ff3347" },
+  oscar_ballot: { label: "the Awards Ballot", href: "/arcade/ballot", icon: Trophy, color: "#ff3347" },
 } as const;
 
 /** A shared Arcade result in the Lobby: neon cabinet-style card, reactions underneath. */

@@ -26,7 +26,7 @@ export function MonthStrip({ tiles, selected, basePath }: { tiles: MonthTile[]; 
             aria-current={on ? "page" : undefined}
             className={cn(
               "ticket group relative flex w-[5.5rem] shrink-0 flex-col overflow-hidden rounded-xl border text-center transition",
-              on ? "border-primary shadow-[0_0_24px_-6px_rgba(245,185,66,0.6)]" : "border-white/10 hover:border-white/30",
+              on ? "border-primary shadow-[0_0_24px_-6px_rgba(255,51,71,0.6)]" : "border-white/10 hover:border-white/30",
             )}
           >
             <span className="num block py-1 text-xl leading-none text-black" style={{ background: monthColor(t.month), opacity: on ? 1 : 0.85 }}>

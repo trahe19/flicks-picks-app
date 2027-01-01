@@ -31,7 +31,7 @@ export function Logo({
       priority={priority}
       unoptimized
       className={cn("inline-block select-none", animate && "animate-logo-zoom", className)}
-      style={glow ? { filter: "drop-shadow(0 0 24px oklch(0.82 0.14 78 / 0.35))" } : undefined}
+      style={glow ? { filter: "drop-shadow(0 0 24px oklch(0.64 0.245 25 / 0.35))" } : undefined}
     />
   );
 }

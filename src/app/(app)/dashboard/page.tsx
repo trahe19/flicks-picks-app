@@ -137,8 +137,8 @@ export default async function DashboardPage() {
         </div>
         <div className="grid gap-3 md:grid-cols-3">
           <DailyStreakCard playedDays={playedDays} />
-          <NeonTile href="/arcade/monthly" icon={CalendarRange} color="#f5b942" title="Monthly" line={`${monthLabel(openMonth())} · $100K cap`} />
-          <NeonTile href="/arcade/box-office" icon={Target} color="#f5b942" title="Box Office" line="Call this weekend's openings" />
+          <NeonTile href="/arcade/monthly" icon={CalendarRange} color="#ff3347" title="Monthly" line={`${monthLabel(openMonth())} · $100K cap`} />
+          <NeonTile href="/arcade/box-office" icon={Target} color="#ff3347" title="Box Office" line="Call this weekend's openings" />
         </div>
       </section>
 

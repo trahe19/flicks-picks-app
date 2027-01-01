@@ -97,7 +97,7 @@ export default async function MatchupsPage({ params, searchParams }: Props) {
     <div className="space-y-6">
       <div className="flex items-end justify-between gap-3">
         <h1 className="display-title text-3xl sm:text-4xl">Matchups</h1>
-        <p className="eyebrow text-[#f5b942]/80">{MONTH_NAMES[selectedMonth - 1]}</p>
+        <p className="eyebrow text-[#ff3347]/80">{MONTH_NAMES[selectedMonth - 1]}</p>
       </div>
 
       {tiles.length > 1 && <MonthStrip tiles={tiles} selected={selectedMonth} basePath={`/guilds/${guildId}/matchups`} />}
@@ -155,7 +155,7 @@ export default async function MatchupsPage({ params, searchParams }: Props) {
             return (
               <div key={b.id} className="scoreboard flex flex-wrap items-center justify-between gap-4 px-5 py-4">
                 <div className="min-w-0">
-                  <p className="eyebrow text-[#f5b942]/80">Playing the Field</p>
+                  <p className="eyebrow text-[#ff3347]/80">Playing the Field</p>
                   <p className="truncate font-semibold">{name(b.critic_a)}</p>
                   <p className="text-xs text-muted-foreground">No opponent this month, so they play the guild&apos;s median score. Beat it for a win.</p>
                 </div>

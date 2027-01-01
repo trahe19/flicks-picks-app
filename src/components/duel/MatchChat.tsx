@@ -180,7 +180,7 @@ export function MatchChat({ matchId, meId, names }: { matchId: string; meId: str
       {!open && (
         <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 z-40 flex flex-col items-start gap-2 text-left md:bottom-6 md:left-6">
           {peek && (
-            <button type="button" onClick={toggle} aria-live="polite" className="max-w-[min(85vw,320px)] rounded-2xl border border-primary/60 bg-[#1c140b] px-4 py-2.5 text-left shadow-[0_0_24px_rgba(245,185,66,0.3)]">
+            <button type="button" onClick={toggle} aria-live="polite" className="max-w-[min(85vw,320px)] rounded-2xl border border-primary/60 bg-[#1c140b] px-4 py-2.5 text-left shadow-[0_0_24px_rgba(255,51,71,0.3)]">
               <span className="eyebrow block text-[11px] text-primary">{who(peek.userId)} says</span>
               <span className="line-clamp-2 text-sm text-[#f7f3ea]">{peek.body}</span>
               <span className="mt-0.5 block text-[11px] text-muted-foreground">Tap to reply</span>
@@ -192,7 +192,7 @@ export function MatchChat({ matchId, meId, names }: { matchId: string; meId: str
             aria-label={unread ? `Open chat, ${unread} new` : "Open chat"}
             className={cn(
               "relative flex h-12 items-center gap-2 rounded-full border bg-[#0d0a07] px-4 text-sm font-semibold shadow-xl hover:border-primary/60",
-              unread > 0 && "border-primary shadow-[0_0_0_3px_rgba(245,185,66,0.25),0_0_20px_rgba(245,185,66,0.35)] motion-safe:animate-pulse",
+              unread > 0 && "border-primary shadow-[0_0_0_3px_rgba(255,51,71,0.25),0_0_20px_rgba(255,51,71,0.35)] motion-safe:animate-pulse",
             )}
           >
             <MessageCircle className="size-5 text-primary" /> Chat

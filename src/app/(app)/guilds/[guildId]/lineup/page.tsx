@@ -91,10 +91,10 @@ export default async function LineupPage({ params }: Props) {
   return (
     <div className="space-y-6">
       <header className="scoreboard relative overflow-hidden px-5 py-4 sm:px-6">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,#f5b942,transparent)] opacity-60" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,#ff3347,transparent)] opacity-60" />
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0 space-y-1">
-            <p className="eyebrow text-[#f5b942]/80">My team</p>
+            <p className="eyebrow text-[#ff3347]/80">My team</p>
             <TeamNameEditor guildId={guildId} teamName={myMembership?.team_name ?? null} fallback={me?.display_name ?? "My Team"} />
             {me && <p className="text-sm text-muted-foreground">{me.display_name} · {ordinal(myIdx + 1)} of {standings.standings.length}</p>}
           </div>

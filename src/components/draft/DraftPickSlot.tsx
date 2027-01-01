@@ -111,10 +111,10 @@ export function DraftPickSlot({ slot, participant, isMySlot, variant = "compact"
         style={{
           borderColor: isMySlot ? "var(--neon-cyan)" : "var(--neon-gold)",
           background: isMySlot
-            ? "oklch(0.82 0.14 78 / 8%)"
+            ? "oklch(0.64 0.245 25 / 8%)"
             : "oklch(0.84 0.20 70 / 8%)",
           boxShadow: isMySlot
-            ? "0 0 16px oklch(0.82 0.14 78 / 20%)"
+            ? "0 0 16px oklch(0.64 0.245 25 / 20%)"
             : "0 0 16px oklch(0.84 0.20 70 / 20%)",
         }}
       >

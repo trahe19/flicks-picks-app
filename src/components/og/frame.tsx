@@ -6,7 +6,7 @@
 import type { ReactNode } from "react";
 
 export const OG_SIZE = { width: 1200, height: 630 };
-export const GOLD = "#f5b942";
+export const GOLD = "#ff3347";
 const BG = "#14110d";
 
 /** TMDB images are stored as full URLs or as paths; the image renderer needs full ones. */

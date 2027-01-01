@@ -5,7 +5,7 @@ import { Settings } from "lucide-react";
 import { OnlyOnOverview } from "@/components/guild/OnlyOnOverview";
 import { GuildTabs, type GuildTab } from "@/components/guild/GuildTabs";
 import { HideInDraftRoom } from "@/components/guild/HideInDraftRoom";
-import { GuildCrest } from "@/components/brand/GuildCrest";
+import { GuildEmblem } from "@/components/brand/GuildEmblem";
 import { createClient } from "@/lib/supabase/server";
 
 // Simulation jumps load real box office, which can take a while.
@@ -54,7 +54,7 @@ export default async function GuildLayout({
     <>
       <OnlyOnOverview guildId={guildId}>
       <div className="mb-4 flex items-center gap-3">
-        <GuildCrest name={guild.name} className="size-12 text-base" />
+        <GuildEmblem emblem={(guild as { emblem?: string | null }).emblem ?? null} seed={guildId} className="size-12" />
         <div className="min-w-0 flex-1">
           <Link href={`/guilds/${guildId}`} className="block truncate text-2xl font-bold tracking-tight hover:text-primary">
             {guild.name}

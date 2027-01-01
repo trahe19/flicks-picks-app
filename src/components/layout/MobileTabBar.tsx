@@ -28,7 +28,7 @@ export function MobileTabBar({ signedIn, avatar }: { signedIn: boolean; avatar: 
                 <Icon filled={active} className={cn("size-6", active ? "text-primary" : "text-muted-foreground")} />
               </span>
               <span className={cn("text-[10px] font-medium", active ? "text-foreground" : "text-muted-foreground")}>{item.label}</span>
-              <span aria-hidden className={cn("size-1 rounded-full", active ? "bg-primary shadow-[0_0_6px_#f5b942]" : "bg-transparent")} />
+              <span aria-hidden className={cn("size-1 rounded-full", active ? "bg-primary shadow-[0_0_6px_#ff3347]" : "bg-transparent")} />
             </Link>
           );
         })}
@@ -44,7 +44,7 @@ export function MobileTabBar({ signedIn, avatar }: { signedIn: boolean; avatar: 
             )}
           </span>
           <span className={cn("text-[10px] font-medium", meActive ? "text-foreground" : "text-muted-foreground")}>{signedIn ? "Me" : "Sign in"}</span>
-          <span aria-hidden className={cn("size-1 rounded-full", meActive ? "bg-primary shadow-[0_0_6px_#f5b942]" : "bg-transparent")} />
+          <span aria-hidden className={cn("size-1 rounded-full", meActive ? "bg-primary shadow-[0_0_6px_#ff3347]" : "bg-transparent")} />
         </Link>
       </div>
     </nav>

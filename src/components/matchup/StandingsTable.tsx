@@ -25,14 +25,14 @@ export function StandingsTable({ standings, guildId, viewerId }: StandingsTableP
     <div className="scoreboard overflow-hidden">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-[#f5b942]/20">
-            <th className="eyebrow w-8 pb-2 pl-6 pr-3 pt-3 text-left text-[#f5b942]/80">#</th>
-            <th className="eyebrow px-4 pb-2 pt-3 text-left text-[#f5b942]/80">Critic</th>
-            <th className="eyebrow px-4 pb-2 pt-3 text-center text-[#f5b942]/80">W</th>
-            <th className="eyebrow px-4 pb-2 pt-3 text-center text-[#f5b942]/80">L</th>
-            {showTies && <th className="eyebrow px-4 pb-2 pt-3 text-center text-[#f5b942]/80">T</th>}
-            <th className="eyebrow px-4 pb-2 pt-3 text-right text-[#f5b942]/80">PF</th>
-            <th className="eyebrow py-3 pb-2 pl-4 pr-6 text-right text-[#f5b942]/80 sm:pr-8">PA</th>
+          <tr className="border-b border-[#ff3347]/20">
+            <th className="eyebrow w-8 pb-2 pl-6 pr-3 pt-3 text-left text-[#ff3347]/80">#</th>
+            <th className="eyebrow px-4 pb-2 pt-3 text-left text-[#ff3347]/80">Critic</th>
+            <th className="eyebrow px-4 pb-2 pt-3 text-center text-[#ff3347]/80">W</th>
+            <th className="eyebrow px-4 pb-2 pt-3 text-center text-[#ff3347]/80">L</th>
+            {showTies && <th className="eyebrow px-4 pb-2 pt-3 text-center text-[#ff3347]/80">T</th>}
+            <th className="eyebrow px-4 pb-2 pt-3 text-right text-[#ff3347]/80">PF</th>
+            <th className="eyebrow py-3 pb-2 pl-4 pr-6 text-right text-[#ff3347]/80 sm:pr-8">PA</th>
           </tr>
         </thead>
         <tbody>
@@ -42,7 +42,7 @@ export function StandingsTable({ standings, guildId, viewerId }: StandingsTableP
             const isFirst = i === 0 && played;
 
             return (
-              <tr key={row.critic_id} className={cn("border-b border-white/6 last:border-0 transition-colors hover:bg-white/[0.03]", isFirst && "bg-[linear-gradient(90deg,rgba(245,185,66,0.14),transparent_60%)] shadow-[inset_3px_0_0_#f5b942]")}>
+              <tr key={row.critic_id} className={cn("border-b border-white/6 last:border-0 transition-colors hover:bg-white/[0.03]", isFirst && "bg-[linear-gradient(90deg,rgba(255,51,71,0.14),transparent_60%)] shadow-[inset_3px_0_0_#ff3347]")}>
                 <td className="num w-8 py-3 pl-6 pr-3 text-2xl text-muted-foreground">
                   {isFirst ? <CupIcon filled className="size-5 text-primary" /> : i + 1}
                 </td>

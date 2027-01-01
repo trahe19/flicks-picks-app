@@ -280,7 +280,7 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
       </div>
 
       {justPicked && (
-        <div role="status" className="fixed left-1/2 top-20 z-50 -translate-x-1/2 rounded-full border border-primary/50 bg-[#1c140b] px-5 py-2.5 text-sm font-semibold text-[#f7f3ea] shadow-[0_0_24px_rgba(245,185,66,0.3)]">
+        <div role="status" className="fixed left-1/2 top-20 z-50 -translate-x-1/2 rounded-full border border-primary/50 bg-[#1c140b] px-5 py-2.5 text-sm font-semibold text-[#f7f3ea] shadow-[0_0_24px_rgba(255,51,71,0.3)]">
           {justPicked}
         </div>
       )}

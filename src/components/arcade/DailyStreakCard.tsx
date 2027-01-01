@@ -18,7 +18,7 @@ export function DailyStreakCard({ playedDays = [] }: { className?: string; playe
     <NeonTile
       href="/arcade/goat"
       icon={Dices}
-      color="#f5b942"
+      color="#ff3347"
       title="GOAT Draft"
       line={playedToday ? "Done today. New spins at midnight." : "Today's spins are live"}
       badge={

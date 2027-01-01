@@ -238,7 +238,7 @@ function MonthGroup({
   const starters = m.entries.filter((e) => e.starting);
   const open = Math.max(0, maxStarters - starters.length);
   return (
-    <div className={cn("grid grid-cols-[3.5rem_1fr] gap-3 px-3 py-3 sm:grid-cols-[4.5rem_1fr] sm:px-4", current && "bg-[linear-gradient(90deg,rgba(245,185,66,0.10),transparent_55%)]")}>
+    <div className={cn("grid grid-cols-[3.5rem_1fr] gap-3 px-3 py-3 sm:grid-cols-[4.5rem_1fr] sm:px-4", current && "bg-[linear-gradient(90deg,rgba(255,51,71,0.10),transparent_55%)]")}>
       <div className="flex flex-col items-center gap-1 pt-1">
         <MonthChip month={m.month} />
         {current && <span className="eyebrow text-[10px] text-primary">Now</span>}
@@ -330,7 +330,7 @@ function MonthGroup({
 }
 
 function SlotTag({ children }: { children: React.ReactNode }) {
-  return <span className="eyebrow hidden w-16 shrink-0 text-[11px] text-[#f5b942]/70 sm:block">{children}</span>;
+  return <span className="eyebrow hidden w-16 shrink-0 text-[11px] text-[#ff3347]/70 sm:block">{children}</span>;
 }
 
 function OpenSlot({ text, href, cta, icon, quiet = false }: { text: string; href: string; cta: string; icon: React.ReactNode; quiet?: boolean }) {

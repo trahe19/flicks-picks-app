@@ -54,7 +54,7 @@ export const TEMPLATES: TemplateDef[] = [
     name: "Top 10",
     blurb: "Your 10 best, in order.",
     ideas: ["My top 10 movies ever", "Top 10 comfort movies", "Top 10 movie endings", "Top 10 rewatchable movies", "Top 10 movies of the 2010s"],
-    rows: [{ label: "Top 10", color: "#f5b942" }],
+    rows: [{ label: "Top 10", color: "#ff3347" }],
     perRow: 10,
     ranked: true,
   },
@@ -84,7 +84,7 @@ export const TEMPLATES: TemplateDef[] = [
     ideas: ["This year's movies", "Awards contenders", "Summer blockbusters"],
     rows: [
       { label: "Seen it", color: "#7bd88f" },
-      { label: "Want to see it", color: "#f5b942" },
+      { label: "Want to see it", color: "#ff3347" },
     ],
     perRow: 8,
   },

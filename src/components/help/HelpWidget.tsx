@@ -162,7 +162,7 @@ export function HelpWidget() {
       <button
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? "Close help" : "Open help"}
-        className="group flex items-center gap-2 rounded-full bg-[#1c140b] p-0.5 text-sm font-semibold text-[#f7f3ea] opacity-90 shadow-[0_0_0_2px_#f5b942,0_0_14px_rgba(245,185,66,0.3)] transition hover:scale-105 hover:opacity-100 sm:p-1 sm:pr-4 sm:opacity-100"
+        className="group flex items-center gap-2 rounded-full bg-[#1c140b] p-0.5 text-sm font-semibold text-[#f7f3ea] opacity-90 shadow-[0_0_0_2px_#ff3347,0_0_14px_rgba(255,51,71,0.3)] transition hover:scale-105 hover:opacity-100 sm:p-1 sm:pr-4 sm:opacity-100"
       >
         {open ? (
           <span className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground sm:size-11"><X className="size-5" /></span>
