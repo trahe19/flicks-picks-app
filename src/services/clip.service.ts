@@ -383,16 +383,17 @@ export async function createClip(
 export const draftMusic = unstable_cache(
   async (): Promise<ClipTrack[]> => {
     const lists = await Promise.all(
-      ["epic cinematic orchestral", "epic trailer score", "heroic orchestra", "triumphant soundtrack"].map((q) => searchTracks(q).then((r) => r.tracks).catch(() => [] as ClipTrack[])),
+      // 80s synthwave: retro analog synths, the neon-night sound of the whole site.
+      ["synthwave", "retrowave", "darksynth", "80s synth", "outrun"].map((q) => searchTracks(q).then((r) => r.tracks).catch(() => [] as ClipTrack[])),
     );
     const seen = new Set<string>();
     return lists
       .flat()
       .filter((t) => !seen.has(t.audio) && (seen.add(t.audio), true))
-      // Skip vocal-heavy or meme-y titles; this should sound like a score.
-      .filter((t) => !/\b(remix|slowed|sped up|phonk|rap|freestyle|feat\.?|ft\.)\b/i.test(`${t.name} ${t.artist}`))
+      // Skip vocal-heavy or meme-y titles, and covers of TV/film themes: original synth tracks only.
+      .filter((t) => !/\b(remix|slowed|sped up|phonk|rap|freestyle|feat\.?|ft\.|cover|theme|stranger things|tribute)\b/i.test(`${t.name} ${t.artist}`))
       .slice(0, 30);
   },
-  ["draft-music-v1"],
+  ["draft-music-v2"],
   { revalidate: 6 * 3600 },
 );

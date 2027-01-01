@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 const PREF = "draft-music-on";
 
 /**
- * Draft-night music: big cinematic tracks under the draft, off until you turn it on (browsers only
+ * Draft-night music: 80s synthwave under the draft, off until you turn it on (browsers only
  * play sound after a tap). Remembers your choice; credits each artist with a link.
  */
 export function DraftMusic() {
