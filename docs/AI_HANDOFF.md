@@ -146,6 +146,13 @@ One PR with everything from Grant's side tonight. **3 migrations to apply:** `20
 - **Arcade tab** (`/arcade`): GOAT Draft — all-time draft, genre slots + 2 FLEX, each pick spins a decade/studio/director/star (≤8 choices), 25s clock, 1 re-spin; Daily (seeded), Versus, vs Bot. `/arcade/greats` = All-Time Greats hall of fame. Data hand-entered + approximate in `content/all-time-movies.ts`; logic `utils/goat.ts`; posters via TMDB search (`services/all-time.service.ts`).
 - **About** shorter/personal. **News** = wide magazine layout (`components/news/NewsFeed.tsx`): lead story, "From the crew" cards (`content/editorial.ts` articles at `/news/[slug]` + admin reviews from `services/crew-reviews.service.ts`), image feed, sidebar. Crew (is_admin) ratings count 3× in `movie_rating_stats`.
 
+
+### 2027-01-01 — Grant's Claude — `grant/theater-look` (test look for the landing page)
+- **What:** a new landing page in a "movie theater" look, to get away from the generated/template feel: cream paper + ink + marquee red, Fraunces serif headlines, Bebas marquee labels, Inter Tight body. Real upcoming posters pinned as a lobby wall, a scrolling "Now booking" band, three ticket-stub steps, the real 2025 OG standings + founders letter + celebration photo, a plain list for Lobby/Arcade/Greats, and a red closing call. No icon grids, gradients or neon.
+- **Where:** `src/components/theater/` (TheaterLanding, TheaterJoinForm, fonts). `(marketing)/page.tsx` shows it by default on this branch; `/?look=classic` shows the current page. Small CSS block at the end of `globals.css`.
+- **Not touched:** header, footer, signed-in app. If we like it, next step is carrying the fonts/colors into the header and app.
+- **No migration.**
+
 ### 2026-12-19 — English-language only; trades move into League
 
 - **No Bollywood / foreign-language films:** TMDB discover now asks for `with_original_language=en`; `POOL_LANGUAGE_FILTER` is English only (NULL no longer passes). The catalog sync looks up the language for older rows missing it. Talent pool, talent eligibility and talent scoring only count English-language movies (`loadRosterTalent` filters credits). Non-English rows stay in the table (nothing deleted); 5 are still on rosters in the "Your mom" guild from before the filter.
