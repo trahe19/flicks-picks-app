@@ -30,7 +30,7 @@ export function RatingFeed({ items }: { items: FeedItem[] }) {
               {f.role === "soundtrack" ? <span>the soundtrack of </span> : f.role !== "movie" && <span>{f.person_name} in </span>}
               <Link href={`/movies/${f.movie.id}`} className="font-medium hover:underline">{f.movie.title}</Link>
             </p>
-            {f.review && <p className="mt-0.5 text-muted-foreground">&ldquo;{f.review}&rdquo;</p>}
+            {f.review && <p className="mt-0.5 line-clamp-4 text-muted-foreground">&ldquo;{f.review}&rdquo;</p>}
             <p className="mt-0.5 text-xs text-muted-foreground">{ago(f.at)} ago</p>
             <RatingSocial ratingId={f.id} initial={f.social} signedIn />
           </div>

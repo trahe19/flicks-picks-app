@@ -135,7 +135,7 @@ export function MovieRatingPanel({
                     </span>
                     <span className={cn("font-semibold tabular-nums", scoreTone(f.score))}>{formatScore(f.score)}</span>
                   </p>
-                  {f.review && <p className="mt-1 text-muted-foreground">&ldquo;{f.review}&rdquo;</p>}
+                  {f.review && <p className="mt-1 line-clamp-6 text-muted-foreground">&ldquo;{f.review}&rdquo;</p>}
                 </div>
               </li>
             ))}

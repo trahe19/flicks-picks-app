@@ -1,5 +1,7 @@
 "use client";
 
+import { REVIEW_MAX } from "@/utils/review-limit";
+import { ReviewHint } from "./ReviewHint";
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -256,11 +258,12 @@ export function RatingBar({ movieId, tmdbId, initial, initialReview, initialWatc
         <div className="space-y-2">
           <textarea
             value={review}
-            onChange={(e) => setReview(e.target.value.slice(0, 500))}
-            placeholder="What did you think? (optional, 500 characters)"
+            onChange={(e) => setReview(e.target.value.slice(0, REVIEW_MAX))}
+            placeholder="What did you think? (optional)"
             rows={3}
             className="w-full rounded-xl bg-background px-3 py-2 text-sm ring-1 ring-white/10 focus:outline-none focus:ring-primary/60"
           />
+          <ReviewHint text={review} />
           <button
             type="button"
             onClick={() => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { REVIEW_MAX } from "@/utils/review-limit";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Check, Popcorn } from "lucide-react";
@@ -52,7 +53,7 @@ export function PostPrompt({
       </p>
       <textarea
         value={caption}
-        onChange={(e) => setCaption(e.target.value.slice(0, 500))}
+        onChange={(e) => setCaption(e.target.value.slice(0, REVIEW_MAX))}
         placeholder="Write a caption or a quick review (optional)"
         rows={compact ? 2 : 3}
         className="w-full rounded-md border bg-background px-3 py-2 text-sm"
@@ -92,7 +93,7 @@ export function PostPrompt({
         >
           Just save it
         </button>
-        <span className="ml-auto text-[10px] text-muted-foreground">{caption.length}/500</span>
+        <span className="ml-auto text-[10px] text-muted-foreground">{caption.length}/{REVIEW_MAX}</span>
       </div>
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>

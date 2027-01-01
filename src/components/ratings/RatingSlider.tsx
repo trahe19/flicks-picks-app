@@ -1,5 +1,6 @@
 "use client";
 
+import { REVIEW_MAX } from "@/utils/review-limit";
 import { ReviewHint } from "@/components/ratings/ReviewHint";
 import { useState, useTransition } from "react";
 import Link from "next/link";
@@ -124,7 +125,7 @@ export function RatingSlider({ movieId, role, personId, initial, initialReview, 
       {withReview && (
         <textarea
           value={review}
-          onChange={(e) => setReview(e.target.value.slice(0, 500))}
+          onChange={(e) => setReview(e.target.value.slice(0, REVIEW_MAX))}
           placeholder="Add a short review (optional)"
           rows={2}
           className="w-full rounded-md border bg-background px-3 py-2 text-sm"

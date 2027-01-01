@@ -3,6 +3,7 @@
  * site-wide FlicksPicks score. SERVER-ONLY: writes use the service role after
  * the caller's identity is checked by the action.
  */
+import { REVIEW_MAX } from "@/utils/review-limit";
 import { cleanSong } from "@/services/soundtrack.service";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { userSearchFilter } from "@/utils/user-search";
@@ -81,7 +82,7 @@ export async function saveRating(userId: string, input: RatingInput): Promise<{ 
       .maybeSingle();
     if (!credit) throw new Error(`They aren't credited as ${input.role === "actor" ? "an actor" : "the director"} on this movie.`);
   }
-  const review = input.review?.trim().slice(0, 500) || null;
+  const review = input.review?.trim().slice(0, REVIEW_MAX) || null;
 
   let q = admin.from("ratings").select("id").eq("user_id", userId).eq("movie_id", input.movieId).eq("role", input.role);
   q = personId ? q.eq("person_id", personId) : q.is("person_id", null);
@@ -115,7 +116,7 @@ export async function setRatingPosted(
   const personId = input.role === "movie" || input.role === "soundtrack" ? null : input.personId ?? null;
   const patch: Record<string, unknown> = { in_feed: input.posted };
   if (input.posted) patch.updated_at = new Date().toISOString(); // shows up fresh in the feed
-  if (input.caption !== undefined) patch.review = input.caption?.trim().slice(0, 500) || null;
+  if (input.caption !== undefined) patch.review = input.caption?.trim().slice(0, REVIEW_MAX) || null;
   // The still picked to show with the post (TMDB images only).
   if (input.still !== undefined) {
     const { isStillUrl } = await import("@/services/stills.service");
