@@ -8,6 +8,7 @@ import { Logo } from "@/components/brand/Logo";
 import { currentSeasonYear } from "@/utils/season";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
+import { TheaterLanding } from "@/components/theater/TheaterLanding";
 
 
 const FEATURES = [
@@ -65,11 +66,15 @@ const MORE = [
   },
 ];
 
-export default async function LandingPage() {
+export default async function LandingPage({ searchParams }: { searchParams: Promise<{ look?: string }> }) {
   // Signed in? Home is your guilds and games, not the sales pitch.
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (user) redirect("/dashboard");
+
+  // TEST: the new "theater" look is the default on this branch; ?look=classic shows the current page.
+  const { look } = await searchParams;
+  if (look !== "classic") return <TheaterLanding />;
 
   return (
     <>

@@ -430,3 +430,17 @@ html.match-chat-open body { padding-bottom: calc(38vh + 4rem); }
   html.match-chat-open body { padding-bottom: 0; padding-right: 22rem; }
 }
 html.match-chat-open [data-help-widget] { display: none; }
+
+/* ── Test look: "theater" landing (src/components/theater) ─────────────────
+   Marquee band drifts right to left; ticket stubs get punched notches on both sides. */
+@keyframes theater-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@layer components {
+  .theater-marquee { animation: theater-marquee 70s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .theater-marquee { animation: none; } }
+  .theater-ticket {
+    -webkit-mask: radial-gradient(circle 12px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+                  radial-gradient(circle 12px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+            mask: radial-gradient(circle 12px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+                  radial-gradient(circle 12px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+  }
+}
