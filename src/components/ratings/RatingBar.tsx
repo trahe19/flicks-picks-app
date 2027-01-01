@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 import { formatScore, scoreTone, scoreWord } from "@/utils/rating";
 import { rateAction, rateTmdbAction, removeRatingAction } from "@/app/actions/ratings";
 import { PostPrompt } from "@/components/ratings/PostPrompt";
-import { ownWords } from "@/utils/own-words";
 
 interface Props {
   /** Our movie id, or… */
@@ -255,7 +254,7 @@ export function RatingBar({ movieId, tmdbId, initial, initialReview, initialWatc
 
       {showReview && saved != null && (
         <div className="space-y-2">
-          <textarea {...ownWords}
+          <textarea
             value={review}
             onChange={(e) => setReview(e.target.value.slice(0, 500))}
             placeholder="What did you think? (optional, 500 characters)"

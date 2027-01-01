@@ -8,7 +8,6 @@ import { formatScore, scoreTone, scoreWord } from "@/utils/rating";
 import { rateAction, removeRatingAction } from "@/app/actions/ratings";
 import { PostPrompt } from "@/components/ratings/PostPrompt";
 import type { RatingRole } from "@/types/database";
-import { ownWords } from "@/utils/own-words";
 
 interface Props {
   movieId: string;
@@ -123,7 +122,7 @@ export function RatingSlider({ movieId, role, personId, initial, initialReview, 
       </div>
       {!compact && <p className={cn("text-xs", scoreTone(value))}>{scoreWord(value)}</p>}
       {withReview && (
-        <textarea {...ownWords}
+        <textarea
           value={review}
           onChange={(e) => setReview(e.target.value.slice(0, 500))}
           placeholder="Add a short review (optional)"

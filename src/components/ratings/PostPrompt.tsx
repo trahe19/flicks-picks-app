@@ -9,7 +9,6 @@ import { SongList } from "@/components/ratings/SongList";
 import type { SoundtrackSong } from "@/services/soundtrack.service";
 import type { RatingRole } from "@/types/database";
 import { cn } from "@/lib/utils";
-import { ownWords } from "@/utils/own-words";
 
 /**
  * Shown right after you rate something: write a caption and post it to the Lobby, or keep it to
@@ -51,7 +50,7 @@ export function PostPrompt({
       <p className="flex items-center gap-1.5 text-sm font-semibold">
         <Popcorn className="size-4 text-primary" /> Share it in the Lobby?
       </p>
-      <textarea {...ownWords}
+      <textarea
         value={caption}
         onChange={(e) => setCaption(e.target.value.slice(0, 500))}
         placeholder="Write a caption or a quick review (optional)"
