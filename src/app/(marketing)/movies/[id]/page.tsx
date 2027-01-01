@@ -30,7 +30,7 @@ import { ShareButton } from "@/components/social/ShareButton";
 
 // Public page: anyone can open it from the homepage poster strip.
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams?: Promise<{ asOf?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -38,13 +38,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: detail?.movie.title ?? "Movie not found" };
 }
 
-export default async function MoviePage({ params }: Props) {
+export default async function MoviePage({ params, searchParams }: Props) {
   const { id } = await params;
+  // Opened from a practice season: show the movie as of that season's date, so its results stay
+  // hidden until it opens there.
+  const asOfRaw = (await searchParams)?.asOf;
+  const asOf = asOfRaw && /^\d{4}-\d{2}-\d{2}$/.test(asOfRaw) ? asOfRaw : null;
   let detail = await getMovieDetail(id);
   if (!detail) notFound();
   const fill = await withStats(id, detail);
   detail = fill.detail;
-  const today = new Date().toISOString().slice(0, 10);
+  const realToday = new Date().toISOString().slice(0, 10);
+  const today = asOf && asOf < realToday ? asOf : realToday;
+  const hiddenForSim = !!asOf && !!detail.movie.release_date && detail.movie.release_date > today;
 
   const { movie, anticipationRank, trailerUrl, trailerUrls, credits, studios } = detail;
   const supabase = await createClient();
@@ -104,13 +110,18 @@ export default async function MoviePage({ params }: Props) {
         </div>
 
         <aside className="space-y-4 md:pt-0">
+          {hiddenForSim && (
+            <p className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-xs text-primary">
+              Practice season view: it&apos;s {new Date(`${today}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} there, and this movie hasn&apos;t opened yet, so its box office, reviews and awards stay hidden.
+            </p>
+          )}
           {fill.pending && (
             <>
               <RefreshSoon />
               <p className="rounded-lg bg-primary/10 px-3 py-2 text-xs text-primary">Loading this movie&apos;s stats for the first time…</p>
             </>
           )}
-          <MovieFantasyStats released={!!movie.release_date && movie.release_date <= today} stats={movie.stats} anticipationRank={anticipationRank} points={movie.fantasy_points ?? null} tmdbId={movie.tmdb_id ?? null} imdbId={movie.imdb_id ?? null} year={movie.release_date ? Number(movie.release_date.slice(0, 4)) : null} />
+          <MovieFantasyStats released={!!movie.release_date && movie.release_date <= today} stats={hiddenForSim && movie.stats ? { ...movie.stats, box_office_usd: null, rt_score: null, meta_score: null, imdb_rating: null, award_wins: 0, award_nominations: 0, audience_score: null } : movie.stats} anticipationRank={anticipationRank} points={movie.fantasy_points ?? null} tmdbId={movie.tmdb_id ?? null} imdbId={movie.imdb_id ?? null} year={movie.release_date ? Number(movie.release_date.slice(0, 4)) : null} />
           <MovieMeters movie={movie} anticipationRank={anticipationRank} released={!!movie.release_date && movie.release_date <= today} />
 {!user && (
           <div className="rounded-xl border border-primary/30 bg-primary/5 p-5 text-center">

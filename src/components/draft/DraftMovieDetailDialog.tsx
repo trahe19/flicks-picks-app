@@ -29,6 +29,7 @@ interface DraftMovieDetailDialogProps {
   onToggleQueue: (movieId: string) => void;
   onDraft: (movie: MovieWithStats) => void;
   loadInfo: (movieId: string) => Promise<DraftMovieInfo | null>;
+  asOf?: string;
 }
 
 /** Only YouTube embeds are allowed into the iframe. */
@@ -75,7 +76,9 @@ export function DraftMovieDetailDialog({
   onToggleQueue,
   onDraft,
   loadInfo,
+  asOf,
 }: DraftMovieDetailDialogProps) {
+  const asOfQ = asOf ? `?asOf=${asOf}` : "";
   // Results are keyed by movie id, so a stale response for another movie is never shown.
   const [loaded, setLoaded] = useState<{ id: string; info: DraftMovieInfo | null } | null>(null);
   const movieId = movie?.id ?? null;
@@ -216,7 +219,7 @@ export function DraftMovieDetailDialog({
                   <span className="rounded-md bg-white/8 px-3 py-1.5 text-xs text-muted-foreground">Already drafted</span>
                 )}
                 <a
-                  href={isTalent ? `/talent/${personId}` : `/movies/${movie.id}`}
+                  href={isTalent ? `/talent/${personId}` : `/movies/${movie.id}${asOfQ}`}
                   target="_blank"
                   rel="noreferrer"
                   className="flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground"
@@ -242,7 +245,7 @@ export function DraftMovieDetailDialog({
                           {m.date ? new Date(`${m.date.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "TBA"}
                         </span>
                         {m.id ? (
-                          <a href={`/movies/${m.id}`} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate font-semibold hover:text-primary">{m.title}</a>
+                          <a href={`/movies/${m.id}${asOfQ}`} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate font-semibold hover:text-primary">{m.title}</a>
                         ) : (
                           <span className="min-w-0 flex-1 truncate font-semibold">{m.title}</span>
                         )}

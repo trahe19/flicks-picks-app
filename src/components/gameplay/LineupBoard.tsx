@@ -331,11 +331,13 @@ function OpenSlot({ text, href, cta, icon }: { text: string; href: string; cta: 
 
 function MovieLine({ e, day }: { e: LineupEntry; day: string }) {
   const released = !!e.movie.release_date && e.movie.release_date <= day;
+  // In a practice season, the movie page hides results the season hasn't reached yet.
+  const asOf = day < new Date().toISOString().slice(0, 10) ? `?asOf=${day}` : "";
   return (
     <div className="flex min-w-0 flex-1 items-center gap-3">
       <MiniPoster src={e.movie.poster_url} title={e.movie.title} />
       <div className="min-w-0 flex-1">
-        <Link href={`/movies/${e.movie.id}`} className="block truncate text-sm font-medium hover:underline">
+        <Link href={`/movies/${e.movie.id}${asOf}`} className="block truncate text-sm font-medium hover:underline">
           {e.movie.title}
         </Link>
         <p className="text-xs text-muted-foreground">

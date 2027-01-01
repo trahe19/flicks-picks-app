@@ -8,6 +8,7 @@ import { getTalentVault } from "@/services/talent-vault.service";
 import { TalentVault } from "@/components/gameplay/TalentVault";
 import { getLineup } from "@/services/lineup.service";
 import { createClient } from "@/lib/supabase/server";
+import { clockFor } from "@/utils/clock";
 
 interface Props {
   params: Promise<{ guildId: string }>;
@@ -36,6 +37,9 @@ export default async function GuildVaultPage({ params, searchParams }: Props) {
     getLineup(guildId, user.id),
     supabase.from("drafts").select("status").eq("guild_id", guildId).order("created_at", { ascending: false }).limit(1),
   ]);
+  // Practice seasons: movie pages open as of the season's date, so results it hasn't reached stay hidden.
+  const simClock = clockFor((guild as { sim_date?: string | null }).sim_date ?? null).toISOString().slice(0, 10);
+  const simAsOf = simClock < new Date().toISOString().slice(0, 10) ? simClock : undefined;
   const myMovies = [...lineup.months.flatMap((m) => m.entries), ...lineup.undated].map((e) => ({ movie: e.movie, locked: e.locked }));
 
   return (
@@ -44,7 +48,7 @@ export default async function GuildVaultPage({ params, searchParams }: Props) {
         <NeonSign>Vault</NeonSign>
         <p className="text-sm text-muted-foreground">Movies nobody owns that open after Wednesday&apos;s settlement. Bid Vault Bucks blind; you only pay if you win.</p>
       </header>
-      <VaultBoard guildId={guildId} view={view} myMovies={myMovies} draftDone={drafts?.[0]?.status === "completed"} initialQuery={q} initialMonth={initialMonth} />
+      <VaultBoard guildId={guildId} view={view} myMovies={myMovies} draftDone={drafts?.[0]?.status === "completed"} initialQuery={q} initialMonth={initialMonth} asOf={simAsOf} />
       {drafts?.[0]?.status === "completed" && <div id="talent" className="scroll-mt-24" />}
       {drafts?.[0]?.status === "completed" && <TalentVault guildId={guildId} view={talent} bucksLeft={view.budget - view.spent} />}
     </div>

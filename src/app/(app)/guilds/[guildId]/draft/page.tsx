@@ -178,8 +178,18 @@ export default async function DraftPage({ params }: Props) {
       ]);
       proj = { ...proj, ...Object.fromEntries(mp), ...Object.fromEntries(tp2) };
     }
-    availableMovies = pool.map((m) => ({ ...m, projected: proj[m.id] ?? 0 }));
+    // A replayed season only knows what had happened by its date: no box office, reviews or awards
+    // for movies that hadn't opened yet.
+    availableMovies = pool.map((m) => ({
+      ...m,
+      projected: proj[m.id] ?? 0,
+      ...(asAnticipated && (!m.release_date || m.release_date > from) ? { stats: null } : {}),
+    }));
   }
+
+  // Practice seasons: movie pages open as of the season's date (results it hasn't reached stay hidden).
+  const clockDay = clockFor(guild.sim_date).toISOString().slice(0, 10);
+  const simAsOf = clockDay < new Date().toISOString().slice(0, 10) ? clockDay : undefined;
 
   const currentPickIndex = picks.length;
 
@@ -220,6 +230,7 @@ export default async function DraftPage({ params }: Props) {
         guildName={guild.name}
         talentSlots={talentOn ? { actor: guild.actor_picks ?? DEFAULT_TALENT.actorPicks, director: guild.director_picks ?? DEFAULT_TALENT.directorPicks } : undefined}
         benchSize={guild.bench_size ?? 3}
+        asOf={simAsOf}
       />
     </div>
   );

@@ -24,9 +24,12 @@ interface Props {
   initialQuery?: string;
   /** Open filtered to one month (from an open slot on My Team). */
   initialMonth?: number;
+  /** A practice season's date: movie pages open as of then, with results it hasn't reached hidden. */
+  asOf?: string;
 }
 
-export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = "", initialMonth }: Props) {
+export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = "", initialMonth, asOf }: Props) {
+  const asOfQ = asOf ? `?asOf=${asOf}` : "";
   const router = useRouter();
   const [q, setQ] = useState(initialQuery);
   const [target, setTarget] = useState<VaultMovie | null>(null);
@@ -157,7 +160,7 @@ export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = 
             >
               <MiniPoster src={vm.movie.poster_url} title={vm.movie.title} />
               <div className="min-w-0 flex-1">
-                <Link href={`/movies/${vm.movie.id}`} className="block truncate text-sm font-medium hover:underline">
+                <Link href={`/movies/${vm.movie.id}${asOfQ}`} className="block truncate text-sm font-medium hover:underline">
                   {vm.movie.title}
                 </Link>
                 <p className="text-xs text-muted-foreground">
@@ -186,7 +189,7 @@ export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = 
               <li key={vm.movie.id} className="flex items-center gap-3 border-b border-white/8 py-2">
                 <MiniPoster src={vm.movie.poster_url} title={vm.movie.title} />
                 <div className="min-w-0 flex-1">
-                  <Link href={`/movies/${vm.movie.id}`} className="block truncate text-sm font-medium hover:underline">
+                  <Link href={`/movies/${vm.movie.id}${asOfQ}`} className="block truncate text-sm font-medium hover:underline">
                     {vm.movie.title}
                   </Link>
                   <p className="text-xs text-muted-foreground">Opens {formatRelease(vm.movie.release_date)}</p>

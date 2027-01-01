@@ -38,9 +38,11 @@ interface DraftRoomProps {
   talentSlots?: { actor: number; director: number };
   /** Bench spots per team (the rest of the movie picks are one starter per month). */
   benchSize?: number;
+  /** Practice season date for movie links. */
+  asOf?: string;
 }
 
-export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, loadMovieInfo, talentSlots, benchSize = 3 }: DraftRoomProps) {
+export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, loadMovieInfo, talentSlots, benchSize = 3, asOf }: DraftRoomProps) {
   const {
     draft,
     picks: serverPicks,
@@ -406,6 +408,7 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
 
       {/* ── Movie scouting card ─────────────────────────────────────── */}
       <DraftMovieDetailDialog
+        asOf={asOf}
         movie={openMovie}
         onClose={() => setOpenMovieId(null)}
         poolRank={openMovie ? rankById.get(openMovie.id) ?? null : null}
