@@ -107,11 +107,9 @@ export function LineupBoard({ guildId, view, talent = [], currentMonth, pastMont
       <section>
         <div className="mb-3 flex items-baseline justify-between gap-3">
           <h2 className="display-title text-2xl">Backlot reserves</h2>
-          <p className="text-xs text-muted-foreground">Not starting. Move one up when its month has room.</p>
+          <p className="text-xs text-muted-foreground">{view.benchSize} reserve spots. Move one up when its month has room.</p>
         </div>
-        {reserves.length === 0 && benchTalent.size === 0 ? (
-          <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-center text-sm text-muted-foreground">Nobody on the backlot. Every movie you own is starting.</p>
-        ) : (
+        {(
           <ul className="scoreboard divide-y divide-white/8 overflow-hidden">
             {reserves.map(({ e, month }) => (
               <li key={e.movie.id} className="flex items-center gap-3 px-4 py-2.5">
@@ -126,6 +124,12 @@ export function LineupBoard({ guildId, view, talent = [], currentMonth, pastMont
                     if (confirm(`Drop ${e.movie.title}? It goes back into the Vault for anyone to bid on.`)) act(e.movie.id, () => dropMovieAction(guildId, e.movie.id));
                   }}
                 />
+              </li>
+            ))}
+            {Array.from({ length: Math.max(0, view.benchSize - reserves.length) }).map((_, i) => (
+              <li key={`open-reserve-${i}`} className="flex items-center gap-3 px-4 py-2.5">
+                <span className="eyebrow h-7 w-11 shrink-0 rounded-md border border-dashed border-white/20 pt-1.5 text-center text-[10px] text-white/40">R{reserves.length + i + 1}</span>
+                <OpenSlot text="Open reserve spot" href={`/guilds/${guildId}/vault`} cta="Claim in the Vault" icon={<Film className="size-4" />} />
               </li>
             ))}
             {[...benchTalent.entries()].map(([k, t]) => (
@@ -247,17 +251,29 @@ function MonthGroup({
             <RowActions e={e} day={day} busy={busyId === e.movie.id} down={() => onBench(e)} />
           </li>
         ))}
-        {Array.from({ length: open }).map((_, i) => (
-          <li key={`open-${i}`} className="flex items-center gap-3 py-2">
-            <SlotTag>{`Movie ${starters.length + i + 1}`}</SlotTag>
-            <OpenSlot
-              text={m.entries.length > starters.length ? "Open · start one from your reserves" : `Open · no ${m.label} movie yet`}
-              href={`/guilds/${guildId}/vault?month=${m.month}`}
-              cta="Claim in the Vault"
-              icon={<Film className="size-4" />}
-            />
-          </li>
-        ))}
+        {Array.from({ length: open }).map((_, i) => {
+          const n = starters.length + i + 1;
+          // Spot 1 empty means the month scores nothing; spots 2-3 are for stacking the month.
+          const first = n === 1;
+          return (
+            <li key={`open-${i}`} className="flex items-center gap-3 py-2">
+              <SlotTag>{first ? "Movie 1" : `Stack ${n}`}</SlotTag>
+              <OpenSlot
+                quiet={!first}
+                text={
+                  m.entries.length > starters.length
+                    ? "Open · start one from your reserves"
+                    : first
+                      ? `No ${m.label} movie yet · this month scores zero`
+                      : `Stack spot · add another ${m.label} movie`
+                }
+                href={`/guilds/${guildId}/vault?month=${m.month}`}
+                cta={first ? "Claim in the Vault" : "Stack it"}
+                icon={<Film className="size-4" />}
+              />
+            </li>
+          );
+        })}
         {talent.map((v) =>
           Array.from({ length: v.slots }).map((_, i) => {
             const cur = v.starters[i];
@@ -317,12 +333,12 @@ function SlotTag({ children }: { children: React.ReactNode }) {
   return <span className="eyebrow hidden w-16 shrink-0 text-[11px] text-[#f5b942]/70 sm:block">{children}</span>;
 }
 
-function OpenSlot({ text, href, cta, icon }: { text: string; href: string; cta: string; icon: React.ReactNode }) {
+function OpenSlot({ text, href, cta, icon, quiet = false }: { text: string; href: string; cta: string; icon: React.ReactNode; quiet?: boolean }) {
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-3">
-      <span className="flex h-14 w-10 shrink-0 items-center justify-center rounded-md border border-dashed border-white/20 text-white/30">{icon}</span>
-      <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{text}</p>
-      <Link href={href} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/40 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/10">
+    <div className={cn("flex min-w-0 flex-1 items-center gap-3", quiet && "opacity-70")}>
+      <span className={cn("flex shrink-0 items-center justify-center rounded-md border border-dashed text-white/30", quiet ? "h-10 w-10 border-white/12" : "h-14 w-10 border-amber-400/40 text-amber-300/60")}>{icon}</span>
+      <p className={cn("min-w-0 flex-1 truncate text-sm", quiet ? "text-muted-foreground" : "text-amber-200/80")}>{text}</p>
+      <Link href={href} className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold", quiet ? "border border-white/15 text-muted-foreground hover:text-primary" : "bg-primary text-primary-foreground hover:opacity-90")}>
         <Plus className="size-3" /> {cta}
       </Link>
     </div>

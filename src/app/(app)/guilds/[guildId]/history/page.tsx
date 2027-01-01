@@ -68,8 +68,8 @@ export default async function GuildHistoryPage({ params }: Props) {
 
   return (
     <div className="space-y-6">
-      <Link href={`/guilds/${guildId}/roster`} className="text-sm text-muted-foreground hover:text-foreground">
-        ← All Teams
+      <Link href={`/guilds/${guildId}`} className="text-sm text-muted-foreground hover:text-foreground">
+        ← Overview
       </Link>
       <PageHeader title="Guild history" description="Every season: Flicks Cup champions, Razzies and final records." />
       {rows.length === 0 && <p className="text-sm text-muted-foreground">No seasons played yet.</p>}

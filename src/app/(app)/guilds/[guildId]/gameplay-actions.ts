@@ -235,3 +235,17 @@ export async function updateLeagueRulesAction(
 export async function setTalentLineupAction(guildId: string, month: number, role: "actor" | "director", personIds: string[]) {
   return run(guildId, (uid) => setTalentLineup(guildId, uid, month, role, personIds), ["/lineup"]);
 }
+
+/** A guild member's team, for the pop-up from the standings. */
+export async function teamViewAction(guildId: string, criticId: string): Promise<{ team?: import("@/services/team-view.service").TeamView; error?: string }> {
+  const uid = await userId();
+  if (!uid) return { error: "Please sign in again." };
+  const { data: me } = await createAdminClient().from("guild_critics").select("critic_id").eq("guild_id", guildId).eq("critic_id", uid).maybeSingle();
+  if (!me) return { error: "Only guild members can see teams." };
+  try {
+    const { getTeamView } = await import("@/services/team-view.service");
+    return { team: await getTeamView(guildId, criticId) };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Couldn't load that team." };
+  }
+}

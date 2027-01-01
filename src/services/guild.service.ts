@@ -1,3 +1,4 @@
+import { DEFAULT_MAX_STARTERS } from "@/utils/lineup";
 import { logJoin } from "@/services/activity.service";
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_SCORING_CONFIG } from "@/types/database";
@@ -107,6 +108,7 @@ export async function createGuild(ownerId: string, input: CreateGuildInput): Pro
       season_year: input.season_year,
       draft_format: input.draft_format,
       max_roster_size: input.max_roster_size,
+      max_starters_per_month: DEFAULT_MAX_STARTERS,
       owner_id: ownerId,
       invite_code: inviteCode,
       is_active: true,

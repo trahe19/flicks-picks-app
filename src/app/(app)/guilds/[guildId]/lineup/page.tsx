@@ -137,7 +137,7 @@ export default async function LineupPage({ params }: Props) {
         {view.autoFill
           ? "Each month's spots fill with your most anticipated movies, actor and director for that month. Swap anyone before their movie opens."
           : "Only starters score, so fill each month's spots before the movies open. Empty spots score nothing."}{" "}
-        Fill an open spot from the <Link href={`/guilds/${guildId}/vault`} className="text-primary underline-offset-2 hover:underline">Vault</Link>, or trade for one on <Link href={`/guilds/${guildId}/roster`} className="text-primary underline-offset-2 hover:underline">All Teams</Link>.
+        Fill an open spot from the <Link href={`/guilds/${guildId}/vault`} className="text-primary underline-offset-2 hover:underline">Vault</Link>, or trade for one: tap any critic in the <Link href={`/guilds/${guildId}`} className="text-primary underline-offset-2 hover:underline">standings</Link> to see their team.
       </p>
       {view.rosterCount === 0 ? (
         <EmptyState

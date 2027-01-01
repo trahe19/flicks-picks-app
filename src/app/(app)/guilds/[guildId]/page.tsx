@@ -160,8 +160,15 @@ export default async function GuildPage({ params }: Props) {
           )}
 
           <div className="space-y-2">
-            <p className="eyebrow text-muted-foreground">Standings</p>
-            <StandingsTable standings={standings} />
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="eyebrow text-muted-foreground">Standings</p>
+              <p className="text-xs text-muted-foreground">Tap a team to see its lineup</p>
+            </div>
+            <StandingsTable standings={standings} guildId={guildId} viewerId={currentUserId ?? null} />
+            <div className="flex gap-4 pt-1 text-xs">
+              <Link href={`/guilds/${guildId}/trades`} className="text-primary hover:underline">Trades</Link>
+              <Link href={`/guilds/${guildId}/history`} className="text-primary hover:underline">Guild history</Link>
+            </div>
           </div>
         </div>
 

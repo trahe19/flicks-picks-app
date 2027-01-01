@@ -46,7 +46,6 @@ export default async function GuildLayout({
           // Always findable: before the draft it explains that claiming opens once the draft is done.
           { href: "/vault", label: "Vault", icon: "vault" as const },
         ]),
-    { href: "/roster", label: "All Teams", icon: "league" },
     { href: "/chat", label: "Chat", icon: "chat" },
   ];
 

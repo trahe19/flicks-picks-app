@@ -161,7 +161,7 @@ export async function runLineupReminders(now: Date = new Date()): Promise<number
     const g = guilds.find((x) => x.id === r.guild_id)!;
     const inMonth = r.roster_movies.filter((rm) => rm.movies?.release_date?.startsWith(prefix));
     const chosen = inMonth.filter((rm) => rm.is_starter === true).length;
-    const want = Math.min(g.max_starters_per_month ?? 3, inMonth.length);
+    const want = Math.min(g.max_starters_per_month ?? 2, inMonth.length);
     if (chosen >= want || inMonth.length === 0) continue;
     out.push({
       userId: r.critic_id,

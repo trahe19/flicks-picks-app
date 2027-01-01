@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { updateGuildAction } from "@/app/(app)/guilds/[guildId]/actions";
 
 const TYPES = [
-  { key: "snake", label: "Snake", hint: "Order flips every round" },
+  { key: "snake", label: "Snake", hint: "Order flips every round · Recommended" },
   { key: "linear", label: "Linear", hint: "Same order every round" },
 ] as const;
 

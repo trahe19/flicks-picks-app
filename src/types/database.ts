@@ -338,7 +338,7 @@ export type GuildRow = {
   director_slots?: number;          // director slots each month (default 1)
   actor_picks?: number;             // actors each critic drafts (default 3)
   director_picks?: number;          // directors each critic drafts (default 3)
-  max_starters_per_month?: number;  // default 3
+  max_starters_per_month?: number;  // default 2 (DEFAULT_MAX_STARTERS)
   invite_code: string;
   is_active: boolean;
   created_at: string;

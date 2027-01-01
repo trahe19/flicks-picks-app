@@ -45,7 +45,7 @@ export function GuildForm({ onSubmit, loading }: GuildFormProps) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="snake">Snake (order reverses each round)</SelectItem>
+              <SelectItem value="snake">Snake (order reverses each round) · Recommended</SelectItem>
               <SelectItem value="linear">Linear (same order every round)</SelectItem>
             </SelectContent>
           </Select>

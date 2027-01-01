@@ -93,7 +93,7 @@ export default async function TradesPage({ params, searchParams }: Props) {
 
   return (
     <div className="space-y-6">
-      <Link href={`/guilds/${guildId}/roster`} className="text-sm text-muted-foreground hover:text-foreground">← All Teams</Link>
+      <Link href={`/guilds/${guildId}`} className="text-sm text-muted-foreground hover:text-foreground">← Overview</Link>
       <PageHeader
         title={partner ? "Propose a trade" : "Trades"}
         description={

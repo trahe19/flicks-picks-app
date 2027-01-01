@@ -90,6 +90,11 @@ export function ScoringRulesEditor({ guildId, rules, canEdit }: { guildId: strin
 }
 
 /** Bench spots + starters per month. Roster size = months left + bench. Locked once the draft starts. */
+/** The setting we'd suggest, shown next to a commissioner option. */
+function Rec({ children }: { children: React.ReactNode }) {
+  return <span className="ml-1 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">Recommended: {children}</span>;
+}
+
 export function RosterRulesEditor({
   guildId,
   bench,
@@ -108,7 +113,7 @@ export function RosterRulesEditor({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const dirty = b !== bench || s !== starters;
-  const select = (value: number, set: (n: number) => void, opts: number[], id: string) => (
+  const select = (value: number, set: (n: number) => void, opts: number[], id: string, rec?: number) => (
     <select
       id={id}
       value={value}
@@ -118,7 +123,7 @@ export function RosterRulesEditor({
     >
       {opts.map((o) => (
         <option key={o} value={o} className="bg-background">
-          {o}
+          {o === rec ? `${o} (recommended)` : o}
         </option>
       ))}
     </select>
@@ -126,22 +131,27 @@ export function RosterRulesEditor({
   return (
     <div className="space-y-3 text-sm">
       <div className="flex items-center justify-between border-b py-2">
-        <label htmlFor="bench" className="text-muted-foreground">Bench spots</label>
-        {select(b, setB, [0, 1, 2, 3, 4, 5, 6, 8, 10], "bench")}
+        <label htmlFor="bench" className="text-muted-foreground">
+          Backlot reserve spots <Rec>3</Rec>
+        </label>
+        {select(b, setB, [0, 1, 2, 3, 4, 5, 6, 8, 10], "bench", 3)}
       </div>
       <div className="flex items-center justify-between border-b py-2">
-        <label htmlFor="starters" className="text-muted-foreground">Starters per month</label>
-        {select(s, setS, [1, 2, 3, 4, 5], "starters")}
+        <label htmlFor="starters" className="text-muted-foreground">
+          Movie starters per month <Rec>2</Rec>
+          <span className="block text-xs">2 rewards stacking a month and keeps the Vault busy. 3 means bigger swings, best for small guilds.</span>
+        </label>
+        {select(s, setS, [1, 2, 3, 4, 5], "starters", 2)}
       </div>
       <div className="flex items-center justify-between py-1">
         <span className="text-muted-foreground">Roster size</span>
         <span className="font-semibold">
-          {monthsLeft + b} movies <span className="font-normal text-muted-foreground">({monthsLeft} months left + {b} bench)</span>
+          {monthsLeft + b} movies <span className="font-normal text-muted-foreground">({monthsLeft} months left + {b} reserves)</span>
         </span>
       </div>
       <p className="text-xs text-muted-foreground">
         Draft any mix of release months you like: stack a big month or spread out. Each month, up to {s} of your movies from that month start and
-        score; the rest ride your bench.
+        score; the rest wait on your backlot.
         {locked ? " Roster settings locked when the draft started." : ""}
       </p>
       {!locked && (
@@ -181,9 +191,11 @@ export function TalentRulesEditor({
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
   const dirty = JSON.stringify(t) !== JSON.stringify(initial);
-  const num = (key: keyof typeof t, max: number, label: string) => (
+  const num = (key: keyof typeof t, max: number, label: string, rec?: number) => (
     <div className="flex items-center justify-between border-b py-2 text-sm">
-      <label htmlFor={key} className={cn("text-muted-foreground", !t.enabled && "opacity-50")}>{label}</label>
+      <label htmlFor={key} className={cn("text-muted-foreground", !t.enabled && "opacity-50")}>
+        {label} {rec !== undefined && <Rec>{rec}</Rec>}
+      </label>
       <select
         id={key}
         value={t[key] as number}
@@ -193,7 +205,7 @@ export function TalentRulesEditor({
       >
         {Array.from({ length: max + 1 }, (_, i) => (
           <option key={i} value={i} className="bg-background">
-            {i}
+            {i === rec ? `${i} (recommended)` : i}
           </option>
         ))}
       </select>
@@ -208,10 +220,10 @@ export function TalentRulesEditor({
         </div>
         <Toggle on={t.enabled} disabled={locked} onClick={() => setT({ ...t, enabled: !t.enabled })} label={`Talent ${t.enabled ? "on" : "off"}`} />
       </div>
-      {num("actor_slots", 2, "Actor slots per month")}
-      {num("director_slots", 2, "Director slots per month")}
-      {num("actor_picks", 5, "Actors each critic drafts")}
-      {num("director_picks", 5, "Directors each critic drafts")}
+      {num("actor_slots", 2, "Actor slots per month", 1)}
+      {num("director_slots", 2, "Director slots per month", 1)}
+      {num("actor_picks", 5, "Actors each critic drafts", 3)}
+      {num("director_picks", 5, "Directors each critic drafts", 3)}
       <p className="pt-1 text-xs text-muted-foreground">
         {t.enabled
           ? `Adds ${t.actor_picks + t.director_picks} draft rounds. Only top-2 billed actors (and credited directors) score.`

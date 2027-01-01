@@ -103,6 +103,7 @@ export async function createSimulation(input: SimulationInput): Promise<string> 
       season_year: season,
       draft_format: "snake",
       max_roster_size: movieRounds,
+      max_starters_per_month: DEFAULT_MAX_STARTERS,
       owner_id: input.ownerId,
       invite_code: `SIM-${randomUUID().slice(0, 6).toUpperCase()}`,
       is_active: true,

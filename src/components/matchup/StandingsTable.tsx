@@ -3,12 +3,16 @@ import { CupIcon } from "@/components/brand/NavIcons";
 import { cn } from "@/lib/utils";
 import type { SeasonStandings } from "@/types";
 import { ProfileLink } from "@/components/profile/ProfileLink";
+import { TeamPeek } from "@/components/matchup/TeamPeek";
 
 interface StandingsTableProps {
   standings: SeasonStandings;
+  /** In a guild: tapping a critic opens their team (scores + projections). */
+  guildId?: string;
+  viewerId?: string | null;
 }
 
-export function StandingsTable({ standings }: StandingsTableProps) {
+export function StandingsTable({ standings, guildId, viewerId }: StandingsTableProps) {
   const showTies = standings.standings.some((r) => (r.ties ?? 0) > 0);
   if (standings.standings.length === 0) {
     return (
@@ -43,6 +47,18 @@ export function StandingsTable({ standings }: StandingsTableProps) {
                   {isFirst ? <CupIcon filled className="size-5 text-primary" /> : i + 1}
                 </td>
                 <td className="px-4 py-3">
+                  {guildId ? (
+                    <TeamPeek guildId={guildId} criticId={row.critic_id} isMe={row.critic_id === viewerId}>
+                    <Avatar className="size-8 ring-1 ring-white/15">
+                      <AvatarImage src={row.avatar_url ?? undefined} />
+                      <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+                    </Avatar>
+                    <span className="min-w-0">
+                      <span className="pl-name block truncate font-semibold">{row.team_name?.trim() || row.display_name}</span>
+                      {row.team_name?.trim() && <span className="block truncate text-xs text-muted-foreground">{row.display_name}</span>}
+                    </span>
+                    </TeamPeek>
+                  ) : (
                   <ProfileLink id={row.critic_id} className="flex items-center gap-2 hover:no-underline [&:hover_.pl-name]:underline">
                     <Avatar className="size-8 ring-1 ring-white/15">
                       <AvatarImage src={row.avatar_url ?? undefined} />
@@ -53,6 +69,7 @@ export function StandingsTable({ standings }: StandingsTableProps) {
                       {row.team_name?.trim() && <span className="block truncate text-xs text-muted-foreground">{row.display_name}</span>}
                     </span>
                   </ProfileLink>
+                  )}
                 </td>
                 <td className={cn("num px-4 py-3 text-center text-xl", row.wins > 0 ? "text-primary" : "text-muted-foreground")}>{row.wins}</td>
                 <td className="num px-4 py-3 text-center text-xl text-muted-foreground">{row.losses}</td>

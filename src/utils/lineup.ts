@@ -15,7 +15,9 @@ export const SCORING_WINDOW_DAYS = 28;
 /** Box office sources report late, so a movie's 28-day numbers are frozen 7 days after its window closes. */
 export const DATA_GRACE_DAYS = 7;
 export const DEFAULT_BENCH_SIZE = 3;
-export const DEFAULT_MAX_STARTERS = 3;
+/** Movies that can start in one month. 2 by default (stacking a month pays, but leaves gaps to fill
+ * from the Vault); commissioners can raise it to 3 for bigger swings. */
+export const DEFAULT_MAX_STARTERS = 2;
 
 export interface LineupMovie {
   movie_id: string;

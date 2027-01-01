@@ -12,7 +12,7 @@ function money(n: number | null | undefined) {
 type Side = { id: string; name: string; manager: string; total: number; rows: MovieScoreBreakdown[] };
 
 /** ESPN-style box score: both lineups side by side with each starter's stat line. */
-export async function BoxScore({ matchup, today }: { matchup: MatchupWithScores; today?: string }) {
+export async function BoxScore({ matchup, today, asAnticipated = false }: { matchup: MatchupWithScores; today?: string; asAnticipated?: boolean }) {
   const day = today ?? new Date().toISOString().slice(0, 10);
   const sides: Side[] = (["a", "b"] as const).map((k) => {
     const critic = k === "a" ? matchup.critic_a : matchup.critic_b;
@@ -34,6 +34,15 @@ export async function BoxScore({ matchup, today }: { matchup: MatchupWithScores;
     ids.length ? supabase.from("movie_window_stats").select("*").in("movie_id", ids) : Promise.resolve({ data: [] }),
   ]);
   const movie = (id: string) => (movies ?? []).find((m) => m.id === id);
+  // Projections for starters that haven't opened yet, so the live score shows where it's headed.
+  const unopened = (movies ?? []).filter((m) => !m.release_date || m.release_date > day).map((m) => m.id);
+  const { projectMovies } = await import("@/services/projections.service");
+  const proj = unopened.length ? await projectMovies(unopened, { asAnticipated }).catch(() => new Map<string, number>()) : new Map<string, number>();
+  const projectedTotal = (rows: MovieScoreBreakdown[]) =>
+    rows.reduce((n, r) => {
+      if (r.kind === "talent") return n + r.total_points;
+      return n + (proj.has(r.movie_id) ? proj.get(r.movie_id)! : r.total_points);
+    }, 0);
   const stat = (id: string) => (frozen ?? []).find((s) => s.movie_id === id) ?? (stats ?? []).find((s) => s.movie_id === id);
   const winner = matchup.is_final ? matchup.winner_id : null;
 
@@ -50,7 +59,12 @@ export async function BoxScore({ matchup, today }: { matchup: MatchupWithScores;
                   {side.name !== side.manager && <p className="truncate text-xs text-muted-foreground">{side.manager}</p>}
                 </ProfileLink>
               </div>
-              <p className="text-2xl num tabular-nums">{side.total.toFixed(1)}</p>
+              <div className="text-right">
+                <p className="text-2xl num tabular-nums">{side.total.toFixed(1)}</p>
+                {!matchup.is_final && side.rows.some((r) => proj.has(r.movie_id)) && (
+                  <p className="eyebrow text-[11px] text-primary">Proj. {projectedTotal(side.rows).toFixed(1)}</p>
+                )}
+              </div>
             </div>
             {side.rows.length === 0 ? (
               <p className="py-4 text-center text-sm text-muted-foreground">No starters this month.</p>
@@ -109,7 +123,16 @@ export async function BoxScore({ matchup, today }: { matchup: MatchupWithScores;
                             </p>
                           )}
                         </div>
-                        <p className="text-right text-sm font-semibold tabular-nums">{r.total_points.toFixed(1)}</p>
+                        <div className="text-right">
+                          {proj.has(r.movie_id) ? (
+                            <>
+                              <p className="num text-base text-primary/90">{proj.get(r.movie_id)!.toFixed(1)}</p>
+                              <p className="eyebrow text-[9px] text-muted-foreground">Proj.</p>
+                            </>
+                          ) : (
+                            <p className="text-sm font-semibold tabular-nums">{r.total_points.toFixed(1)}</p>
+                          )}
+                        </div>
                       </div>
                     </li>
                   );

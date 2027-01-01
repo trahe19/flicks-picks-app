@@ -90,6 +90,7 @@ export function DraftLobbyControls({
             {[30, 45, 60, 90, 120, 180].map((s) => (
               <option key={s} value={s} className="bg-background">
                 {s < 60 ? `${s} seconds` : `${s / 60} minute${s > 60 ? "s" : ""}`}
+                {s === 90 ? " (recommended)" : ""}
               </option>
             ))}
           </select>
