@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { MiniPoster, formatRelease } from "@/components/gameplay/MiniPoster";
 import { gradeDraft, type GradedPick } from "@/utils/draft-grades";
 import { cn } from "@/lib/utils";
-import { MonthRoster, MonthLegend } from "@/components/draft/MonthRoster";
+import { MonthLegend } from "@/components/draft/MonthRoster";
+import { TeamSlots } from "@/components/draft/TeamSlots";
 import { monthColor } from "@/utils/month-colors";
 
 export interface MockMovie {
@@ -94,7 +95,6 @@ export function MockDraft({ pool, months, storageKey, hindsight = false }: { poo
     actor: hasTalent ? settings.actors : 0,
     director: hasTalent ? settings.directors : 0,
   };
-  const movieSlots = slots.movie;
   const rounds = slots.movie + slots.actor + slots.director;
   const talentOn = slots.actor + slots.director > 0;
   const [kindFilter, setKindFilter] = useState<"all" | Kind>("all");
@@ -238,16 +238,19 @@ export function MockDraft({ pool, months, storageKey, hindsight = false }: { poo
   const rosterOf = (t: number) =>
     picks.filter((p) => p.team === t).map((p) => ({ id: p.movie.id, title: p.movie.title, poster_url: p.movie.poster_url, release_date: p.movie.release_date, round: p.round, pick: p.pick, points: p.movie.points, role: p.movie.kind === "movie" ? undefined : p.movie.kind, note: p.movie.note }));
   const tabs = (
-    <nav className="flex gap-1 border-b">
+    <nav className="fp-tabbar" role="tablist" aria-label="Mock draft">
       {[
-        { id: "players" as const, label: done ? "Results" : "Players" },
-        { id: "team" as const, label: "Rosters" },
-        { id: "board" as const, label: "Draft board" },
+        { id: "players" as const, label: done ? "Results" : "Available" },
+        { id: "team" as const, label: "Teams" },
+        { id: "board" as const, label: "Board" },
       ].map((t) => (
         <button
           key={t.id}
+          role="tab"
+          aria-selected={tab === t.id}
+          aria-current={tab === t.id ? "page" : undefined}
           onClick={() => setTab(t.id)}
-          className={cn("-mb-px border-b-2 px-4 py-2 text-sm font-semibold", tab === t.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
+          className="fp-tab text-base"
         >
           {t.label}
         </button>
@@ -255,7 +258,7 @@ export function MockDraft({ pool, months, storageKey, hindsight = false }: { poo
     </nav>
   );
   const teamView = (
-    <MonthRoster
+    <TeamSlots
       picks={rosterOf(shownTeam)}
       months={months}
       totalRounds={rounds}
@@ -456,7 +459,7 @@ export function MockDraft({ pool, months, storageKey, hindsight = false }: { poo
                       <span className="block truncate text-xs text-muted-foreground">{m.note}</span>
                     )}
                   </span>
-                  <span className="font-bold tabular-nums">{m.points.toFixed(1)}</span>
+                  <span className="num text-xl text-primary">{m.points.toFixed(1)}</span>
                 </button>
               </li>
             );
@@ -464,36 +467,15 @@ export function MockDraft({ pool, months, storageKey, hindsight = false }: { poo
         </ul>
       </section>
       <aside className="space-y-3">
-        <div>
-          <div className="flex items-baseline justify-between">
-            <p className="text-sm font-semibold">Your team</p>
-            <button onClick={() => { setViewTeam(me); setTab("team"); }} className="text-xs font-medium text-primary hover:underline">Full roster</button>
-          </div>
-          <div className="mt-2 grid gap-1" style={{ gridTemplateColumns: `repeat(${months.length}, minmax(0, 1fr))` }}>
-            {months.map((m) => (
-              <span key={m} title={MONTHS[m]} className={cn("flex h-6 items-center justify-center rounded text-[9px] font-bold", covered.has(m) ? "text-black" : "border border-dashed border-white/20 text-white/40")} style={covered.has(m) ? { background: monthColor(m) } : undefined}>
-                {MONTHS[m][0]}
-              </span>
-            ))}
-          </div>
-        </div>
-        {talentOn && (
-          <p className="text-xs text-muted-foreground">
-            Movies {movieSlots - myNeeds.movie}/{movieSlots}
-            {slots.actor > 0 && ` · Actors ${slots.actor - myNeeds.actor}/${slots.actor}`}
-            {slots.director > 0 && ` · Directors ${slots.director - myNeeds.director}/${slots.director}`}
-          </p>
-        )}
-        <ul className="space-y-1 text-sm">
-          {mine.map((p) => (
-            <li key={p.movie.id} className="flex items-center gap-2 truncate rounded bg-muted/30 px-2 py-1">
-              <span className="size-2 shrink-0 rounded-full" style={{ background: pickColor(p.movie) }} />
-              <span className="w-12 shrink-0 text-xs text-muted-foreground">{pickTag(p.movie)}</span>
-              <span className="truncate">{p.movie.title}</span>
-            </li>
-          ))}
-          {!mine.length && <li className="text-xs text-muted-foreground">No picks yet.</li>}
-        </ul>
+        <TeamSlots
+          compact
+          heading="Your team"
+          picks={rosterOf(me)}
+          months={months}
+          totalRounds={rounds}
+          talentSlots={talentOn ? { actor: slots.actor, director: slots.director } : undefined}
+        />
+        <button onClick={() => { setViewTeam(me); setTab("team"); }} className="text-xs font-medium text-primary hover:underline">See full team</button>
         <div>
           <p className="eyebrow text-muted-foreground">Recent picks</p>
           <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
