@@ -1,3 +1,4 @@
+import { buildSchedule, orderForSchedule, FIELD, median } from "@/utils/schedule";
 import { seasonMonths, isSeasonMonthOver } from "@/utils/season";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -175,8 +176,32 @@ export async function getSeasonStandings(
     });
   }
 
+  // The Field each month: the median of every head-to-head score that month.
+  const fieldByMonth = new Map<number, number>();
+  for (const month of new Set(matchups.map((x) => x.month))) {
+    const totals = matchups
+      .filter((x) => x.month === month && !x.is_bye)
+      .flatMap((x) => (x.matchup_scores ?? []).map((sc) => Number(sc.total_score)));
+    if (totals.length) fieldByMonth.set(month, median(totals));
+  }
+
   for (const matchup of matchups) {
-    if (matchup.is_bye) continue; // byes don't count toward W/L
+    if (matchup.is_bye) {
+      // Playing the Field: their score against the guild median that month.
+      const standing = criticMap.get(matchup.critic_a_id);
+      const mine = matchup.matchup_scores?.find((sc) => sc.critic_id === matchup.critic_a_id);
+      const field = fieldByMonth.get(matchup.month);
+      if (!standing || !mine || field === undefined) continue;
+      standing.points_for += Number(mine.total_score);
+      standing.points_against += field;
+      if (matchup.is_final) {
+        const my = Number(mine.total_score);
+        if (Math.abs(my - field) < 0.005) standing.ties = (standing.ties ?? 0) + 1;
+        else if (my > field) standing.wins++;
+        else standing.losses++;
+      }
+      continue;
+    }
     const pair = [matchup.critic_a_id, matchup.critic_b_id];
     for (const criticId of pair) {
       const standing = criticMap.get(criticId);
@@ -209,8 +234,8 @@ type SupabaseClientLike = Awaited<ReturnType<typeof createClient>> | ReturnType<
 /**
  * Builds the April→March round-robin schedule for a guild's season.
  * Idempotent: does nothing if the season already has matchups.
- * With an odd number of critics, one critic gets a bye each month
- * (stored as a matchup against themselves with is_bye = true).
+ * With an odd number of critics, one critic each month plays the Field (the guild's median score
+ * that month), stored as a matchup against themselves with is_bye = true.
  */
 export async function generateMatchupSchedule(
   guildId: string,
@@ -240,31 +265,24 @@ export async function generateMatchupSchedule(
       .map((m) => m.month)
       .filter((month) => !isSeasonMonthOver(seasonYear, month));
   if (months.length === 0) return;
-  const BYE = "__bye__";
-  const rotation = criticIds.length % 2 === 0 ? [...criticIds] : [...criticIds, BYE];
-  const half = rotation.length / 2;
-
-  const matchups = [];
-  for (const month of months) {
-    for (let i = 0; i < half; i++) {
-      const a = rotation[i];
-      const b = rotation[rotation.length - 1 - i];
-      const isBye = a === BYE || b === BYE;
-      const real = a === BYE ? b : a;
-      matchups.push({
-        guild_id: guildId,
-        season_year: seasonYear,
-        month,
-        critic_a_id: isBye ? real : a,
-        critic_b_id: isBye ? real : b,
-        winner_id: null,
-        is_bye: isBye,
-        is_final: false,
-      });
-    }
-    // Circle-method rotation: keep the first slot fixed, rotate the rest
-    rotation.splice(1, 0, rotation.pop()!);
-  }
+  // Same order and pairing as the preview people saw before the draft (see utils/schedule).
+  const { data: members } = await supabase.from("guild_critics").select("critic_id, joined_at").eq("guild_id", guildId);
+  const known = new Map(((members ?? []) as Array<{ critic_id: string; joined_at: string | null }>).map((m) => [m.critic_id, m.joined_at]));
+  const ordered = orderForSchedule(criticIds.map((id) => ({ critic_id: id, joined_at: known.get(id) ?? null })));
+  const matchups = buildSchedule(ordered, months).map((g) => {
+    const field = g.b === FIELD;
+    return {
+      guild_id: guildId,
+      season_year: seasonYear,
+      month: g.month,
+      critic_a_id: g.a,
+      // Playing the Field is stored like the old bye: against themselves, is_bye = true.
+      critic_b_id: field ? g.a : g.b,
+      winner_id: null,
+      is_bye: field,
+      is_final: false,
+    };
+  });
 
   const { error } = await supabase.from("matchups").insert(matchups);
   if (error) throw new Error(`Failed to create matchup schedule: ${error.message}`);

@@ -6,7 +6,7 @@ const SHORT = ["", "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP"
 
 export interface MonthTile {
   month: number;
-  /** Who you face this month (short), or "Bye". */
+  /** Who you face this month (short), or "Field" (the guild's median score that month). */
   opponent: string | null;
   result: "W" | "L" | "T" | null;
   score: string | null;
@@ -33,7 +33,7 @@ export function MonthStrip({ tiles, selected, basePath }: { tiles: MonthTile[]; 
               {SHORT[t.month]}
             </span>
             <span className={cn("flex flex-1 flex-col items-center justify-center gap-0.5 px-1 py-2", on ? "bg-primary/10" : "bg-white/[0.03]")}>
-              <span className="w-full truncate text-[11px] text-muted-foreground">{t.opponent ? (t.opponent === "Bye" ? "Bye" : `vs ${t.opponent}`) : "—"}</span>
+              <span className="w-full truncate text-[11px] text-muted-foreground">{t.opponent ? (t.opponent === "Field" ? "vs the Field" : `vs ${t.opponent}`) : "—"}</span>
               {t.result ? (
                 <span className={cn("num text-lg leading-none", t.result === "W" ? "text-emerald-400" : t.result === "L" ? "text-rose-400" : "text-foreground")}>
                   {t.result} <span className="text-sm text-foreground/80">{t.score}</span>

@@ -1,3 +1,4 @@
+import { median } from "@/utils/schedule";
 import { simGuildIds } from "@/services/clock.service";
 /**
  * Scoring.
@@ -136,13 +137,12 @@ export async function scoreMonth(
 
   let scored = 0;
   const failed: Array<{ matchupId: string; error: string }> = [];
+  // Odd-sized guilds: one critic a month plays the Field (the median of the month's head-to-head scores).
+  const fieldGames: Array<{ id: string; guildId: string; criticId: string; total: number }> = [];
+  const fieldTotals = new Map<string, number[]>();
 
   for (const m of matchups) {
     try {
-      if (m.is_bye) {
-        if (opts.final) await admin.from("matchups").update({ is_final: true, winner_id: null }).eq("id", m.id);
-        continue;
-      }
       const guild = guilds?.find((g) => g.id === m.guild_id);
       const maxStarters = guild?.max_starters_per_month ?? DEFAULT_MAX_STARTERS;
       const rules = parseRules(guild?.scoring_config);
@@ -169,7 +169,8 @@ export async function scoreMonth(
       };
 
       const results: CriticScoreResult[] = [];
-      for (const criticId of [m.critic_a_id, m.critic_b_id]) {
+      // (Playing the Field: the same critic on both sides, scored once.)
+      for (const criticId of [...new Set([m.critic_a_id, m.critic_b_id])]) {
         const roster = rosterMap.get(rosterKey(m.guild_id, criticId));
         const rows = (roster?.roster_movies ?? []).filter((rm) => rm.movies);
         const lineup = rows.map((rm) => ({
@@ -254,18 +255,34 @@ export async function scoreMonth(
         if (upErr) throw new Error(upErr.message);
       }
 
-      if (opts.final) {
-        const [a, b] = results;
-        const winnerId = a.total_score === b.total_score ? null : a.total_score > b.total_score ? a.critic_id : b.critic_id;
-        await admin.from("matchups").update({ winner_id: winnerId, is_final: true }).eq("id", m.id);
+      if (m.is_bye) {
+        // Against the Field: settled below, once every head-to-head in the guild has its score.
+        fieldGames.push({ id: m.id, guildId: m.guild_id, criticId: results[0].critic_id, total: results[0].total_score });
+      } else {
+        for (const r of results) fieldTotals.set(m.guild_id, [...(fieldTotals.get(m.guild_id) ?? []), r.total_score]);
+        if (opts.final) {
+          const [a, b] = results;
+          const winnerId = a.total_score === b.total_score ? null : a.total_score > b.total_score ? a.critic_id : b.critic_id;
+          await admin.from("matchups").update({ winner_id: winnerId, is_final: true }).eq("id", m.id);
+        }
       }
       scored++;
     } catch (e) {
       failed.push({ matchupId: m.id, error: e instanceof Error ? e.message : String(e) });
     }
   }
+  if (opts.final) {
+    for (const g of fieldGames) {
+      const field = median(fieldTotals.get(g.guildId) ?? []);
+      const winnerId = Math.abs(g.total - field) < 0.005 ? null : g.total > field ? g.criticId : FIELD_LOSS;
+      // A loss to the Field is stored with no winner and shows as an L (see getSeasonStandings).
+      await admin.from("matchups").update({ winner_id: winnerId === FIELD_LOSS ? null : winnerId, is_final: true }).eq("id", g.id);
+    }
+  }
   return { scored, failed };
 }
+
+const FIELD_LOSS = "field";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 

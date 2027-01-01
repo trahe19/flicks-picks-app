@@ -8,6 +8,7 @@ import { DEFAULT_TALENT, talentRounds } from "@/utils/talent";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DraftBoardClient } from "./DraftBoardClient";
 import { DraftPendingScreen } from "@/components/draft/DraftPendingScreen";
+import { SchedulePreview } from "@/components/matchup/SchedulePreview";
 import { DraftRealtimeSync } from "@/components/draft/DraftRealtimeSync";
 import { getDraftByGuild, getPicksWithMovies } from "@/services/draft/draft.service";
 import { getGuildById } from "@/services/guild.service";
@@ -121,6 +122,7 @@ export default async function DraftPage({ params }: Props) {
           isOwner={isOwner}
           draftUrl={`${process.env.NEXT_PUBLIC_SITE_URL ?? "https://flicks-picks-app.vercel.app"}/guilds/${guildId}/draft`}
         />
+        <SchedulePreview guildId={guildId} seasonYear={seasonYear} simDate={guild.sim_date ?? null} isSimulation={guild.is_simulation === true} viewerId={userId} />
       </div>
     );
   }

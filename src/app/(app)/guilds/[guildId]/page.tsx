@@ -13,6 +13,7 @@ import { OwnerNote } from "@/components/guild/OwnerNote";
 import { ActivityFeed } from "@/components/guild/ActivityFeed";
 import { MiniPoster, formatRelease } from "@/components/gameplay/MiniPoster";
 import { StandingsTable } from "@/components/matchup/StandingsTable";
+import { SchedulePreview } from "@/components/matchup/SchedulePreview";
 import { getGuildWithCritics } from "@/services/guild.service";
 import { getDraftByGuild } from "@/services/draft/draft.service";
 import { getSeasonStandings, getMatchupByMonth, getMatchupsForGuild } from "@/services/matchup.service";
@@ -118,6 +119,10 @@ export default async function GuildPage({ params }: Props) {
               talentPicks={guild.dynasty ? (await draftTalentPicks(createAdminClient(), guild, guild.season_year).then((t) => t.actor + t.director)) : talentRounds(guild)}
               today={clock.toISOString()}
             />
+          )}
+
+          {!drafted && currentUserId && (
+            <SchedulePreview guildId={guildId} seasonYear={guild.season_year} simDate={guild.sim_date ?? null} isSimulation={guild.is_simulation === true} viewerId={currentUserId} />
           )}
 
           {complete && <NextSeason guildId={guildId} season={guild.season_year} dynasty={!!guild.dynasty} isOwner={isOwner} />}

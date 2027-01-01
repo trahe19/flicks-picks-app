@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { MonthStrip, type MonthTile } from "@/components/matchup/MonthStrip";
 import { ProjectedLineups } from "@/components/matchup/ProjectedLineups";
 import { seasonMonths, MONTH_NAMES } from "@/utils/season";
+import { median } from "@/utils/schedule";
 import Link from "next/link";
 import { BoxScore } from "@/components/matchup/BoxScore";
 import { createClient } from "@/lib/supabase/server";
@@ -62,7 +63,18 @@ export default async function MatchupsPage({ params, searchParams }: Props) {
     .map(({ month }) => {
       const mine = allMatchups.find((x) => x.month === month && (x.critic_a_id === user?.id || x.critic_b_id === user?.id));
       if (!mine) return { month, opponent: null, result: null, score: null, live: false };
-      if (mine.is_bye) return { month, opponent: "Bye", result: null, score: null, live: false };
+      if (mine.is_bye) {
+        const others = allMatchups.filter((x) => x.month === month && !x.is_bye).flatMap((x) => (x.matchup_scores ?? []).map((sc) => Number(sc.total_score)));
+        const field = median(others);
+        const my = Number(mine.matchup_scores?.find((x) => x.critic_id === user?.id)?.total_score ?? 0);
+        return {
+          month,
+          opponent: "Field",
+          result: mine.is_final ? (Math.abs(my - field) < 0.005 ? "T" : my > field ? "W" : "L") : null,
+          score: mine.is_final ? `${Math.round(my)}-${Math.round(field)}` : null,
+          live: !mine.is_final && month === nowMonth,
+        };
+      }
       const opp = mine.critic_a_id === user?.id ? mine.critic_b_id : mine.critic_a_id;
       const sc = (id: string | null) => Number(mine.matchup_scores?.find((x) => x.critic_id === id)?.total_score ?? 0);
       const a = sc(user?.id ?? null);
@@ -137,9 +149,30 @@ export default async function MatchupsPage({ params, searchParams }: Props) {
               <BoxScore matchup={selected} today={clock.toISOString().slice(0, 10)} />
             </div>
           )}
-          {byes.length > 0 && (
-            <p className="text-xs text-muted-foreground">On a bye this month: {byes.map((b) => name(b.critic_a)).join(", ")}</p>
-          )}
+          {byes.map((b) => {
+            const field = median(games.flatMap((g) => [g.score_a, g.score_b].filter(Boolean).map((sc) => Number(sc!.total_score))));
+            const my = Number(b.score_a?.total_score ?? 0);
+            return (
+              <div key={b.id} className="scoreboard flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+                <div className="min-w-0">
+                  <p className="eyebrow text-[#f5b942]/80">Playing the Field</p>
+                  <p className="truncate font-semibold">{name(b.critic_a)}</p>
+                  <p className="text-xs text-muted-foreground">No opponent this month, so they play the guild&apos;s median score. Beat it for a win.</p>
+                </div>
+                <div className="flex items-center gap-4 text-center">
+                  <div>
+                    <p className="num text-3xl text-[#f7f3ea]">{my.toFixed(1)}</p>
+                    <p className="eyebrow text-[11px] text-muted-foreground">{name(b.critic_a).split(" ")[0]}</p>
+                  </div>
+                  <span className="num text-xl text-primary">VS</span>
+                  <div>
+                    <p className="num text-3xl text-[#f7f3ea]">{field.toFixed(1)}</p>
+                    <p className="eyebrow text-[11px] text-muted-foreground">The Field</p>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

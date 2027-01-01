@@ -11,6 +11,7 @@
  *    fall back to the old per-movie award counts (movie_awards).
  * SERVER-ONLY.
  */
+import { median } from "@/utils/schedule";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { simGuildIds } from "@/services/clock.service";
 import { notify } from "@/services/notifications.service";
@@ -72,11 +73,12 @@ export async function regularStandings(admin: Admin, guildId: string, season: nu
     admin.from("guild_critics").select("critic_id").eq("guild_id", guildId),
     admin
       .from("matchups")
-      .select("critic_a_id, critic_b_id, winner_id, is_final, is_bye, matchup_scores(critic_id, total_score)")
+      .select("month, critic_a_id, critic_b_id, winner_id, is_final, is_bye, matchup_scores(critic_id, total_score)")
       .eq("guild_id", guildId)
       .eq("season_year", season),
   ]);
   type M = {
+    month: number;
     critic_a_id: string;
     critic_b_id: string;
     winner_id: string | null;
@@ -86,8 +88,22 @@ export async function regularStandings(admin: Admin, guildId: string, season: nu
   };
   const rows = (matchups ?? []) as unknown as M[];
   const map = new Map<string, Standing>((members ?? []).map((m) => [m.critic_id, { critic_id: m.critic_id, wins: 0, losses: 0, points: 0 }]));
+  // Playing the Field: a win or loss against the median of that month's head-to-head scores.
+  const fieldOf = (month: number) =>
+    median(rows.filter((x) => x.month === month && !x.is_bye).flatMap((x) => (x.matchup_scores ?? []).map((sc) => Number(sc.total_score))));
   for (const m of rows) {
-    if (m.is_bye) continue;
+    if (m.is_bye) {
+      const st = map.get(m.critic_a_id);
+      const mine = m.matchup_scores?.find((sc) => sc.critic_id === m.critic_a_id);
+      if (!st || !mine) continue;
+      st.points += Number(mine.total_score);
+      if (m.is_final) {
+        const field = fieldOf(m.month);
+        if (Number(mine.total_score) > field + 0.005) st.wins++;
+        else if (Number(mine.total_score) < field - 0.005) st.losses++;
+      }
+      continue;
+    }
     for (const s of m.matchup_scores ?? []) {
       const st = map.get(s.critic_id);
       if (st) st.points += Number(s.total_score);
