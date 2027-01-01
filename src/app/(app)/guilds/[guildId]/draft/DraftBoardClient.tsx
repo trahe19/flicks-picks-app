@@ -42,7 +42,10 @@ export function DraftBoardClient({
   }, [draft.status, timeRemainingSeconds, currentPickIndex, draftId, guildId, router]);
 
   async function handlePick(movieId: string): Promise<{ error?: string }> {
-    return await pickMovie(draftId, guildId, movieId);
+    const r = await pickMovie(draftId, guildId, movieId);
+    // Pull the fresh board in the background (the room already shows the pick).
+    if (!r?.error) router.refresh();
+    return r;
   }
 
   return (

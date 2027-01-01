@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 
 interface Props {
   params: Promise<{ guildId: string }>;
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; month?: string }>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -22,7 +22,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function GuildVaultPage({ params, searchParams }: Props) {
   const { guildId } = await params;
-  const { q } = await searchParams;
+  const { q, month } = await searchParams;
+  const initialMonth = Number(month) >= 1 && Number(month) <= 12 ? Number(month) : undefined;
   const guild = await getGuildWithCritics(guildId);
   if (!guild) notFound();
   const supabase = await createClient();
@@ -43,7 +44,8 @@ export default async function GuildVaultPage({ params, searchParams }: Props) {
         <NeonSign>Vault</NeonSign>
         <p className="text-sm text-muted-foreground">Movies nobody owns that open after Wednesday&apos;s settlement. Bid Vault Bucks blind; you only pay if you win.</p>
       </header>
-      <VaultBoard guildId={guildId} view={view} myMovies={myMovies} draftDone={drafts?.[0]?.status === "completed"} initialQuery={q} />
+      <VaultBoard guildId={guildId} view={view} myMovies={myMovies} draftDone={drafts?.[0]?.status === "completed"} initialQuery={q} initialMonth={initialMonth} />
+      {drafts?.[0]?.status === "completed" && <div id="talent" className="scroll-mt-24" />}
       {drafts?.[0]?.status === "completed" && <TalentVault guildId={guildId} view={talent} bucksLeft={view.budget - view.spent} />}
     </div>
   );

@@ -2,16 +2,15 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { ScoreBadge } from "@/components/ratings/ScoreBadge";
-import { Lock, Star, ArrowDownToLine, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Lock, Trash2, Plus, ArrowUp, ArrowDown, Clapperboard, User, Film } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MiniPoster, formatRelease } from "@/components/gameplay/MiniPoster";
-import { setStarterAction, dropMovieAction } from "@/app/(app)/guilds/[guildId]/gameplay-actions";
-import type { LineupView, LineupEntry } from "@/services/lineup.service";
+import { ScoreBadge } from "@/components/ratings/ScoreBadge";
+import { setStarterAction, dropMovieAction, setTalentLineupAction } from "@/app/(app)/guilds/[guildId]/gameplay-actions";
+import { monthColor } from "@/utils/month-colors";
+import { roleLabel } from "@/utils/talent";
+import type { LineupView, LineupEntry, LineupMonth } from "@/services/lineup.service";
 import type { TalentSlotView } from "@/services/talent.service";
-import { TalentSlots } from "@/components/gameplay/TalentSlots";
 
 interface Props {
   today?: string; // the guild's date (simulation guilds run on their own calendar)
@@ -22,14 +21,21 @@ interface Props {
   pastMonths: number[];
 }
 
+const SHORT = ["", "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+
+/**
+ * My Team, set up like a fantasy football roster: each month is a "position" with its starting
+ * spots (movies, then the actor and director for that month). Empty spots say so and point to the
+ * Vault. Everything not starting sits on the Backlot reserves at the bottom.
+ */
 export function LineupBoard({ guildId, view, talent = [], currentMonth, pastMonths, today }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  function act(movieId: string, fn: () => Promise<{ error?: string }>) {
+  function act(id: string, fn: () => Promise<{ error?: string }>) {
     setError(null);
-    setBusyId(movieId);
+    setBusyId(id);
     startTransition(async () => {
       const r = await fn();
       if (r.error) setError(r.error);
@@ -37,107 +43,151 @@ export function LineupBoard({ guildId, view, talent = [], currentMonth, pastMont
     });
   }
 
+  const day = today ?? new Date().toISOString().slice(0, 10);
   const upcoming = view.months.filter((m) => !pastMonths.includes(m.month));
   const past = view.months.filter((m) => pastMonths.includes(m.month) && m.entries.length > 0);
-  const emptyMonths = upcoming.filter((m) => m.entries.length === 0);
+  const reserves = upcoming.flatMap((m) => m.entries.filter((e) => !e.starting).map((e) => ({ e, month: m.month })));
+  const startingTalent = new Set(talent.filter((t) => !pastMonths.includes(t.month)).flatMap((t) => t.starters.map((s) => `${t.role}:${s.person_id}`)));
+  const benchTalent = new Map<string, { name: string; role: "actor" | "director"; months: number[] }>();
+  for (const t of talent) {
+    if (pastMonths.includes(t.month)) continue;
+    for (const c of t.candidates) {
+      const k = `${t.role}:${c.person_id}`;
+      if (startingTalent.has(k)) continue;
+      const cur = benchTalent.get(k) ?? { name: c.name, role: t.role, months: [] };
+      cur.months.push(t.month);
+      benchTalent.set(k, cur);
+    }
+  }
+  const openSpots = upcoming.reduce((n, m) => n + Math.max(0, view.maxStarters - m.starters), 0) + talent.filter((t) => !pastMonths.includes(t.month)).reduce((n, t) => n + Math.max(0, t.slots - t.starters.length), 0);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <Badge variant="secondary">
-          {view.rosterCount}/{view.rosterLimit} movies
-        </Badge>
-        <span className="text-muted-foreground">
-          Up to {view.maxStarters} starters a month · lineups lock when a movie hits theaters
-        </span>
+    <div className="space-y-8">
+      {/* Roster summary, like the top of a fantasy team page */}
+      <div className="grid grid-cols-3 gap-2 sm:max-w-lg">
+        {[
+          ["Movies", `${view.rosterCount}/${view.rosterLimit}`],
+          ["Open spots", String(openSpots)],
+          ["Reserves", String(reserves.length + benchTalent.size)],
+        ].map(([k, v]) => (
+          <div key={k} className="ticket rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+            <p className="eyebrow text-[11px] text-muted-foreground">{k}</p>
+            <p className="num text-2xl text-primary">{v}</p>
+          </div>
+        ))}
       </div>
-
-      {emptyMonths.length > 0 && (
-        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-          <span className="font-medium">No movies for {emptyMonths.map((m) => m.label).join(", ")}.</span>{" "}
-          Those months will score zero.{" "}
-          <Link href={`/guilds/${guildId}/vault`} className="underline underline-offset-2">
-            Bid on one in the Vault
-          </Link>{" "}
-          or make a trade.
-        </div>
-      )}
 
       {error && <p className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {upcoming.map((m) => (
-          <section
-            key={m.month}
-            className={cn("min-w-0 rounded-xl border p-4", m.month === currentMonth && "ring-1 ring-primary/50")}
-          >
-            <header className="mb-3 flex items-center justify-between">
-              <h3 className="font-semibold">
-                {m.label}
-                {m.month === currentMonth && <span className="ml-2 text-xs font-normal text-primary">This month</span>}
-              </h3>
-              <span className="text-xs text-muted-foreground">
-                {m.starters}/{view.maxStarters} starting
-              </span>
-            </header>
-            {m.entries.length === 0 ? (
-              <p className="py-3 text-sm text-muted-foreground">No movies releasing this month.</p>
-            ) : (
-              <ul className="divide-y divide-white/8">
-                {m.entries.map((e) => (
-                  <EntryRow today={today}
-                    key={e.movie.id}
-                    entry={e}
-                    busy={pending && busyId === e.movie.id}
-                    onToggle={() => act(e.movie.id, () => setStarterAction(guildId, e.movie.id, !e.starting))}
-                    onDrop={() => {
-                      if (confirm(`Drop ${e.movie.title}? It goes back into the Vault for anyone to bid on.`)) {
-                        act(e.movie.id, () => dropMovieAction(guildId, e.movie.id));
-                      }
-                    }}
-                  />
-                ))}
-              </ul>
-            )}
-            <TalentSlots guildId={guildId} views={talent.filter((t) => t.month === m.month)} />
-          </section>
-        ))}
-      </div>
+      {/* Starters */}
+      <section>
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <h2 className="display-title text-2xl">Starters</h2>
+          <p className="text-xs text-muted-foreground">Up to {view.maxStarters} movies a month · lineups lock when a movie opens</p>
+        </div>
+        <div className="scoreboard divide-y divide-white/8 overflow-hidden">
+          {upcoming.map((m) => (
+            <MonthGroup
+              key={m.month}
+              m={m}
+              maxStarters={view.maxStarters}
+              talent={talent.filter((t) => t.month === m.month)}
+              current={m.month === currentMonth}
+              guildId={guildId}
+              day={day}
+              busyId={pending ? busyId : null}
+              onBench={(e) => act(e.movie.id, () => setStarterAction(guildId, e.movie.id, false))}
+              onTalent={(v, ids) => act(`${v.role}-${v.month}`, () => setTalentLineupAction(guildId, v.month, v.role, ids))}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* Backlot reserves */}
+      <section>
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <h2 className="display-title text-2xl">Backlot reserves</h2>
+          <p className="text-xs text-muted-foreground">Not starting. Move one up when its month has room.</p>
+        </div>
+        {reserves.length === 0 && benchTalent.size === 0 ? (
+          <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-center text-sm text-muted-foreground">Nobody on the backlot. Every movie you own is starting.</p>
+        ) : (
+          <ul className="scoreboard divide-y divide-white/8 overflow-hidden">
+            {reserves.map(({ e, month }) => (
+              <li key={e.movie.id} className="flex items-center gap-3 px-4 py-2.5">
+                <MonthChip month={month} small />
+                <MovieLine e={e} day={day} />
+                <RowActions
+                  e={e}
+                  day={day}
+                  busy={pending && busyId === e.movie.id}
+                  up={() => act(e.movie.id, () => setStarterAction(guildId, e.movie.id, true))}
+                  drop={() => {
+                    if (confirm(`Drop ${e.movie.title}? It goes back into the Vault for anyone to bid on.`)) act(e.movie.id, () => dropMovieAction(guildId, e.movie.id));
+                  }}
+                />
+              </li>
+            ))}
+            {[...benchTalent.entries()].map(([k, t]) => (
+              <li key={k} className="flex items-center gap-3 px-4 py-2.5">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/8">
+                  {t.role === "actor" ? <User className="size-4 text-primary" /> : <Clapperboard className="size-4 text-primary" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{t.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {t.role === "actor" ? "Actor" : "Director"} · can start in {t.months.map((x) => SHORT[x]).join(", ")}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {view.futures.length > 0 && (
         <section className="rounded-xl border border-primary/40 p-4">
           <h3 className="mb-1 font-semibold">Future spot</h3>
-          <p className="mb-2 text-xs text-muted-foreground">Next season&apos;s movie, held on your bench. It takes a spot now and joins your roster when the next season starts. If the studio moves it out of next season, it&apos;s gone.</p>
+          <p className="mb-2 text-xs text-muted-foreground">Next season&apos;s movie, held on your backlot. It takes a spot now and joins your roster when the next season starts.</p>
           <ul className="divide-y divide-white/8">
             {view.futures.map((e) => (
-              <EntryRow today={today} key={e.movie.id} entry={e} busy={false} onDrop={() => act(e.movie.id, () => dropMovieAction(guildId, e.movie.id))} />
+              <li key={e.movie.id} className="flex items-center gap-3 py-2">
+                <MovieLine e={e} day={day} />
+                <RowActions e={e} day={day} busy={false} drop={() => act(e.movie.id, () => dropMovieAction(guildId, e.movie.id))} />
+              </li>
             ))}
           </ul>
         </section>
       )}
 
       {view.undated.length > 0 && (
-        <section className="rounded-xl border p-4">
+        <section className="rounded-xl border border-amber-500/30 p-4">
           <h3 className="mb-1 font-semibold">Not playing this season</h3>
           <p className="mb-2 text-xs text-muted-foreground">No release date, or the studio moved it out of April–December. These can&apos;t score, so think about dropping them.</p>
-          <ul className="space-y-2">
+          <ul className="divide-y divide-white/8">
             {view.undated.map((e) => (
-              <EntryRow today={today} key={e.movie.id} entry={e} busy={false} onDrop={() => act(e.movie.id, () => dropMovieAction(guildId, e.movie.id))} />
+              <li key={e.movie.id} className="flex items-center gap-3 py-2">
+                <MovieLine e={e} day={day} />
+                <RowActions e={e} day={day} busy={false} drop={() => act(e.movie.id, () => dropMovieAction(guildId, e.movie.id))} />
+              </li>
             ))}
           </ul>
         </section>
       )}
 
       {past.length > 0 && (
-        <details className="rounded-xl border p-4">
+        <details className="rounded-xl border border-white/10 p-4">
           <summary className="cursor-pointer font-semibold">Earlier months ({past.length})</summary>
           <div className="mt-3 space-y-3">
             {past.map((m) => (
-              <div key={m.month}>
-                <p className="mb-1 text-sm font-medium">{m.label}</p>
-                <ul className="space-y-2">
+              <div key={m.month} className="flex gap-3">
+                <MonthChip month={m.month} small />
+                <ul className="min-w-0 flex-1 space-y-2">
                   {m.entries.map((e) => (
-                    <EntryRow today={today} key={e.movie.id} entry={e} busy={false} />
+                    <li key={e.movie.id} className="flex items-center gap-3">
+                      <MovieLine e={e} day={day} />
+                      <span className="eyebrow text-[11px] text-muted-foreground">{e.starting ? "Started" : "Reserve"}</span>
+                    </li>
                   ))}
                 </ul>
               </div>
@@ -149,66 +199,187 @@ export function LineupBoard({ guildId, view, talent = [], currentMonth, pastMont
   );
 }
 
-function EntryRow({
-  entry,
-  busy,
-  onToggle,
-  onDrop,
-  today,
-}: {
-  entry: LineupEntry;
-  today?: string;
-  busy: boolean;
-  onToggle?: () => void;
-  onDrop?: () => void;
-}) {
-  const { movie, starting, locked, is_starter } = entry;
-  const released = !!movie.release_date && movie.release_date <= (today ?? new Date().toISOString().slice(0, 10));
+function MonthChip({ month, small = false }: { month: number; small?: boolean }) {
   return (
-    <li className={cn("flex items-center gap-3 py-2", !starting && "opacity-70")}>
-      <MiniPoster src={movie.poster_url} title={movie.title} />
+    <span
+      className={cn("num flex shrink-0 items-center justify-center rounded-md text-black", small ? "h-7 w-11 text-base" : "h-10 w-14 text-xl")}
+      style={{ background: monthColor(month) }}
+    >
+      {SHORT[month]}
+    </span>
+  );
+}
+
+function MonthGroup({
+  m,
+  maxStarters,
+  talent,
+  current,
+  guildId,
+  day,
+  busyId,
+  onBench,
+  onTalent,
+}: {
+  m: LineupMonth;
+  maxStarters: number;
+  talent: TalentSlotView[];
+  current: boolean;
+  guildId: string;
+  day: string;
+  busyId: string | null;
+  onBench: (e: LineupEntry) => void;
+  onTalent: (v: TalentSlotView, ids: string[]) => void;
+}) {
+  const starters = m.entries.filter((e) => e.starting);
+  const open = Math.max(0, maxStarters - starters.length);
+  return (
+    <div className={cn("grid grid-cols-[3.5rem_1fr] gap-3 px-3 py-3 sm:grid-cols-[4.5rem_1fr] sm:px-4", current && "bg-[linear-gradient(90deg,rgba(245,185,66,0.10),transparent_55%)]")}>
+      <div className="flex flex-col items-center gap-1 pt-1">
+        <MonthChip month={m.month} />
+        {current && <span className="eyebrow text-[10px] text-primary">Now</span>}
+      </div>
+      <ul className="min-w-0 divide-y divide-white/6">
+        {starters.map((e, i) => (
+          <li key={e.movie.id} className="flex items-center gap-3 py-2">
+            <SlotTag>{`Movie ${i + 1}`}</SlotTag>
+            <MovieLine e={e} day={day} />
+            <RowActions e={e} day={day} busy={busyId === e.movie.id} down={() => onBench(e)} />
+          </li>
+        ))}
+        {Array.from({ length: open }).map((_, i) => (
+          <li key={`open-${i}`} className="flex items-center gap-3 py-2">
+            <SlotTag>{`Movie ${starters.length + i + 1}`}</SlotTag>
+            <OpenSlot
+              text={m.entries.length > starters.length ? "Open · start one from your reserves" : `Open · no ${m.label} movie yet`}
+              href={`/guilds/${guildId}/vault?month=${m.month}`}
+              cta="Claim in the Vault"
+              icon={<Film className="size-4" />}
+            />
+          </li>
+        ))}
+        {talent.map((v) =>
+          Array.from({ length: v.slots }).map((_, i) => {
+            const cur = v.starters[i];
+            const options = v.candidates.filter((c) => !v.starters.some((s, j) => j !== i && s.person_id === c.person_id));
+            const label = v.role === "actor" ? "Actor" : "Director";
+            return (
+              <li key={`${v.role}-${i}`} className="flex items-center gap-3 py-2">
+                <SlotTag>{label}</SlotTag>
+                {cur ? (
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <MiniPoster src={cur.profile_url} title={cur.name} className="size-10 rounded-full" />
+                    <div className="min-w-0 flex-1">
+                      {options.length > 1 && !v.locked ? (
+                        <select
+                          className="h-8 w-full max-w-xs truncate rounded-md border border-white/15 bg-transparent px-2 text-sm font-medium"
+                          value={cur.person_id}
+                          disabled={busyId === `${v.role}-${v.month}`}
+                          onChange={(ev) => {
+                            const ids = v.starters.map((s) => s.person_id);
+                            ids[i] = ev.target.value;
+                            onTalent(v, ids.filter(Boolean));
+                          }}
+                        >
+                          {options.map((c) => (
+                            <option key={c.person_id} value={c.person_id} className="bg-background">
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <p className="truncate text-sm font-medium">{cur.name}</p>
+                      )}
+                      <p className="truncate text-xs text-muted-foreground">
+                        {cur.movies.map((x) => `${x.title} · ${roleLabel(v.role, x.billing)} · ${formatRelease(x.release_date)}`).join(" / ")}
+                      </p>
+                    </div>
+                    {v.locked && <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label="Locked" />}
+                  </div>
+                ) : (
+                  <OpenSlot
+                    text={`Open · no ${v.role} of yours has a ${m.label} movie`}
+                    href={`/guilds/${guildId}/vault?month=${m.month}#talent`}
+                    cta={`Claim ${v.role === "actor" ? "an actor" : "a director"}`}
+                    icon={v.role === "actor" ? <User className="size-4" /> : <Clapperboard className="size-4" />}
+                  />
+                )}
+              </li>
+            );
+          }),
+        )}
+      </ul>
+    </div>
+  );
+}
+
+function SlotTag({ children }: { children: React.ReactNode }) {
+  return <span className="eyebrow hidden w-16 shrink-0 text-[11px] text-[#f5b942]/70 sm:block">{children}</span>;
+}
+
+function OpenSlot({ text, href, cta, icon }: { text: string; href: string; cta: string; icon: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-3">
+      <span className="flex h-14 w-10 shrink-0 items-center justify-center rounded-md border border-dashed border-white/20 text-white/30">{icon}</span>
+      <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{text}</p>
+      <Link href={href} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/40 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/10">
+        <Plus className="size-3" /> {cta}
+      </Link>
+    </div>
+  );
+}
+
+function MovieLine({ e, day }: { e: LineupEntry; day: string }) {
+  const released = !!e.movie.release_date && e.movie.release_date <= day;
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-3">
+      <MiniPoster src={e.movie.poster_url} title={e.movie.title} />
       <div className="min-w-0 flex-1">
-        <Link href={`/movies/${movie.id}`} className="block truncate text-sm font-medium hover:underline">
-          {movie.title}
+        <Link href={`/movies/${e.movie.id}`} className="block truncate text-sm font-medium hover:underline">
+          {e.movie.title}
         </Link>
         <p className="text-xs text-muted-foreground">
-          {formatRelease(movie.release_date)}
-          {starting ? " · Starting" : " · Bench"}
-          {is_starter == null && !released && starting && " (auto)"}
-          {entry.site_score && (
+          {released ? "Opened " : "Opens "}
+          {formatRelease(e.movie.release_date)}
+          {e.is_starter == null && e.starting && !released && " · auto"}
+          {e.site_score && (
             <>
               {" · "}
-              <ScoreBadge avg={entry.site_score.avg} count={entry.site_score.count} />
+              <ScoreBadge avg={e.site_score.avg} count={e.site_score.count} />
             </>
           )}
         </p>
       </div>
-      {locked ? (
-        <span className="flex items-center gap-1 text-xs text-muted-foreground" title="In theaters — locked until the month is final">
-          <Lock className="size-3.5" /> Locked
-        </span>
-      ) : released ? null : (
-        <div className="flex items-center gap-1">
-          {onToggle && (
-            <Button size="sm" variant={starting ? "outline" : "default"} disabled={busy} onClick={onToggle}>
-              {starting ? (
-                <>
-                  <ArrowDownToLine className="mr-1 size-3.5" /> Bench
-                </>
-              ) : (
-                <>
-                  <Star className="mr-1 size-3.5" /> Start
-                </>
-              )}
-            </Button>
-          )}
-          {onDrop && (
-            <Button size="icon" variant="ghost" disabled={busy} onClick={onDrop} aria-label={`Drop ${movie.title}`}>
-              <Trash2 className="size-4" />
-            </Button>
-          )}
-        </div>
+    </div>
+  );
+}
+
+function RowActions({ e, day, busy, up, down, drop }: { e: LineupEntry; day: string; busy: boolean; up?: () => void; down?: () => void; drop?: () => void }) {
+  const released = !!e.movie.release_date && e.movie.release_date <= day;
+  if (e.locked)
+    return (
+      <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground" title="In theaters: locked until the month is final">
+        <Lock className="size-3.5" /> Locked
+      </span>
+    );
+  if (released) return null;
+  return (
+    <div className="flex shrink-0 items-center gap-1">
+      {up && (
+        <button type="button" disabled={busy} onClick={up} className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground disabled:opacity-50">
+          <ArrowUp className="size-3" /> Start
+        </button>
       )}
-    </li>
+      {down && (
+        <button type="button" disabled={busy} onClick={down} className="inline-flex items-center gap-1 rounded-full border border-white/15 px-3 py-1 text-xs font-semibold hover:border-white/30 disabled:opacity-50">
+          <ArrowDown className="size-3" /> Bench
+        </button>
+      )}
+      {drop && (
+        <button type="button" disabled={busy} onClick={drop} aria-label={`Drop ${e.movie.title}`} className="rounded-full p-1.5 text-muted-foreground hover:bg-white/5 hover:text-destructive">
+          <Trash2 className="size-4" />
+        </button>
+      )}
+    </div>
   );
 }

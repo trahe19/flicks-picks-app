@@ -17,6 +17,52 @@ import { createClient } from "@/lib/supabase/server";
 import { USE_MOCK, MOCK_USER_ID } from "@/lib/flags";
 import { getCriticForPickIndex, getPickSecondsRemaining } from "@/utils/draft-board.utils";
 import type { DraftBoardState } from "@/types";
+import { unstable_cache } from "next/cache";
+
+/**
+ * The season's actors and directors, cached for a few minutes: the draft page reloads after every
+ * pick, and this list doesn't change between picks (drafted ones are filtered out below).
+ */
+const cachedTalentPool = unstable_cache(
+  async (season: number, clockIso: string) => getTalentPool(season, new Date(clockIso)),
+  ["draft-talent-pool-v1"],
+  { revalidate: 300 },
+);
+
+/**
+ * Projected FlicksPoints for everything draftable, cached per draft. A pick doesn't change anyone's
+ * projection, so this is worked out once instead of on every reload (it was most of the wait).
+ * Ids it doesn't know yet just get worked out fresh.
+ */
+const cachedProjections = unstable_cache(
+  async (season: number, clockIso: string, asAnticipated: boolean) => {
+    const { projectMovies, projectTalent } = await import("@/services/projections.service");
+    const { POOL_FILTER, POOL_MIN_POPULARITY } = await import("@/services/movie.service");
+    const { draftPoolStart, seasonWindow } = await import("@/utils/season");
+    const clock = new Date(clockIso);
+    const from = draftPoolStart(season, clock);
+    const to = seasonWindow(season).to;
+    // The whole season pool (drafted or not), so the answer stays the same pick after pick.
+    const { data: movies } = await createAdminClient()
+      .from("movies")
+      .select("id")
+      .gte("release_date", from)
+      .lte("release_date", to)
+      .gte("popularity", POOL_MIN_POPULARITY)
+      .or(POOL_FILTER)
+      .order("popularity", { ascending: false })
+      .limit(400);
+    const talent = await getTalentPool(season, clock).catch(() => []);
+    const people = talent.map((t) => ({ role: t.talent.role, person_id: t.talent.person_id }));
+    const [mp, tp] = await Promise.all([
+      projectMovies((movies ?? []).map((m) => m.id), { asAnticipated }).catch(() => new Map<string, number>()),
+      projectTalent(people, clockIso, `${season}-12-31`, { asAnticipated }).catch(() => new Map<string, number>()),
+    ]);
+    return { ...Object.fromEntries(mp), ...Object.fromEntries(tp) } as Record<string, number>;
+  },
+  ["draft-projections-v2"],
+  { revalidate: 1800 },
+);
 
 interface Props {
   params: Promise<{ guildId: string }>;
@@ -83,7 +129,7 @@ export default async function DraftPage({ params }: Props) {
   const [picks, moviePool, talentPool] = await Promise.all([
     getPicksWithMovies(draft.id),
     getDraftPool(draft.id, seasonYear, clockFor(guild.sim_date)),
-    talentOn && draft.status === "active" ? getTalentPool(seasonYear, clockFor(guild.sim_date)) : Promise.resolve([]),
+    talentOn && draft.status === "active" ? cachedTalentPool(seasonYear, clockFor(guild.sim_date).toISOString().slice(0, 10)) : Promise.resolve([]),
   ]);
   // Drafted talent stays out of the pool (getDraftPool already drops drafted movies).
   const draftedKeys = new Set(picks.map((p) => p.movie?.id));
@@ -111,20 +157,26 @@ export default async function DraftPage({ params }: Props) {
   // Projected FlicksPoints for everything in the pool, so the list runs in projection order.
   let availableMovies = pool;
   if (draft.status === "active" && pool.length) {
-    const { projectMovies, projectTalent } = await import("@/services/projections.service");
     const from = clockFor(guild.sim_date).toISOString().slice(0, 10);
     const to = `${seasonYear}-12-31`;
-    const people = pool
-      .map((m) => m.id.match(/^(actor|director):(.+)$/))
-      .filter((x): x is RegExpMatchArray => !!x)
-      .map((x) => ({ role: x[1] as "actor" | "director", person_id: x[2] }));
     // A replayed season projects from what was anticipated back then, not how movies turned out.
     const asAnticipated = guild.is_simulation === true || from < new Date().toISOString().slice(0, 10);
-    const [mp, tp2] = await Promise.all([
-      projectMovies(pool.filter((m) => !m.id.includes(":")).map((m) => m.id), { asAnticipated }).catch(() => new Map<string, number>()),
-      projectTalent(people, from, to, { asAnticipated }).catch(() => new Map<string, number>()),
-    ]);
-    availableMovies = pool.map((m) => ({ ...m, projected: mp.get(m.id) ?? tp2.get(m.id) ?? 0 }));
+    let proj = await cachedProjections(seasonYear, from, asAnticipated).catch(() => ({} as Record<string, number>));
+    // Anything the cached list doesn't cover (rare: a movie added mid-draft) is worked out now.
+    const missing = pool.filter((m) => proj[m.id] === undefined);
+    if (missing.length) {
+      const { projectMovies, projectTalent } = await import("@/services/projections.service");
+      const people = missing
+        .map((m) => m.id.match(/^(actor|director):(.+)$/))
+        .filter((x): x is RegExpMatchArray => !!x)
+        .map((x) => ({ role: x[1] as "actor" | "director", person_id: x[2] }));
+      const [mp, tp2] = await Promise.all([
+        projectMovies(missing.filter((m) => !m.id.includes(":")).map((m) => m.id), { asAnticipated }).catch(() => new Map<string, number>()),
+        projectTalent(people, from, to, { asAnticipated }).catch(() => new Map<string, number>()),
+      ]);
+      proj = { ...proj, ...Object.fromEntries(mp), ...Object.fromEntries(tp2) };
+    }
+    availableMovies = pool.map((m) => ({ ...m, projected: proj[m.id] ?? 0 }));
   }
 
   const currentPickIndex = picks.length;

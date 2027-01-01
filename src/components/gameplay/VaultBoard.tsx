@@ -22,9 +22,11 @@ interface Props {
   myMovies: Array<{ movie: MovieWithStats; locked: boolean }>;
   draftDone: boolean;
   initialQuery?: string;
+  /** Open filtered to one month (from an open slot on My Team). */
+  initialMonth?: number;
 }
 
-export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = "" }: Props) {
+export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = "", initialMonth }: Props) {
   const router = useRouter();
   const [q, setQ] = useState(initialQuery);
   const [target, setTarget] = useState<VaultMovie | null>(null);
@@ -32,7 +34,7 @@ export function VaultBoard({ guildId, view, myMovies, draftDone, initialQuery = 
   const [dropId, setDropId] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [monthFilter, setMonthFilter] = useState<"all" | "gaps" | number>(view.emptyMonths.length ? "gaps" : "all");
+  const [monthFilter, setMonthFilter] = useState<"all" | "gaps" | number>(initialMonth ?? (view.emptyMonths.length ? "gaps" : "all"));
 
   const left = view.budget - view.spent;
   const full = view.rosterCount >= view.rosterLimit;

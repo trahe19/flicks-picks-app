@@ -10,9 +10,7 @@ import { getLineup } from "@/services/lineup.service";
 import { createClient } from "@/lib/supabase/server";
 import { seasonMonths, MONTH_NAMES } from "@/utils/season";
 import { TeamNameEditor } from "@/components/gameplay/TeamNameEditor";
-import { MiniPoster } from "@/components/gameplay/MiniPoster";
 import { getTalentLineup } from "@/services/talent.service";
-import { releaseMonth } from "@/utils/lineup";
 import { getSeasonStandings, getMatchupsForGuild } from "@/services/matchup.service";
 import type { MatchupWithScores } from "@/types";
 
@@ -32,9 +30,9 @@ function MiniMatch({ label, m, me, guildId }: { label: string; m: MatchRow; me: 
   const mine = score(me);
   const theirs = score(opp);
   return (
-    <Link href={`/guilds/${guildId}/matchups?month=${m.month}&m=${m.id}`} className="rounded-lg border px-3 py-2 hover:bg-accent/40">
-      <p className="text-muted-foreground">{label}</p>
-      <p className="text-base font-semibold tabular-nums">
+    <Link href={`/guilds/${guildId}/matchups?month=${m.month}&m=${m.id}`} className="ticket rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 hover:border-primary/50">
+      <p className="eyebrow text-[11px] text-muted-foreground">{label}</p>
+      <p className="num text-xl">
         {mine.toFixed(1)} – {theirs.toFixed(1)}{" "}
         {m.is_final && <span className={mine > theirs ? "text-green-500" : mine < theirs ? "text-destructive" : ""}>{mine > theirs ? "W" : mine < theirs ? "L" : "T"}</span>}
       </p>
@@ -92,21 +90,36 @@ export default async function LineupPage({ params }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4 rounded-xl border p-4">
-        <div className="space-y-1">
-          <TeamNameEditor guildId={guildId} teamName={myMembership?.team_name ?? null} fallback={me?.display_name ?? "My Team"} />
+      <header className="scoreboard relative overflow-hidden px-5 py-4 sm:px-6">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,#f5b942,transparent)] opacity-60" />
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0 space-y-1">
+            <p className="eyebrow text-[#f5b942]/80">My team</p>
+            <TeamNameEditor guildId={guildId} teamName={myMembership?.team_name ?? null} fallback={me?.display_name ?? "My Team"} />
+            {me && <p className="text-sm text-muted-foreground">{me.display_name} · {ordinal(myIdx + 1)} of {standings.standings.length}</p>}
+          </div>
           {me && (
-            <p className="text-sm text-muted-foreground">
-              {me.display_name} · {me.wins}–{me.losses}
-              {me.ties ? `–${me.ties}` : ""} · {ordinal(myIdx + 1)} of {standings.standings.length} · {me.points_for.toFixed(1)} pts
-            </p>
+            <dl className="flex gap-5 text-center">
+              {[
+                ["Record", `${me.wins}-${me.losses}${me.ties ? `-${me.ties}` : ""}`],
+                ["Rank", ordinal(myIdx + 1)],
+                ["FlicksPoints", me.points_for.toFixed(1)],
+              ].map(([k, v]) => (
+                <div key={k}>
+                  <dt className="eyebrow text-[11px] text-muted-foreground">{k}</dt>
+                  <dd className="num text-3xl text-[#f7f3ea]">{v}</dd>
+                </div>
+              ))}
+            </dl>
           )}
         </div>
-        <div className="flex gap-3 text-xs">
-          {lastMatch && <MiniMatch label={`Last (${MONTH_NAMES[lastMatch.month - 1]})`} m={lastMatch} me={user.id} guildId={guildId} />}
-          {currentMatch && <MiniMatch label={`Now (${MONTH_NAMES[currentMatch.month - 1]})`} m={currentMatch} me={user.id} guildId={guildId} />}
-        </div>
-      </div>
+        {(lastMatch || currentMatch) && (
+          <div className="mt-4 flex flex-wrap gap-3 border-t border-white/8 pt-3 text-xs">
+            {lastMatch && <MiniMatch label={`Last · ${MONTH_NAMES[lastMatch.month - 1]}`} m={lastMatch} me={user.id} guildId={guildId} />}
+            {currentMatch && <MiniMatch label={`Now · ${MONTH_NAMES[currentMatch.month - 1]}`} m={currentMatch} me={user.id} guildId={guildId} />}
+          </div>
+        )}
+      </header>
       {(offersToMe > 0 || myOffers > 0) && (
         <Link
           href={`/guilds/${guildId}/trades`}
@@ -121,10 +134,10 @@ export default async function LineupPage({ params }: Props) {
         </Link>
       )}
       <p className="text-sm text-muted-foreground">
-        Want a movie from another team? Open <Link href={`/guilds/${guildId}/roster`} className="underline underline-offset-2">All Teams</Link> and tap Trade on their roster.{" "}
         {view.autoFill
-          ? "Each month, your top movies from that month start (up to your starter limit), plus your actor and director slots. Make your picks before they hit theaters."
-          : "Only movies you Start score, so tap Start on your picks each month (and on your actor and director). Spots left empty score nothing. Lineups lock when a movie hits theaters."}
+          ? "Each month's spots fill with your most anticipated movies, actor and director for that month. Swap anyone before their movie opens."
+          : "Only starters score, so fill each month's spots before the movies open. Empty spots score nothing."}{" "}
+        Fill an open spot from the <Link href={`/guilds/${guildId}/vault`} className="text-primary underline-offset-2 hover:underline">Vault</Link>, or trade for one on <Link href={`/guilds/${guildId}/roster`} className="text-primary underline-offset-2 hover:underline">All Teams</Link>.
       </p>
       {view.rosterCount === 0 ? (
         <EmptyState
@@ -139,31 +152,6 @@ export default async function LineupPage({ params }: Props) {
         />
       ) : (
         <>
-          {talentLineup.roster.length > 0 && (
-            <div className="border-b border-white/8 pb-4">
-              <p className="mb-2 text-sm font-semibold">My actors &amp; directors</p>
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {talentLineup.roster.map((t) => {
-                  const upcoming = t.credits.filter((c) => releaseMonth(c.release_date, guild.season_year) !== null);
-                  return (
-                    <div key={t.person_id} className="flex items-center gap-3 py-1.5">
-                      <MiniPoster src={t.profile_url} title={t.name} className="h-12 w-9 rounded-full" />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">
-                          {t.name} <span className="text-xs font-normal text-muted-foreground">{t.role === "actor" ? "Actor" : "Director"}</span>
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {upcoming.length
-                            ? upcoming.map((c) => `${c.title} (${MONTH_NAMES[Number(c.release_date!.slice(5, 7)) - 1].slice(0, 3)})`).join(" · ")
-                            : "No qualifying movies this season"}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
           <LineupBoard guildId={guildId} view={view} talent={talentLineup.months} currentMonth={currentMonth} pastMonths={pastMonths} today={now.toISOString().slice(0, 10)} />
         </>
       )}

@@ -22,13 +22,13 @@ export function StandingsTable({ standings }: StandingsTableProps) {
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-[#f5b942]/20">
-            <th className="eyebrow px-4 pb-2 pt-3 text-left text-[#f5b942]/80 w-8">#</th>
+            <th className="eyebrow w-8 pb-2 pl-6 pr-3 pt-3 text-left text-[#f5b942]/80">#</th>
             <th className="eyebrow px-4 pb-2 pt-3 text-left text-[#f5b942]/80">Critic</th>
             <th className="eyebrow px-4 pb-2 pt-3 text-center text-[#f5b942]/80">W</th>
             <th className="eyebrow px-4 pb-2 pt-3 text-center text-[#f5b942]/80">L</th>
             {showTies && <th className="eyebrow px-4 pb-2 pt-3 text-center text-[#f5b942]/80">T</th>}
             <th className="eyebrow px-4 pb-2 pt-3 text-right text-[#f5b942]/80">PF</th>
-            <th className="eyebrow px-4 pb-2 pt-3 text-right text-[#f5b942]/80">PA</th>
+            <th className="eyebrow py-3 pb-2 pl-4 pr-6 text-right text-[#f5b942]/80 sm:pr-8">PA</th>
           </tr>
         </thead>
         <tbody>
@@ -39,7 +39,7 @@ export function StandingsTable({ standings }: StandingsTableProps) {
 
             return (
               <tr key={row.critic_id} className={cn("border-b border-white/6 last:border-0 transition-colors hover:bg-white/[0.03]", isFirst && "bg-[linear-gradient(90deg,rgba(245,185,66,0.14),transparent_60%)] shadow-[inset_3px_0_0_#f5b942]")}>
-                <td className="num w-8 px-4 py-3 text-2xl text-muted-foreground">
+                <td className="num w-8 py-3 pl-6 pr-3 text-2xl text-muted-foreground">
                   {isFirst ? <CupIcon filled className="size-5 text-primary" /> : i + 1}
                 </td>
                 <td className="px-4 py-3">
@@ -58,7 +58,7 @@ export function StandingsTable({ standings }: StandingsTableProps) {
                 <td className="num px-4 py-3 text-center text-xl text-muted-foreground">{row.losses}</td>
                 {showTies && <td className="num px-4 py-3 text-center text-xl text-muted-foreground">{row.ties ?? 0}</td>}
                 <td className="num px-4 py-3 text-right text-xl tabular-nums text-[#f7f3ea]">{row.points_for.toFixed(1)}</td>
-                <td className="num px-4 py-3 text-right text-xl tabular-nums text-muted-foreground">{row.points_against.toFixed(1)}</td>
+                <td className="num py-3 pl-4 pr-6 text-right text-xl tabular-nums text-muted-foreground sm:pr-8">{row.points_against.toFixed(1)}</td>
               </tr>
             );
           })}

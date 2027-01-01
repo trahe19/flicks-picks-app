@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { recordPick, autoPickIfExpired, runBotPicks } from "@/services/draft/draft.service";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -30,9 +29,10 @@ export async function pickMovie(
     }
 
     await recordPick(draftId, userId, movieId);
-    // Your pick comes back right away; the bots' answers stream in through the live sync after.
+    // Answer at once: the room already shows the pick, and the fresh board arrives through the live
+    // sync. (Re-rendering the whole page here made every pick wait on it.) Bots answer after.
+    void guildId;
     after(async () => runBotPicks(draftId, await draftSeason(draftId)));
-    revalidatePath(`/guilds/${guildId}/draft`);
     return {};
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Failed to submit pick";
@@ -53,7 +53,7 @@ export async function autoPickAction(draftId: string, guildId: string): Promise<
   const season = await draftSeason(draftId);
   let picked = await autoPickIfExpired(draftId, season);
   if ((await runBotPicks(draftId, season)) > 0) picked = true;
-  if (picked) revalidatePath(`/guilds/${guildId}/draft`);
+  void guildId; // the open rooms refresh themselves through the live sync
   return { picked };
 }
 

@@ -16,7 +16,7 @@ import { seasonMonths } from "@/utils/season";
 import { MONTH_SHORT, releaseMonth } from "@/utils/month-colors";
 import { parseTalentKey } from "@/utils/talent";
 import { useDraftQueue }           from "@/hooks/useDraftQueue";
-import type { DraftBoardState } from "@/types";
+import type { DraftBoardState, DraftPickWithMovie } from "@/types";
 import type { DraftMovieInfo, MovieWithStats } from "@/types/movie";
 import { MobileDraft } from "@/components/draft/MobileDraft";
 import { FilmLeader } from "@/components/draft/FilmLeader";
@@ -43,12 +43,12 @@ interface DraftRoomProps {
 export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, loadMovieInfo, talentSlots, benchSize = 3 }: DraftRoomProps) {
   const {
     draft,
-    picks,
+    picks: serverPicks,
     currentPickIndex,
     currentCriticId,
     timeRemainingSeconds,
     availableMovies,
-    isMyTurn,
+    isMyTurn: serverMyTurn,
     participants,
   } = state;
 
@@ -59,6 +59,17 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
   const [pickError,     setPickError]       = useState<string | null>(null);
   /** Your pick, shown as taken the moment you confirm (before the server answers). */
   const [pending,       setPending]         = useState<string | null>(null);
+  /**
+   * Picks you just made, shown on the board and your roster right away. Each one stays until the
+   * server's board includes it, so the movie never flickers back into the list while it catches up.
+   */
+  const [optimistic,    setOptimistic]      = useState<DraftPickWithMovie[]>([]);
+  const picks = useMemo(() => {
+    const have = new Set(serverPicks.map((p) => p.movie?.id ?? p.movie_id));
+    return [...serverPicks, ...optimistic.filter((o) => !have.has(o.movie.id))];
+  }, [serverPicks, optimistic]);
+  // Once you've picked, it's no longer your turn, even before the server's board arrives.
+  const isMyTurn = serverMyTurn && !optimistic.some((o) => o.pick_number > currentPickIndex && !serverPicks.some((p) => (p.movie?.id ?? p.movie_id) === o.movie.id));
   // Queue is saved per draft + user, so it survives page reloads.
   const { queue, toggle: handleToggleQueue, remove: removeFromQueue } = useDraftQueue({
     draftId: draft.id,
@@ -197,13 +208,28 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
     const id = selectedMovie.id;
     setSubmitting(true);
     setPickError(null);
-    // Close right away and show it as taken; put it back if the server says no.
+    // Close right away and show it on your team; put it back if the server says no.
     setPending(id);
     setConfirmOpen(false);
     setSelectedMovie(null);
+    const me = participants.find((p) => p.id === currentUserId);
+    const order = draft.draft_order.length || 1;
+    const guess: DraftPickWithMovie = {
+      id: `optimistic-${id}`,
+      draft_id: draft.id,
+      round: Math.floor(currentPickIndex / order) + 1,
+      pick_number: currentPickIndex + 1,
+      critic_id: currentUserId,
+      movie_id: id,
+      picked_at: new Date().toISOString(),
+      movie: selectedMovie as DraftPickWithMovie["movie"],
+      critic: { id: currentUserId, display_name: me?.display_name ?? "You", avatar_url: me?.avatar_url ?? null },
+    };
+    setOptimistic((o) => [...o, guess]);
     try {
       const result = await onPick(id);
       if (result?.error) {
+        setOptimistic((o) => o.filter((x) => x.movie.id !== id));
         if (staleBuild(result.error)) return reloadForUpdate();
         setPickError(result.error);
         return;
@@ -212,13 +238,14 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
       setJustPicked(`Drafted ${selectedMovie.title} → ${landingFor(selectedMovie)}`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
+      setOptimistic((o) => o.filter((x) => x.movie.id !== id));
       if (staleBuild(msg)) return reloadForUpdate();
       setPickError(msg || "That pick didn't go through. Try again.");
     } finally {
       setPending(null);
       setSubmitting(false);
     }
-  }, [selectedMovie, isMyTurn, submitting, onPick, removeFromQueue, landingFor]);
+  }, [selectedMovie, isMyTurn, submitting, onPick, removeFromQueue, landingFor, currentPickIndex, currentUserId, draft.draft_order.length, draft.id, participants]);
 
   const handleCancelPick = useCallback(() => {
     if (submitting) return;
