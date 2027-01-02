@@ -336,7 +336,7 @@ function MonthGroup({
                 ) : (
                   <OpenSlot
                     text={`Open · no ${v.role} of yours has ${/^[AEIOU]/.test(m.label) ? "an" : "a"} ${m.label} movie`}
-                    href={`/guilds/${guildId}/vault?month=${m.month}#talent`}
+                    href={`/guilds/${guildId}/vault?month=${m.month}&kind=${v.role}`}
                     cta={`Claim ${v.role === "actor" ? "an actor" : "a director"}`}
                     icon={v.role === "actor" ? <User className="size-4" /> : <Clapperboard className="size-4" />}
                   />

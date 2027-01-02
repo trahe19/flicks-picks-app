@@ -21,6 +21,8 @@ export interface VaultTalent {
   next: { title: string; release_date: string };
   movies: number;
   myBid: number | null;
+  /** Their scoring movies still to open this season. */
+  credits: Array<{ movie_id: string; title: string; release_date: string; billing: number }>;
 }
 
 export interface TalentVaultView {
@@ -53,7 +55,7 @@ async function talentSettings(admin: Admin, guildId: string) {
 async function upcomingCredits(admin: Admin, from: string, to: string, opts: { personIds?: string[]; search?: string } = {}) {
   let q = admin
     .from("movie_credits")
-    .select("person_id, role, billing, people!inner(name, profile_url, popularity), movies!inner(title, release_date, original_language, popularity)")
+    .select("person_id, role, billing, people!inner(name, profile_url, popularity), movies!inner(id, title, release_date, original_language, popularity)")
     .lte("billing", SCORING_BILLING_MAX)
     .gte("movies.release_date", from)
     .lte("movies.release_date", to)
@@ -67,7 +69,7 @@ async function upcomingCredits(admin: Admin, from: string, to: string, opts: { p
     role: TalentRole;
     billing: number;
     people: { name: string; profile_url: string | null; popularity: number | null };
-    movies: { title: string; release_date: string; popularity: number | null };
+    movies: { id: string; title: string; release_date: string; popularity: number | null };
   };
   return ((data ?? []) as unknown as C[]).filter((c) => talentShare(c.role, c.billing) > 0);
 }
@@ -108,10 +110,12 @@ export async function getTalentVault(guildId: string, criticId: string, search?:
         movies: 1,
         myBid: null,
         hype,
+        credits: [{ movie_id: c.movies.id, title: c.movies.title, release_date: c.movies.release_date, billing: c.billing }],
       });
     } else {
       cur.movies++;
       cur.hype += hype;
+      cur.credits.push({ movie_id: c.movies.id, title: c.movies.title, release_date: c.movies.release_date, billing: c.billing });
       if (c.movies.release_date < cur.next.release_date) cur.next = { title: c.movies.title, release_date: c.movies.release_date };
     }
   }
@@ -124,7 +128,7 @@ export async function getTalentVault(guildId: string, criticId: string, search?:
   const bidNames = new Map(credits.map((c) => [c.person_id, c.people.name]));
   return {
     enabled: true,
-    people: [...byKey.values()].sort((a, b) => b.hype - a.hype).slice(0, 80).map((t) => ({ person_id: t.person_id, role: t.role, name: t.name, profile_url: t.profile_url, next: t.next, movies: t.movies, myBid: t.myBid })),
+    people: [...byKey.values()].sort((a, b) => b.hype - a.hype).slice(0, 150).map((t) => ({ person_id: t.person_id, role: t.role, name: t.name, profile_url: t.profile_url, next: t.next, movies: t.movies, myBid: t.myBid, credits: t.credits })),
     mine: mine.map((m) => ({ person_id: m.person_id, role: m.role, name: m.people?.name ?? "Talent", banked: !!m.banked_at })),
     myBids: (bids ?? []).map((b) => ({
       id: b.id,
