@@ -52,6 +52,10 @@ export default async function GuildLayout({
 
   return (
     <>
+      {/* Tabs first, so they sit in the same place on every guild page. */}
+      <HideInDraftRoom live={liveDraft}>
+      <GuildTabs guildId={guildId} tabs={tabs} />
+      </HideInDraftRoom>
       <OnlyOnOverview guildId={guildId}>
       <div className="mb-4 flex items-center gap-3">
         <GuildEmblem emblem={(guild as { emblem?: string | null }).emblem ?? null} seed={guildId} className="size-12" />
@@ -80,9 +84,6 @@ export default async function GuildLayout({
       )}
       </HideInDraftRoom>
       </OnlyOnOverview>
-      <HideInDraftRoom live={liveDraft}>
-      <GuildTabs guildId={guildId} tabs={tabs} />
-      </HideInDraftRoom>
       {children}
     </>
   );
