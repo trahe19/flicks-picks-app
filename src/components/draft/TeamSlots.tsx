@@ -42,14 +42,14 @@ export function TeamSlots({
   const actorSlots = talentSlots?.actor ?? 0;
   const directorSlots = talentSlots?.director ?? 0;
   const movieSlots = Math.max(0, totalRounds - actorSlots - directorSlots);
-  // Starters: one per season month. Bench: everything else (a second movie in a month, or one outside the season).
+  // Each month's Movie 1 fills its starter slot. Backlot reserves hold the rest: a second movie in a month (a stack) or one outside the season.
   const benchSlots = Math.max(0, movieSlots - months.length);
   const bench = [...[...byMonth.values()].flatMap((l) => l.slice(1)), ...outside];
   const startersFilled = months.length - open.length;
   const talent = { actor: picks.filter((p) => p.role === "actor"), director: picks.filter((p) => p.role === "director") };
   const tally: Array<{ label: string; have: number; of: number }> = [
     { label: "Starters", have: startersFilled, of: months.length },
-    ...(benchSlots ? [{ label: "Bench", have: Math.min(bench.length, benchSlots), of: benchSlots }] : []),
+    ...(benchSlots ? [{ label: "Reserves", have: Math.min(bench.length, benchSlots), of: benchSlots }] : []),
     ...(actorSlots ? [{ label: "Actors", have: talent.actor.length, of: actorSlots }] : []),
     ...(directorSlots ? [{ label: "Directors", have: talent.director.length, of: directorSlots }] : []),
   ];
@@ -84,7 +84,7 @@ export function TeamSlots({
       </dl>
 
       <h3 className="eyebrow flex items-baseline justify-between text-muted-foreground">
-        <span>Starters · one per month</span>
+        <span>Starters · Movie 1 each month</span>
         {open.length > 0 ? <span className="text-primary">{open.length} open</span> : <span className="text-primary">all set</span>}
       </h3>
 
@@ -136,7 +136,7 @@ export function TeamSlots({
       {benchSlots > 0 && (
         <div className="space-y-2">
           <h3 className="eyebrow flex items-baseline justify-between text-muted-foreground">
-            <span>Bench · any month</span>
+            <span>Backlot reserves · stacks or any month</span>
             <span className={bench.length >= benchSlots ? "text-primary" : ""}>{Math.min(bench.length, benchSlots)}/{benchSlots}</span>
           </h3>
           <ol className={cn("grid gap-2", compact ? "grid-cols-4" : "grid-cols-3 sm:grid-cols-4 md:grid-cols-6")}>
@@ -146,7 +146,7 @@ export function TeamSlots({
                   type="button"
                   disabled={!p || !onOpen}
                   onClick={() => p && onOpen?.(p.id)}
-                  aria-label={p ? `Bench: ${p.title}` : "Open bench spot"}
+                  aria-label={p ? `Reserve: ${p.title}` : "Open reserve spot"}
                   className={cn("relative block aspect-[2/3] w-full overflow-hidden rounded-lg", p ? "bg-black ring-1 ring-white/10" : "border-2 border-dashed border-white/15")}
                 >
                   {p ? (
@@ -159,15 +159,16 @@ export function TeamSlots({
                       )}
                       {(() => {
                         const m = releaseMonth(p.release_date);
+                        const stack = !!m && byMonth.has(m);
                         return (
-                          <span className="eyebrow absolute inset-x-0 top-0 bg-black/75 px-1.5 py-0.5 text-center text-[11px] text-white">
-                            Bench{m ? ` · ${MONTH_SHORT[m]}` : ""}
+                          <span className={cn("eyebrow absolute inset-x-0 top-0 px-1.5 py-0.5 text-center text-[11px]", stack ? "bg-primary text-white" : "bg-black/75 text-white")}>
+                            {stack ? "Stack" : "Reserve"}{m ? ` · ${MONTH_SHORT[m]}` : ""}
                           </span>
                         );
                       })()}
                     </>
                   ) : (
-                    <span className="eyebrow absolute inset-0 flex items-center justify-center text-[11px] text-muted-foreground">Bench</span>
+                    <span className="eyebrow absolute inset-0 flex items-center justify-center text-[11px] text-muted-foreground">Reserve</span>
                   )}
                 </button>
                 {!compact && <p className="mt-1 truncate text-xs text-muted-foreground">{p ? p.title : "Open"}</p>}
