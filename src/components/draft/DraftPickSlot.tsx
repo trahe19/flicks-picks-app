@@ -22,7 +22,7 @@ interface DraftPickSlotProps {
 export function DraftPickSlot({ slot, participant, isMySlot, variant = "compact", onOpenMovie }: DraftPickSlotProps) {
   const { pick, isCurrent, isCompleted, isUpcoming } = slot;
   const isPoster = variant === "poster";
-  const emptyHeight = isPoster ? "aspect-2/3" : "h-16";
+  const emptyHeight = isPoster ? "aspect-2/3" : "h-11";
 
   /* ── Completed pick, poster board ───────────────────────────────── */
   if (isCompleted && pick && isPoster) {
@@ -41,11 +41,11 @@ export function DraftPickSlot({ slot, participant, isMySlot, variant = "compact"
           <img src={pick.movie.poster_url} alt={pick.movie.title} className="absolute inset-0 size-full object-cover" />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center bg-white/4">
-            <Film className="size-8 opacity-20" />
+            <Film className="size-6 opacity-20" />
           </div>
         )}
-        <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/95 via-black/70 to-transparent px-2 pb-1.5 pt-6">
-          <p className="line-clamp-2 text-[11px] font-semibold leading-tight text-white">{pick.movie.title}</p>
+        <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/95 via-black/70 to-transparent px-1.5 pb-1 pt-5">
+          <p className="line-clamp-2 text-[10px] font-semibold leading-tight text-white">{pick.movie.title}</p>
           <p className="text-[9px] text-white/60">
             R{slot.round}.{slot.pickInRound} · {isMySlot ? "You" : participant?.display_name ?? ""}
           </p>
@@ -77,16 +77,16 @@ export function DraftPickSlot({ slot, participant, isMySlot, variant = "compact"
         onClick={() => onOpenMovie?.(pick.movie.id)}
         title={pick.movie.title}
         className={cn(
-          "flex h-16 w-full items-center gap-2 overflow-hidden rounded-lg border px-1.5 text-left transition-colors",
+          "flex h-11 w-full items-center gap-1.5 overflow-hidden rounded-md border px-1 text-left transition-colors",
           onOpenMovie && "hover:border-white/25",
           isMySlot ? "border-primary/50 bg-primary/10" : "border-white/8 bg-white/[0.03]",
         )}
       >
         {pick.movie.poster_url ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={pick.movie.poster_url} alt="" className={cn("shrink-0 object-cover", person ? "size-11 rounded-full" : "h-13 w-9 rounded")} />
+          <img src={pick.movie.poster_url} alt="" className={cn("shrink-0 object-cover", person ? "size-8 rounded-full" : "h-9 w-6 rounded-sm")} />
         ) : (
-          <span className="flex h-13 w-9 shrink-0 items-center justify-center rounded bg-white/5"><Film className="size-4 opacity-30" /></span>
+          <span className="flex h-9 w-6 shrink-0 items-center justify-center rounded-sm bg-white/5"><Film className="size-3 opacity-30" /></span>
         )}
         <span className="min-w-0 flex-1">
           <span className={cn("block truncate text-xs font-semibold", isMySlot && "text-primary")}>{pick.movie.title}</span>

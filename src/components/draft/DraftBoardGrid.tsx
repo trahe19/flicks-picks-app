@@ -52,7 +52,7 @@ export function DraftBoardGrid({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const columns = `40px repeat(${draft.draft_order.length}, minmax(${variant === "poster" ? 120 : 0}px, ${variant === "poster" ? "170px" : "1fr"}))`;
+  const columns = `32px repeat(${draft.draft_order.length}, minmax(${variant === "poster" ? 78 : 0}px, ${variant === "poster" ? "108px" : "1fr"}))`;
   const slots     = buildBoardSlots(draft, picks, currentPickIndex);
   const byRound   = groupSlotsByRound(slots);
   const criticCount = draft.draft_order.length;
@@ -91,7 +91,7 @@ export function DraftBoardGrid({
 
           {/* Column headers — one per participant in draft_order */}
           <div
-            className="grid gap-2 mb-2 [&>*]:min-w-0"
+            className="grid gap-1.5 mb-1.5 [&>*]:min-w-0"
             style={{ gridTemplateColumns: columns }}
           >
             {/* Round label column header */}
@@ -133,12 +133,12 @@ export function DraftBoardGrid({
             <div
               key={roundIndex}
               data-round={roundIndex}
-              className="grid gap-2 mb-2 scroll-mt-28 [&>*]:min-w-0"
+              className="grid gap-1.5 mb-1.5 scroll-mt-28 [&>*]:min-w-0"
               style={{ gridTemplateColumns: columns }}
             >
               {/* Round label */}
-              <div className={cn("flex justify-center", variant === "poster" ? "items-start pt-3" : "items-center")}>
-                <span className="num text-base text-muted-foreground">R{roundIndex + 1}</span>
+              <div className={cn("flex justify-center", variant === "poster" ? "items-start pt-2" : "items-center")}>
+                <span className="num text-sm text-muted-foreground">R{roundIndex + 1}</span>
               </div>
 
               {/* One cell per participant column */}
@@ -152,7 +152,7 @@ export function DraftBoardGrid({
                 const slot = slotByIndex.get(pickIndex);
                 const isMySlot = p.id === currentUserId;
 
-                if (!slot) return <div key={p.id} className={variant === "poster" ? "aspect-2/3" : "h-16"} />;
+                if (!slot) return <div key={p.id} className={variant === "poster" ? "aspect-2/3" : "h-11"} />;
 
                 return (
                   <DraftPickSlot
