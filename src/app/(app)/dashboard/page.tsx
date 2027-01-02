@@ -112,7 +112,7 @@ export default async function DashboardPage() {
       {guilds.length === 0 ? (
         <GetStarted />
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           {perGuild.map(({ guild, record, matchup }, i) => (
             <GuildTile
               key={guild.id}

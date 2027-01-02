@@ -63,13 +63,13 @@ export function GuildTile({
     <Link
       href={`/guilds/${guild.id}`}
       className={cn(
-        "group relative flex h-48 overflow-hidden rounded-2xl border border-white/10 bg-[#0c0608] transition duration-300 hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[0_20px_50px_-28px_var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-52",
+        "group relative flex h-36 overflow-hidden rounded-xl border border-white/10 bg-[#0c0608] transition duration-300 hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[0_20px_50px_-28px_var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-40",
         wide && "sm:col-span-2",
       )}
     >
       {/* Stub: the emblem, torn off along a perforated line */}
-      <div className="relative flex w-24 shrink-0 flex-col items-center justify-center gap-2 bg-[linear-gradient(160deg,rgba(255,51,71,0.16),transparent_70%)] sm:w-28">
-        <GuildEmblem emblem={emblem} seed={guild.id} className="size-14 transition duration-300 group-hover:scale-105 sm:size-16" />
+      <div className="relative flex w-20 shrink-0 flex-col items-center justify-center gap-1.5 bg-[linear-gradient(160deg,rgba(255,51,71,0.16),transparent_70%)] sm:w-24">
+        <GuildEmblem emblem={emblem} seed={guild.id} className="size-11 transition duration-300 group-hover:scale-105 sm:size-12" />
         <span className="eyebrow text-[10px] text-primary/80">Admit one</span>
         <span aria-hidden className="absolute inset-y-3 right-0 border-r-2 border-dashed border-white/15" />
         <span aria-hidden className="absolute -right-2.5 -top-2.5 size-5 rounded-full bg-background" />
@@ -77,22 +77,22 @@ export function GuildTile({
       </div>
 
       {/* Body */}
-      <div className="flex min-w-0 flex-1 flex-col justify-between p-4 sm:p-5">
+      <div className="flex min-w-0 flex-1 flex-col justify-between p-3 sm:p-4">
         <div className="min-w-0">
           <p className="eyebrow text-primary">{guild.is_simulation ? `Replay · ${guild.season_year}` : `Season ${guild.season_year}`}</p>
-          <p className="line-clamp-2 text-xl font-bold leading-tight text-white sm:text-2xl">{guild.name}</p>
+          <p className="line-clamp-2 text-lg font-bold leading-tight text-white sm:text-xl">{guild.name}</p>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           {record && drafted ? (
             <div className="flex items-baseline gap-3">
-              <span className="num text-4xl leading-none text-primary sm:text-5xl">{ordinal(record.rank)}</span>
+              <span className="num text-3xl leading-none text-primary sm:text-4xl">{ordinal(record.rank)}</span>
               <span className="text-sm text-white/70">
                 of {record.of} · <span className="num text-lg text-white">{record.wins}-{record.losses}</span>
               </span>
             </div>
           ) : (
-            <p className="text-base font-semibold text-white/85">Draft coming up</p>
+            <p className="text-sm font-semibold text-white/85">Draft coming up</p>
           )}
           {matchup && status && (
             <div className="flex max-w-full items-center gap-2 text-xs text-white/85">
@@ -118,7 +118,7 @@ export function GuildTile({
         </div>
       </div>
 
-      <ArrowRight aria-hidden className="absolute right-4 top-4 size-4 text-white/30 transition group-hover:translate-x-0.5 group-hover:text-primary" />
+      <ArrowRight aria-hidden className="absolute right-3 top-3 size-4 text-white/30 transition group-hover:translate-x-0.5 group-hover:text-primary" />
     </Link>
   );
 }
