@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { browseMovies, getTopScorers, scoredYears } from "@/services/browse.service";
+import { browseMovies } from "@/services/browse.service";
+import { seasonOutlook, upcomingSeason } from "@/services/projected-talent.service";
 import { Crown, Film, Users } from "lucide-react";
-import { getTalentIndex } from "@/services/talent-pages.service";
 import { Suspense } from "react";
 import { ForYou } from "@/components/movie/ForYou";
 import { FilmOfTheDay } from "@/components/daily/FilmOfTheDay";
@@ -14,19 +14,17 @@ export default async function TopPage() {
   const {
     data: { user },
   } = await (await createClient()).auth.getUser();
-  const [soonPage, years] = await Promise.all([
+  const topYear = upcomingSeason();
+  const [soonPage, outlook] = await Promise.all([
     browseMovies({ soon: true, sort: "points", page: 1 }).catch(() => ({ movies: [], total: 0 })),
-    scoredYears().catch(() => [] as number[]),
+    seasonOutlook(topYear, new Date().toISOString().slice(0, 10)).catch(() => ({ season: topYear, movies: [], actors: [], directors: [] })),
   ]);
   const soon = soonPage.movies.filter((m) => m.poster_url).slice(0, 6);
-  const topYear = years[0] ?? new Date().getUTCFullYear();
-  const [topSix, talent] = await Promise.all([
-    getTopScorers(topYear, 6).catch(() => []),
-    getTalentIndex(topYear),
-  ]);
+  // The season's most projected FlicksPoints, so nothing shows 0 before it starts.
+  const topSix = outlook.movies.slice(0, 6);
   const people = [
-    ...talent.actors.slice(0, 4).map((p) => ({ ...p, label: "Actor" })),
-    ...talent.directors.slice(0, 2).map((p) => ({ ...p, label: "Director" })),
+    ...outlook.actors.slice(0, 4).map((p) => ({ ...p, id: p.person_id, label: "Actor" })),
+    ...outlook.directors.slice(0, 2).map((p) => ({ ...p, id: p.person_id, label: "Director" })),
   ];
 
   return (
@@ -62,7 +60,7 @@ export default async function TopPage() {
         {topSix.length > 0 && (
           <div className="space-y-2">
             <div className="flex items-baseline justify-between">
-              <h2 className="text-xl font-bold">Top scorers of {topYear}</h2>
+              <h2 className="text-xl font-bold">Top projected movies of {topYear}</h2>
               <Link href={`/movies?year=${topYear}`} className="text-sm font-medium text-primary hover:underline">See all {topYear}</Link>
             </div>
             <ol className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
@@ -75,7 +73,8 @@ export default async function TopPage() {
                     )}
                     <span className="absolute left-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-xs font-bold text-white">#{i + 1}</span>
                     <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/90 to-transparent px-2 pb-1.5 pt-6 text-right text-sm font-bold tabular-nums text-primary">
-                      {m.fantasy_points.toFixed(1)}
+                      {m.points.toFixed(1)}
+                      <span className="ml-1 text-[10px] font-semibold uppercase text-white/70">proj</span>
                     </span>
                   </Link>
                 </li>
@@ -99,7 +98,7 @@ export default async function TopPage() {
       {people.length > 0 && (
         <div className="space-y-2">
           <div className="flex items-baseline justify-between">
-            <h2 className="text-xl font-bold">Top actors &amp; directors of {topYear}</h2>
+            <h2 className="text-xl font-bold">Top projected actors &amp; directors of {topYear}</h2>
             <Link href="/talent" className="text-sm font-medium text-primary hover:underline">See all</Link>
           </div>
           <ol className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
@@ -114,7 +113,7 @@ export default async function TopPage() {
                   </span>
                   <span className="mt-2 block truncate text-sm font-semibold">{p.name}</span>
                   <span className="block text-xs text-muted-foreground">
-                    {p.label} · <span className="font-semibold tabular-nums text-primary">{p.points.toFixed(1)}</span>
+                    {p.label} · <span className="font-semibold tabular-nums text-primary">{p.points.toFixed(1)}</span> proj
                   </span>
                 </Link>
               </li>

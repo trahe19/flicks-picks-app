@@ -10,7 +10,7 @@ import { releaseMonth } from "@/utils/lineup";
 import { seasonMonths } from "@/utils/season";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { preseasonProjections } from "@/services/preseason.service";
-import { SCORING_BILLING_MAX, roleLabel, talentShare, type TalentRole } from "@/utils/talent";
+import { projectTalent } from "@/services/projected-talent.service";
 
 export const metadata: Metadata = { title: "Mock draft" };
 
@@ -95,43 +95,21 @@ export default async function MockDraftPage({ searchParams }: { searchParams: Pr
   );
 }
 
-/**
- * Actors and directors for a mock draft: everyone billed lead/co-lead or directing a pool movie,
- * projected with the same talent shares the real game uses.
- */
+/** Actors and directors for a mock draft: top projected leads and directors of pool movies. */
 async function mockTalent(pool: MockMovie[]): Promise<MockMovie[]> {
-  const byId = new Map(pool.map((m) => [m.id, m]));
-  const ids = [...byId.keys()];
-  const rows: Array<{ movie_id: string; role: TalentRole; billing: number; person_id: string; people: { name: string; profile_url: string | null } | null }> = [];
-  const admin = createAdminClient();
-  for (let i = 0; i < ids.length; i += 150) {
-    const { data } = await admin
-      .from("movie_credits")
-      .select("movie_id, role, billing, person_id, people(name, profile_url)")
-      .in("movie_id", ids.slice(i, i + 150))
-      .lte("billing", SCORING_BILLING_MAX);
-    rows.push(...((data ?? []) as unknown as typeof rows));
-  }
-  const people = new Map<string, MockMovie & { credits: string[]; movies: NonNullable<MockMovie["talentMovies"]> }>();
-  for (const r of rows) {
-    const m = byId.get(r.movie_id);
-    if (!m || !r.people) continue;
-    const key = `${r.role}:${r.person_id}`;
-    const cur = people.get(key) ?? { id: key, kind: r.role, title: r.people.name, poster_url: r.people.profile_url, release_date: m.release_date, points: 0, actual: m.actual === undefined ? undefined : 0, month: 0, credits: [], movies: [] };
-    cur.points += m.points * talentShare(r.role, r.billing);
-    if (cur.actual !== undefined) cur.actual = (cur.actual ?? 0) + (m.actual ?? m.points) * talentShare(r.role, r.billing);
-    cur.credits.push(`${m.title} (${roleLabel(r.role, r.billing)})`);
-    cur.movies.push({ movie_id: m.id, title: m.title, release_date: m.release_date, billing: r.billing });
-    if (m.release_date < cur.release_date) cur.release_date = m.release_date;
-    people.set(key, cur);
-  }
-  const all = [...people.values()].map(({ credits, movies, ...t }) => ({
-    ...t,
-    talentMovies: movies,
-    points: Math.round(t.points * 10) / 10,
-    actual: t.actual == null ? t.actual : Math.round(t.actual * 10) / 10,
-    note: credits.join(" · "),
-  }));
-  const top = (role: TalentRole, n: number) => all.filter((t) => t.kind === role).sort((a, b) => b.points - a.points).slice(0, n);
+  const all = await projectTalent(pool);
+  const toMock = (t: (typeof all)[number]): MockMovie => ({
+    id: t.key,
+    kind: t.role,
+    title: t.name,
+    poster_url: t.profile_url,
+    release_date: t.first_release,
+    points: t.points,
+    actual: t.actual,
+    month: 0,
+    note: t.credits.join(" · "),
+    talentMovies: t.movies,
+  });
+  const top = (role: "actor" | "director", n: number) => all.filter((t) => t.role === role).sort((a, b) => b.points - a.points).slice(0, n).map(toMock);
   return [...top("actor", 60), ...top("director", 40)];
 }
