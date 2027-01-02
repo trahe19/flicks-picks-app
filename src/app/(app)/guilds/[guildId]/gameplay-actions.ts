@@ -158,6 +158,7 @@ export async function updateLeagueRulesAction(
       if (!guild || guild.owner_id !== uid) throw new Error("Only the commissioner can change guild settings.");
       const patch: Record<string, unknown> = {};
       if (input.rules) {
+        if (started?.length) throw new Error("Scoring and bonuses are set when the guild forms and lock once the draft starts.");
         if (!(await isPremium(uid))) throw new Error("Custom scoring is part of Premium.");
         const anyOn = Object.values(input.rules.categories).some(Boolean) || Object.values(input.rules.bonuses).some(Boolean);
         if (!anyOn) throw new Error("Keep at least one way to score points turned on.");
@@ -177,6 +178,8 @@ export async function updateLeagueRulesAction(
       if (input.switches) {
         for (const [k, v] of Object.entries(input.switches)) {
           if (!["auto_fill", "razzie_enabled", "trade_bucks", "dynasty"].includes(k) || typeof v !== "boolean") continue;
+          // League-defining choices are made when the guild forms: they lock once the draft starts.
+          if (k !== "auto_fill" && started?.length) throw new Error("That's set when the guild forms and locks once the draft starts.");
           // Turning auto-fill off (empty spots score nothing) is a Premium lineup rule.
           if (k === "auto_fill" && v === false && !(await isPremium(uid))) throw new Error("Turning off auto-fill is part of Premium.");
           patch[k] = v;

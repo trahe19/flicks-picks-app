@@ -14,6 +14,7 @@ import { ActivityFeed } from "@/components/guild/ActivityFeed";
 import { MiniPoster, formatRelease } from "@/components/gameplay/MiniPoster";
 import { StandingsTable } from "@/components/matchup/StandingsTable";
 import { SchedulePreview } from "@/components/matchup/SchedulePreview";
+import { HowToWin } from "@/components/guild/HowToWin";
 import { getGuildWithCritics } from "@/services/guild.service";
 import { getDraftByGuild } from "@/services/draft/draft.service";
 import { getSeasonStandings, getMatchupByMonth, getMatchupsForGuild } from "@/services/matchup.service";
@@ -103,7 +104,6 @@ export default async function GuildPage({ params }: Props) {
 
   return (
     <div className="space-y-6">
-      {guild.description && <p className="-mt-2 text-sm text-muted-foreground">{guild.description}</p>}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
@@ -120,6 +120,8 @@ export default async function GuildPage({ params }: Props) {
               today={clock.toISOString()}
             />
           )}
+
+          <HowToWin scoringConfig={guild.scoring_config} talentOn={guild.talent_enabled !== false} maxStarters={guild.max_starters_per_month ?? 2} defaultOpen={!drafted} />
 
           {!drafted && currentUserId && (
             <SchedulePreview guildId={guildId} seasonYear={guild.season_year} simDate={guild.sim_date ?? null} isSimulation={guild.is_simulation === true} viewerId={currentUserId} />

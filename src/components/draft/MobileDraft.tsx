@@ -145,7 +145,7 @@ export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, on
           )}
           {tab === "players" && (shown === "movie" || shown === "all") && (
             <div className="flex items-center gap-2 overflow-x-auto">
-              <select value={month} onChange={(e) => setMonth(e.target.value === "all" ? "all" : Number(e.target.value))} aria-label="Month" className="shrink-0 rounded-full border border-white/15 bg-[#0d0a07] px-3 py-1.5 text-sm">
+              <select value={month} onChange={(e) => setMonth(e.target.value === "all" ? "all" : Number(e.target.value))} aria-label="Month" className="shrink-0 rounded-full border border-white/15 bg-[#0c0608] px-3 py-1.5 text-sm">
                 <option value="all">Any month</option>
                 {months.map((mo) => (
                   <option key={mo} value={mo}>{MONTH_SHORT[mo]}{covered.has(mo) ? "" : " · open"}</option>

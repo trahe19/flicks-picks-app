@@ -129,7 +129,7 @@ export function MatchChat({ matchId, meId, names }: { matchId: string; meId: str
   return (
     <>
       {open && (
-        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 flex h-[38vh] flex-col overflow-hidden rounded-t-2xl border-t border-primary/30 bg-[#0d0a07] text-left shadow-[0_-12px_40px_rgba(0,0,0,0.6)] md:bottom-0 lg:inset-x-auto lg:bottom-6 lg:right-6 lg:top-24 lg:h-auto lg:w-80 lg:rounded-2xl lg:border lg:border-primary/30">
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 flex h-[38vh] flex-col overflow-hidden rounded-t-2xl border-t border-primary/30 bg-[#0c0608] text-left shadow-[0_-12px_40px_rgba(0,0,0,0.6)] md:bottom-0 lg:inset-x-auto lg:bottom-6 lg:right-6 lg:top-24 lg:h-auto lg:w-80 lg:rounded-2xl lg:border lg:border-primary/30">
           <div className="flex items-center justify-between border-b px-4 py-2.5">
             <p className="eyebrow text-primary">Match chat</p>
             <button type="button" onClick={toggle} aria-label="Close chat" className="rounded-full p-1 text-muted-foreground hover:text-foreground">
@@ -191,7 +191,7 @@ export function MatchChat({ matchId, meId, names }: { matchId: string; meId: str
             onClick={toggle}
             aria-label={unread ? `Open chat, ${unread} new` : "Open chat"}
             className={cn(
-              "relative flex h-12 items-center gap-2 rounded-full border bg-[#0d0a07] px-4 text-sm font-semibold shadow-xl hover:border-primary/60",
+              "relative flex h-12 items-center gap-2 rounded-full border bg-[#0c0608] px-4 text-sm font-semibold shadow-xl hover:border-primary/60",
               unread > 0 && "border-primary shadow-[0_0_0_3px_rgba(255,51,71,0.25),0_0_20px_rgba(255,51,71,0.35)] motion-safe:animate-pulse",
             )}
           >

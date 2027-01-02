@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { BONUSES, CATEGORIES, type ScoringRules } from "@/utils/scoring-rules";
@@ -256,7 +256,7 @@ export function TalentRulesEditor({
 
 type SwitchKey = "auto_fill" | "razzie_enabled" | "trade_bucks" | "dynasty";
 
-/** A single league on/off setting the commissioner can flip any time (saves right away). */
+/** A single league on/off setting for the commissioner (saves right away). */
 export function LeagueSwitch({
   guildId,
   setting,
@@ -274,18 +274,24 @@ export function LeagueSwitch({
 }) {
   const [on, setOn] = useState(initial);
   const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  // Flips show instantly and taps never wait on the server: only the last choice is saved, and an
+  // answer to an older tap is ignored.
+  const latest = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flip = () => {
     const next = !on;
     setOn(next);
     setError(null);
-    start(async () => {
+    const seq = ++latest.current;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(async () => {
       const res = await updateLeagueRulesAction(guildId, { switches: { [setting]: next } });
+      if (seq !== latest.current) return;
       if (res?.error) {
         setOn(!next);
         setError(res.error);
       }
-    });
+    }, 250);
   };
   return (
     <div className="flex items-center gap-3 border-b py-2.5 text-sm last:border-0">
@@ -294,7 +300,7 @@ export function LeagueSwitch({
         <p className="text-xs text-muted-foreground">{description}</p>
         {error && <p className="text-xs text-destructive">{error}</p>}
       </div>
-      <Toggle on={on} label={label} disabled={!canEdit || pending} onClick={canEdit ? flip : undefined} />
+      <Toggle on={on} label={label} disabled={!canEdit} onClick={canEdit ? flip : undefined} />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Users, Trophy, Calendar } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { Guild } from "@/types";
 
@@ -32,9 +32,6 @@ export function GuildCard({ guild, memberCount, role, record }: GuildCardProps) 
             </Badge>
           )}
         </div>
-        {guild.description && !guild.is_simulation && (
-          <CardDescription className="line-clamp-1 text-xs">{guild.description}</CardDescription>
-        )}
       </CardHeader>
 
       <CardContent className="pb-3 flex-1">

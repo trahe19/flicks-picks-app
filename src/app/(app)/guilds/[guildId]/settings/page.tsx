@@ -78,7 +78,8 @@ export default async function GuildSettingsPage({ params }: Props) {
   const draftStarted = draft?.status === "completed" || draft?.status === "active";
   const rosterSize = draftStarted ? guild.max_roster_size : rosterSizeFor(guild.season_year, clockFor(guild.sim_date), bench);
   const pick = draft ? (draft.time_per_pick_seconds < 60 ? `${draft.time_per_pick_seconds} seconds` : `${draft.time_per_pick_seconds / 60} min`) : "—";
-  const { data: ownerProfile } = await supabase.from("profiles").select("display_name").eq("id", guild.owner_id).maybeSingle();
+  const { data: ownerRaw } = await supabase.from("profiles").select("display_name, username" as "display_name").eq("id", guild.owner_id).maybeSingle();
+  const ownerProfile = ownerRaw as unknown as { display_name: string | null; username: string | null } | null;
   const ownerPremium = isOwner && (await isPremium(user.id));
 
   return (
@@ -90,7 +91,7 @@ export default async function GuildSettingsPage({ params }: Props) {
 
       {/* Jump to a section */}
       <nav className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 flex gap-1.5 overflow-x-auto bg-background px-4 py-2  sm:mx-0 sm:rounded-full sm:px-2">
-        {[...SECTIONS, ...(isOwner ? [{ id: "invite", label: "Invite" }] : [])].map((x) => (
+        {[...SECTIONS, ...(isOwner && !draftStarted ? [{ id: "invite", label: "Invite" }] : [])].map((x) => (
           <a key={x.id} href={`#${x.id}`} className="shrink-0 rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-muted-foreground hover:border-primary/60 hover:text-foreground">
             {x.label}
           </a>
@@ -100,10 +101,9 @@ export default async function GuildSettingsPage({ params }: Props) {
       <Section id="basics" title="Basics" action={isOwner ? <EditGuildDialog guild={guild} /> : undefined}>
         <Row label="Guild name" value={guild.name} />
         <Row label="Emblem" value={<EmblemPicker guildId={guildId} current={(guild as { emblem?: string | null }).emblem ?? null} canEdit={isOwner} />} />
-        <Row label="Description" value={guild.description || <span className="text-muted-foreground">None</span>} />
         <Row label="Season" value={`${guild.season_year} (April–December releases, playoffs January–March)`} />
         <Row label="Critics" value={`${guild.critics.length} of 12`} />
-        <Row label="Commissioner" value={ownerProfile?.display_name ?? "—"} />
+        <Row label="Commissioner" value={ownerProfile?.username ? `@${ownerProfile.username}` : ownerProfile?.display_name ?? "—"} />
       </Section>
 
       <Section
@@ -163,9 +163,9 @@ export default async function GuildSettingsPage({ params }: Props) {
           guildId={guildId}
           setting="dynasty"
           label="Dynasty"
-          description="On: when a season ends, every actor and director stays on their team, movies are drafted fresh, each team can hold one future movie in a bench spot, and the new season opens with a rookie draft (worst record picks first). Off: every season starts from scratch."
+          description="On: when a season ends, every actor and director stays on their team, movies are drafted fresh, each team can hold one future movie in a bench spot, and the new season opens with a rookie draft (worst record picks first). Off: every season starts from scratch. Set when the guild forms; locked once the draft starts."
           initial={guild.dynasty ?? false}
-          canEdit={isOwner}
+          canEdit={isOwner && !draftStarted}
         />
       </Section>
 
@@ -193,10 +193,8 @@ export default async function GuildSettingsPage({ params }: Props) {
         }
       >
         <Row label="Window" value="Starters' first 4 weeks in theaters (US numbers)" />
-        <ScoringRulesEditor guildId={guildId} rules={parseRules(guild.scoring_config)} canEdit={isOwner && ownerPremium} />
-        {isOwner && ownerPremium && (
-          <p className="pt-2 text-xs text-muted-foreground">Changes apply to every month that isn&apos;t final yet. Finished months keep their scores.</p>
-        )}
+        <ScoringRulesEditor guildId={guildId} rules={parseRules(guild.scoring_config)} canEdit={isOwner && ownerPremium && !draftStarted} />
+        {draftStarted && <p className="pt-2 text-xs text-muted-foreground">Scoring and bonuses are set when the guild forms and locked once the draft starts.</p>}
         {isOwner && !ownerPremium && (
           <p className="pt-2 text-xs text-muted-foreground">
             Custom scoring is part of{" "}
@@ -217,9 +215,9 @@ export default async function GuildSettingsPage({ params }: Props) {
           guildId={guildId}
           setting="trade_bucks"
           label="Vault Bucks in trades"
-          description="Critics can add Vault Bucks to sweeten a trade."
+          description="Critics can add Vault Bucks to sweeten a trade. Set when the guild forms; locked once the draft starts."
           initial={guild.trade_bucks ?? true}
-          canEdit={isOwner}
+          canEdit={isOwner && !draftStarted}
         />
         <Row label="Trade review" value="24 hours after acceptance; the commissioner can veto" />
       </Section>
@@ -234,20 +232,20 @@ export default async function GuildSettingsPage({ params }: Props) {
           guildId={guildId}
           setting="razzie_enabled"
           label="The Razzie"
-          description="The bottom two play a consolation final on Awards Night. The loser takes home the Razzie."
+          description="The bottom two play a consolation final on Awards Night. The loser takes home the Razzie. Set when the guild forms; locked once the draft starts."
           initial={guild.razzie_enabled ?? true}
-          canEdit={isOwner}
+          canEdit={isOwner && !draftStarted}
         />
       </Section>
 
       {isOwner ? (
         <>
-          <Section id="invite" title="Invite critics">
+          {!draftStarted && <Section id="invite" title="Invite critics">
             <ShareInvite
               invite={{ code: guild.invite_code, guildName: guild.name, inviterName: ownerProfile?.display_name ?? null, season: guild.season_year, practice: !!guild.is_simulation }}
             />
-          </Section>
-          <InviteSection guildId={guildId} initialInvitations={invitations} />
+          </Section>}
+          {!draftStarted && <InviteSection guildId={guildId} initialInvitations={invitations} />}
           <Card className="border-destructive/30">
             <CardContent className="flex items-center justify-between gap-4 p-4 text-sm text-muted-foreground">
               <p>Delete the guild, its draft, rosters and matchups for everyone.</p>

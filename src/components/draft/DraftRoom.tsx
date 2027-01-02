@@ -384,7 +384,7 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
                   teamPicker={
                     <label className="flex items-center gap-2 text-sm text-muted-foreground">
                       See
-                      <select value={teamId} onChange={(e) => setRosterOf(e.target.value)} className="rounded-full border border-white/15 bg-[#0d0a07] px-3 py-1.5 text-sm text-foreground">
+                      <select value={teamId} onChange={(e) => setRosterOf(e.target.value)} className="rounded-full border border-white/15 bg-[#0c0608] px-3 py-1.5 text-sm text-foreground">
                         {draft.draft_order.map((id) => (
                           <option key={id} value={id}>{id === currentUserId ? "Your team" : nameOf(id)}</option>
                         ))}

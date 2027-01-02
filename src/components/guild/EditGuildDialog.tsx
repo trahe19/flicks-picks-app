@@ -12,19 +12,19 @@ import { updateGuildSchema, type UpdateGuildFormValues } from "@/lib/schemas/gui
 import { updateGuildAction } from "@/app/(app)/guilds/[guildId]/actions";
 import type { Guild } from "@/types";
 
-/** Edit the guild's name and description. Everything else is edited in its own section. */
+/** Rename the guild. Everything else is edited in its own section. */
 export function EditGuildDialog({ guild }: { guild: Guild }) {
   const [open, setOpen] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<UpdateGuildFormValues>({
     resolver: zodResolver(updateGuildSchema),
-    defaultValues: { name: guild.name, description: guild.description ?? "" },
+    defaultValues: { name: guild.name },
   });
 
   async function onSubmit(values: UpdateGuildFormValues) {
     setServerError(null);
-    const result = await updateGuildAction(guild.id, { name: values.name, description: values.description });
+    const result = await updateGuildAction(guild.id, { name: values.name });
     if (result.error) return setServerError(result.error);
     setOpen(false);
   }
@@ -39,17 +39,13 @@ export function EditGuildDialog({ guild }: { guild: Guild }) {
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Name & description</DialogTitle>
+          <DialogTitle>Guild name</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 pt-2">
           <div className="space-y-1.5">
             <Label htmlFor="edit-name">Guild name</Label>
             <Input id="edit-name" {...register("name")} />
             {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="edit-description">Description</Label>
-            <Input id="edit-description" placeholder="A short description…" {...register("description")} />
           </div>
           {serverError && <p className="text-xs text-destructive">{serverError}</p>}
           <div className="flex justify-end gap-2 pt-1">

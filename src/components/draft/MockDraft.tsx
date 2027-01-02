@@ -166,7 +166,6 @@ export function MockDraft({ pool, months, storageKey, hindsight = false }: { poo
 
   if (!picks) {
     const field = "mt-1 block w-full rounded-md border bg-background px-3 py-2 text-sm";
-    const num = (max: number) => Array.from({ length: max + 1 }, (_, i) => <option key={i} value={i}>{i}</option>);
     return (
       <div className="space-y-5 rounded-2xl border p-5">
         <div>
@@ -178,7 +177,7 @@ export function MockDraft({ pool, months, storageKey, hindsight = false }: { poo
             Teams
             <select value={teams} onChange={(e) => set({ teams: Number(e.target.value), slot: 1 })} className={field}>
               {[4, 6, 8, 10, 12].map((n) => (
-                <option key={n} value={n}>{n}</option>
+                <option key={n} value={n}>{n === 8 ? "8 (recommended)" : n}</option>
               ))}
             </select>
           </label>
@@ -193,13 +192,15 @@ export function MockDraft({ pool, months, storageKey, hindsight = false }: { poo
           <label className="text-sm font-medium">
             Draft order
             <select value={format} onChange={(e) => set({ format: e.target.value as Format })} className={field}>
-              <option value="snake">Snake (order flips each round)</option>
+              <option value="snake">Snake (order flips each round) · recommended</option>
               <option value="linear">Linear (same order every round)</option>
             </select>
           </label>
           <label className="text-sm font-medium">
-            Bench movies
-            <select value={settings.bench} onChange={(e) => set({ bench: Number(e.target.value) })} className={field}>{num(6)}</select>
+            Backlot reserves
+            <select value={settings.bench} onChange={(e) => set({ bench: Number(e.target.value) })} className={field}>
+              {Array.from({ length: 7 }, (_, i) => <option key={i} value={i}>{i === 3 ? "3 (recommended)" : i}</option>)}
+            </select>
             <span className="mt-1 block text-xs font-normal text-muted-foreground">Extra movies on top of one per month</span>
           </label>
           {hasTalent && (
@@ -208,14 +209,14 @@ export function MockDraft({ pool, months, storageKey, hindsight = false }: { poo
                 Actors
                 <select value={settings.actors} onChange={(e) => set({ actors: Number(e.target.value) })} className={field}>
                   <option value={0}>Off</option>
-                  {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+                  {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n === 3 ? "3 (recommended)" : n}</option>)}
                 </select>
               </label>
               <label className="text-sm font-medium">
                 Directors
                 <select value={settings.directors} onChange={(e) => set({ directors: Number(e.target.value) })} className={field}>
                   <option value={0}>Off</option>
-                  {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+                  {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n === 3 ? "3 (recommended)" : n}</option>)}
                 </select>
               </label>
             </>

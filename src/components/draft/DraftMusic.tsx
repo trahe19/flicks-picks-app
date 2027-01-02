@@ -69,7 +69,7 @@ export function DraftMusic() {
   if (!tracks.length) return null;
 
   return (
-    <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 z-40 flex max-w-[min(80vw,340px)] items-center gap-2 rounded-full border border-primary/30 bg-[#0d0a07]/95 p-1 pr-3 text-xs shadow-xl backdrop-blur md:bottom-6 md:left-6">
+    <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 z-40 flex max-w-[min(80vw,340px)] items-center gap-2 rounded-full border border-primary/30 bg-[#0c0608]/95 p-1 pr-3 text-xs shadow-xl backdrop-blur md:bottom-6 md:left-6">
       {track && (
         <audio
           ref={audio}

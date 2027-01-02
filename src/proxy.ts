@@ -38,6 +38,19 @@ export async function proxy(request: NextRequest) {
   const isProtected = PROTECTED_PATHS.some((p) => pathname.startsWith(p))
   const isAuthPath = AUTH_PATHS.some((p) => pathname.startsWith(p))
 
+  // "My profile" shortcut: send it to the real profile address here, before the page renders.
+  // (Redirecting from inside the page made React throw mid-render, so it errored, then loaded.)
+  if (pathname === '/u/me') {
+    const url = request.nextUrl.clone()
+    if (user) url.pathname = `/u/${user.id}`
+    else {
+      url.pathname = '/login'
+      url.search = ''
+      url.searchParams.set('next', '/u/me' + request.nextUrl.search)
+    }
+    return NextResponse.redirect(url)
+  }
+
   // Signed-out invite links go to the public invite page (shows the guild, then sign up).
   if (pathname === '/guilds/join' && !user) {
     const inviteUrl = request.nextUrl.clone()

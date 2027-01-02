@@ -33,7 +33,7 @@ export function TeamPeek({ guildId, criticId, isMe, children }: { guildId: strin
         {children}
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85dvh] max-w-lg overflow-y-auto border-primary/25 bg-[#0d0a07]/95 backdrop-blur-xl">
+        <DialogContent className="max-h-[85dvh] max-w-lg overflow-y-auto border-primary/25 bg-[#0c0608]/95 backdrop-blur-xl">
           <DialogHeader>
             <p className="eyebrow text-[#ff3347]/80">{isMe ? "Your team" : "Team"}</p>
             <DialogTitle className="text-xl">{team ? team.teamName?.trim() || team.name : "Loading…"}</DialogTitle>

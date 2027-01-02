@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Bookmark, BookmarkCheck, Film, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { genreColor } from "@/utils/draft-format.utils";
 import type { MovieWithStats } from "@/types/movie";
 import { tagPool } from "@/utils/draft-tags";
 import { MONTH_SHORT, releaseMonth } from "@/utils/month-colors";
@@ -36,10 +35,7 @@ interface DraftPlayerListProps {
 const COLUMNS: Array<{ key: SortKey; label: string; className?: string }> = [
   { key: "rank", label: "#", className: "w-12" },
   { key: "title", label: "Name" },
-  { key: "proj", label: "Proj. pts", className: "w-24 text-right" },
-  { key: "release", label: "Opens", className: "w-24" },
-  { key: "studio", label: "Studio", className: "hidden 2xl:table-cell w-40" },
-  { key: "genre", label: "Genre", className: "hidden md:table-cell w-28" },
+  { key: "proj", label: "Proj.", className: "w-20 text-right" },
 ];
 
 function compare(a: MovieWithStats, b: MovieWithStats, key: SortKey, rankById: Map<string, number>) {
@@ -163,7 +159,7 @@ export function DraftPlayerList({
       <div className="flex flex-wrap items-center gap-2 border-b border-white/8 px-4 py-2">
         <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <span className="eyebrow">Month</span>
-          <select value={month} onChange={(e) => setMonth(e.target.value === "all" ? "all" : Number(e.target.value))} className="rounded-full border border-white/15 bg-[#0d0a07] px-2.5 py-1 text-xs text-foreground">
+          <select value={month} onChange={(e) => setMonth(e.target.value === "all" ? "all" : Number(e.target.value))} className="rounded-full border border-white/15 bg-[#0c0608] px-2.5 py-1 text-xs text-foreground">
             <option value="all">Any month</option>
             {monthsInPool.map((mo) => (
               <option key={mo} value={mo}>{MONTH_SHORT[mo]}</option>
@@ -186,7 +182,7 @@ export function DraftPlayerList({
       )}
       <div className="max-h-[70vh] overflow-auto">
         <table className="w-full text-sm">
-          <thead className="sticky top-0 z-10 bg-[#0d0a07] text-muted-foreground">
+          <thead className="sticky top-0 z-10 bg-[#0c0608] text-muted-foreground">
             <tr>
               {COLUMNS.map((c) => (
                 <th key={c.key} className={cn("eyebrow px-3 py-2 text-left", c.className)}>
@@ -196,7 +192,7 @@ export function DraftPlayerList({
                   </button>
                 </th>
               ))}
-              <th className="sticky right-0 w-28 bg-[#0d0a07] px-3 py-2" />
+              <th className="sticky right-0 w-28 bg-[#0c0608] px-3 py-2" />
             </tr>
           </thead>
           <tbody>
@@ -208,10 +204,10 @@ export function DraftPlayerList({
                   onClick={() => onOpenMovie(m)}
                   className="cursor-pointer border-b border-white/5 transition-colors hover:bg-white/4"
                 >
-                  <td className="num px-3 py-2 text-lg text-muted-foreground">{rankById.get(m.id) ?? "—"}</td>
+                  <td className="num px-3 py-1.5 text-lg text-muted-foreground">{rankById.get(m.id) ?? "—"}</td>
                   <td className="px-3 py-2">
                     <div className="flex items-center gap-2.5">
-                      <div className="h-12 w-8 shrink-0 overflow-hidden rounded bg-white/5">
+                      <div className="h-10 w-7 shrink-0 overflow-hidden rounded bg-white/5">
                         {m.poster_url ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={m.poster_url} alt="" className="size-full object-cover" />
@@ -220,32 +216,29 @@ export function DraftPlayerList({
                         )}
                       </div>
                       <span className="min-w-0">
-                        <span className="block font-semibold leading-tight">{m.title}</span>
-                        {m.id.includes(":") && <span className="eyebrow text-[11px] text-muted-foreground">{m.id.startsWith("actor:") ? "Actor" : "Director"}</span>}
-                        {(tags.hits.has(m.id) || tags.academy.has(m.id)) && (
-                          <span className="mt-0.5 flex gap-1">
-                            {tags.hits.has(m.id) && <span className="eyebrow rounded-sm bg-[#40e0ff]/15 px-1.5 text-[10px] text-[#7fe9ff]">Hit</span>}
-                            {tags.academy.has(m.id) && <span className="eyebrow rounded-sm bg-primary/15 px-1.5 text-[10px] text-primary">Awards</span>}
-                          </span>
-                        )}
+                        <span className="flex items-center gap-1.5">
+                          <span className="truncate font-semibold leading-tight">{m.title}</span>
+                          {m.id.includes(":") && (
+                            <span className="eyebrow shrink-0 rounded-sm bg-primary/15 px-1.5 text-[10px] text-primary">{m.id.startsWith("actor:") ? "Actor" : "Director"}</span>
+                          )}
+                          {tags.hits.has(m.id) && <span className="eyebrow shrink-0 rounded-sm bg-white/10 px-1.5 text-[10px] text-white/80">Hit</span>}
+                          {tags.academy.has(m.id) && <span className="eyebrow shrink-0 rounded-sm bg-primary/15 px-1.5 text-[10px] text-primary">Awards</span>}
+                        </span>
+                        {/* One line under the name, like the mock draft: when it opens and whether it fills a month. */}
+                        <span className={cn("block truncate text-xs", fillsOpen(m) ? "text-emerald-400" : "text-muted-foreground")}>
+                          {m.id.includes(":")
+                            ? m.overview?.split(" · ").slice(0, 2).join(" · ")
+                            : m.release_date
+                              ? new Date(`${m.release_date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+                              : "TBA"}
+                          {fillsOpen(m) && ` · fills ${MONTH_SHORT[releaseMonth(m.release_date)!]}`}
+                        </span>
                       </span>
                     </div>
                   </td>
                   <td className="num px-3 py-2 text-right text-xl text-primary">{m.projected != null ? m.projected.toFixed(1) : "—"}</td>
-                  <td className={cn("px-3 py-2 text-xs", fillsOpen(m) ? "font-semibold text-primary" : "text-muted-foreground")}>
-                    {fillsOpen(m) && <span className="eyebrow block text-[10px]">Fills {MONTH_SHORT[releaseMonth(m.release_date)!]}</span>}
-                    {m.release_date
-                      ? new Date(`${m.release_date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "2-digit" })
-                      : "TBA"}
-                  </td>
-                  <td className="hidden truncate px-3 py-2 text-xs text-muted-foreground 2xl:table-cell">{m.studio || "—"}</td>
-                  <td className="hidden px-3 py-2 md:table-cell">
-                    {m.genres[0] && (
-                      <span className={cn("rounded-full border px-1.5 py-0.5 text-[10px]", genreColor(m.genres[0]))}>{m.genres[0]}</span>
-                    )}
-                  </td>
                   {/* Pinned to the right edge so Draft is always in view, however wide the table gets. */}
-                  <td className="sticky right-0 bg-[#0d0a07] px-3 py-2 shadow-[-12px_0_12px_-8px_rgba(0,0,0,0.8)]">
+                  <td className="sticky right-0 bg-[#0c0608] px-3 py-2 shadow-[-12px_0_12px_-8px_rgba(0,0,0,0.8)]">
                     <div className="flex items-center justify-end gap-1.5">
                       <button
                         onClick={(e) => {
@@ -279,7 +272,7 @@ export function DraftPlayerList({
             })}
             {rows.length > limit && (
               <tr>
-                <td colSpan={7} className="px-4 py-3 text-center">
+                <td colSpan={4} className="px-4 py-3 text-center">
                   <button type="button" onClick={() => setLimit((n) => n + 150)} className="rounded-full border border-white/15 px-4 py-1.5 text-sm font-medium hover:border-primary/60">
                     Show {Math.min(150, rows.length - limit)} more
                   </button>
@@ -288,7 +281,7 @@ export function DraftPlayerList({
             )}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-xs text-muted-foreground">
+                <td colSpan={4} className="px-4 py-10 text-center text-xs text-muted-foreground">
                   {emptyText}
                 </td>
               </tr>
