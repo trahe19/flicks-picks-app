@@ -6,7 +6,10 @@ import { useEffect, useState } from "react";
  * The old film-leader countdown (8 … 1, a sweep around the circle), then "Lights. Camera. Draft!".
  * Plays once per draft on this device when the draft opens; a tap skips it.
  */
-const STEP_MS = 420;
+/** One number per second, like a real leader. */
+const STEP_MS = 1000;
+/** "Lights.", "Camera.", "Draft!" land a second apart. */
+const WORD_MS = 1000;
 const NUMBERS = [8, 7, 6, 5, 4, 3, 2, 1];
 
 export function FilmLeader({ draftId, show }: { draftId: string; show: boolean }) {
@@ -25,11 +28,11 @@ export function FilmLeader({ draftId, show }: { draftId: string; show: boolean }
     const timers: number[] = [];
     if (calm) {
       timers.push(window.setTimeout(() => setPhase("title"), 0));
-      timers.push(window.setTimeout(() => setPhase("off"), 1600));
+      timers.push(window.setTimeout(() => setPhase("off"), WORD_MS * 3 + 300));
     } else {
       NUMBERS.forEach((n, i) => timers.push(window.setTimeout(() => setPhase(n), i * STEP_MS)));
       timers.push(window.setTimeout(() => setPhase("title"), NUMBERS.length * STEP_MS));
-      timers.push(window.setTimeout(() => setPhase("off"), NUMBERS.length * STEP_MS + 1700));
+      timers.push(window.setTimeout(() => setPhase("off"), NUMBERS.length * STEP_MS + WORD_MS * 3 + 300));
     }
     return () => timers.forEach(clearTimeout);
   }, [show, key]);
@@ -65,8 +68,8 @@ export function FilmLeader({ draftId, show }: { draftId: string; show: boolean }
       ) : (
         <span className="relative space-y-1 text-center font-mono text-4xl font-bold uppercase tracking-wide sm:text-6xl">
           <span className="block animate-[leader-in_300ms_ease-out_both]">Lights.</span>
-          <span className="block animate-[leader-in_300ms_ease-out_250ms_both]">Camera.</span>
-          <span className="block animate-[leader-in_300ms_ease-out_500ms_both]">Draft!</span>
+          <span className="block animate-[leader-in_300ms_ease-out_both]" style={{ animationDelay: `${WORD_MS}ms` }}>Camera.</span>
+          <span className="block animate-[leader-in_300ms_ease-out_both]" style={{ animationDelay: `${WORD_MS * 2}ms` }}>Draft!</span>
         </span>
       )}
       <style>{`

@@ -204,15 +204,15 @@ export function DraftPlayerList({
                   onClick={() => onOpenMovie(m)}
                   className="cursor-pointer border-b border-white/5 transition-colors hover:bg-white/4"
                 >
-                  <td className="num px-3 py-1.5 text-lg text-muted-foreground">{rankById.get(m.id) ?? "—"}</td>
-                  <td className="px-3 py-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="h-10 w-7 shrink-0 overflow-hidden rounded bg-white/5">
+                  <td className="num px-3 py-1 text-base text-muted-foreground">{rankById.get(m.id) ?? "—"}</td>
+                  <td className="px-3 py-1">
+                    <div className="flex items-center gap-2">
+                      <div className="h-8 w-[22px] shrink-0 overflow-hidden rounded bg-white/5">
                         {m.poster_url ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={m.poster_url} alt="" className="size-full object-cover" />
                         ) : (
-                          <Film className="m-auto mt-3.5 size-4 opacity-30" />
+                          <Film className="m-auto mt-2.5 size-3.5 opacity-30" />
                         )}
                       </div>
                       <span className="min-w-0">
@@ -236,9 +236,9 @@ export function DraftPlayerList({
                       </span>
                     </div>
                   </td>
-                  <td className="num px-3 py-2 text-right text-xl text-primary">{m.projected != null ? m.projected.toFixed(1) : "—"}</td>
+                  <td className="num px-3 py-1 text-right text-lg text-primary">{m.projected != null ? m.projected.toFixed(1) : "—"}</td>
                   {/* Pinned to the right edge so Draft is always in view, however wide the table gets. */}
-                  <td className="sticky right-0 bg-[#0c0608] px-3 py-2 shadow-[-12px_0_12px_-8px_rgba(0,0,0,0.8)]">
+                  <td className="sticky right-0 bg-[#0c0608] px-3 py-1 shadow-[-12px_0_12px_-8px_rgba(0,0,0,0.8)]">
                     <div className="flex items-center justify-end gap-1.5">
                       <button
                         onClick={(e) => {
@@ -260,7 +260,7 @@ export function DraftPlayerList({
                             onDraft(m);
                           }}
                           disabled={disabled}
-                          className="rounded-full bg-primary px-3.5 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-40"
+                          className="rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground disabled:opacity-40"
                         >
                           Draft
                         </button>

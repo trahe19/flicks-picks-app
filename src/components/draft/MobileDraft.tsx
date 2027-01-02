@@ -170,33 +170,32 @@ export function MobileDraft({ available, rankById, isMyTurn, disabled, queue, on
           {list.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">{tab === "queue" ? "Star movies to line them up here." : shown === "all" ? "Nothing matches." : `No ${KIND_LABEL[shown].toLowerCase()} match.`}</p>
           ) : (
-            <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">
+            <ul className="grid grid-cols-3 gap-x-2 gap-y-3 sm:grid-cols-4">
               {list.map((m) => {
                 const mo = releaseMonth(m.release_date);
                 const queued = queue.has(m.id);
                 return (
                   <li key={m.id} className="min-w-0">
                     <button onClick={() => onOpenMovie(m)} className="relative block aspect-[2/3] w-full overflow-hidden rounded-lg bg-white/5">
-                      {m.poster_url ? <Image src={m.poster_url} alt={m.title} fill sizes="50vw" className="object-cover" unoptimized /> : <span className="flex size-full items-center justify-center p-2 text-center text-xs">{m.title}</span>}
-                      <span className="num absolute left-1.5 top-1.5 rounded bg-black/75 px-1.5 py-0.5 text-sm text-white">#{rankById.get(m.id) ?? "–"}</span>
+                      {m.poster_url ? <Image src={m.poster_url} alt={m.title} fill sizes="33vw" className="object-cover" unoptimized /> : <span className="flex size-full items-center justify-center p-2 text-center text-xs">{m.title}</span>}
+                      <span className="num absolute left-1 top-1 rounded bg-black/75 px-1 py-0.5 text-[11px] leading-none text-white">#{rankById.get(m.id) ?? "–"}</span>
                       {m.projected != null && (
-                        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-2 pb-1.5 pt-5 text-right">
-                          <span className="num text-xl text-primary">{m.projected.toFixed(1)}</span>
-                          <span className="eyebrow ml-1 text-[10px] text-white/70">proj</span>
+                        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-1.5 pb-1 pt-4 text-right">
+                          <span className="num text-base text-primary">{m.projected.toFixed(1)}</span>
                         </span>
                       )}
                     </button>
-                    <div className="mt-1.5 flex items-start gap-1">
+                    <div className="mt-1 flex items-start gap-0.5">
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{m.title}</p>
-                        <p className={cn("text-xs", mo && !covered.has(mo) ? "text-primary" : "text-muted-foreground")}>{kindOf(m.id) === "actor" ? "Actor" : kindOf(m.id) === "director" ? "Director" : mo ? MONTH_SHORT[mo] : "TBA"}</p>
+                        <p className="truncate text-xs font-medium leading-tight">{m.title}</p>
+                        <p className={cn("text-[11px] leading-tight", mo && !covered.has(mo) ? "text-primary" : "text-muted-foreground")}>{kindOf(m.id) === "actor" ? "Actor" : kindOf(m.id) === "director" ? "Director" : mo ? MONTH_SHORT[mo] : "TBA"}</p>
                       </div>
-                      <button onClick={() => onToggleQueue(m.id)} aria-label={queued ? `Remove ${m.title} from queue` : `Queue ${m.title}`} className="p-1">
-                        <Star className={cn("size-4", queued ? "fill-primary text-primary" : "text-muted-foreground")} />
+                      <button onClick={() => onToggleQueue(m.id)} aria-label={queued ? `Remove ${m.title} from queue` : `Queue ${m.title}`} className="-m-0.5 p-0.5">
+                        <Star className={cn("size-3.5", queued ? "fill-primary text-primary" : "text-muted-foreground")} />
                       </button>
                     </div>
                     {isMyTurn && (
-                      <button onClick={() => onDraft(m)} disabled={disabled} className="mt-1.5 w-full rounded-full bg-primary py-1.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+                      <button onClick={() => onDraft(m)} disabled={disabled} className="mt-1 w-full rounded-full bg-primary py-1 text-xs font-semibold text-primary-foreground disabled:opacity-60">
                         Draft
                       </button>
                     )}
