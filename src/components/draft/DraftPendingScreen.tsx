@@ -103,7 +103,7 @@ export function DraftPendingScreen({ draft, guildId, guildName, participants, is
         <p>• Take turns picking movies that haven&apos;t opened yet. Once a movie is taken, it&apos;s gone.</p>
         {draft.format === "snake" && <p>• Snake order: the order reverses every round, so the last pick gets back-to-back picks.</p>}
         <p>• Queue movies ahead of time. If your clock runs out, you get your top queued movie (or the most anticipated one left).</p>
-        <p>• You draft one movie per month left in the season plus 3 bench spots.</p>
+        <p>• You draft one movie per month left in the season plus your backlot reserves: bench movies that don&apos;t score unless you start them.</p>
       </div>
     </div>
   );

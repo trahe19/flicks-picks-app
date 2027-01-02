@@ -44,7 +44,7 @@ export function PickConfirmationDialog({
   const kind = movie.id.startsWith("actor:") ? "actor" : movie.id.startsWith("director:") ? "director" : "movie";
   const isTalent = kind !== "movie";
   const talentMovies = isTalent ? movie.talent?.movies ?? [] : [];
-  const toBench = landing === "bench";
+  const toBench = !!landing?.startsWith("backlot");
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v && !isSubmitting) onCancel(); }}>

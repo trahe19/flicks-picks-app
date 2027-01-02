@@ -137,7 +137,7 @@ export function DraftRoom({ state, currentUserId, guildName, guildId, onPick, lo
     const t = parseTalentKey(m.id);
     if (t) return `${t.role === "actor" ? "actor" : "director"} spot`;
     const mo = releaseMonth(m.release_date);
-    return mo && myOpenMonths.includes(mo) ? `${MONTH_SHORT[mo]} starter` : "bench";
+    return mo && myOpenMonths.includes(mo) ? `${MONTH_SHORT[mo]} starter` : "backlot reserves (bench, doesn't score)";
   }, [myOpenMonths]);
 
   // A short confirmation after your pick: what you took and where it landed.

@@ -42,7 +42,7 @@ export function TeamSlots({
   const actorSlots = talentSlots?.actor ?? 0;
   const directorSlots = talentSlots?.director ?? 0;
   const movieSlots = Math.max(0, totalRounds - actorSlots - directorSlots);
-  // Each month's Movie 1 fills its starter slot. Backlot reserves hold the rest: a second movie in a month (a stack) or one outside the season.
+  // Each month's Movie 1 fills its starter slot. Backlot reserves are the bench: they don't score unless they're moved into the lineup.
   const benchSlots = Math.max(0, movieSlots - months.length);
   const bench = [...[...byMonth.values()].flatMap((l) => l.slice(1)), ...outside];
   const startersFilled = months.length - open.length;
@@ -136,7 +136,7 @@ export function TeamSlots({
       {benchSlots > 0 && (
         <div className="space-y-2">
           <h3 className="eyebrow flex items-baseline justify-between text-muted-foreground">
-            <span>Backlot reserves · stacks or any month</span>
+            <span>Backlot reserves · bench, no points</span>
             <span className={bench.length >= benchSlots ? "text-primary" : ""}>{Math.min(bench.length, benchSlots)}/{benchSlots}</span>
           </h3>
           <ol className={cn("grid gap-2", compact ? "grid-cols-4" : "grid-cols-3 sm:grid-cols-4 md:grid-cols-6")}>
@@ -159,10 +159,9 @@ export function TeamSlots({
                       )}
                       {(() => {
                         const m = releaseMonth(p.release_date);
-                        const stack = !!m && byMonth.has(m);
                         return (
-                          <span className={cn("eyebrow absolute inset-x-0 top-0 px-1.5 py-0.5 text-center text-[11px]", stack ? "bg-primary text-white" : "bg-black/75 text-white")}>
-                            {stack ? "Stack" : "Reserve"}{m ? ` · ${MONTH_SHORT[m]}` : ""}
+                          <span className="eyebrow absolute inset-x-0 top-0 bg-black/75 px-1.5 py-0.5 text-center text-[11px] text-white">
+                            Reserve{m ? ` · ${MONTH_SHORT[m]}` : ""}
                           </span>
                         );
                       })()}

@@ -151,7 +151,7 @@ export function RosterRulesEditor({
       </div>
       <p className="text-xs text-muted-foreground">
         Draft any mix of release months you like: stack a big month or spread out. Each month, up to {s} of your movies from that month start and
-        score; the rest wait on your backlot.
+        score. Backlot reserves are your bench: they don't score unless you move them into the starting lineup.
         {locked ? " Roster settings locked when the draft started." : ""}
       </p>
       {!locked && (

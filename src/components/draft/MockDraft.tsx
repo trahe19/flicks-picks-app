@@ -270,7 +270,7 @@ export function MockDraft({ pool, months, storageKey, hindsight = false, season 
             <select value={settings.bench} onChange={(e) => set({ bench: Number(e.target.value) })} className={field}>
               {Array.from({ length: 7 }, (_, i) => <option key={i} value={i}>{i === 3 ? "3 (recommended)" : i}</option>)}
             </select>
-            <span className="mt-1 block text-xs font-normal text-muted-foreground">Extra movies on top of one per month. Use them to stack a big month.</span>
+            <span className="mt-1 block text-xs font-normal text-muted-foreground">Bench movies. They don't score unless you move them into your starting lineup.</span>
           </label>
           {hasTalent && (
             <>

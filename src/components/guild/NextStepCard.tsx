@@ -61,7 +61,7 @@ export function NextStepCard({ guildId, isOwner, criticCount, invite, draft, sea
   } else if (!draft) {
     headline = isOwner ? "Schedule your draft" : "Waiting on the draft";
     body = isOwner
-      ? "Pick a date and time. Rounds = one per month left plus your bench spots (change those in Settings). Friends can keep joining until it starts."
+      ? "Pick a date and time. Rounds = one per month left plus your backlot reserve spots (change those in Settings). Friends can keep joining until it starts."
       : "The guild owner will schedule the draft soon.";
     if (isOwner) action = <CreateDraftDialog guildId={guildId} seasonYear={seasonYear} benchSize={benchSize} talentPicks={talentPicks} today={today} />;
   } else {
