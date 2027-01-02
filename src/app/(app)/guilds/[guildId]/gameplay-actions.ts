@@ -42,6 +42,23 @@ export async function setStarterAction(guildId: string, movieId: string, start: 
   return run(guildId, (uid) => setStarter(guildId, uid, movieId, start), ["/lineup"]);
 }
 
+/** Swap a starter for a reserve from the same month: bench one, start the other. */
+export async function swapStarterAction(guildId: string, outId: string, inId: string) {
+  return run(
+    guildId,
+    async (uid) => {
+      await setStarter(guildId, uid, outId, false);
+      try {
+        await setStarter(guildId, uid, inId, true);
+      } catch (e) {
+        await setStarter(guildId, uid, outId, true).catch(() => {});
+        throw e;
+      }
+    },
+    ["/lineup"],
+  );
+}
+
 export async function placeBidAction(guildId: string, addId: string, amount: number, dropId: string | null) {
   return run(guildId, (uid) => placeBid(guildId, uid, addId, amount, dropId), ["/vault"]);
 }

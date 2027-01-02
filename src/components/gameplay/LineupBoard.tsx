@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { Lock, Trash2, Plus, ArrowUp, ArrowDown, Clapperboard, User, Film } from "lucide-react";
+import { Lock, Trash2, Plus, ArrowUp, ArrowDown, ArrowLeftRight, Clapperboard, User, Film } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MiniPoster, formatRelease } from "@/components/gameplay/MiniPoster";
 import { ScoreBadge } from "@/components/ratings/ScoreBadge";
-import { setStarterAction, dropMovieAction, setTalentLineupAction } from "@/app/(app)/guilds/[guildId]/gameplay-actions";
+import { setStarterAction, swapStarterAction, dropMovieAction, setTalentLineupAction } from "@/app/(app)/guilds/[guildId]/gameplay-actions";
 import { monthColor } from "@/utils/month-colors";
 import { roleLabel } from "@/utils/talent";
 import type { LineupView, LineupEntry, LineupMonth } from "@/services/lineup.service";
@@ -59,6 +59,9 @@ export function LineupBoard({ guildId, view, talent = [], currentMonth, pastMont
       benchTalent.set(k, cur);
     }
   }
+  /** Not in theaters yet, so it can still move between starting and reserve. */
+  const movable = (e: LineupEntry) => !e.locked && !(!!e.movie.release_date && e.movie.release_date <= day);
+  const swap = (outId: string, inId: string) => act(inId, () => swapStarterAction(guildId, outId, inId));
   const openSpots = upcoming.reduce((n, m) => n + Math.max(0, view.maxStarters - m.starters), 0) + talent.filter((t) => !pastMonths.includes(t.month)).reduce((n, t) => n + Math.max(0, t.slots - t.starters.length), 0);
 
   return (
@@ -97,6 +100,8 @@ export function LineupBoard({ guildId, view, talent = [], currentMonth, pastMont
               day={day}
               busyId={pending ? busyId : null}
               onBench={(e) => act(e.movie.id, () => setStarterAction(guildId, e.movie.id, false))}
+              swapOptions={(e) => m.entries.filter((x) => !x.starting && movable(x) && movable(e))}
+              onSwap={(e, inId) => swap(e.movie.id, inId)}
               onTalent={(v, ids) => act(`${v.role}-${v.month}`, () => setTalentLineupAction(guildId, v.month, v.role, ids))}
             />
           ))}
@@ -107,7 +112,7 @@ export function LineupBoard({ guildId, view, talent = [], currentMonth, pastMont
       <section>
         <div className="mb-3 flex items-baseline justify-between gap-3">
           <h2 className="display-title text-2xl">Backlot reserves</h2>
-          <p className="text-xs text-muted-foreground">{view.benchSize} reserve spots. Move one up when its month has room.</p>
+          <p className="text-xs text-muted-foreground">{view.benchSize} reserve spots. Bench movies don&apos;t score. Start one, or swap it in for a starter from its month.</p>
         </div>
         {(
           <ul className="scoreboard divide-y divide-white/8 overflow-hidden">
@@ -115,11 +120,22 @@ export function LineupBoard({ guildId, view, talent = [], currentMonth, pastMont
               <li key={e.movie.id} className="flex items-center gap-3 px-4 py-2.5">
                 <MonthChip month={month} small />
                 <MovieLine e={e} day={day} />
+                {(() => {
+                  const mo = upcoming.find((x) => x.month === month);
+                  const full = !!mo && mo.starters >= view.maxStarters;
+                  const outs = full && movable(e) ? mo!.entries.filter((x) => x.starting && movable(x)) : [];
+                  return outs.length ? (
+                    <SwapPicker label="Swap in for" options={outs} busy={pending && busyId === e.movie.id} onPick={(outId) => swap(outId, e.movie.id)} />
+                  ) : null;
+                })()}
                 <RowActions
                   e={e}
                   day={day}
                   busy={pending && busyId === e.movie.id}
-                  up={() => act(e.movie.id, () => setStarterAction(guildId, e.movie.id, true))}
+                  up={(() => {
+                    const mo = upcoming.find((x) => x.month === month);
+                    return mo && mo.starters >= view.maxStarters ? undefined : () => act(e.movie.id, () => setStarterAction(guildId, e.movie.id, true));
+                  })()}
                   drop={() => {
                     if (confirm(`Drop ${e.movie.title}? It goes back into the Vault for anyone to bid on.`)) act(e.movie.id, () => dropMovieAction(guildId, e.movie.id));
                   }}
@@ -224,6 +240,8 @@ function MonthGroup({
   busyId,
   onBench,
   onTalent,
+  swapOptions,
+  onSwap,
 }: {
   m: LineupMonth;
   maxStarters: number;
@@ -234,6 +252,8 @@ function MonthGroup({
   busyId: string | null;
   onBench: (e: LineupEntry) => void;
   onTalent: (v: TalentSlotView, ids: string[]) => void;
+  swapOptions: (e: LineupEntry) => LineupEntry[];
+  onSwap: (e: LineupEntry, inId: string) => void;
 }) {
   const starters = m.entries.filter((e) => e.starting);
   const open = Math.max(0, maxStarters - starters.length);
@@ -248,16 +268,17 @@ function MonthGroup({
           <li key={e.movie.id} className="flex items-center gap-3 py-2">
             <SlotTag>{`Movie ${i + 1}`}</SlotTag>
             <MovieLine e={e} day={day} />
+            {swapOptions(e).length > 0 && <SwapPicker label="Swap with" options={swapOptions(e)} busy={busyId === e.movie.id} onPick={(inId) => onSwap(e, inId)} />}
             <RowActions e={e} day={day} busy={busyId === e.movie.id} down={() => onBench(e)} />
           </li>
         ))}
         {Array.from({ length: open }).map((_, i) => {
           const n = starters.length + i + 1;
-          // Spot 1 empty means the month scores nothing; spots 2-3 are for stacking the month.
+          // Spot 1 empty means the month scores nothing.
           const first = n === 1;
           return (
             <li key={`open-${i}`} className="flex items-center gap-3 py-2">
-              <SlotTag>{first ? "Movie 1" : `Stack ${n}`}</SlotTag>
+              <SlotTag>{`Movie ${n}`}</SlotTag>
               <OpenSlot
                 quiet={!first}
                 text={
@@ -265,10 +286,10 @@ function MonthGroup({
                     ? "Open · start one from your reserves"
                     : first
                       ? `No ${m.label} movie yet · this month scores zero`
-                      : `Stack spot · add another ${m.label} movie`
+                      : `Open spot · add another ${m.label} movie`
                 }
                 href={`/guilds/${guildId}/vault?month=${m.month}`}
-                cta={first ? "Claim in the Vault" : "Stack it"}
+                cta="Claim in the Vault"
                 icon={<Film className="size-4" />}
               />
             </li>
@@ -326,6 +347,29 @@ function MonthGroup({
         )}
       </ul>
     </div>
+  );
+}
+
+/** A small "Swap" menu: pick which movie trades places with this one. */
+function SwapPicker({ label, options, busy, onPick }: { label: string; options: LineupEntry[]; busy: boolean; onPick: (id: string) => void }) {
+  return (
+    <label className="relative inline-flex shrink-0 items-center">
+      <span className="sr-only">{label}</span>
+      <select
+        value=""
+        disabled={busy}
+        onChange={(ev) => ev.target.value && onPick(ev.target.value)}
+        className="h-7 appearance-none rounded-full border border-primary/60 bg-primary/10 pl-7 pr-3 text-xs font-semibold text-primary disabled:opacity-50"
+      >
+        <option value="" className="bg-background text-foreground">Swap</option>
+        {options.map((o) => (
+          <option key={o.movie.id} value={o.movie.id} className="bg-background text-foreground">
+            {label} {o.movie.title}
+          </option>
+        ))}
+      </select>
+      <ArrowLeftRight className="pointer-events-none absolute left-2.5 size-3 text-primary" />
+    </label>
   );
 }
 
