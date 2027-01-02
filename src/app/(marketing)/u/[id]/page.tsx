@@ -469,7 +469,7 @@ export default async function UserPage({ params, searchParams }: Props) {
             {arcade.boxOffice.accuracy !== null && !!arcade.boxOffice.scored && <Stat
               label="Box Office Call accuracy"
               gold={badges.includes("boxOffice")}
-              value={arcade.boxOffice.accuracy !== null && arcade.boxOffice.scored ? `${arcade.boxOffice.accuracy.toFixed(1)}%` : "—"}
+              value={arcade.boxOffice.accuracy !== null && arcade.boxOffice.scored ? `${Math.round(arcade.boxOffice.accuracy)}%` : "—"}
               sub={arcade.boxOffice.scored ? `${arcade.boxOffice.scored} scored call${arcade.boxOffice.scored === 1 ? "" : "s"}${arcade.boxOffice.rank ? ` · #${arcade.boxOffice.rank} of ${arcade.boxOffice.players}` : ""}` : arcade.boxOffice.calls ? `${arcade.boxOffice.calls} waiting on openings` : "No calls yet"}
             />}
             {arcade.frames.winPct !== null && <Stat

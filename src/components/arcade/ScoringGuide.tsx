@@ -48,7 +48,7 @@ const GUIDES: Record<ScoringGame, Guide> = {
     title: "How Box Office Call is scored",
     rules: [
       { label: "Call the US opening weekend", detail: "Friday to Sunday, previews included, in millions of dollars." },
-      { label: "Accuracy = how close you were", detail: "100% minus how far off you were, as a share of the real number. Call $40M on a $50M opening: 80%. Never below 0%." },
+      { label: "Accuracy = how close you were", detail: "The smaller number divided by the bigger one, rounded. Call $40M on a $50M opening: 80%. Call $100M on a $50M opening: 50%. Always between 0% and 100%." },
       { label: "Your rating", detail: "Your average accuracy with five 50% calls mixed in, so a long, steady record beats one lucky guess." },
       { label: "Calls lock", detail: "At midnight Eastern on the movie's US release date. Results come in the Monday after it opens." },
     ],

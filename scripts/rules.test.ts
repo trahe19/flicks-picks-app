@@ -178,8 +178,9 @@ eq("auto-fill off leaves spots empty", effectiveStarters([{ movie_id: "x", relea
 
 // Box Office Call
 eq("exact call is 100%", accuracy(50e6, 50e6), 100);
-eq("10% off is 90%", accuracy(55e6, 50e6), 90);
-eq("way off floors at 0", accuracy(200e6, 50e6), 0);
+eq("$55M on $50M is 91%", accuracy(55e6, 50e6), 91);
+eq("4x too high is 25%, never negative", accuracy(200e6, 50e6), 25);
+eq("never over 100", accuracy(3_733_050, 8e6) <= 100 && accuracy(8e6, 3_733_050) === 47, true);
 eq("one lucky 100% call rates below a steady 90% x20", rating([100]) < rating(Array(20).fill(90)), true);
 eq("#1 with 10+ calls is the Oracle", badgesFor(statsFor(Array(12).fill(80), 0), 1, 30, 0).map((b) => b.key), ["oracle"]);
 eq("bullseye badge", badgesFor(statsFor([99], 0), 3, 3, 1).map((b) => b.key), ["bullseye"]);

@@ -34,7 +34,7 @@ export default async function BoxOfficeCallPage() {
       <header className="space-y-1 text-center">
         <h1 className="arcade-title text-3xl sm:text-4xl">Box Office Call</h1>
         <p className="text-sm text-muted-foreground">
-          Call the US opening weekend (Friday to Sunday) for upcoming releases. The closer you are, the higher your accuracy. Calls lock when the
+          Call the US opening weekend (Friday to Sunday) for upcoming releases. The closer you are, the higher your accuracy, from 0% to 100%. Calls lock when the
           movie opens.
         </p>
       </header>
@@ -42,10 +42,10 @@ export default async function BoxOfficeCallPage() {
 
       {me && (
         <section className="grid gap-3 rounded-2xl border p-4 sm:grid-cols-4">
-          <Stat label="Your rating" value={me.stats.scored ? me.stats.rating.toFixed(1) : "—"} sub={me.rank ? `#${me.rank} of ${me.players}` : "Needs a scored call"} />
-          <Stat label="Average accuracy" value={me.stats.average !== null ? `${me.stats.average.toFixed(1)}%` : "—"} />
+          <Stat label="Your rating" value={me.stats.scored ? `${me.stats.rating}%` : "—"} sub={me.rank ? `#${me.rank} of ${me.players}` : "Needs a scored call"} />
+          <Stat label="Average accuracy" value={me.stats.average !== null ? `${me.stats.average}%` : "—"} />
           <Stat label="Calls" value={String(me.stats.calls)} sub={`${me.stats.scored} scored`} />
-          <Stat label="Best call" value={me.stats.best !== null ? `${me.stats.best.toFixed(1)}%` : "—"} />
+          <Stat label="Best call" value={me.stats.best !== null ? `${me.stats.best}%` : "—"} />
           {me.stats.scored > 0 && (
             <div className="flex justify-center sm:col-span-4">
               <ShareToLobby game="box_office" roundKey={easternDay()} />
@@ -89,9 +89,9 @@ export default async function BoxOfficeCallPage() {
                     {r.isMe ? "You" : r.name}
                   </Link>
                   <span className="text-xs text-muted-foreground">
-                    {r.scored} call{r.scored === 1 ? "" : "s"} · {r.average.toFixed(0)}%
+                    {r.scored} call{r.scored === 1 ? "" : "s"} · avg {Math.round(r.average)}%
                   </span>
-                  <span className="w-12 text-right font-bold tabular-nums">{r.rating.toFixed(1)}</span>
+                  <span className="w-12 text-right font-bold tabular-nums">{r.rating}%</span>
                 </li>
               ))}
             </ol>
@@ -114,7 +114,7 @@ export default async function BoxOfficeCallPage() {
                     </span>
                   </span>
                   <span className={cn("text-sm font-bold tabular-nums", p.accuracy === null ? "text-muted-foreground" : "text-primary")}>
-                    {p.accuracy === null ? "Pending" : `${p.accuracy.toFixed(1)}%`}
+                    {p.accuracy === null ? "Pending" : `${p.accuracy}%`}
                   </span>
                 </li>
               ))}

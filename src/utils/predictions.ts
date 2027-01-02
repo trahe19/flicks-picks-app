@@ -1,24 +1,27 @@
 /**
  * Arcade: Box Office Call. Predict a movie's US opening weekend (Fri–Sun, previews included).
  *
- *  • Accuracy = 100% minus how far off you were, as a share of the real number (never below 0).
- *  • Your rating blends your average accuracy with a few "average" calls, so a handful of
- *    lucky guesses can't top someone with a long, steady record.
+ *  • Accuracy = the smaller number divided by the bigger one, rounded to a whole percent, so it
+ *    always lands between 0% and 100%. Too high and too low count the same: half the real
+ *    opening is 50%, and so is double it.
+ *  • Your rating is your average accuracy with a few 50% calls folded in, so a handful of lucky
+ *    guesses can't top someone with a long, steady record.
  *  • Predictions lock when the movie opens (midnight Eastern on its US release date).
  */
 
+/** Whole-number accuracy, 0–100: smaller of the two over the bigger. */
 export function accuracy(predicted: number, actual: number): number {
   if (!(actual > 0) || !(predicted > 0)) return 0;
-  return Math.round(Math.max(0, 100 - (Math.abs(predicted - actual) / actual) * 100) * 10) / 10;
+  return Math.round((Math.min(predicted, actual) / Math.max(predicted, actual)) * 100);
 }
 
 /** Calls of 50% folded into everyone's average, so volume matters. */
 export const PRIOR_CALLS = 5;
 export const PRIOR_ACCURACY = 50;
 
-export function rating(accuracies: number[]): number {
-  const sum = accuracies.reduce((n, a) => n + a, 0);
-  return Math.round(((sum + PRIOR_CALLS * PRIOR_ACCURACY) / (accuracies.length + PRIOR_CALLS)) * 10) / 10;
+export function rating(accs: number[]): number {
+  const sum = accs.reduce((n, a) => n + a, 0);
+  return Math.round((sum + PRIOR_CALLS * PRIOR_ACCURACY) / (accs.length + PRIOR_CALLS));
 }
 
 export interface PredictorStats {
@@ -29,13 +32,13 @@ export interface PredictorStats {
   best: number | null;
 }
 
-export function statsFor(accuracies: number[], pending: number): PredictorStats {
+export function statsFor(accs: number[], pending: number): PredictorStats {
   return {
-    calls: accuracies.length + pending,
-    scored: accuracies.length,
-    average: accuracies.length ? Math.round((accuracies.reduce((n, a) => n + a, 0) / accuracies.length) * 10) / 10 : null,
-    rating: rating(accuracies),
-    best: accuracies.length ? Math.max(...accuracies) : null,
+    calls: accs.length + pending,
+    scored: accs.length,
+    average: accs.length ? Math.round(accs.reduce((n, a) => n + a, 0) / accs.length) : null,
+    rating: rating(accs),
+    best: accs.length ? Math.max(...accs) : null,
   };
 }
 
@@ -52,7 +55,7 @@ export function badgesFor(s: PredictorStats, rank: number | null, players: numbe
   if (rank === 1 && s.scored >= 10) out.push({ key: "oracle", label: "Box Office Oracle", description: "#1 Box Office Call rating" });
   else if (top(0.05) && s.scored >= 10) out.push({ key: "elite", label: "Top 5% Caller", description: "Top 5% Box Office Call rating (10+ calls)" });
   else if (top(0.2) && s.scored >= 5) out.push({ key: "pro", label: "Top 20% Caller", description: "Top 20% Box Office Call rating (5+ calls)" });
-  if (bullseyes > 0) out.push({ key: "bullseye", label: "Bullseye", description: "A call within 2% of the real opening" });
+  if (bullseyes > 0) out.push({ key: "bullseye", label: "Bullseye", description: "A call 98% accurate or better" });
   if (s.scored >= 25) out.push({ key: "veteran", label: "Veteran Caller", description: "25 scored calls" });
   return out;
 }
