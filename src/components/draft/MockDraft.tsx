@@ -2,12 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { MiniPoster, formatRelease } from "@/components/gameplay/MiniPoster";
+import { MiniPoster } from "@/components/gameplay/MiniPoster";
 import { gradeDraft, type GradedPick } from "@/utils/draft-grades";
 import { cn } from "@/lib/utils";
 import { MonthLegend } from "@/components/draft/MonthRoster";
 import { TeamSlots } from "@/components/draft/TeamSlots";
 import { monthColor } from "@/utils/month-colors";
+import { DraftRoom } from "@/components/draft/DraftRoom";
+import { getDraftMovieInfo } from "@/app/(app)/guilds/[guildId]/draft/actions";
+import type { DraftBoardState, DraftPickWithMovie } from "@/types";
+import type { MovieWithStats } from "@/types/movie";
 
 export interface MockMovie {
   id: string;
@@ -23,6 +27,40 @@ export interface MockMovie {
   note?: string;
   /** What it really scored (seasons that already happened). Hidden until the draft is graded. */
   actual?: number | null;
+  genres?: string[];
+  /** For talent: their movies, for the scouting card. */
+  talentMovies?: Array<{ movie_id: string; title: string; release_date: string | null; billing: number }>;
+}
+
+/** Seconds on the clock for your pick, like a real draft. */
+const PICK_SECONDS = 90;
+/** How long each bot pick takes to land on the board. */
+const BOT_MS = 650;
+
+/** A mock pool entry in the shape the real draft room lists. */
+function toRoomMovie(m: MockMovie): MovieWithStats {
+  const talent = m.kind !== "movie";
+  return {
+    id: m.id,
+    title: m.title,
+    release_year: m.release_date ? Number(m.release_date.slice(0, 4)) : null,
+    release_date: m.release_date,
+    tmdb_id: null,
+    imdb_id: null,
+    poster_url: m.poster_url,
+    backdrop_url: null,
+    trailer_url: null,
+    overview: m.note ?? null,
+    genres: talent ? [m.kind === "actor" ? "Actor" : "Director"] : (m.genres ?? []),
+    runtime_minutes: null,
+    popularity: m.points,
+    studio: talent ? (m.talentMovies?.map((x) => x.title).join(", ") ?? m.note ?? null) : null,
+    created_at: "",
+    updated_at: "",
+    stats: null,
+    projected: m.points,
+    ...(talent && m.talentMovies ? { talent: { role: m.kind, person_id: m.id.split(":")[1], name: m.title, movies: m.talentMovies } } : {}),
+  } as unknown as MovieWithStats;
 }
 
 type Format = "snake" | "linear";
@@ -86,7 +124,7 @@ function runBots(list: Pick[], pool: MockMovie[], teams: number, format: Format,
 }
 
 /** Practice draft against bots, entirely in the browser. Nothing is saved. */
-export function MockDraft({ pool, months, storageKey, hindsight = false }: { pool: MockMovie[]; months: number[]; storageKey: string; hindsight?: boolean }) {
+export function MockDraft({ pool, months, storageKey, hindsight = false, season }: { pool: MockMovie[]; months: number[]; storageKey: string; hindsight?: boolean; season: number }) {
   const hasTalent = pool.some((m) => m.kind !== "movie");
   const [settings, setSettings] = useState<Settings>(DEFAULTS);
   const { teams, slot, format } = settings;
@@ -97,12 +135,14 @@ export function MockDraft({ pool, months, storageKey, hindsight = false }: { poo
   };
   const rounds = slots.movie + slots.actor + slots.director;
   const talentOn = slots.actor + slots.director > 0;
-  const [kindFilter, setKindFilter] = useState<"all" | Kind>("all");
   const [notice, setNotice] = useState<string | null>(null);
   const [picks, setPicks] = useState<Pick[] | null>(null);
-  const [filter, setFilter] = useState("");
   const [tab, setTab] = useState<"players" | "team" | "board">("players");
   const [viewTeam, setViewTeam] = useState<number | null>(null);
+  /** How many picks are on the board so far (bot picks land one at a time). */
+  const [shown, setShown] = useState(0);
+  /** A fresh id per mock draft, so the intro reel and your queue start over each time. */
+  const [runId, setRunId] = useState(0);
   const set = (patch: Partial<Settings>) => setSettings((x) => ({ ...x, ...patch }));
 
   // Your mock draft stays on this device if you leave mid-draft.
@@ -119,6 +159,7 @@ export function MockDraft({ pool, months, storageKey, hindsight = false }: { poo
       /* eslint-disable react-hooks/set-state-in-effect -- one-time restore from this device's storage */
       if (d.settings) setSettings({ ...DEFAULTS, ...d.settings });
       setPicks(d.picks);
+      setShown(d.picks?.length ?? 0);
       /* eslint-enable react-hooks/set-state-in-effect */
     } catch {
       /* storage blocked */
@@ -146,23 +187,51 @@ export function MockDraft({ pool, months, storageKey, hindsight = false }: { poo
       })());
   const me = slot - 1;
 
-  const start = () => setPicks(runBots([], pool, teams, format, me, total, slots));
-  const pick = (m: MockMovie) => {
-    if (!picks || done || teamFor(picks.length, teams, format) !== me) return;
+  const start = () => {
+    setShown(0);
+    setRunId(Date.now());
+    setPicks(runBots([], pool, teams, format, me, total, slots));
+  };
+  /** Your pick: returns why it can't be made, if it can't. */
+  const pick = (m: MockMovie): string | null => {
+    if (!picks || done || teamFor(picks.length, teams, format) !== me) return "It isn't your pick yet.";
     const needs = needsFor(me, picks, slots);
     if (needs[m.kind] <= 0) {
-      setNotice(
-        m.kind === "movie"
-          ? "Your movie spots are full. Pick an actor or director."
-          : slots[m.kind] === 0
-            ? `This draft has no ${m.kind}s. Turn them on in the settings next time.`
-            : `You've drafted all your ${m.kind}s.`
-      );
-      return;
+      return m.kind === "movie"
+        ? "Your movie spots are full. Pick an actor or director."
+        : slots[m.kind] === 0
+          ? `This draft has no ${m.kind}s. Turn them on in the settings next time.`
+          : `You've drafted all your ${m.kind}s.`;
     }
     setNotice(null);
+    setShown(picks.length + 1);
     setPicks(runBots([...picks, { team: me, movie: m, round: Math.floor(picks.length / teams) + 1, pick: picks.length + 1 }], pool, teams, format, me, total, slots));
+    return null;
   };
+
+  // Bot picks land on the board one at a time, like a live draft.
+  useEffect(() => {
+    if (!picks || shown >= picks.length) return;
+    const id = setTimeout(() => setShown((n) => Math.min(n + 1, picks.length)), BOT_MS);
+    return () => clearTimeout(id);
+  }, [picks, shown]);
+  const caughtUp = !!picks && shown >= picks.length;
+  const myTurn = caughtUp && !done && !!picks && teamFor(picks.length, teams, format) === me;
+  // Your clock runs out: take the best projection you still have room for (a queued pick goes first).
+  const pickRef = useRef(pick);
+  useEffect(() => {
+    pickRef.current = pick;
+  });
+  useEffect(() => {
+    if (!myTurn || !picks) return;
+    const id = setTimeout(() => {
+      const needs = needsFor(me, picks, slots);
+      const best = available.filter((m) => needs[m.kind] > 0).sort((a, b) => b.points - a.points)[0];
+      if (best) pickRef.current(best);
+    }, (PICK_SECONDS + 0.5) * 1000);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myTurn, picks?.length]);
 
   if (!picks) {
     const field = "mt-1 block w-full rounded-md border bg-background px-3 py-2 text-sm";
@@ -278,7 +347,7 @@ export function MockDraft({ pool, months, storageKey, hindsight = false }: { poo
     <MockBoard picks={picks} teams={teams} format={format} rounds={rounds} me={me} teamName={teamName} months={months} onPickTeam={(t) => { setViewTeam(t); setTab("team"); }} />
   );
 
-  if (done) {
+  if (done && caughtUp) {
     // Seasons that already happened are graded on what really scored; upcoming ones on projections.
     const scored = (m: MockMovie) => (hindsight ? m.actual ?? m.points : m.points);
     const graded = gradeDraft(
@@ -370,123 +439,74 @@ export function MockDraft({ pool, months, storageKey, hindsight = false }: { poo
     );
   }
 
+  // The live room: the same draft room as a guild or practice-season draft, with bots on the other clocks.
+  const teamIds = Array.from({ length: teams }, (_, t) => `mock-${t}`);
+  const participants = teamIds.map((id, t) => ({ id, display_name: teamName(t), avatar_url: null }));
+  const visible = picks.slice(0, shown);
+  const draftId = `${storageKey}-${runId}`;
+  const roomPicks = visible.map((p) => ({
+    id: `${draftId}-${p.pick}`,
+    draft_id: draftId,
+    round: p.round,
+    pick_number: p.pick,
+    critic_id: teamIds[p.team],
+    movie_id: p.movie.kind === "movie" ? p.movie.id : null,
+    person_id: p.movie.kind === "movie" ? null : p.movie.id.split(":")[1],
+    talent_role: p.movie.kind === "movie" ? null : p.movie.kind,
+    picked_at: "",
+    movie: toRoomMovie(p.movie),
+    critic: participants[p.team],
+  })) as unknown as DraftPickWithMovie[];
   const myNeeds = needsFor(me, picks, slots);
-  const shown = available
-    .filter((m) => (kindFilter === "all" ? true : m.kind === kindFilter))
-    .filter((m) => m.title.toLowerCase().includes(filter.toLowerCase()) || (m.note ?? "").toLowerCase().includes(filter.toLowerCase()))
-    .sort((a, b) => b.points - a.points)
-    .slice(0, 60);
-  const covered = new Set(mine.filter((p) => p.movie.kind === "movie").map((p) => p.movie.month));
-  const upcoming = Array.from({ length: Math.min(8, total - picks.length) }, (_, k) => picks.length + k);
-  const clock = (
-    <div className="flex items-center gap-3 overflow-hidden rounded-xl border border-primary/40 bg-primary/5 px-4 py-2.5">
-      <div className="shrink-0">
-        <p className="eyebrow text-primary">On the clock</p>
-        <p className="text-sm font-bold">You · Round {Math.floor(picks.length / teams) + 1}, pick {picks.length + 1}</p>
-      </div>
-      <ol className="flex min-w-0 gap-1.5 overflow-x-auto">
-        {upcoming.slice(1).map((i) => {
-          const t = teamFor(i, teams, format);
-          return (
-            <li key={i} className={cn("shrink-0 rounded-md border px-2 py-1 text-center text-[11px]", t === me ? "border-primary/60 text-primary" : "border-white/10 text-muted-foreground")}>
-              <span className="block font-semibold">{teamName(t)}</span>
-              <span className="block tabular-nums opacity-70">#{i + 1}</span>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
-  );
-  if (tab === "team") return <div className="space-y-4">{clock}{tabs}{teamView}</div>;
-  if (tab === "board") return <div className="space-y-4">{clock}{tabs}{boardView}</div>;
+  const takenNow = new Set(visible.map((p) => p.movie.id));
+  const roomPool = pool.filter((m) => !takenNow.has(m.id) && slots[m.kind] > 0 && myNeeds[m.kind] > 0).map(toRoomMovie);
+  const onClock = teamFor(visible.length, teams, format);
+  const state: DraftBoardState = {
+    draft: {
+      id: draftId,
+      guild_id: "mock",
+      season_year: season,
+      format,
+      status: "active",
+      scheduled_at: null,
+      started_at: null,
+      completed_at: null,
+      draft_order: teamIds,
+      rounds,
+      time_per_pick_seconds: PICK_SECONDS,
+      draftable_type: "movie",
+      created_at: "",
+    } as unknown as DraftBoardState["draft"],
+    picks: roomPicks,
+    currentPickIndex: visible.length,
+    currentCriticId: teamIds[onClock],
+    timeRemainingSeconds: myTurn ? PICK_SECONDS : Math.ceil(BOT_MS / 1000),
+    availableMovies: roomPool,
+    isMyTurn: myTurn,
+    participants,
+  };
   return (
-    <div className="space-y-4">
-    {clock}
-    {tabs}
-    <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
-      <section className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-semibold">
-            Round {Math.floor(picks.length / teams) + 1} · your pick
-          </p>
-          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Search" className="w-40 rounded-md border bg-transparent px-2 py-1 text-sm" />
-        </div>
-        {talentOn && (
-          <div className="flex flex-wrap gap-1">
-            {([
-              { id: "all", label: "All" },
-              { id: "movie", label: `Movies · ${Math.max(0, myNeeds.movie)} left` },
-              { id: "actor", label: `Actors · ${Math.max(0, myNeeds.actor)} left` },
-              { id: "director", label: `Directors · ${Math.max(0, myNeeds.director)} left` },
-            ] as const).filter((f) => f.id === "all" || f.id === "movie" || slots[f.id] > 0).map((f) => (
-              <button
-                key={f.id}
-                onClick={() => setKindFilter(f.id)}
-                className={cn("rounded-full border px-3 py-1 text-xs font-semibold transition", kindFilter === f.id ? "border-primary bg-primary text-primary-foreground" : "border-white/15 text-muted-foreground hover:text-foreground")}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-        )}
-        {notice && <p className="rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">{notice}</p>}
-        <ul className="max-h-[60vh] space-y-1 overflow-y-auto rounded-xl border p-1">
-          {shown.map((m) => {
-            const full = myNeeds[m.kind] <= 0;
-            return (
-              <li key={m.id}>
-                <button onClick={() => pick(m)} className={cn("flex w-full items-center gap-2 rounded-md p-1.5 text-left text-sm hover:bg-accent", full && "opacity-45")}>
-                  {m.kind === "movie" ? (
-                    <MiniPoster src={m.poster_url} title={m.title} className="h-10 w-7" />
-                  ) : m.poster_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={m.poster_url} alt="" className="size-9 shrink-0 rounded-full object-cover" />
-                  ) : (
-                    <span className="size-9 shrink-0 rounded-full bg-white/10" />
-                  )}
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5">
-                      <span className="truncate font-medium">{m.title}</span>
-                      {m.kind !== "movie" && (
-                        <span className="shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase text-black" style={{ background: pickColor(m) }}>{pickTag(m)}</span>
-                      )}
-                    </span>
-                    {m.kind === "movie" ? (
-                      <span className={cn("block text-xs", covered.has(m.month) ? "text-muted-foreground" : "text-emerald-400")}>
-                        {formatRelease(m.release_date)}
-                        {!covered.has(m.month) && " · fills a month"}
-                      </span>
-                    ) : (
-                      <span className="block truncate text-xs text-muted-foreground">{m.note}</span>
-                    )}
-                  </span>
-                  <span className="num text-xl text-primary">{m.points.toFixed(1)}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-      <aside className="space-y-3">
-        <TeamSlots
-          compact
-          heading="Your team"
-          picks={rosterOf(me)}
-          months={months}
-          totalRounds={rounds}
-          talentSlots={talentOn ? { actor: slots.actor, director: slots.director } : undefined}
-        />
-        <button onClick={() => { setViewTeam(me); setTab("team"); }} className="text-xs font-medium text-primary hover:underline">See full team</button>
-        <div>
-          <p className="eyebrow text-muted-foreground">Recent picks</p>
-          <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-            {picks.slice(-5).reverse().map((p) => (
-              <li key={p.pick} className="truncate"><span className="tabular-nums">#{p.pick}</span> {teamName(p.team)}: <span className="text-foreground">{p.movie.title}</span></li>
-            ))}
-          </ul>
-        </div>
-      </aside>
-    </div>
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>Practice draft against bots. Nothing is saved.</span>
+        <button onClick={() => setPicks(null)} className="font-medium text-primary hover:underline">Restart with new settings</button>
+      </div>
+      {notice && <p className="rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">{notice}</p>}
+      <DraftRoom
+        state={state}
+        currentUserId={teamIds[me]}
+        guildName={`Mock draft · ${season}`}
+        guildId="mock"
+        onPick={async (id) => {
+          const m = pool.find((x) => x.id === id);
+          const err = m ? pick(m) : "That pick isn't in this draft.";
+          return err ? { error: err } : {};
+        }}
+        loadMovieInfo={getDraftMovieInfo}
+        talentSlots={talentOn ? { actor: slots.actor, director: slots.director } : undefined}
+        benchSize={settings.bench}
+        asOf={hindsight ? `${season}-04-01` : undefined}
+      />
     </div>
   );
 }

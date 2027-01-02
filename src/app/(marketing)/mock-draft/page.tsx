@@ -37,7 +37,7 @@ export default async function MockDraftPage({ searchParams }: { searchParams: Pr
   const start = season === upcoming && today > `${season}-04-01` ? today : `${season}-04-01`;
   const list = await getProjections(start, `${season}-12-31`);
   const pool: MockMovie[] = list
-    .map((p): MockMovie => ({ id: p.movie_id, kind: "movie", title: p.title, poster_url: p.poster_url, release_date: p.release_date, points: p.points, month: releaseMonth(p.release_date, season) ?? 0 }))
+    .map((p): MockMovie => ({ id: p.movie_id, kind: "movie", title: p.title, poster_url: p.poster_url, release_date: p.release_date, points: p.points, month: releaseMonth(p.release_date, season) ?? 0, genres: p.genres }))
     .filter((m) => m.month > 0);
   // Seasons that have started: today's buzz already knows how those movies did, so show honest
   // preseason projections instead and grade on what really scored.
@@ -63,7 +63,7 @@ export default async function MockDraftPage({ searchParams }: { searchParams: Pr
   const years = Array.from({ length: upcoming - OLDEST + 1 }, (_, i) => upcoming - i).map((y) => ({ year: y, locked: !premium && !free.includes(y) }));
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-4 py-6">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="display-title text-3xl sm:text-4xl">Mock draft · {season}</h1>
@@ -89,7 +89,7 @@ export default async function MockDraftPage({ searchParams }: { searchParams: Pr
       {pool.length < 30 ? (
         <p className="text-sm text-muted-foreground">Not enough {season} releases on file yet. Check back soon.</p>
       ) : (
-        <MockDraft key={season} pool={[...pool, ...talent]} months={months} storageKey={`mock-draft-v3-${season}`} hindsight={hindsight} />
+        <MockDraft key={season} pool={[...pool, ...talent]} months={months} storageKey={`mock-draft-v4-${season}`} hindsight={hindsight} season={season} />
       )}
     </div>
   );
@@ -112,20 +112,22 @@ async function mockTalent(pool: MockMovie[]): Promise<MockMovie[]> {
       .lte("billing", SCORING_BILLING_MAX);
     rows.push(...((data ?? []) as unknown as typeof rows));
   }
-  const people = new Map<string, MockMovie & { credits: string[] }>();
+  const people = new Map<string, MockMovie & { credits: string[]; movies: NonNullable<MockMovie["talentMovies"]> }>();
   for (const r of rows) {
     const m = byId.get(r.movie_id);
     if (!m || !r.people) continue;
     const key = `${r.role}:${r.person_id}`;
-    const cur = people.get(key) ?? { id: key, kind: r.role, title: r.people.name, poster_url: r.people.profile_url, release_date: m.release_date, points: 0, actual: m.actual === undefined ? undefined : 0, month: 0, credits: [] };
+    const cur = people.get(key) ?? { id: key, kind: r.role, title: r.people.name, poster_url: r.people.profile_url, release_date: m.release_date, points: 0, actual: m.actual === undefined ? undefined : 0, month: 0, credits: [], movies: [] };
     cur.points += m.points * talentShare(r.role, r.billing);
     if (cur.actual !== undefined) cur.actual = (cur.actual ?? 0) + (m.actual ?? m.points) * talentShare(r.role, r.billing);
     cur.credits.push(`${m.title} (${roleLabel(r.role, r.billing)})`);
+    cur.movies.push({ movie_id: m.id, title: m.title, release_date: m.release_date, billing: r.billing });
     if (m.release_date < cur.release_date) cur.release_date = m.release_date;
     people.set(key, cur);
   }
-  const all = [...people.values()].map(({ credits, ...t }) => ({
+  const all = [...people.values()].map(({ credits, movies, ...t }) => ({
     ...t,
+    talentMovies: movies,
     points: Math.round(t.points * 10) / 10,
     actual: t.actual == null ? t.actual : Math.round(t.actual * 10) / 10,
     note: credits.join(" · "),
